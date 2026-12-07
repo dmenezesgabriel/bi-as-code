@@ -128,7 +128,7 @@ Three concerns, each with its own row per repo.
 ## Tasks
 
 - [x] T1 — Widget modules reference the SPA's emitted engine assets: `?url&no-inline` on the four imports in `src/web/src/features/data/bundles.ts`, `assetFileNames: "assets/[name]-[hash][extname]"` in `buildWidgetModules`, `/assets/` answered by the same `embed.dataOrigins` grant in `src/cli/commands/static-plugins.ts`, ADR-0039 replacing ADR-0028, `docs/pages/ship/embeds.md` rewritten. Measured: module ≤ 3 MB, one copy of each wasm/worker, build ≤ 3.5 s.
-- [ ] T2 — Fences highlighted at compile time: new `src/engine/highlight-fence.ts` (`createCssVariablesTheme` + `codeToHast`, lazy grammars), rehype plugin in `src/engine/compile-page.ts`, `src/web/src/features/pages/shiki-highlighter.ts` deleted, `HighlightedPre` renders finished markup. Measured: no `shiki` in `src/web/src`, no grammar chunks in `build/assets/`, compile time per page.
+- [x] T2 — Fences highlighted at compile time: new `src/engine/highlight-fence.ts` (`createCssVariablesTheme` + `codeToHast`, lazy grammars), rehype plugin in `src/engine/compile-page.ts`, `src/web/src/features/pages/shiki-highlighter.ts` deleted, `HighlightedPre` renders finished markup. Measured: no `shiki` in `src/web/src`, no grammar chunks in `build/assets/`, compile time per page.
 - [ ] T3 — Lean entry chunk: `output.advancedChunks` groups for ECharts, DuckDB/Arrow and React vendor in `src/web/vite.config.ts`, per-icon `lucide-react/icons/*` imports, budget assertion in `test/integration/static-build.integration.test.ts`. Measured: `index-*.js` ≤ 350 kB raw / ≤ 120 kB gzip, total initial JS recorded.
 
 ## Out of scope

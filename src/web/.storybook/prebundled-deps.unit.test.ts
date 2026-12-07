@@ -12,7 +12,7 @@ const SOURCE_ROOT = path.join(import.meta.dirname, "../src");
  * component or module, and the rest are shared by many stories.
  */
 const LATE_DISCOVERED_IMPORT =
-  /from\s+["'](@base-ui\/react\/[\w-]+|echarts\/[\w-]+|shiki|effect|lucide-react)["']/g;
+  /from\s+["'](@base-ui\/react\/[\w-]+|echarts\/[\w-]+|effect|lucide-react)["']/g;
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -40,7 +40,8 @@ describe("importedLateDiscoveredDeps", () => {
     // Assert
     expect(found).toContain("@base-ui/react/tabs");
     expect(found).toContain("echarts/core");
-    expect(found).toContain("shiki");
+    // shiki left the client when the page compile took over highlighting.
+    expect(found).not.toContain("shiki");
   });
 });
 

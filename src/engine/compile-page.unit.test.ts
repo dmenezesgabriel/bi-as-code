@@ -130,7 +130,9 @@ describe("sql blocks", () => {
     const page = await compile("```sql\nselect 1\n```\n");
 
     expect(page.sqlBlocks).toEqual([]);
-    expect(page.code).toContain("select 1");
+    // Still code, not a query: the fence reaches the page with its
+    // language class (and, since the compile, its highlighted tokens).
+    expect(page.code).toContain("language-sql");
   });
 
   it("trims the fence meta and ignores whitespace-only meta", async () => {
@@ -209,12 +211,49 @@ describe("sql blocks", () => {
   });
 });
 
+describe("fence highlighting", () => {
+  it("highlights a fence at compile time, in the theme's css variables", async () => {
+    const page = await compile("```sql\nselect 1\n```\n");
+
+    expect(page.code).toContain("shiki biac-tokens");
+    expect(page.code).toContain("var(--shiki-background)");
+    expect(page.code).toContain("var(--shiki-token-keyword)");
+  });
+
+  it("keeps a named block's meta and flags on its code element under the highlight", async () => {
+    const page = await compile("```sql orders echo display\nselect 1\n```\n");
+
+    expect(page.code).toContain('meta: "orders"');
+    expect(page.code).toContain('echo: ""');
+    expect(page.code).toContain('display: ""');
+    expect(page.code).toContain("shiki biac-tokens");
+  });
+
+  it("leaves a fence in a language shiki does not bundle as plain code", async () => {
+    const page = await compile("```not-a-language\nx = 1\n```\n");
+
+    expect(page.code).not.toContain("shiki biac-tokens");
+    expect(page.code).toContain("language-not-a-language");
+  });
+
+  it("highlights an mdx echo fence's markup too", async () => {
+    const page = await compile(
+      '```mdx echo\n<Note title="Hi">body</Note>\n```\n',
+    );
+
+    expect(page.code).toContain("shiki biac-tokens");
+  });
+});
+
 describe("mdx echo fences", () => {
   it("renders a snippet's widget and shows its markup from one copy", async () => {
     const page = await compile('```mdx echo\n<Table data="orders" />\n```\n');
 
     expect(page.code).toContain("_jsx(Table, {");
-    expect(page.code).toContain('children: "<Table data=\\"orders\\" />\\n"');
+    // The fence is still there beside it, in its own language: the compile
+    // tokenizes its body, so the markup shows as tokens rather than one
+    // string (see "fence highlighting").
+    expect(page.code).toContain("language-mdx");
   });
 
   it("registers a named sql fence written inside a snippet", async () => {

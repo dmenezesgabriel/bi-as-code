@@ -158,7 +158,7 @@ describe("MarkdownPage", () => {
     vi.unstubAllEnvs();
   });
 
-  it("highlights fenced code through the pre component in the map", async () => {
+  it("renders fenced code through the pre component in the map", async () => {
     renderPage(
       page({
         default: ({ components }) => {
@@ -172,9 +172,12 @@ describe("MarkdownPage", () => {
       }),
     );
 
+    // The map's `pre` is the component the page's fences reach; the
+    // compile step owns the tokens, so here the surface is what is checked.
     await waitFor(() => {
-      expect(document.querySelector("pre.shiki")).not.toBeNull();
+      expect(document.querySelector("pre")).toHaveClass("overflow-x-auto");
     });
+    expect(document.querySelector("pre")).toHaveTextContent("select 1");
   });
 
   it("styles markdown headings and paragraphs through the map", async () => {

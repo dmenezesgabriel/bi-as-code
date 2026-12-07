@@ -71,7 +71,7 @@ describe("SqlBlockPre", () => {
     vi.mocked(saveCsv).mockClear();
   });
 
-  it("renders a named block's rows as a table under the highlighted code", async () => {
+  it("renders a named block's rows as a table under its code", async () => {
     const db = new FakeDuckDb();
     db.rows = [
       { region: "West", orders: 140 },
@@ -86,9 +86,10 @@ describe("SqlBlockPre", () => {
     expect(screen.getByRole("cell", { name: "West" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "140" })).toBeInTheDocument();
     expect(table).toHaveTextContent("North");
-    await waitFor(() =>
-      expect(document.querySelector("pre.shiki")).not.toBeNull(),
-    );
+    // `echo` shows the block's code above the result; the compile step
+    // owns its tokens, so what renders here is the fence surface.
+    expect(document.querySelector("pre")).toHaveClass("overflow-x-auto");
+    expect(document.querySelector("pre")).toHaveTextContent(ORDERS.sql);
   });
 
   it("paginates the fence result through the shared table core", async () => {

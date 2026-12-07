@@ -76,6 +76,37 @@ describe("biac build", () => {
     expect(assetsContaining(outDir, "virtual:biac-page/")).toEqual([]);
   }, 120_000);
 
+  it("ships no highlighter runtime and no grammar chunks — the fence is compiled", async () => {
+    const root = makeTempProject();
+    writeProjectFile(
+      root,
+      "pages/index.md",
+      "```sql\nselect 1 -- highlighted-at-compile\n```\n",
+    );
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await build([root]);
+
+    const outDir = join(root, "build");
+    const assets = readdirSync(join(outDir, "assets")).filter((name) =>
+      name.endsWith(".js"),
+    );
+    // Shiki in the client resolved every bundled grammar as its own lazy
+    // chunk — 300+ files in build/assets, most of them never requested.
+    expect(
+      assets.filter((name) =>
+        /^(cpp|emacs-lisp|wolfram|typescript|python)-/.test(name),
+      ),
+    ).toEqual([]);
+    // The fence ships tokenized: its spans carry the theme's css variables,
+    // and the code text reaches the page as token text.
+    const pageChunk = assetsContaining(outDir, "var(--shiki-token-");
+    expect(pageChunk.length).toBeGreaterThan(0);
+    expect(buildFilesContaining(outDir, "highlighted-at-compile")).toHaveLength(
+      1,
+    );
+  }, 120_000);
+
   it("ships the search documents as their own chunk, not in the entry", async () => {
     const root = makeTempProject();
     writeProjectFile(root, "pages/index.md", `# Home\n\n${PAGE_MARKER}\n`);

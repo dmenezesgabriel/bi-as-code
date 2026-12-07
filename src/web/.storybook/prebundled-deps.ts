@@ -28,5 +28,4 @@ export const STORYBOOK_PREBUNDLED_DEPS: readonly string[] = [
   "echarts/renderers",
   "effect",
   "lucide-react",
-  "shiki",
 ];
