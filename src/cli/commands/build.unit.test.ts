@@ -53,10 +53,15 @@ describe("build", () => {
     expect(config.configFile).toMatch(/src[/\\]web[/\\]vite\.config\.ts$/);
     expect(config.plugins).toHaveLength(1);
     expect(config.plugins[0].name).toBe("biac:pages");
-    expect(config.build).toEqual({
-      outDir: join(process.cwd(), "site", "build"),
-      emptyOutDir: true,
-    });
+    expect(config.build.outDir).toBe(join(process.cwd(), "site", "build"));
+    expect(config.build.emptyOutDir).toBe(true);
+    // The vendor split belongs to the SPA build alone: the exported widget
+    // module is a library build that must stay one file plus its assets.
+    expect(
+      config.build.rollupOptions.output.codeSplitting.groups.map(
+        (group: { name: string }) => group.name,
+      ),
+    ).toEqual(["echarts", "duckdb", "react-vendor", "effect", "ui-vendor"]);
   });
 
   it("prints the output directory once the bundle is written", async () => {
@@ -132,6 +137,7 @@ describe("build — widget modules", () => {
     expect(config.build.rollupOptions.output).toEqual({
       entryFileNames: "widgets/[name].js",
       chunkFileNames: "widgets/[name]-[hash].js",
+      assetFileNames: "assets/[name]-[hash][extname]",
     });
   });
 

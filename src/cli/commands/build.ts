@@ -91,7 +91,7 @@ export async function build(args: string[]): Promise<void> {
         outDir,
         emptyOutDir: true,
         rollupOptions: {
-          output: { advancedChunks: { groups: SPA_VENDOR_CHUNKS } },
+          output: { codeSplitting: { groups: SPA_VENDOR_CHUNKS } },
         },
       },
     });

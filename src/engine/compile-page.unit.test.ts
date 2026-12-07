@@ -220,13 +220,14 @@ describe("fence highlighting", () => {
     expect(page.code).toContain("var(--shiki-token-keyword)");
   });
 
-  it("keeps a named block's meta and flags on its code element under the highlight", async () => {
+  it("keeps a named block's meta on its code element under the highlight", async () => {
+    // The flags themselves are pinned above; what matters here is that the
+    // fence's identity on the code element survives the token replacement —
+    // the SPA reads it to run the named query.
     const page = await compile("```sql orders echo display\nselect 1\n```\n");
 
-    expect(page.code).toContain('meta: "orders"');
-    expect(page.code).toContain('echo: ""');
-    expect(page.code).toContain('display: ""');
     expect(page.code).toContain("shiki biac-tokens");
+    expect(page.code).toContain('meta: "orders"');
   });
 
   it("leaves a fence in a language shiki does not bundle as plain code", async () => {
