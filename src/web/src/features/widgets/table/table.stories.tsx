@@ -252,6 +252,14 @@ export const Filtered: Story = {
     await expect(await canvas.findByRole("table")).toBeVisible();
     await expect(canvas.getAllByRole("cell", { name: "West" })).toHaveLength(1);
     await expect(canvas.queryByRole("cell", { name: "North" })).toBeNull();
+
+    // The download holds the narrowed result: the header and the West row
+    // the filter kept, never the row it removed.
+    const lines = await downloadedCsvLines(() =>
+      userEvent.click(canvas.getByRole("button", { name: "Download CSV" })),
+    );
+    await expect(lines).toHaveLength(2);
+    await expect(lines[1]).toBe("West,140");
   },
 };
 
@@ -282,6 +290,19 @@ export const FilteredByTwo: Story = {
     ).toBeVisible();
     await expect(canvas.getAllByRole("row")).toHaveLength(2);
     await expect(canvas.queryByRole("cell", { name: "store" })).toBeNull();
+  },
+};
+
+/** A query that returns no rows shows its empty state — `0 rows`, no table,
+ * and no `Download CSV` button over a result that holds nothing. */
+export const Empty: Story = {
+  decorators: [withQueryData([ORDERS], fakeDb([]))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("0 rows")).toBeVisible();
+    await expect(canvas.queryByRole("table")).toBeNull();
+    await expect(
+      canvas.queryByRole("button", { name: "Download CSV" }),
+    ).toBeNull();
   },
 };
 
