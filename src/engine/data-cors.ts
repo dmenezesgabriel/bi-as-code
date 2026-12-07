@@ -39,7 +39,9 @@ export function dataCorsHeaders(
  * `biac preview` mounts the same middleware on `/widgets/` (ADR-0027): a
  * widget module's import is the same embedding relationship as its `/data/`
  * reads, and its simple GET never preflights, so the OPTIONS answer is
- * inert there.
+ * inert there. It mounts on `/assets/` for the same reason (ADR-0039): an
+ * exported module resolves its engine's wasm and worker beside itself, and
+ * the worker script is fetched before it starts from a blob URL.
  *
  * @example
  * server.middlewares.use("/data", dataCorsMiddleware(async () => (await getConfig()).embed.dataOrigins));

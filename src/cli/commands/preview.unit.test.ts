@@ -115,6 +115,23 @@ describe("preview", () => {
     );
   });
 
+  it("answers the listed data origins on /assets from a middleware ahead of vite's", async () => {
+    vitePreview.mockResolvedValue(fakePreviewServer());
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(process, "once").mockImplementation(() => process);
+    const use = vi.fn();
+
+    await preview([builtProject("biac-preview-")]);
+    const plugin = vitePreview.mock.calls[0]![0].plugins[3];
+    plugin.configurePreviewServer({ middlewares: { use } });
+
+    expect(plugin.name).toBe("biac:preview-engine-cors");
+    expect(use).toHaveBeenCalledExactlyOnceWith(
+      "/assets",
+      expect.any(Function),
+    );
+  });
+
   it("refuses a project with no build, naming the path and the fix", async () => {
     const root = makeTempProject("biac-preview-");
 

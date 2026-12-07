@@ -25,11 +25,7 @@ export function staticHostPlugins(
 ): Plugin[] {
   return [
     previewFramingPolicy(embed.origins),
-    // configurePreviewServer middlewares run before vite strips the base
-    // (measured on vite 8.2.2), so req.url still carries the prefix and
-    // the /data and /widgets mounts go on the full prefixed path.
-    previewDataCors(base, embed.dataOrigins),
-    previewModuleCors(base, embed.dataOrigins),
+    ...previewCorsGrants(base, embed.dataOrigins),
     previewDataMediaTypes(base, join(outDir, "data")),
   ];
 }
@@ -55,46 +51,42 @@ function previewFramingPolicy(origins: readonly string[]): Plugin {
 }
 
 /**
- * Answers the listed origins on `build/data/` under `base` ahead of vite's
- * preview middlewares, so a 304 carries the headers too — the reason
- * `previewFramingPolicy` is a middleware.
+ * The `embed.dataOrigins` grant, mounted on every path a listed host reads
+ * cross-origin — one list, one relationship:
+ *
+ * - `build/data/` — the files a query fetches (ADR-0025).
+ * - `build/widgets/` — the module itself: a cross-origin
+ *   `<script type="module">` import is a CORS fetch, refused outright
+ *   without `Access-Control-Allow-Origin` echoing the host's origin
+ *   (ADR-0027).
+ * - `build/assets/` — the engine's wasm and worker files, which an exported
+ *   module resolves beside itself (`../assets/…`); the worker is fetched and
+ *   started from a blob URL, so that fetch is cross-origin too (ADR-0039).
+ *
+ * Each is a middleware ahead of vite's preview middlewares, not
+ * `preview.headers`: vite answers a matching `If-None-Match` with a bare 304
+ * before applying headers, and a cache keeps the stored headers a 304 omits
+ * (RFC 9111 §4.3.4). Middlewares run before vite strips the base (measured
+ * on vite 8.2.2), so each mount takes the prefixed path.
  *
  * @example
- * vitePreview({ plugins: [previewDataCors("/bi-as-code/", ["https://notebook.example.com"])] });
+ * // in staticHostPlugins: previewCorsGrants("/bi-as-code/", ["https://notebook.example.com"])
  */
-function previewDataCors(base: string, origins: readonly string[]): Plugin {
-  return {
-    name: "biac:preview-data-cors",
+function previewCorsGrants(base: string, origins: readonly string[]): Plugin[] {
+  const grants = [
+    { name: "biac:preview-data-cors", dir: "data" },
+    { name: "biac:preview-module-cors", dir: "widgets" },
+    { name: "biac:preview-engine-cors", dir: "assets" },
+  ];
+  return grants.map(({ name, dir }) => ({
+    name,
     configurePreviewServer(server) {
       server.middlewares.use(
-        `${base}data`,
+        `${base}${dir}`,
         dataCorsMiddleware(async () => origins),
       );
     },
-  };
-}
-
-/**
- * Answers the listed origins on `build/widgets/` — the exported widget
- * modules. A cross-origin `<script type="module">` import is a CORS fetch:
- * without `Access-Control-Allow-Origin` echoing the host's origin the
- * browser refuses the module outright. The grant is `embed.dataOrigins`
- * itself — the module's queries read `/data/` under the same list, so a
- * module-only origin could import but never render (ADR-0027).
- *
- * @example
- * vitePreview({ plugins: [previewModuleCors("/bi-as-code/", ["https://notebook.example.com"])] });
- */
-function previewModuleCors(base: string, origins: readonly string[]): Plugin {
-  return {
-    name: "biac:preview-module-cors",
-    configurePreviewServer(server) {
-      server.middlewares.use(
-        `${base}widgets`,
-        dataCorsMiddleware(async () => origins),
-      );
-    },
-  };
+  }));
 }
 
 /**

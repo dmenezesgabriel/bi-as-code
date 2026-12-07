@@ -413,9 +413,15 @@ describe("biac preview", () => {
     expect(module.headers.get("content-type")).toMatch(/javascript/);
     const source = await module.text();
     expect(source).toContain("Revenue by region");
-    // The runtime rides inside the module (the library build inlines every
-    // asset), so serving it needs no grant beyond the file itself.
-    expect(source).toContain("data:application/wasm;base64");
+    // The engine rides beside the module as the SPA's emitted files, so a
+    // host needs the module and that tree — a base64 payload would be the
+    // 95 MB the module used to carry.
+    expect(source).not.toContain("data:application/wasm;base64");
+    const asset = /\.\.\/assets\/(duckdb-mvp-[^"']+\.wasm)/.exec(source)?.[1];
+    expect(asset).toBeDefined();
+    const wasm = await fetch(`${server.url}assets/${asset}`);
+    expect(wasm.status).toBe(200);
+    expect(wasm.headers.get("content-type")).toMatch(/wasm/);
 
     expect(await server.stop()).toBe(0);
   }, 60_000);
@@ -473,8 +479,9 @@ describe("biac preview", () => {
     expect(await server.stop()).toBe(0);
   }, 60_000);
 
-  describe("the dataOrigins grant — /data/ reads and /widgets/ imports", () => {
+  describe("the dataOrigins grant — /data/ reads, /widgets/ imports and /assets/ engine files", () => {
     const LISTED = "http://127.0.0.1:8901";
+    const UNLISTED = "http://127.0.0.1:8902";
     const READS: [string, CorsRequestInit][] = [
       ["data/channels.csv", {}],
       ["data/flights.parquet", { headers: { Range: "bytes=0-3" } }],
@@ -482,6 +489,17 @@ describe("biac preview", () => {
       ["data/gen.csv", {}],
       ["widgets/revenue-by-region.js", { method: "HEAD" }],
     ];
+
+    /** The wasm a host fetches when it imports the shipped module. */
+    function engineAssetPath(): string {
+      const module = readFileSync(
+        join(root, "build", "widgets", "revenue-by-region.js"),
+        "utf8",
+      );
+      const asset = /\.\.\/assets\/(duckdb-mvp-[^"']+\.wasm)/.exec(module)?.[1];
+      if (!asset) throw new Error("the module names no duckdb wasm asset");
+      return `assets/${asset}`;
+    }
 
     beforeAll(() => {
       const config = readFileSync(join(root, "biac.config.ts"), "utf8");
@@ -492,17 +510,21 @@ describe("biac preview", () => {
       );
     });
 
-    it("echoes the listed origin on a file, a range, a HEAD and a loader output", async () => {
+    it("echoes the listed origin on a file, a range, a HEAD, a loader output and the engine's assets", async () => {
       server = await startBiacServer("preview", root);
 
+      const reads: [string, CorsRequestInit][] = [
+        ...READS,
+        [engineAssetPath(), {}],
+      ];
       const policies = await Promise.all(
-        READS.map(([path, init]) =>
+        reads.map(([path, init]) =>
           corsPolicy(`${server!.url}${path}`, LISTED, init),
         ),
       );
 
       expect(policies.map(({ status }) => status)).toEqual([
-        200, 206, 200, 200, 200,
+        200, 206, 200, 200, 200, 200,
       ]);
       for (const policy of policies)
         expect(policy).toMatchObject({
@@ -513,23 +535,29 @@ describe("biac preview", () => {
       expect(await server.stop()).toBe(0);
     }, 60_000);
 
-    it("refuses an unlisted origin on a file and the widget module, and every origin on a page", async () => {
+    it("refuses an unlisted origin on a file, the widget module and its engine, and every origin on a page", async () => {
       server = await startBiacServer("preview", root);
 
       const unlisted = await corsPolicy(
         `${server.url}data/channels.csv`,
-        "http://127.0.0.1:8902",
+        UNLISTED,
       );
       const widget = await corsPolicy(
         `${server.url}widgets/revenue-by-region.js`,
-        "http://127.0.0.1:8902",
+        UNLISTED,
         { method: "HEAD" },
+      );
+      const engine = await corsPolicy(
+        `${server.url}${engineAssetPath()}`,
+        UNLISTED,
       );
       const page = await corsPolicy(`${server.url}weekly-review`, LISTED);
 
       expect(unlisted.allowOrigin).toBeNull();
       expect(widget.allowOrigin).toBeNull();
       expect(widget.vary).toBe("Origin");
+      expect(engine.allowOrigin).toBeNull();
+      expect(engine.vary).toBe("Origin");
       expect(page.allowOrigin).toBeNull();
       expect(await server.stop()).toBe(0);
     }, 60_000);

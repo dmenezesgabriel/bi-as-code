@@ -135,6 +135,13 @@ async function buildWidgetModules(
           output: {
             entryFileNames: "widgets/[name].js",
             chunkFileNames: "widgets/[name]-[hash].js",
+            // The engine's wasm and workers are the SPA build's own files
+            // (`?url&no-inline` in `src/web/src/features/data/bundles.ts`
+            // keeps them as files). Lib mode's default `[name][extname]`
+            // would emit a second, unhashed copy of each 35 MB bundle; this
+            // formula renders the SPA's fingerprinted names, so the module
+            // resolves to the files already on the host, byte for byte.
+            assetFileNames: "assets/[name]-[hash][extname]",
           },
         },
       },

@@ -1,6 +1,6 @@
 # ADR-0028 — An exported widget module bundles its whole runtime
 
-Status: accepted
+Status: superseded by [ADR-0039](0039-an-exported-widget-module-references-the-engines-files.md)
 Date: 2026-10-24
 
 ## Context
