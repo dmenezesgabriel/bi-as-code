@@ -24,7 +24,7 @@ A fence whose info string starts with a name is a query, and the name is how wid
 
 ## Echo and display
 
-A named fence shows nothing by default. `echo` shows its SQL, highlighted, and `display` shows its result as a table that sorts by column, with headers in title case: `avg_body_mass_g` reads Avg Body Mass G. A bare flag or `=true` turns one on, and `=false` or leaving it out turns it off.
+A named fence shows nothing by default. `echo` shows its SQL, highlighted, and `display` shows its result as a table that sorts by column, with headers in title case: `avg_body_mass_g` reads Avg Body Mass G. A bare flag or `=true` turns one on, and `=false` or leaving it out turns it off. A result table carries a `Download CSV` button under it, the same as a [Table](/components/table#download).
 
 ### Neither flag
 
@@ -40,6 +40,8 @@ The query runs for the widgets that use it, and the fence renders nothing.
 />
 
 ### Display
+
+The [table's download](/components/table#download) saves what the table shows; a query with no rows shows no button.
 
 <Canvas
   of={SqlBlockStories.DisplayOnly}
