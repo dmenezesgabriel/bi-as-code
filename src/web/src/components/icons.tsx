@@ -1,29 +1,30 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  Calendar,
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Download,
-  Languages,
-  LoaderCircle,
-  Moon,
-  Search,
-  Sun,
-  X,
-  type LucideProps,
-} from "lucide-react";
+import ArrowDown from "lucide-react/icons/arrow-down";
+import ArrowUp from "lucide-react/icons/arrow-up";
+import ArrowUpDown from "lucide-react/icons/arrow-up-down";
+import Calendar from "lucide-react/icons/calendar";
+import Check from "lucide-react/icons/check";
+import ChevronDown from "lucide-react/icons/chevron-down";
+import ChevronLeft from "lucide-react/icons/chevron-left";
+import ChevronRight from "lucide-react/icons/chevron-right";
+import ChevronsLeft from "lucide-react/icons/chevrons-left";
+import ChevronsRight from "lucide-react/icons/chevrons-right";
+import Download from "lucide-react/icons/download";
+import Languages from "lucide-react/icons/languages";
+import LoaderCircle from "lucide-react/icons/loader-circle";
+import Moon from "lucide-react/icons/moon";
+import Search from "lucide-react/icons/search";
+import Sun from "lucide-react/icons/sun";
+import X from "lucide-react/icons/x";
+import type { LucideProps } from "lucide-react";
 
 /**
  * The `lucide-react` wrap site — `.dependency-cruiser.cjs` keeps the icon
  * set behind `src/web/src/components/` so sizes stay consistent and the
  * library stays swappable. Icons render `aria-hidden`: they are
- * decorative, so a control carrying one must name itself.
+ * decorative, so a control carrying one must name itself. Each glyph is
+ * imported from its own `lucide-react/icons/<name>` module rather than the
+ * barrel: the barrel's 4,644 icon modules made every dev cold start
+ * pre-bundle all of them for the ones used here.
  */
 
 /** Sun glyph — the theme toggle shows it while the UI is dark. */
