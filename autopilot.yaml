@@ -1,0 +1,51 @@
+# bi-as-code's loop (opencode, opencode-go/deepseek-v4.1-flash at high effort, falling back to Devin's deepseek-v4-1-flash-1017-high on a limit; both read images), run by the autopilot CLI: `autopilot run` from this directory.
+# Modeled on jupydroid's autopilot.yaml (opencode-go main pool, Devin fallback pool) with bi-as-code's backlog path (`maintainer/backlog.md`), `devjob` preflight wrapper, and browser/vite leftover checks.
+# claude stays declared so `autopilot use --harness claude` keeps sonnet at high effort (never the default — reserved for the orchestrator).
+# Note: shared `~/.local/bin/autopilot-review-ship.mts` hardcodes `docs/backlog.md` while bi-as-code uses `maintainer/backlog.md`, so `on.iteration_done` is omitted and the orchestrator reviews every shipped commit directly.
+version: 1
+harness: opencode
+harnesses:
+  claude: { model: sonnet, effort: high, modes: { execute: bypassPermissions } }
+  opencode: { model: opencode-go/deepseek-v4.1-flash, effort: high, modes: { execute: build } }
+  devin: { model: deepseek-v4-1-flash-1017-high, modes: { execute: bypass } }
+plan:
+  stages:
+    plan: {}
+    execute:
+      after: plan
+      send: "/engineering-mode choose the most suitable skills for tackling the plan created in this session, then tackle it"
+run_dir: .autopilot-run
+backlog:
+  file: maintainer/backlog.md
+  marker: "**open ← next"
+rules:
+  - "Standing rule for this run: before you change code, invoke the engineering-mode skill and follow it, loading the principle and find-* skills it routes to only where their situation fits."
+  - "Where a skill disagrees with AGENTS.md, AGENTS.md wins: test-first work (ADR-0003), vertical slices (ADR-0002), durable-doc rules (ADR-0001 — never cite research_repos/ in durable docs or code comments), and the commit gate are never relaxed."
+  - "Name in the commit body each principle that changed a decision."
+  - "Never deliver a warning or an explanation where the capability itself is the task. 'Not possible' is an outcome only after the evidence proves no mechanism exists — never because the fix is hard, large, or reaches the platform. If a package can be installed, a flow can run, or a defect can be repaired, implement it; a message about why it cannot is the last resort, and choosing it needs the impossibility shown, not assumed."
+  - "Prefer the most native mechanism: a change the platform makes once, by design, over patches added where they are found. If a fix means editing a component per library or per widget as each failure surfaces, that is patch accumulation — stop and choose the mechanism that covers the class in one place."
+  - "Standing rule for demos: whenever these instructions, a PRD or the backlog ask for a person to run a demo, run it yourself, as a person would: drive the real running app (`bin/biac dev` and `bin/biac build` + `bin/biac preview`) with `playwright-cli` in headless mode (named session `-s=<name>`), following `prompt-execution.md` §5 and the slice's Demo steps."
+  - "Take a `playwright-cli` snapshot and screenshot at every step that changes the screen, read and inspect the screenshots yourself, close the session (`close`) and delete `.playwright-cli/` before committing (never commit screenshots). Record `Demo run by the agent, not by a human`, what you saw at each step, measured timings/metrics, and any difference from expectations in the commit body. Do not stop to ask a human to run it."
+  - "Standing rule for gates and host safety: run one heavy command (`pnpm gate`, `pnpm test:e2e-browser`, builds) at a time through `devjob` (`devjob pnpm gate` or `pnpm gate`, which uses `scripts/run-capped.sh`). Check `devjob --status` before starting a gate; never start two gates at once, never kill a process you did not start, and stop every dev server, preview server, Storybook instance and `playwright-cli` session you started before ending."
+  - "Never end your turn while a gate, test run or background job you started is still running, and never end a turn to wait for host load to fall: start the long job in the background, wait for it inside the same turn with one bounded blocking loop over its output/marker file or pid (`kill -0 <pid>` — never `pgrep -f` on text your own command contains), read the per-tier exits, and only commit if every tier exits 0. Never commit over a red tier and never defer a tier to a later commit."
+  - "A docs-only commit touching only `maintainer/` or `docs/` (PRD, backlog, ADR, research ledger) with zero changes under `src/`, `test/`, `scripts/`, `package.json`, `pnpm-lock.yaml`, or configs is gated by `pnpm exec prettier --check` on the touched files plus clean `git status --short -- src test scripts package.json pnpm-lock.yaml`; record that in the commit body. Every commit touching code, tests, scripts, or config runs the full gate (`pnpm gate`) on the final tree before closing the task (multi-commit tasks may run static tiers + touched unit/web-unit on intermediate unit commits, never red, and full `pnpm gate` on the closing commit)."
+  - "Keep planning concise and spend requests where they buy work: when a slice PRD already exists in `maintainer/slices/`, plan from `git log --oneline -10`, `git status --short`, and the first unchecked `[ ]` task — do not re-research settled decisions. Batch file reads, avoid polling loops, and commit green units early."
+  - "Standing rule for bug fixes and invariants: once `fast-check` is installed (SL-074), every `fix:` commit on a pure or stateful module adds or widens a `fast-check` property test covering the general invariant class of the bug, not only one example, and new pure domain modules declare their invariants as property tests."
+  - "Standing rule for UI slices (SL-076 and any future visual change): read the matching surfaces in `research_repos/evidence` before designing, measure before/after screenshots at 1440x900 and 375x812 in light and dark modes (comparing side by side with `research_repos/evidence`), verify Nielsen heuristics, Gestalt grouping, Fibonacci spacing/type ratios, above-the-fold data density, active filter visibility and 1-click reset, and submit screenshot paths + before/after gap table to the orchestrator for explicit `Approve` before committing. Never cite `research_repos/` in durable docs or code comments."
+preflight:
+  wrappers:
+    - program: devjob
+      ignore_args:
+        - --status
+        - --lane
+      hint: a devjob of this repo, queued or running; `systemctl --user stop devjob-{{dir}}-{{pid}}.service` ends it
+  leftover:
+    - match: \b(vite|vitest|playwright|playwright-cli|chromium|chrome|chrome-headless-shell|stryker|storybook)\b
+limits:
+  probe: cam
+  fallback:
+    min_wait_minutes: 10
+    retry_after_minutes: 30
+    chain:
+      - { harness: opencode, model: opencode-go/deepseek-v4.1-flash, effort: high }
+      - { harness: devin, model: deepseek-v4-1-flash-1017-high }
