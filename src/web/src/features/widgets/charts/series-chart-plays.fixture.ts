@@ -11,11 +11,55 @@ import {
   appliedOption,
   dbSelectable,
   dbWith,
+  readyHost,
 } from "./series-chart.fixture";
 
 /** A format-code probe: a formatter the applied option carries. */
 interface FormatterProbe {
   formatter?: (value: number) => string;
+}
+
+/** The chart's series names, in legend order; returns the option for a follow-up check. */
+export async function expectSeriesNames(
+  root: ParentNode,
+  names: string[],
+): Promise<{
+  series?: { name?: string; type?: string }[];
+  legend?: unknown[];
+}> {
+  const option = await appliedOption<{
+    series?: { name?: string; type?: string }[];
+    legend?: unknown[];
+  }>(root);
+  expect(option.series?.map((s) => s.name)).toEqual(names);
+  return option;
+}
+
+/**
+ * A multi-series chart names its series in one legend. Returns the option so
+ * a chart family can add its own mark assertion (a line's `type`, an area's
+ * `areaStyle`) without reading the instance twice.
+ */
+export async function expectLegendSeries(
+  root: ParentNode,
+  names: string[],
+): Promise<{
+  series?: { name?: string; type?: string }[];
+  legend?: unknown[];
+}> {
+  const option = await expectSeriesNames(root, names);
+  expect(option.legend?.length).toBeGreaterThan(0);
+  return option;
+}
+
+/** The chart host draws a canvas and carries its accessible name. */
+export async function expectCanvasLabel(
+  root: ParentNode,
+  label: string,
+): Promise<void> {
+  const host = await readyHost(root);
+  expect(host.querySelector("canvas")).not.toBeNull();
+  expect(host).toHaveAttribute("aria-label", label);
 }
 
 /** One series holding `points` data items — a query's rows drawn once. */

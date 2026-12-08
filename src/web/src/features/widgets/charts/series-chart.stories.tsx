@@ -18,6 +18,11 @@ import {
   dbWith,
   readyHost,
 } from "./series-chart.fixture";
+import {
+  expectCanvasLabel,
+  expectLegendSeries,
+  expectSeriesNames,
+} from "./series-chart-plays.fixture";
 import type { SeriesChartWidgetProps } from "./types";
 
 const meta = {
@@ -34,12 +39,7 @@ type Story = StoryObj<typeof meta>;
 export const Success: Story = {
   decorators: [withQueryData([ORDERS_REGIONAL], dbWith(REGIONAL_ROWS))],
   play: async ({ canvasElement }) => {
-    const host = await readyHost(canvasElement);
-    expect(host.querySelector("canvas")).not.toBeNull();
-    expect(host).toHaveAttribute(
-      "aria-label",
-      "bar chart of revenue by region",
-    );
+    await expectCanvasLabel(canvasElement, "bar chart of revenue by region");
   },
 };
 
@@ -54,12 +54,7 @@ export const MultiSeries: Story = {
   },
   decorators: [withQueryData([WEEKLY_TREND], dbWith(TREND_ROWS))],
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{
-      series?: { name?: string }[];
-      legend?: unknown[];
-    }>(canvasElement);
-    expect(option.series?.map((s) => s.name)).toEqual(["North", "South"]);
-    expect(option.legend?.length).toBeGreaterThan(0);
+    await expectLegendSeries(canvasElement, ["North", "South"]);
   },
 };
 
@@ -120,10 +115,7 @@ export const MultiY: Story = {
   args: { data: "orders", x: "region", y: ["revenue", "orders"] },
   decorators: [withQueryData([ORDERS_REGIONAL], dbWith(REGIONAL_ROWS))],
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{ series?: { name?: string }[] }>(
-      canvasElement,
-    );
-    expect(option.series?.map((s) => s.name)).toEqual(["revenue", "orders"]);
+    await expectSeriesNames(canvasElement, ["revenue", "orders"]);
   },
 };
 

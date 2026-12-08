@@ -34,21 +34,13 @@ export function toSeries(
   spec: SeriesSpec,
   type: SeriesChartType,
 ): SeriesModel {
-  const resolved = resolveSeriesSpec(rows, spec, type);
-  if (resolved === undefined) {
-    return { xDomain: [], xType: "category", series: [] };
-  }
-  const { domain, groups } = collectPoints(
-    rows,
-    spec,
-    resolved.ys,
-    resolved.xType,
-  );
+  const pivot = pivotRows(rows, spec, type, collectPoints);
+  if (pivot === undefined) return emptyCartesianModel();
   return {
-    xDomain: [...domain.values()],
-    xType: resolved.xType,
-    series: buildSeries(resolved.ys, spec, domain, groups),
-    ...seriesValuesOf(rows, spec.series, resolved.ys),
+    xDomain: pivot.xDomain,
+    xType: pivot.xType,
+    series: buildSeries(pivot.ys, spec, pivot.domain, pivot.groups),
+    ...seriesValuesOf(rows, spec.series, pivot.ys),
   };
 }
 
@@ -118,20 +110,94 @@ export function assertColumns(
   }
 }
 
+/** A resolved pivot: the spec's y columns, the ordered x domain, and every row's bucket. */
+export interface RowPivot<G> {
+  ys: readonly string[];
+  xDomain: unknown[];
+  xType: XAxisKind;
+  domain: Map<unknown, unknown>;
+  groups: G;
+}
+
+/**
+ * The spec→pivot preamble every cartesian transform shares: normalize `y` to
+ * a column list, bail on empty input (`undefined` — the caller emits its own
+ * empty model), infer the x-axis kind, and let `collect` bucket the walked
+ * rows. The ordered domain is materialized here once, so no caller can emit
+ * a differently ordered axis.
+ *
+ * @example
+ * pivotRows(rows, spec, "line", collectPoints)
+ * // { ys: ["orders"], xDomain: [1, 2, 3], xType: "value", domain, groups }
+ */
+export function pivotRows<G>(
+  rows: readonly Row[],
+  spec: ScatterSpec,
+  type: SeriesChartType | "scatter",
+  collect: (
+    rows: readonly Row[],
+    spec: ScatterSpec,
+    ys: readonly string[],
+    xType: XAxisKind,
+  ) => { domain: Map<unknown, unknown>; groups: G },
+): RowPivot<G> | undefined {
+  const resolved = resolveSeriesSpec(rows, spec, type);
+  if (resolved === undefined) return undefined;
+  const { domain, groups } = collect(rows, spec, resolved.ys, resolved.xType);
+  return {
+    ys: resolved.ys,
+    xDomain: [...domain.values()],
+    xType: resolved.xType,
+    domain,
+    groups,
+  };
+}
+
+/**
+ * Walks every row with an x position, registering its normalized x in the
+ * ordered domain and handing the row to `visit` with that x, its domain key
+ * and its series bucket. The x-axis rules (null drop, category
+ * stringification, `Date` keying) and series bucketing live here once —
+ * the series charts and the sparse scatter chart collect through it.
+ */
+export function walkPoints(
+  rows: readonly Row[],
+  spec: ScatterSpec,
+  xType: XAxisKind,
+  visit: (row: Row, x: unknown, key: unknown, seriesBucket: string) => void,
+): Map<unknown, unknown> {
+  const domain = new Map<unknown, unknown>();
+  for (const row of rows) {
+    const key = collectX(domain, row[spec.x], xType);
+    if (key === undefined) continue;
+    visit(row, domain.get(key), key, seriesKey(row, spec.series));
+  }
+  return domain;
+}
+
+/**
+ * The empty model every cartesian transform returns for zero rows — a
+ * category axis and no series, without touching the spec's columns (a
+ * missing column is not an error when there is no row to read).
+ */
+export function emptyCartesianModel<T>(): {
+  xDomain: unknown[];
+  xType: XAxisKind;
+  series: T[];
+} {
+  return { xDomain: [], xType: "category", series: [] };
+}
+
 function collectPoints(
   rows: readonly Row[],
   spec: SeriesSpec,
   ys: readonly string[],
   xType: XAxisKind,
 ): { domain: Map<unknown, unknown>; groups: PointGroups } {
-  const domain = new Map<unknown, unknown>();
   const groups: PointGroups = new Map();
-  for (const row of rows) {
-    const key = collectX(domain, row[spec.x], xType);
-    if (key === undefined) continue;
-    const sKey = seriesKey(row, spec.series);
-    for (const y of ys) addPoint(groups, y, sKey, key, row[y]);
-  }
+  const domain = walkPoints(rows, spec, xType, (row, _x, key, seriesBucket) => {
+    for (const y of ys) addPoint(groups, y, seriesBucket, key, row[y]);
+  });
   return { domain, groups };
 }
 

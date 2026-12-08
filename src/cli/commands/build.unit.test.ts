@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { build, parseBuildArgs } from "./build.js";
 import type { ExportedWidgetModule } from "../../engine/widget-exports.js";
+import { expectPagesViteConfig } from "../../../test/lib/pages-vite-config.js";
 
 const { viteBuild, widgetExports } = vi.hoisted(() => ({
   viteBuild: vi.fn(),
@@ -50,10 +51,7 @@ describe("build", () => {
     await build(["site"]);
 
     const config = viteBuild.mock.calls[0]![0];
-    expect(config.configFile).toMatch(/src[/\\]web[/\\]vite\.config\.ts$/);
-    expect(
-      config.plugins.map((plugin: { name: string }) => plugin.name),
-    ).toEqual(expect.arrayContaining(["biac:pages"]));
+    expectPagesViteConfig(config);
     expect(config.build.outDir).toBe(join(process.cwd(), "site", "build"));
     expect(config.build.emptyOutDir).toBe(true);
     // The vendor split belongs to the SPA build alone: the exported widget

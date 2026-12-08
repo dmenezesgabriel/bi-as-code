@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ViteDevServer } from "vite";
 import { dev, parseDevArgs } from "./dev.js";
+import { expectPagesViteConfig } from "../../../test/lib/pages-vite-config.js";
 
 const { createServer } = vi.hoisted(() => ({ createServer: vi.fn() }));
 vi.mock("vite", () => ({ createServer }));
@@ -69,10 +70,7 @@ describe("dev", () => {
     await dev(["--port", "0"]);
 
     const config = createServer.mock.calls[0]![0];
-    expect(config.configFile).toMatch(/src[/\\]web[/\\]vite\.config\.ts$/);
-    expect(
-      config.plugins.map((plugin: { name: string }) => plugin.name),
-    ).toEqual(expect.arrayContaining(["biac:pages"]));
+    expectPagesViteConfig(config);
     expect(config.server).toEqual({ port: 0 });
     expect(server.listen).toHaveBeenCalledOnce();
     expect(server.printUrls).toHaveBeenCalledOnce();

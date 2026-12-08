@@ -12,6 +12,10 @@ import {
   dbWith,
 } from "./series-chart.fixture";
 import { SERIES_DOC_STORIES } from "./series-chart-doc-stories.fixture";
+import {
+  expectLegendSeries,
+  expectSeriesNames,
+} from "./series-chart-plays.fixture";
 import type { SeriesChartProps } from "./types";
 
 const meta = {
@@ -29,13 +33,8 @@ export const MultiSeries: Story = {
   args: { series: "region" },
   decorators: [withQueryData([WEEKLY_TREND], dbWith(TREND_ROWS))],
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{
-      series?: { name?: string; type?: string }[];
-      legend?: unknown[];
-    }>(canvasElement);
+    const option = await expectLegendSeries(canvasElement, ["North", "South"]);
     expect(option.series?.every((s) => s.type === "line")).toBe(true);
-    expect(option.series?.map((s) => s.name)).toEqual(["North", "South"]);
-    expect(option.legend?.length).toBeGreaterThan(0);
   },
 };
 
@@ -80,11 +79,7 @@ export const Filtered: Story = {
   args: { series: "region", filters: "region" },
   decorators: [withFilteredData([WEEKLY_TREND], TREND_ROWS, "region", "North")],
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{
-      series?: { name?: string }[];
-      legend?: unknown[];
-    }>(canvasElement);
-    expect(option.series?.map((s) => s.name)).toEqual(["North"]);
+    const option = await expectSeriesNames(canvasElement, ["North"]);
     expect(option.legend ?? []).toHaveLength(0);
   },
 };
