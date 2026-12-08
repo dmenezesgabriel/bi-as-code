@@ -40,48 +40,47 @@ const KNOWN_NOISE: RegExp[] = [];
 // noise from masking a real, *unintended* error on some other story.
 const INTENTIONAL_ERROR_STATE_STORIES = new Set<string>();
 
-// A story's goto → finished → networkidle takes ~2s warm; the ceiling has
-// to cover a cold vite compile plus a play chaining several 4s findBy waits
-// (asyncUtilTimeout in .storybook/preview.tsx), so it must outlast a play's
-// slowest legitimate run rather than reporting "never reached terminal" over
-// a real error still in flight. It doubles as the suite's per-story pacing.
+// A story's goto → finished takes ~2s warm; the ceiling has to cover a cold
+// vite compile plus a play chaining several 4s findBy waits (asyncUtilTimeout
+// in .storybook/preview.tsx), so it must outlast a play's slowest legitimate
+// run rather than reporting "never reached terminal" over a real error still
+// in flight. It doubles as the suite's per-story pacing.
 const PER_STORY_BUDGET_MS = 30_000;
 
-// The settle window for requests a render fires late. A docs page that embeds
-// many `inline: false` story iframes can leave Playwright's page-level
-// `networkidle` unresolved for good: measured, `search-sitesearch--docs` (10
-// nested iframes) never resolved it in 40 s while Chromium's own lifecycle
-// events reported networkIdle for the main frame and every child, and CDP
-// listed 0 requests in flight. Cold, the slowest page that does resolve took
-// 12.8 s (`pages-themes-and-brand--docs`), so the ceiling clears that.
-const SETTLE_BUDGET_MS = 15_000;
+// The sweep is two files' worth of read-only work against one shared
+// Storybook, so it is sharded: each shard is a plain Playwright test, which
+// is what lets both workers of the tier pick one up. Ten and five keep a
+// shard near a minute while leaving the index cheap to fetch per shard.
+const STORY_SHARDS = 10;
+const DOCS_SHARDS = 5;
 
 /**
- * Wait for the network to go quiet, but never longer than `SETTLE_BUDGET_MS`:
- * the settle only widens the window in which a late request's console error
- * is caught, so running out of window is not a failure of the page.
+ * The shard's share of `items`, by position: every shard grows with the
+ * catalogue, so no count is written down that a new story would invalidate.
+ *
+ * @example
+ * shardOf(["a", "b", "c", "d"], 2, 1); // ["b", "d"]
  */
-async function settleNetwork(page: Page): Promise<void> {
-  await page
-    .waitForLoadState("networkidle", { timeout: SETTLE_BUDGET_MS })
-    .catch(() => undefined);
+function shardOf<T>(items: readonly T[], shards: number, index: number): T[] {
+  return items.filter((_, position) => position % shards === index);
 }
+
+// Tests in one file run in a single worker by default; the story and docs
+// shards are independent, read-only visits, so they may fill both workers.
+test.describe.configure({ mode: "parallel" });
 
 /**
  * Visit one story's iframe and collect every unexpected console error or
  * uncaught exception from navigation until the story's render reaches a
- * terminal phase — so play-function failures count — plus a settle at
- * networkidle for requests the play itself fires.
+ * terminal phase — so play-function failures count.
  *
  * The render loop lives on `window.__STORYBOOK_PREVIEW__.storyRenders`
  * (one entry per render, `id` is the story id, `phase` walks
  * preparing → … → playing → completing → completed → afterEach → finished).
  * A play failure reaches the console via renderException's logger.error while
  * the phase is still heading to "finished", so waiting for the terminal phase
- * keeps the listeners attached through the play — `networkidle` alone fires
- * mid-play and lets a failed play go green. "completed" and "errored" are
- * transient and always continue to "finished"; "aborted" is the terminal for
- * a cancelled render.
+ * keeps the listeners attached through the play — the readiness signal the
+ * rest of the assertion is built on.
  */
 async function collectStoryConsoleErrors(
   page: Page,
@@ -144,16 +143,14 @@ async function visitStory(
       `render never reached a terminal phase within ${PER_STORY_BUDGET_MS}ms`,
     );
   }
-  await settleNetwork(page);
 }
 
 /**
- * Visit one MDX docs page's iframe until its content has rendered and its
- * embedded stories have settled. Docs pages have no render phase to wait
- * on: addon-docs mounts `.sbdocs-content` once the MDX module and every
- * story it imports resolved, so a broken import never draws it. A canvas
- * with `inline: false` is a nested story iframe, and its console reaches
- * this page too.
+ * Visit one MDX docs page's iframe until its content has rendered. Docs pages
+ * have no render phase to wait on: addon-docs mounts `.sbdocs-content` once
+ * the MDX module and every story it imports resolved, so a broken import
+ * never draws it. A canvas with `inline: false` is a nested story iframe, and
+ * its console reaches this page too.
  */
 async function visitDocsPage(
   page: Page,
@@ -171,7 +168,6 @@ async function visitDocsPage(
       `docs content never rendered within ${PER_STORY_BUDGET_MS}ms`,
     );
   }
-  await settleNetwork(page);
   const rawTableRows = await countRawTablePipeParagraphs(page);
   if (rawTableRows > 0) {
     messages.push(`raw GFM table pipes in ${rawTableRows} paragraph(s)`);
@@ -235,60 +231,80 @@ async function indexEntryIds(
     .map((entry) => entry.id);
 }
 
+/**
+ * localStorage AND sessionStorage would survive page.goto inside one context,
+ * and real plays write both (theme lives in localStorage, the sidebar's
+ * desktop-open flag in sessionStorage) — a story that toggles a persisted
+ * preference would end with state that changes how the next story renders. A
+ * standalone visit starts on empty storage; clearing on every navigation
+ * keeps the sweep equivalent to it.
+ */
+async function clearStoredPreferences(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+}
+
+/** Sweeps every id and returns one failure line per story that logged an error. */
+async function sweepStories(
+  page: Page,
+  ids: readonly string[],
+): Promise<string[]> {
+  const failures: string[] = [];
+  for (const id of ids) {
+    if (INTENTIONAL_ERROR_STATE_STORIES.has(id)) continue;
+    const messages = await collectStoryConsoleErrors(page, id);
+    if (messages.length > 0) failures.push(`${id}: ${messages.join(" | ")}`);
+  }
+  return failures;
+}
+
 test.describe("storybook stories", () => {
-  test("every story renders without an unexpected console error or uncaught exception", async ({
-    page,
-    request,
-  }) => {
-    const storyIds = await indexEntryIds(request, "story");
-    expect(storyIds.length).toBeGreaterThan(0);
-    // One test visits every story, so its budget grows with the story
-    // count rather than the fixed per-test timeout.
-    test.setTimeout(30_000 + storyIds.length * PER_STORY_BUDGET_MS);
-
-    // localStorage AND sessionStorage survive page.goto inside this one
-    // context, and real plays write both (theme lives in localStorage, the
-    // sidebar's desktop-open flag in sessionStorage) — a story that toggles
-    // a persisted preference ends with state that changes how the next
-    // story renders. A standalone visit starts on empty storage; clearing
-    // on every navigation keeps the sweep equivalent to it.
-    await page.addInitScript(() => {
-      window.localStorage.clear();
-      window.sessionStorage.clear();
-    });
-
-    const failuresByStory: string[] = [];
-
-    for (const id of storyIds) {
-      if (INTENTIONAL_ERROR_STATE_STORIES.has(id)) continue;
-      const messages = await collectStoryConsoleErrors(page, id);
-      if (messages.length > 0) {
-        failuresByStory.push(`${id}: ${messages.join(" | ")}`);
-      }
-    }
-
-    expect(failuresByStory).toEqual([]);
-  });
-
-  test("every MDX docs page renders without an unexpected console error or uncaught exception", async ({
-    page,
-    request,
-  }) => {
-    const docsIds = await indexEntryIds(request, "docs");
-    expect(docsIds.length).toBeGreaterThan(0);
-    test.setTimeout(30_000 + docsIds.length * PER_STORY_BUDGET_MS);
-
-    await skipPlaysInEmbeddedStoryFrames(page);
-    const failuresByPage: string[] = [];
-    for (const id of docsIds) {
-      const messages = await collectConsoleErrorsDuring(page, (sink) =>
-        visitDocsPage(page, id, sink),
+  for (let shard = 0; shard < STORY_SHARDS; shard++) {
+    test(`every story in shard ${shard + 1}/${STORY_SHARDS} renders without an unexpected console error or uncaught exception`, async ({
+      page,
+      request,
+    }) => {
+      const ids = shardOf(
+        await indexEntryIds(request, "story"),
+        STORY_SHARDS,
+        shard,
       );
-      if (messages.length > 0) {
-        failuresByPage.push(`${id}: ${messages.join(" | ")}`);
-      }
-    }
+      expect(ids.length).toBeGreaterThan(0);
+      // Each shard's budget grows with its own story count rather than the
+      // fixed per-test timeout.
+      test.setTimeout(30_000 + ids.length * PER_STORY_BUDGET_MS);
 
-    expect(failuresByPage).toEqual([]);
-  });
+      await clearStoredPreferences(page);
+      expect(await sweepStories(page, ids)).toEqual([]);
+    });
+  }
+
+  for (let shard = 0; shard < DOCS_SHARDS; shard++) {
+    test(`every MDX docs page in shard ${shard + 1}/${DOCS_SHARDS} renders without an unexpected console error or uncaught exception`, async ({
+      page,
+      request,
+    }) => {
+      const ids = shardOf(
+        await indexEntryIds(request, "docs"),
+        DOCS_SHARDS,
+        shard,
+      );
+      expect(ids.length).toBeGreaterThan(0);
+      test.setTimeout(30_000 + ids.length * PER_STORY_BUDGET_MS);
+
+      await clearStoredPreferences(page);
+      await skipPlaysInEmbeddedStoryFrames(page);
+      const failures: string[] = [];
+      for (const id of ids) {
+        const messages = await collectConsoleErrorsDuring(page, (sink) =>
+          visitDocsPage(page, id, sink),
+        );
+        if (messages.length > 0)
+          failures.push(`${id}: ${messages.join(" | ")}`);
+      }
+      expect(failures).toEqual([]);
+    });
+  }
 });
