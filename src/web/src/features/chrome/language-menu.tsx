@@ -1,5 +1,6 @@
 import { CheckIcon, LanguagesIcon } from "../../components/icons";
 import { Menu } from "../../components/menu";
+import { popupSurface } from "../../components/popup-surface";
 import { languageDisplayName } from "./language";
 
 /**
@@ -40,7 +41,7 @@ export function LanguageMenu({
           sideOffset={4}
           className="z-50 outline-none"
         >
-          <Menu.Popup className="min-w-40 rounded-md border border-input bg-popover py-1 text-sm text-foreground shadow-lg outline-none">
+          <Menu.Popup className={popupSurface("min-w-40 py-1 outline-none")}>
             <Menu.RadioGroup
               value={language}
               onValueChange={(next: string) => onChoose(next)}

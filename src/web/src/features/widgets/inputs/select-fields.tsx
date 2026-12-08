@@ -17,6 +17,7 @@ import {
   FIELD_CONTROL_MIN_HEIGHT,
   FIELD_LABEL_ROW,
 } from "../../../components/field-surface";
+import { popupSurface } from "../../../components/popup-surface";
 import type { OptionItem, SelectValue } from "./types";
 
 /** Case-insensitive substring match over value and label — evidence's `filteredOptions`. */
@@ -266,7 +267,9 @@ export function SelectPopup({
       >
         <Combobox.Popup
           aria-label={label}
-          className="w-[var(--anchor-width)] min-w-40 overflow-hidden rounded-md border border-input bg-popover text-sm text-foreground shadow-lg"
+          className={popupSurface(
+            "w-[var(--anchor-width)] min-w-40 overflow-hidden",
+          )}
         >
           {search && (
             <div className="flex items-center gap-1 border-b border-popover-border pr-2">

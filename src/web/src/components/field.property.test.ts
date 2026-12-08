@@ -1,6 +1,9 @@
-import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest";
 import { fieldBox } from "./field-surface";
+import {
+  assertKeepsSiteUtilities,
+  assertOverridesSurfaceUtility,
+} from "../lib/surface-merge.test-helper";
 
 /**
  * A site must be able to change one of the box's own utilities (the toggle
@@ -43,31 +46,12 @@ const OVERRIDES: readonly [extra: string, replaced: string][] = [
   ["text-muted-foreground", "text-foreground"],
 ];
 
-function classes(value: string): string[] {
-  return value.split(/\s+/).filter(Boolean);
-}
-
 describe("fieldBox merge invariants", () => {
   it("keeps every non-conflicting site utility, exactly once", () => {
-    fc.assert(
-      fc.property(fc.subarray(LAYOUT_EXTRAS), (extras) => {
-        const merged = classes(fieldBox(extras.join(" ")));
-
-        expect(new Set(merged).size).toBe(merged.length);
-        for (const extra of extras) expect(merged).toContain(extra);
-      }),
-    );
+    assertKeepsSiteUtilities(fieldBox, LAYOUT_EXTRAS);
   });
 
   it("lets a site override one box utility without emitting either twice", () => {
-    fc.assert(
-      fc.property(fc.constantFrom(...OVERRIDES), ([extra, replaced]) => {
-        const merged = classes(fieldBox(extra));
-
-        expect(merged).toContain(extra);
-        expect(merged).not.toContain(replaced);
-        expect(new Set(merged).size).toBe(merged.length);
-      }),
-    );
+    assertOverridesSurfaceUtility(fieldBox, OVERRIDES);
   });
 });

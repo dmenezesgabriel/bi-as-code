@@ -6,6 +6,7 @@ import {
   FIELD_LABEL_ROW,
 } from "../../../components/field-surface";
 import { Input } from "../../../components/field";
+import { popupSurface } from "../../../components/popup-surface";
 import { Popover } from "../../../components/popover";
 import type { Filter } from "../../filters/filter";
 import { usePageFilter } from "../../filters/use-page-filter";
@@ -144,7 +145,7 @@ export function DateRange({
           >
             <Popover.Popup
               aria-label={`${title ?? titleCase(id)} range`}
-              className="w-56 overflow-hidden rounded-md border border-input bg-popover text-sm text-foreground shadow-lg"
+              className={popupSurface("w-56 overflow-hidden")}
             >
               <div className="flex flex-col py-1">
                 {DATE_RANGE_PRESETS.map((preset) => {
