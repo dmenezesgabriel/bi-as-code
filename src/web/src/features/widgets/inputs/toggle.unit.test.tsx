@@ -11,6 +11,7 @@ import {
   FIELD_LABEL_ROW_OFFSET,
 } from "../../../components/field-surface";
 import { ParamsBridge } from "./params-bridge";
+import { expectNoOwnPredicate } from "./filter-binding.harness";
 import { lastWrittenParam } from "./select-harness";
 import { Toggle } from "./toggle";
 import type { ToggleProps } from "./types";
@@ -183,20 +184,18 @@ describe("Toggle — invert", () => {
 
 describe("Toggle — predicate", () => {
   it('contributes nothing to a filters=["large_orders"] consumer even with a value', async () => {
-    const db = renderToggle(
-      {},
-      {
-        port: new FakeFilterUrlPort("?large_orders=true"),
-        consumer: true,
-        blocks: [ORDERS],
-      },
+    await expectNoOwnPredicate(
+      () =>
+        renderToggle(
+          {},
+          {
+            port: new FakeFilterUrlPort("?large_orders=true"),
+            consumer: true,
+            blocks: [ORDERS],
+          },
+        ),
+      "large_orders",
     );
-
-    await waitFor(() => expect(db.queries.length).toBeGreaterThan(0));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(
-      db.queries.filter(({ sql }) => sql.includes("where large_orders")),
-    ).toHaveLength(0);
   });
 });
 

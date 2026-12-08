@@ -1,21 +1,14 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "../chrome/router-harness";
+import { readDocsFile } from "../pages/docs-page.fixture";
 import {
   FakeSearchDocuments,
   SAMPLE_SEARCH_PAGES as PAGES,
 } from "./fake-search-documents";
 import { SiteSearch } from "./site-search";
 
-const PAGE = readFileSync(
-  path.join(
-    import.meta.dirname,
-    "../../../../../docs/pages/sql/site-search.md",
-  ),
-  "utf-8",
-);
+const PAGE = readDocsFile("pages/sql/site-search.md");
 
 // Loading the index chunk up front leaves only the documents' timing, which
 // the fake controls (see site-search.unit.test.tsx).

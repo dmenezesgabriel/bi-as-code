@@ -62,8 +62,20 @@ function stubResizeObserver(): ResizeObserverCallback[] {
   return roCallbacks;
 }
 
-/** Gives `el` a `width` × 260 box (jsdom has no layout) and reports it. */
-function reportBox(
+/**
+ * jsdom reports no layout: stub the observer and have `checkVisibility`
+ * answer false at mount — the state of an inactive `keepMounted` tab panel —
+ * so a test can reveal the host by reporting a real box.
+ */
+function hideLayoutUntilRevealed(): ResizeObserverCallback[] {
+  const roCallbacks = stubResizeObserver();
+  (
+    window.HTMLElement.prototype as { checkVisibility?: () => boolean }
+  ).checkVisibility = () => false;
+  return roCallbacks;
+}
+
+/** Gives `el` a `width` × 260 box (jsdom has no layout) and reports it. */ function reportBox(
   el: HTMLElement,
   roCallbacks: readonly ResizeObserverCallback[],
   width: number,
@@ -174,13 +186,7 @@ describe("<EChart>", () => {
   });
 
   it("defers init until a hidden host reports a real box", async () => {
-    // jsdom has no layout or checkVisibility: stub both — the element
-    // reports hidden at mount (like an inactive keepMounted tab panel),
-    // then the ResizeObserver callback announces a real box on reveal.
-    const roCallbacks = stubResizeObserver();
-    (
-      window.HTMLElement.prototype as { checkVisibility?: () => boolean }
-    ).checkVisibility = () => false;
+    const roCallbacks = hideLayoutUntilRevealed();
 
     const { container } = render(<EChart option={OPTION} renderer="svg" />);
     const el = host(container);
@@ -193,10 +199,7 @@ describe("<EChart>", () => {
   });
 
   it("fits pinned time-axis labels to the host's width on init and resize", async () => {
-    const roCallbacks = stubResizeObserver();
-    (
-      window.HTMLElement.prototype as { checkVisibility?: () => boolean }
-    ).checkVisibility = () => false;
+    const roCallbacks = hideLayoutUntilRevealed();
     const { container } = render(
       <EChart option={MONTHLY_OPTION} renderer="svg" />,
     );

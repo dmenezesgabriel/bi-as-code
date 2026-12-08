@@ -1,33 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { connectionPool } from "./connection-pool";
-import type { QueryConnection } from "./run-query";
+import { FakePoolConnection } from "./fake-pool-connection";
 
-/** A connection that only records its own close. */
-class FakeConnection implements QueryConnection {
-  closed = false;
-  discarded = false;
-  async send(): Promise<never> {
-    throw new Error("not queried here");
-  }
-  async prepare(): Promise<never> {
-    throw new Error("not queried here");
-  }
-  async close(): Promise<void> {
-    this.closed = true;
-  }
-  async discard(): Promise<void> {
-    this.discarded = true;
-    this.closed = true;
-  }
-}
-
-/** A source handing out numbered fakes and remembering how many it opened. */
+/** A source handing out fakes and remembering how many it opened. */
 function fakeSource() {
-  const opened: FakeConnection[] = [];
+  const opened: FakePoolConnection[] = [];
   return {
     opened,
     connect: async () => {
-      const connection = new FakeConnection();
+      const connection = new FakePoolConnection();
       opened.push(connection);
       return connection;
     },

@@ -110,6 +110,21 @@ function renderSelectableBarChart(select?: "crossfilter"): {
   return { db, port };
 }
 
+/**
+ * Renders the cross-filtering chart, waits for all three consumer rows, then
+ * clicks the first bar and waits until the consumer is down to one — the
+ * selected state the mark tests share.
+ */
+async function selectFirstBar() {
+  const { db } = renderSelectableBarChart("crossfilter");
+  const host = await chartHost();
+  const optsRows = screen.getByTestId("opts-rows");
+  await waitFor(() => expect(optsRows).toHaveTextContent("3"));
+  act(() => clickMark(host, 0));
+  await waitFor(() => expect(optsRows).toHaveTextContent("1"));
+  return { db, host, optsRows };
+}
+
 describe("series chart tags", () => {
   it("renders the named query's rows as a chart, bound by data", async () => {
     renderWithRegistry(
@@ -407,22 +422,14 @@ describe("series chart states", () => {
 
 describe('series chart — select="crossfilter"', () => {
   it("publishes the clicked bar's x, narrowing consumers while its own rows hold", async () => {
-    const { db } = renderSelectableBarChart("crossfilter");
-    const host = await chartHost();
-    const optsRows = screen.getByTestId("opts-rows");
-    await waitFor(() => expect(optsRows).toHaveTextContent("3"));
-
-    act(() => clickMark(host, 0));
+    const { db, host } = await selectFirstBar();
 
     // The consumer re-queried wrapped; the publisher's own clause skips
     // it, so no wrapped `orders` query ever issues and its three bars hold.
-    await waitFor(() =>
-      expect(db.queries).toContainEqual({
-        sql: `select * from (select * from opts) where "region" = ?`,
-        params: ["West"],
-      }),
-    );
-    await waitFor(() => expect(optsRows).toHaveTextContent("1"));
+    expect(db.queries).toContainEqual({
+      sql: `select * from (select * from opts) where "region" = ?`,
+      params: ["West"],
+    });
     expect(
       db.queries.filter(({ sql }) =>
         sql.includes("(select region, revenue, orders"),
@@ -432,21 +439,14 @@ describe('series chart — select="crossfilter"', () => {
   });
 
   it("clears on a second plain click of the sole selected bar, restoring consumers", async () => {
-    renderSelectableBarChart("crossfilter");
-    const host = await chartHost();
-    const optsRows = screen.getByTestId("opts-rows");
+    const { host, optsRows } = await selectFirstBar();
 
-    act(() => clickMark(host, 0));
-    await waitFor(() => expect(optsRows).toHaveTextContent("1"));
     act(() => clickMark(host, 0));
     await waitFor(() => expect(optsRows).toHaveTextContent("3"));
   });
 
   it("dims the non-selected marks while holding the clicked one whole", async () => {
-    renderSelectableBarChart("crossfilter");
-    const host = await chartHost();
-
-    act(() => clickMark(host, 0));
+    const { host } = await selectFirstBar();
 
     const data = appliedOption(host).series[0]?.data ?? [];
     expect(markOpacity(data[0])).toBeUndefined();
@@ -459,12 +459,7 @@ describe('series chart — select="crossfilter"', () => {
   });
 
   it("publishes the dimmed mark's x — wrapped items still click through", async () => {
-    const { db } = renderSelectableBarChart("crossfilter");
-    const host = await chartHost();
-    const optsRows = screen.getByTestId("opts-rows");
-
-    act(() => clickMark(host, 0));
-    await waitFor(() => expect(optsRows).toHaveTextContent("1"));
+    const { db, host } = await selectFirstBar();
     // Mark 1 is a dimmed `{value, itemStyle}` item now; clicking it must
     // still publish its x — `region = 'North'`, not the wrapper object.
     act(() => clickMark(host, 1));

@@ -142,6 +142,29 @@ async function abortMidRead(
   return settled;
 }
 
+/**
+ * Starts `runQuery` over a connection whose send hands back a reader held
+ * mid-read, so a test can abort while the stream is in flight. `configure`
+ * runs before the query starts — it prepares a statement, say.
+ */
+function startHeldRead({
+  sql = "select * from flights",
+  params = [] as unknown[],
+  configure,
+}: {
+  sql?: string;
+  params?: unknown[];
+  configure?: (connection: FakeConnection, reader: FakeReader) => void;
+} = {}) {
+  const connection = new FakeConnection();
+  const reader = heldReaderOf(connection.calls);
+  connection.sendImpl = async () => reader;
+  configure?.(connection, reader);
+  const control = new AbortController();
+  const running = runQuery(new FakeDb(connection), sql, params, control.signal);
+  return { connection, reader, control, running };
+}
+
 describe("runQuery", () => {
   it("sends the SQL and materializes the stream into a Table", async () => {
     const connection = new FakeConnection();
@@ -177,17 +200,8 @@ describe("runQuery", () => {
 
   describe("aborted", () => {
     it("discards the connection instead of returning it to a pool", async () => {
-      const connection = new FakeConnection();
-      const reader = heldReaderOf(connection.calls);
-      connection.sendImpl = async () => reader;
-      const control = new AbortController();
+      const { connection, reader, control, running } = startHeldRead();
 
-      const running = runQuery(
-        new FakeDb(connection),
-        "select * from flights",
-        [],
-        control.signal,
-      );
       await vi.waitFor(() => expect(connection.calls).toContain("reader.next"));
       control.abort();
       reader.held?.resolve(undefined);
@@ -228,17 +242,7 @@ describe("runQuery", () => {
     });
 
     it("discards the connection only after the read in flight settled, and reads no further", async () => {
-      const connection = new FakeConnection();
-      const reader = heldReaderOf(connection.calls);
-      connection.sendImpl = async () => reader;
-      const control = new AbortController();
-
-      const running = runQuery(
-        new FakeDb(connection),
-        "select * from flights",
-        [],
-        control.signal,
-      );
+      const { connection, reader, control, running } = startHeldRead();
       const settled = await abortMidRead(control, running, connection, reader);
 
       expect(settled).toBeInstanceOf(Error);
@@ -251,17 +255,13 @@ describe("runQuery", () => {
     });
 
     it("closes the prepared statement before discarding the connection, and nothing after it", async () => {
-      const connection = new FakeConnection();
-      const reader = heldReaderOf(connection.calls);
-      connection.statement = new FakeStatement(reader, connection.calls);
-      const control = new AbortController();
-
-      const running = runQuery(
-        new FakeDb(connection),
-        "select ? as n",
-        [5],
-        control.signal,
-      );
+      const { connection, reader, control, running } = startHeldRead({
+        sql: "select ? as n",
+        params: [5],
+        configure: (connection, reader) => {
+          connection.statement = new FakeStatement(reader, connection.calls);
+        },
+      });
       await abortMidRead(control, running, connection, reader);
 
       expect(connection.calls).toEqual([

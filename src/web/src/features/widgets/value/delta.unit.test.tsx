@@ -4,6 +4,7 @@ import { FakeDuckDb } from "../../data/fake-duckdb";
 import { Delta } from "./delta";
 import { renderKpi, type KpiRenderOptions } from "./kpi-harness";
 import type { DeltaProps } from "./types";
+import { expectValueEmpty, expectValuePending } from "./value-states.harness";
 
 function renderDelta(
   props: Partial<DeltaProps> = {},
@@ -159,17 +160,12 @@ describe("Delta", () => {
   });
 
   it("pulses a placeholder while the query is in flight", async () => {
-    renderDelta({}, { db: FakeDuckDb.pending() });
-
-    expect(await screen.findByRole("status")).toBeInTheDocument();
+    await expectValuePending((db) => renderDelta({}, { db }));
     expect(document.querySelector("[data-status]")).toBeNull();
   });
 
   it("renders an en dash when the query returns no rows", async () => {
-    renderDelta({}, { db: FakeDuckDb.withRows([]) });
-
-    expect(await screen.findByText("–")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
+    await expectValueEmpty((db) => renderDelta({}, { db }));
   });
 
   it("alerts naming an unknown column and the available ones", async () => {

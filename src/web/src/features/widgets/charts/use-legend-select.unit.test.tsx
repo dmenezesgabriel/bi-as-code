@@ -8,6 +8,7 @@ import {
   useLegendSelect,
 } from "./use-legend-select";
 import {
+  expectPublishedToOthers,
   IdleQueryClient,
   renderInteractor,
   TEST_CLAUSE_OPTIONS as OPTIONS,
@@ -101,19 +102,10 @@ describe("useLegendSelect", () => {
 
     act(() => legend.changed(toggledOff("North"), REGION));
 
-    const clauses = filters.selection("region").clauses;
-    expect(clauses).toHaveLength(1);
-    expect(clauses[0]?.predicate).toEqual({
-      sql: `"region" IN (?, ?)`,
-      params: ["South", "West"],
-    });
-    expect(clauses[0]?.clients?.has(CLIENT)).toBe(true);
-    expect(filters.selection("region").predicate(CLIENT)).toBeUndefined();
-    expect(
-      filters.selection("region").predicate(new IdleQueryClient()),
-    ).toEqual({
-      sql: `"region" IN (?, ?)`,
-      params: ["South", "West"],
+    expectPublishedToOthers(filters, {
+      field: "region",
+      client: CLIENT,
+      predicate: { sql: `"region" IN (?, ?)`, params: ["South", "West"] },
     });
   });
 

@@ -9,6 +9,7 @@ import {
   usePointSelect,
 } from "./use-point-select";
 import {
+  expectPublishedToOthers,
   IdleQueryClient,
   renderInteractor,
   TEST_CLAUSE_OPTIONS as OPTIONS,
@@ -157,18 +158,10 @@ describe("usePointSelect", () => {
     const { filters, click } = pointSelectScene("region");
     click("West");
 
-    const clauses = filters.selection("region").clauses;
-    expect(clauses).toHaveLength(1);
-    const clause = clauses[0]!;
-    expect(clause.predicate).toEqual({ sql: `"region" = ?`, params: ["West"] });
-    expect(clause.clients?.has(CLIENT)).toBe(true);
-    // The publisher's own client is skipped; every other client is narrowed.
-    expect(filters.selection("region").predicate(CLIENT)).toBeUndefined();
-    expect(
-      filters.selection("region").predicate(new IdleQueryClient()),
-    ).toEqual({
-      sql: `"region" = ?`,
-      params: ["West"],
+    expectPublishedToOthers(filters, {
+      field: "region",
+      client: CLIENT,
+      predicate: { sql: `"region" = ?`, params: ["West"] },
     });
   });
 

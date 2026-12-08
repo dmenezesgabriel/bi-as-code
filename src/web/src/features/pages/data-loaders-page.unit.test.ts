@@ -1,21 +1,13 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readDocsFile } from "./docs-page.fixture";
 
-const DOCS_ROOT = path.join(import.meta.dirname, "../../../../../docs");
-const PAGE = readFileSync(
-  path.join(DOCS_ROOT, "pages/sql/data-loaders.md"),
-  "utf-8",
-);
+const PAGE = readDocsFile("pages/sql/data-loaders.md");
 
 describe("the Data loaders reference", () => {
   it("shows data/island-summary.csv.js exactly as it is on disk", () => {
     // Arrange
-    const source = readFileSync(
-      path.join(DOCS_ROOT, "data/island-summary.csv.js"),
-      "utf-8",
-    );
+    const source = readDocsFile("data/island-summary.csv.js");
 
     // Act
     const shown = PAGE.includes(source.trimEnd());

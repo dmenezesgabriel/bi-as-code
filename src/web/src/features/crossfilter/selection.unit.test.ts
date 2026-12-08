@@ -14,6 +14,39 @@ const client: QueryClient = {
   queryError: () => {},
 };
 
+/**
+ * A selection holding one point clause that registered a client — the
+ * arrangement both `skip` tests compare, with the cross flag as the variant
+ * under test.
+ */
+function selectionWithClientClause({ cross = false } = {}) {
+  const selection = cross ? Selection.crossfilter() : new Selection();
+  const clause = clausePoint("region", "West", {
+    source: sourceA,
+    clients: new Set([client]),
+  });
+  selection.update(clause);
+  return { selection, clause };
+}
+
+/** Two downstream selections and the cross-filtering upstream that relays both. */
+function linkedSelections() {
+  const selectionA = new Selection();
+  const selectionB = new Selection();
+  const upstream = Selection.crossfilter({ include: [selectionA, selectionB] });
+  return { selectionA, selectionB, upstream };
+}
+
+/** The linked pair with one point clause published into each downstream side. */
+function seededLinkedSelections() {
+  const linked = linkedSelections();
+  const clauseA = clausePoint("a", 1, { source: sourceA });
+  const clauseB = clausePoint("b", 2, { source: sourceB });
+  linked.selectionA.update(clauseA);
+  linked.selectionB.update(clauseB);
+  return { ...linked, clauseA, clauseB };
+}
+
 describe("Selection", () => {
   it("stores an updated clause and tracks it as active", () => {
     const selection = new Selection();
@@ -129,12 +162,7 @@ describe("Selection", () => {
   });
 
   it("cross-filtering skips a clause's registered clients", () => {
-    const selection = Selection.crossfilter();
-    const clause = clausePoint("region", "West", {
-      source: sourceA,
-      clients: new Set([client]),
-    });
-    selection.update(clause);
+    const { selection, clause } = selectionWithClientClause({ cross: true });
 
     expect(selection.skip(client, clause)).toBe(true);
     expect(selection.skip(undefined, clause)).toBe(false);
@@ -146,12 +174,7 @@ describe("Selection", () => {
   });
 
   it("skips nothing without the cross flag", () => {
-    const selection = new Selection();
-    const clause = clausePoint("region", "West", {
-      source: sourceA,
-      clients: new Set([client]),
-    });
-    selection.update(clause);
+    const { selection, clause } = selectionWithClientClause();
 
     expect(selection.skip(client, clause)).toBe(false);
     expect(selection.predicate(client)).toEqual({
@@ -205,16 +228,7 @@ describe("Selection", () => {
 
 describe("Selection include relay", () => {
   it("relays upstream updates into the downstream selection", () => {
-    const selectionA = new Selection();
-    const selectionB = new Selection();
-    const upstream = Selection.crossfilter({
-      include: [selectionA, selectionB],
-    });
-
-    const clauseA = clausePoint("a", 1, { source: sourceA });
-    const clauseB = clausePoint("b", 2, { source: sourceB });
-    selectionA.update(clauseA);
-    selectionB.update(clauseB);
+    const { upstream, clauseA, clauseB } = seededLinkedSelections();
 
     expect(upstream.clauses).toHaveLength(2);
     expect(upstream.clauses).toContain(clauseA);
@@ -222,11 +236,7 @@ describe("Selection include relay", () => {
   });
 
   it("relays reset downstream", () => {
-    const selectionA = new Selection();
-    const selectionB = new Selection();
-    const upstream = Selection.crossfilter({
-      include: [selectionA, selectionB],
-    });
+    const { selectionA, selectionB, upstream } = linkedSelections();
 
     selectionA.update(clausePoint("a", 1, { source: sourceA }));
     selectionB.update(clausePoint("b", 2, { source: sourceB }));
@@ -239,16 +249,7 @@ describe("Selection include relay", () => {
   });
 
   it("can specify a clause to reset", () => {
-    const selectionA = new Selection();
-    const selectionB = new Selection();
-    const upstream = Selection.crossfilter({
-      include: [selectionA, selectionB],
-    });
-
-    const clauseA = clausePoint("a", 1, { source: sourceA });
-    const clauseB = clausePoint("b", 2, { source: sourceB });
-    selectionA.update(clauseA);
-    selectionB.update(clauseB);
+    const { upstream, clauseA, clauseB } = seededLinkedSelections();
 
     upstream.reset([clauseB]);
 
@@ -294,10 +295,16 @@ class HeldListener {
   }
 }
 
+/** A selection whose deliveries stay pending, plus the listener's log. */
+function subscribedSelection(selection = new Selection()) {
+  const held = new HeldListener(selection);
+  selection.subscribe(held.listener);
+  return { selection, held };
+}
+
 describe("Selection dispatch while a listener is pending", () => {
   it("resolves predicates against the delivered clause, not the queued one", () => {
-    const selection = new Selection();
-    selection.subscribe(new HeldListener(selection).listener);
+    const { selection } = subscribedSelection();
     selection.update(clausePoint("region", "West", { source: sourceA }));
 
     selection.update(clausePoint("region", "East", { source: sourceA }));
@@ -307,9 +314,7 @@ describe("Selection dispatch while a listener is pending", () => {
   });
 
   it("delivers only the latest queued update without cross", async () => {
-    const selection = new Selection();
-    const held = new HeldListener(selection);
-    selection.subscribe(held.listener);
+    const { selection, held } = subscribedSelection();
     selection.update(clausePoint("region", "West", { source: sourceA }));
 
     selection.update(clausePoint("channel", "Web", { source: sourceB }));
@@ -324,9 +329,7 @@ describe("Selection dispatch while a listener is pending", () => {
   });
 
   it("under cross collapses one source's queued updates and keeps another's", async () => {
-    const selection = Selection.crossfilter();
-    const held = new HeldListener(selection);
-    selection.subscribe(held.listener);
+    const { selection, held } = subscribedSelection(Selection.crossfilter());
     selection.update(clausePoint("region", "West", { source: sourceA }));
 
     selection.update(clausePoint("region", "East", { source: sourceA }));
@@ -339,9 +342,7 @@ describe("Selection dispatch while a listener is pending", () => {
   });
 
   it("queues a reset behind the pending delivery", async () => {
-    const selection = new Selection();
-    const held = new HeldListener(selection);
-    selection.subscribe(held.listener);
+    const { selection, held } = subscribedSelection();
     selection.update(clausePoint("region", "West", { source: sourceA }));
 
     selection.reset();

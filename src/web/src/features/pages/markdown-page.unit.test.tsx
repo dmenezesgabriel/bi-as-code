@@ -10,10 +10,12 @@ import {
 import { PageLanguageProvider } from "../chrome/page-language";
 import type { DuckDbService } from "../data/data-service";
 import { FakeDuckDb } from "../data/fake-duckdb";
+import type { Row } from "../data/types";
 import { DuckDbProvider } from "../data/runtime";
 import { usePageFilters } from "../filters/page-filters-context";
 import { usePageFilter } from "../filters/use-page-filter";
 import { MarkdownPage } from "./markdown-page";
+import { compiledPage } from "./page-module.fixture";
 import { useQueryResults } from "./query-registry";
 import type { CompiledPageModule } from "./types";
 
@@ -38,6 +40,27 @@ function renderPage(
   const app = <RouterProvider router={router} />;
   render(db ? <DuckDbProvider db={db}>{app}</DuckDbProvider> : app);
   return router;
+}
+
+/**
+ * Renders a page whose single `q` fence yields `rows`, with the MDX `default`
+ * component built from the page's own `components` map — the arrangement the
+ * "through the component map" tests share.
+ */
+function renderWidgetPage(
+  build: CompiledPageModule["default"],
+  rows: Row[] = [{ region: "West", orders: 140 }],
+): void {
+  const db = new FakeDuckDb();
+  db.rows = rows;
+  renderPage(
+    compiledPage({
+      sqlBlocks: [{ name: "q", sql: "select * from orders" }],
+      default: build,
+    }),
+    "biac",
+    db,
+  );
 }
 
 /**
@@ -72,22 +95,9 @@ function twoSections() {
   );
 }
 
-function page(partial: Partial<CompiledPageModule>): CompiledPageModule {
-  return {
-    default: () => null,
-    frontmatter: {},
-    title: null,
-    sqlBlocks: [],
-    sqlTables: {},
-    layout: {},
-    brandCss: "",
-    ...partial,
-  };
-}
-
 /** A page whose toggle-like input seeds `initialValue` and whose fence reads it. */
 function seededTogglePage(): CompiledPageModule {
-  return page({
+  return compiledPage({
     sqlBlocks: [{ name: "q", sql: "select {{params.females_only}}" }],
     default: function Probe() {
       usePageFilter<boolean>("females_only", {
@@ -104,7 +114,7 @@ function seededTogglePage(): CompiledPageModule {
 describe("MarkdownPage", () => {
   it("renders the page module's content inside a main landmark", async () => {
     renderPage(
-      page({
+      compiledPage({
         default: () => <p>rendered markdown</p>,
       }),
     );
@@ -115,7 +125,7 @@ describe("MarkdownPage", () => {
 
   it("hands the mdx component map to the page so links render", async () => {
     renderPage(
-      page({
+      compiledPage({
         default: ({ components }) => {
           // components arrives via props; a missing map falls back to the
           // intrinsic element, so the rendered anchor proves the prop was
@@ -135,7 +145,7 @@ describe("MarkdownPage", () => {
   it("hands the mdx component map to the page so images follow the base", async () => {
     vi.stubEnv("BASE_URL", "/sales/");
     renderPage(
-      page({
+      compiledPage({
         default: ({ components }) => {
           const Image = components?.img ?? "img";
           return <Image src="/data/editor.png" alt="The editor" />;
@@ -151,7 +161,7 @@ describe("MarkdownPage", () => {
 
   it("renders fenced code through the pre component in the map", async () => {
     renderPage(
-      page({
+      compiledPage({
         default: ({ components }) => {
           const Pre = components?.pre ?? "pre";
           return (
@@ -173,7 +183,7 @@ describe("MarkdownPage", () => {
 
   it("styles markdown headings and paragraphs through the map", async () => {
     renderPage(
-      page({
+      compiledPage({
         default: ({ components }) => {
           // A missing map entry falls back to the intrinsic, unstyled tag.
           const H2 = components?.h2 ?? "h2";
@@ -195,7 +205,7 @@ describe("MarkdownPage", () => {
 
   it("pads and rules markdown tables through the map", async () => {
     renderPage(
-      page({
+      compiledPage({
         default: ({ components }) => {
           const TableTag = components?.table ?? "table";
           const Th = components?.th ?? "th";
@@ -224,14 +234,14 @@ describe("MarkdownPage", () => {
   });
 
   it("sets document.title to the page title", async () => {
-    renderPage(page({ title: "Quarterly results" }));
+    renderPage(compiledPage({ title: "Quarterly results" }));
 
     await screen.findByRole("main");
     expect(document.title).toBe("Quarterly results");
   });
 
   it("falls back to the site title when the page has no title", async () => {
-    renderPage(page({ title: null }), "ACME Analytics");
+    renderPage(compiledPage({ title: null }), "ACME Analytics");
 
     await screen.findByRole("main");
     expect(document.title).toBe("ACME Analytics");
@@ -239,7 +249,7 @@ describe("MarkdownPage", () => {
 
   it("renders an on-this-page toc for the page's h2/h3 headings", async () => {
     renderPage(
-      page({
+      compiledPage({
         default: () => (
           <>
             <h1>Title</h1>
@@ -264,7 +274,7 @@ describe("MarkdownPage", () => {
   it("runs a page's named sql blocks through the query registry", async () => {
     const db = new FakeDuckDb();
     renderPage(
-      page({
+      compiledPage({
         sqlBlocks: [{ name: "orders", sql: "select * from orders" }],
         default: function Probe() {
           const results = useQueryResults();
@@ -285,7 +295,7 @@ describe("MarkdownPage", () => {
     const db = new FakeDuckDb();
     const languagesAsked: (string | undefined)[] = [];
     renderPage(
-      page({
+      compiledPage({
         sqlBlocks: [{ name: "q", sql: "select {{$translations.west}}" }],
         translationsFor: (language) => {
           languagesAsked.push(language);
@@ -316,7 +326,7 @@ describe("MarkdownPage", () => {
 
     // Act
     renderPage(
-      page({
+      compiledPage({
         sqlBlocks: [{ name: "q", sql: "select {{$translations.west}}" }],
         translationsFor,
         default: function Probe({ language }) {
@@ -374,7 +384,7 @@ describe("MarkdownPage", () => {
     // Arrange
     const db = new FakeDuckDb();
     const router = renderPage(
-      page({
+      compiledPage({
         sqlBlocks: [
           {
             name: "leak",
@@ -410,7 +420,7 @@ describe("MarkdownPage", () => {
     const db = new FakeDuckDb();
     const scopes = new Set<unknown>();
     const version = (label: string) =>
-      page({
+      compiledPage({
         sqlBlocks: [{ name: "orders", sql: "select * from orders" }],
         default: function Probe() {
           scopes.add(usePageFilters());
@@ -431,24 +441,18 @@ describe("MarkdownPage", () => {
   });
 
   it("renders a named sql fence's result table through the pre map", async () => {
-    const db = new FakeDuckDb();
-    db.rows = [{ n: 1 }];
-    renderPage(
-      page({
-        sqlBlocks: [{ name: "q", sql: "select * from orders" }],
-        default: ({ components }) => {
-          const Pre = components?.pre ?? "pre";
-          return (
-            <Pre>
-              <code className="language-sql" {...{ meta: "q", display: "" }}>
-                select * from orders
-              </code>
-            </Pre>
-          );
-        },
-      }),
-      "biac",
-      db,
+    renderWidgetPage(
+      ({ components }) => {
+        const Pre = components?.pre ?? "pre";
+        return (
+          <Pre>
+            <code className="language-sql" {...{ meta: "q", display: "" }}>
+              select * from orders
+            </code>
+          </Pre>
+        );
+      },
+      [{ n: 1 }],
     );
 
     expect(await screen.findByRole("table")).toBeInTheDocument();
@@ -456,47 +460,32 @@ describe("MarkdownPage", () => {
   });
 
   it("renders a Table widget through the component map, bound by name", async () => {
-    const db = new FakeDuckDb();
-    db.rows = [{ region: "West", orders: 140 }];
-    renderPage(
-      page({
-        sqlBlocks: [{ name: "q", sql: "select * from orders" }],
-        default: ({ components }) => {
-          const TableWidget = components?.Table;
-          return TableWidget ? <TableWidget data="q" /> : <p>Table missing</p>;
-        },
-      }),
-      "biac",
-      db,
-    );
+    renderWidgetPage(({ components }) => {
+      const TableWidget = components?.Table;
+      return TableWidget ? <TableWidget data="q" /> : <p>Table missing</p>;
+    });
 
     expect(await screen.findByRole("table")).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "West" })).toBeInTheDocument();
   });
 
   it("renders the value widgets through the component map, bound by name", async () => {
-    const db = new FakeDuckDb();
-    db.rows = [{ revenue: 1234567, wow_pct: 0.052 }];
-    renderPage(
-      page({
-        sqlBlocks: [{ name: "q", sql: "select * from orders" }],
-        default: ({ components }) => {
-          const ValueWidget = components?.Value;
-          const DeltaWidget = components?.Delta;
-          const SparklineWidget = components?.Sparkline;
-          return ValueWidget && DeltaWidget && SparklineWidget ? (
-            <>
-              <ValueWidget data="q" column="revenue" fmt="usd" />
-              <DeltaWidget data="q" column="wow_pct" fmt="pct1" />
-              <SparklineWidget data="q" y="revenue" />
-            </>
-          ) : (
-            <p>widget missing</p>
-          );
-        },
-      }),
-      "biac",
-      db,
+    renderWidgetPage(
+      ({ components }) => {
+        const ValueWidget = components?.Value;
+        const DeltaWidget = components?.Delta;
+        const SparklineWidget = components?.Sparkline;
+        return ValueWidget && DeltaWidget && SparklineWidget ? (
+          <>
+            <ValueWidget data="q" column="revenue" fmt="usd" />
+            <DeltaWidget data="q" column="wow_pct" fmt="pct1" />
+            <SparklineWidget data="q" y="revenue" />
+          </>
+        ) : (
+          <p>widget missing</p>
+        );
+      },
+      [{ revenue: 1234567, wow_pct: 0.052 }],
     );
 
     expect(await screen.findByText("$1.2M")).toBeInTheDocument();
@@ -505,30 +494,21 @@ describe("MarkdownPage", () => {
   });
 
   it("renders chart widgets through the component map, bound by name", async () => {
-    const db = new FakeDuckDb();
-    db.rows = [{ region: "West", orders: 140 }];
-    renderPage(
-      page({
-        sqlBlocks: [{ name: "q", sql: "select * from orders" }],
-        default: ({ components }) => {
-          const BarChartWidget = components?.BarChart;
-          const LineChartWidget = components?.LineChart;
-          const AreaChartWidget = components?.AreaChart;
-          return BarChartWidget && LineChartWidget && AreaChartWidget ? (
-            <>
-              {/* jsdom has no canvas — the tags render through the svg seam. */}
-              <BarChartWidget data="q" x="region" y="orders" renderer="svg" />
-              <LineChartWidget data="q" x="region" y="orders" renderer="svg" />
-              <AreaChartWidget data="q" x="region" y="orders" renderer="svg" />
-            </>
-          ) : (
-            <p>widget missing</p>
-          );
-        },
-      }),
-      "biac",
-      db,
-    );
+    renderWidgetPage(({ components }) => {
+      const BarChartWidget = components?.BarChart;
+      const LineChartWidget = components?.LineChart;
+      const AreaChartWidget = components?.AreaChart;
+      return BarChartWidget && LineChartWidget && AreaChartWidget ? (
+        <>
+          {/* jsdom has no canvas — the tags render through the svg seam. */}
+          <BarChartWidget data="q" x="region" y="orders" renderer="svg" />
+          <LineChartWidget data="q" x="region" y="orders" renderer="svg" />
+          <AreaChartWidget data="q" x="region" y="orders" renderer="svg" />
+        </>
+      ) : (
+        <p>widget missing</p>
+      );
+    });
 
     // The ready mark lands after echarts' entry animation — ~1.5s under
     // jsdom — so this waits well past the 1s default.
@@ -543,7 +523,7 @@ describe("MarkdownPage", () => {
 
   it("renders the markdown widgets through the component map", async () => {
     renderPage(
-      page({
+      compiledPage({
         default: ({ components }) => {
           const CalloutWidget = components?.Callout;
           const NoteWidget = components?.Note;
@@ -579,7 +559,10 @@ describe("MarkdownPage", () => {
 
   it("hides the toc when its layout sets table_of_contents: false", async () => {
     renderPage(
-      page({ layout: { table_of_contents: false }, default: twoSections }),
+      compiledPage({
+        layout: { table_of_contents: false },
+        default: twoSections,
+      }),
     );
 
     await screen.findByRole("main");
@@ -592,7 +575,10 @@ describe("MarkdownPage", () => {
   // raw key such as `table_of_contents: "no"` never reaches it.
   it("keeps the toc when only the raw front-matter names table_of_contents", async () => {
     renderPage(
-      page({ frontmatter: { table_of_contents: false }, default: twoSections }),
+      compiledPage({
+        frontmatter: { table_of_contents: false },
+        default: twoSections,
+      }),
     );
 
     await screen.findByRole("navigation", { name: "On this page" });
@@ -600,7 +586,7 @@ describe("MarkdownPage", () => {
 
   it("names the toc with its layout's table_of_contents_label", async () => {
     renderPage(
-      page({
+      compiledPage({
         layout: { table_of_contents_label: "Contents" },
         default: twoSections,
       }),
@@ -614,7 +600,7 @@ describe("MarkdownPage", () => {
   it.each([{}, { page_width: "article" as const }])(
     "keeps the reading column caps for layout %o",
     async (layout) => {
-      renderPage(page({ layout }));
+      renderPage(compiledPage({ layout }));
 
       const main = await screen.findByRole("main");
       expect(main).toHaveClass("max-w-4xl");
@@ -623,7 +609,7 @@ describe("MarkdownPage", () => {
   );
 
   it("drops both width caps when the page sets page_width: full", async () => {
-    renderPage(page({ layout: { page_width: "full" } }));
+    renderPage(compiledPage({ layout: { page_width: "full" } }));
 
     const main = await screen.findByRole("main");
     expect(main).not.toHaveClass("max-w-4xl");
@@ -635,7 +621,7 @@ describe("MarkdownPage cards", () => {
   // A big value and a callout side by side: the value is carded, the
   // callout is prose chrome and never is.
   function kpiPage(layout: CompiledPageModule["layout"]): CompiledPageModule {
-    return page({
+    return compiledPage({
       layout,
       sqlBlocks: [{ name: "kpi", sql: "select 1 as total" }],
       default: ({ components }) => {

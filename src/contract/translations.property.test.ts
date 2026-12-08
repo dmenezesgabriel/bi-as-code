@@ -27,43 +27,41 @@ function mapAt(path: readonly string[], text: string): TranslationMap {
   return { [head]: rest.length === 0 ? text : mapAt(rest, text) };
 }
 
+/** The path any writer can declare, and the text it nests there. */
+const pathAndText = fc.tuple(
+  fc.uniqueArray(segment, { minLength: 1, maxLength: 5 }),
+  fc.string(),
+);
+
 describe("translationText — properties", () => {
   it("resolves every path a map was built with, at any depth", () => {
     fc.assert(
-      fc.property(
-        fc.uniqueArray(segment, { minLength: 1, maxLength: 5 }),
-        fc.string(),
-        (path, text) => {
-          // Arrange
-          const translations = mapAt(path, text);
+      fc.property(pathAndText, ([path, text]) => {
+        // Arrange
+        const translations = mapAt(path, text);
 
-          // Act
-          const resolved = translationText(translations, path.join("."));
+        // Act
+        const resolved = translationText(translations, path.join("."));
 
-          // Assert
-          expect(resolved).toBe(text);
-        },
-      ),
+        // Assert
+        expect(resolved).toBe(text);
+      }),
     );
   });
 
   it("gives undefined for any key that runs past the text it names", () => {
     fc.assert(
-      fc.property(
-        fc.uniqueArray(segment, { minLength: 1, maxLength: 5 }),
-        fc.string(),
-        (path, text) => {
-          // Arrange
-          const translations = mapAt(path, text);
-          const past = `${path.join(".")}.rest`;
+      fc.property(pathAndText, ([path, text]) => {
+        // Arrange
+        const translations = mapAt(path, text);
+        const past = `${path.join(".")}.rest`;
 
-          // Act
-          const resolved = translationText(translations, past);
+        // Act
+        const resolved = translationText(translations, past);
 
-          // Assert
-          expect(resolved).toBeUndefined();
-        },
-      ),
+        // Assert
+        expect(resolved).toBeUndefined();
+      }),
     );
   });
 

@@ -6,6 +6,12 @@ import type { Row } from "../data/types";
 import { QueryRegistryProvider } from "./query-registry";
 import { SqlBlockPre } from "./sql-block";
 import { saveCsv } from "../widgets/table/save-csv";
+import {
+  expectEmptyTable,
+  expectFailedTable,
+  expectOrdersRows,
+  expectPendingTable,
+} from "../widgets/table/table-result.harness";
 import type { SqlBlock } from "./types";
 
 vi.mock("../widgets/table/save-csv", () => ({ saveCsv: vi.fn() }));
@@ -78,10 +84,7 @@ describe("SqlBlockPre", () => {
     renderFence({ db });
 
     const table = await screen.findByRole("table");
-    expect(
-      screen.getAllByRole("columnheader").map((th) => th.textContent),
-    ).toEqual(["Region", "Orders"]);
-    expect(screen.getByRole("cell", { name: "West" })).toBeInTheDocument();
+    await expectOrdersRows();
     expect(screen.getByRole("cell", { name: "140" })).toBeInTheDocument();
     expect(table).toHaveTextContent("North");
     // `echo` shows the block's code above the result; the compile step
@@ -122,32 +125,15 @@ describe("SqlBlockPre", () => {
   });
 
   it("shows a 0-rows empty state when the query succeeds with no rows", async () => {
-    const db = new FakeDuckDb();
-    db.rows = [];
-    renderFence({ db });
-
-    expect(await screen.findByText("0 rows")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).toBeNull();
+    await expectEmptyTable((db) => renderFence({ db }));
   });
 
   it("shows an inline error naming the block and the failed source", async () => {
-    const db = new FakeDuckDb();
-    db.failWhen = () => "Catalog Error: Table orders does not exist";
-    renderFence({ db });
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("orders");
-    expect(alert).toHaveTextContent("Table orders does not exist");
-    expect(screen.queryByRole("table")).toBeNull();
+    await expectFailedTable((db) => renderFence({ db }));
   });
 
   it("shows a loading skeleton while the query is in flight", async () => {
-    const db = new FakeDuckDb();
-    db.queryRows = () => new Promise<Row[]>(() => {});
-    renderFence({ db });
-
-    expect(await screen.findByRole("status")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).toBeNull();
+    await expectPendingTable((db) => renderFence({ db }));
   });
 
   it("renders an unnamed sql fence as code only", async () => {

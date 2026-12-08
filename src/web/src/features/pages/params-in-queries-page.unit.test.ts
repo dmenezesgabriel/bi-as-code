@@ -1,16 +1,9 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readDocsFile } from "./docs-page.fixture";
 import { interpolateQuery } from "./interpolate";
 
-const PAGE = readFileSync(
-  path.join(
-    import.meta.dirname,
-    "../../../../../docs/pages/sql/params-in-queries.md",
-  ),
-  "utf-8",
-);
+const PAGE = readDocsFile("pages/sql/params-in-queries.md");
 
 /** The SQL of the page's ` ```sql <name> ` fence; throws when the page has none. */
 function fenceSql(name: string): string {

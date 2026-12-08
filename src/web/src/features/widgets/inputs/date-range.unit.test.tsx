@@ -69,6 +69,20 @@ async function openPopup(): Promise<void> {
   await screen.findByLabelText("Start date");
 }
 
+/** Asserts the consumer ran only the unfiltered query — nothing mentions `column`. */
+async function expectOnlyUnfilteredQuery(
+  db: FakeDuckDb,
+  column: string,
+): Promise<void> {
+  await waitFor(() =>
+    expect(db.queries).toContainEqual({
+      sql: "select * from orders",
+      params: [],
+    }),
+  );
+  expect(db.queries.filter(({ sql }) => sql.includes(column))).toHaveLength(0);
+}
+
 describe("DateRange — rendering", () => {
   it("renders a labelled trigger showing the all-time face", () => {
     renderDateRange();
@@ -237,15 +251,7 @@ describe("DateRange — predicate", () => {
       { valueColumn: "order_date" },
       { port: new FakeFilterUrlPort("?ordered=all%20time"), consumer: true },
     );
-    await waitFor(() =>
-      expect(db.queries).toContainEqual({
-        sql: "select * from orders",
-        params: [],
-      }),
-    );
-    expect(
-      db.queries.filter(({ sql }) => sql.includes('"order_date"')),
-    ).toHaveLength(0);
+    await expectOnlyUnfilteredQuery(db, '"order_date"');
   });
 
   it("contributes nothing without a valueColumn — the value is params-only", async () => {
@@ -256,15 +262,7 @@ describe("DateRange — predicate", () => {
         consumer: true,
       },
     );
-    await waitFor(() =>
-      expect(db.queries).toContainEqual({
-        sql: "select * from orders",
-        params: [],
-      }),
-    );
-    expect(
-      db.queries.filter(({ sql }) => sql.includes("where ordered")),
-    ).toHaveLength(0);
+    await expectOnlyUnfilteredQuery(db, "where ordered");
   });
 });
 
