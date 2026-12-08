@@ -61,12 +61,22 @@ export function interpolateQuery(
   const resolved = sql.replace(TEMPLATE_TOKEN, (_match, rawToken: string) => {
     const token = rawToken.trim();
     if (token.startsWith("params.")) {
-      return bindParam(context.params[token.slice("params.".length)], params);
+      // `hasOwn`: a name spelled `toString` must bind absent, not the
+      // prototype's function, into a driver that only takes SQL values.
+      const key = token.slice("params.".length);
+      const value = Object.hasOwn(context.params, key)
+        ? context.params[key]
+        : undefined;
+      return bindParam(value, params);
     }
     if (token.startsWith(TRANSLATIONS_PREFIX)) {
       return bindTranslation(token, context.translations, params, errors);
     }
-    const inner = context.queries[token];
+    // `hasOwn` here too: `{{constructor}}` would otherwise resolve to the
+    // prototype's function and be recursed as if it were a block's SQL.
+    const inner = Object.hasOwn(context.queries, token)
+      ? context.queries[token]
+      : undefined;
     if (inner === undefined) {
       errors.push(
         `Unknown token {{${token}}} — expected {{params.<name>}}, {{$translations.<key>}}, {{/queries/<path>}} or the name of another sql block on this page`,
