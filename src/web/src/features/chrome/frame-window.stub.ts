@@ -1,7 +1,7 @@
 import type { FrameHeightMessage, FrameParent, FrameWindow } from "./types";
 
 /** A parent window that records every message posted to it, with its target origin. */
-export class RecordingFrameParent implements FrameParent {
+class RecordingFrameParent implements FrameParent {
   readonly posted: { message: FrameHeightMessage; targetOrigin: string }[] = [];
 
   postMessage(message: FrameHeightMessage, targetOrigin: string): void {
@@ -34,6 +34,7 @@ export class FakeFrameWindow implements FrameWindow {
     this.document = { referrer };
   }
 
+  // fallow-ignore-next-line unused-class-member -- required by the `FrameWindow` port (`types.ts`), which extends `FrameParent`
   postMessage(): void {}
 }
 

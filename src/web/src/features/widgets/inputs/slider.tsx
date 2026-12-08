@@ -5,7 +5,7 @@ import {
   useRef,
   type ReactElement,
 } from "react";
-import { Slider as SliderPrimitive } from "../../../components/slider";
+import { BaseSlider as SliderPrimitive } from "../../../components/slider";
 import type { Filter } from "../../filters/filter";
 import type { FilterIds } from "../../filters/filter-ids";
 import { useFilteredQueryRows } from "../../filters/use-filtered-query-rows";

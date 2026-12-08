@@ -22,27 +22,13 @@
     // see it (src/engine/data-loader.ts).
     "data/**/*.js",
     "docs/data/**/*.js",
-    "test/fixtures/**",
     "vitest.stryker.config.ts",
-    "test/e2e-browser/global-setup.ts",
-    "src/cli/main.ts",
-    "src/web/src/components/index.ts",
-    "src/web/src/features/index.ts",
-    "src/web/src/lib/index.ts",
-    // Vitest `setupFiles` entry — knip does not descend into the `projects`
-    // array in vitest.config.ts, so the reference is invisible to it.
-    "src/web/vitest.setup.ts",
     // Imported only by the widget-module entry the build generates at build
     // time (src/cli/commands/build.ts writes it to a temp dir for the
     // library-mode build) — never statically imported, so knip can't see it.
     "src/web/src/features/widget-module/module-runtime.ts"
   ],
-  "ignoreDependencies": [
-    "minimal",
-    "msw",
-    // Imported only by src/web/vitest.setup.ts (ignored above).
-    "@testing-library/jest-dom"
-  ],
+  "ignoreDependencies": ["msw"],
   "ignoreBinaries": [
     // A systemd tool, not an npm dependency: test/integration/run-capped
     // .integration.test.ts probes it the way scripts/run-capped.sh runs it.

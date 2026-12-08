@@ -8,7 +8,7 @@ export interface SiteSearchExample {
 }
 
 /** Where the Site search reference page lives in the repo. */
-export const SITE_SEARCH_PAGE = new URL(
+const SITE_SEARCH_PAGE = new URL(
   "../../docs/pages/sql/site-search.md",
   import.meta.url,
 );

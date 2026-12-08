@@ -3,6 +3,7 @@ import { mergeConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import remarkGfm from "remark-gfm";
 import { STORYBOOK_PREBUNDLED_DEPS } from "./prebundled-deps";
+import { STORYBOOK_CACHE_DIR } from "./vite-cache";
 
 // Colocated stories and MDX docs pages glob, telemetry off, viteFinal
 // merge. The tailwind plugin is merged in so component stories render with
@@ -42,6 +43,9 @@ const config: StorybookConfig = {
   },
   viteFinal: (viteConfig) =>
     mergeConfig(viteConfig, {
+      // Its own cache directory, never the app's `src/web/node_modules/.vite`
+      // — see `vite-cache.ts`.
+      cacheDir: STORYBOOK_CACHE_DIR,
       plugins: [tailwindcss()],
       optimizeDeps: { include: [...STORYBOOK_PREBUNDLED_DEPS] },
     }),

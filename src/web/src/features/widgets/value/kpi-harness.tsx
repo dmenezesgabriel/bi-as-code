@@ -4,7 +4,7 @@ import type { SqlBlock } from "../../pages/types";
 import { renderWithRegistry } from "./registry-harness";
 
 /** The `kpi` fence the value widgets' unit tests bind their `data` to. */
-export const KPI: SqlBlock = {
+const KPI: SqlBlock = {
   name: "kpi",
   sql: "select revenue, wow_pct from orders",
 };

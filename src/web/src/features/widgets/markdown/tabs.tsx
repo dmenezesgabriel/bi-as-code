@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Tabs as TabsPrimitive } from "../../../components/tabs";
+import { BaseTabs as TabsPrimitive } from "../../../components/tabs";
 import { cn } from "../../../lib/cn";
 import { requireItemChildren } from "./collect-children";
 import { WidgetError } from "./states";

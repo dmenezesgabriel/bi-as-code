@@ -5,7 +5,7 @@ import type { SqlBlock } from "../../pages/types";
 /**
  * Shared `<BigValue>` fixture for unit tests and stories: a 1-row `kpi`
  * aggregate and a 13-point `weekly_revenue` series — the two named fences a
- * composed KPI binds. `dbWith` seeds each query's own rows through
+ * composed KPI binds. `kpiDbWith` seeds each query's own rows through
  * `FakeDuckDb.rowsWhen`.
  */
 export const KPI: SqlBlock = {
@@ -28,7 +28,7 @@ export const WEEKLY_ROWS: Row[] = Array.from({ length: 13 }, (_, i) => ({
 }));
 
 /** `kpi` gets `kpiRows`; the sparkline's `weekly_revenue` gets `weeklyRows`. */
-export function dbWith(
+export function kpiDbWith(
   kpiRows: Row[],
   weeklyRows: Row[] = WEEKLY_ROWS,
 ): FakeDuckDb {

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 // `biac dev` serves `src/web` as vite's root, so every project shares this
 // dep cache — the one a user's next `bin/biac dev` starts warm from.
-export const sharedCacheDir = fileURLToPath(
+const sharedCacheDir = fileURLToPath(
   new URL("../../src/web/node_modules/.vite", import.meta.url),
 );
 

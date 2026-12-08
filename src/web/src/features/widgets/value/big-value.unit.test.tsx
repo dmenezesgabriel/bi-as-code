@@ -4,7 +4,7 @@ import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { SqlBlock } from "../../pages/types";
 import { BigValue } from "./big-value";
 import {
-  dbWith,
+  kpiDbWith,
   filteredDbWith,
   KPI,
   KPI_ROWS,
@@ -18,7 +18,7 @@ import type { BigValueProps } from "./types";
 function renderBigValue(
   props: Partial<BigValueProps> = {},
   {
-    db = dbWith(KPI_ROWS),
+    db = kpiDbWith(KPI_ROWS),
     blocks = [KPI, WEEKLY],
     provider = true,
     url,
@@ -119,7 +119,7 @@ describe("BigValue", () => {
     renderBigValue(
       { column: "revenue", row: 1 },
       {
-        db: dbWith([
+        db: kpiDbWith([
           { revenue: 100, wow_pct: 0.01 },
           { revenue: 200, wow_pct: -0.02 },
         ]),
@@ -147,7 +147,7 @@ describe("BigValue", () => {
         deltaFmt: "pct1",
         sparkline: "weekly_revenue",
       },
-      { db: dbWith([], []) },
+      { db: kpiDbWith([], []) },
     );
 
     expect(await screen.findByText("Quarter revenue")).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe("BigValue", () => {
         deltaFmt: "pct1",
         sparkline: "weekly_revenue",
       },
-      { db: dbWith(KPI_ROWS, []) },
+      { db: kpiDbWith(KPI_ROWS, []) },
     );
 
     expect(await screen.findByText("1.2M")).toBeInTheDocument();
@@ -180,7 +180,7 @@ describe("BigValue", () => {
         deltaFmt: "pct1",
         sparkline: "weekly_revenue",
       },
-      { db: dbWith([{ revenue: 1234567, wow_pct: null }]) },
+      { db: kpiDbWith([{ revenue: 1234567, wow_pct: null }]) },
     );
 
     expect(await screen.findByText("1.2M")).toBeInTheDocument();
@@ -234,7 +234,7 @@ describe("BigValue", () => {
     },
   ])(
     "renders an inline alert on $case",
-    async ({ props, want, db = dbWith(KPI_ROWS) }) => {
+    async ({ props, want, db = kpiDbWith(KPI_ROWS) }) => {
       renderBigValue(props, { db });
 
       expect(await screen.findByRole("alert")).toHaveTextContent(want);
@@ -263,7 +263,7 @@ describe("BigValue", () => {
         deltaFmt: "pct1",
         downIsGood: true,
       },
-      { db: dbWith([{ revenue: 100, wow_pct: -0.041 }]) },
+      { db: kpiDbWith([{ revenue: 100, wow_pct: -0.041 }]) },
     );
 
     const delta = await screen.findByText("-4.1%");

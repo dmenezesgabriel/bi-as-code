@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import { Accordion as AccordionPrimitive } from "../../../components/accordion";
+import { BaseAccordion as AccordionPrimitive } from "../../../components/accordion";
 import { ChevronDownIcon } from "../../../components/icons";
 import { cn } from "../../../lib/cn";
 import { NoCardScope } from "../card/card-scope";

@@ -14,7 +14,7 @@ import {
 } from "./series-chart.fixture";
 
 /** A format-code probe: a formatter the applied option carries. */
-export interface FormatterProbe {
+interface FormatterProbe {
   formatter?: (value: number) => string;
 }
 

@@ -65,6 +65,7 @@ export class Coordinator {
    * @example
    * coordinator.disconnect(client); // in a React effect cleanup
    */
+  // fallow-ignore-next-line unused-class-member -- called from the effect cleanup in `use-filtered-query-rows.ts` through the `Filters.coordinator` getter, which fallow's reference check does not follow
   disconnect(client: QueryClient): void {
     const entry = this.#clients.get(client);
     if (!entry) return;
@@ -82,17 +83,6 @@ export class Coordinator {
         this.#groups.delete(selection);
       }
     }
-  }
-
-  /**
-   * Re-query a connected client now, under its current composed predicate —
-   * for data changes outside any publish (a re-interpolated block).
-   *
-   * @example
-   * coordinator.requestQuery(client); // the block changed under the client
-   */
-  requestQuery(client: QueryClient): Promise<void> {
-    return this.#updateClient(client);
   }
 
   #groupFor(selection: Selection): FilterGroup {
@@ -129,9 +119,9 @@ export class Coordinator {
     const query = client.query(predicate);
     if (!query) return;
     // A selection never overlaps its own re-queries, so this abort only
-    // fires across paths: connect or `requestQuery` racing a publish, or a
-    // second selection of the same client — the newer query composes every
-    // selection's current clauses, so the older result is already stale.
+    // fires across paths: connect racing a publish, or a second selection
+    // of the same client — the newer query composes every selection's
+    // current clauses, so the older result is already stale.
     entry.controller?.abort();
     const controller = new AbortController();
     entry.controller = controller;

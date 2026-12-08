@@ -33,11 +33,9 @@ import type { SeriesChartProps } from "./types";
 
 type DocStory = StoryObj<SeriesChartProps>;
 
-export const REGIONAL_DATA = [
-  withQueryData([ORDERS_REGIONAL], dbWith(REGIONAL_ROWS)),
-];
+const REGIONAL_DATA = [withQueryData([ORDERS_REGIONAL], dbWith(REGIONAL_ROWS))];
 export const TREND_DATA = [withQueryData([WEEKLY_TREND], dbWith(TREND_ROWS))];
-export const REGIONAL_ARGS = {
+const REGIONAL_ARGS = {
   data: "orders",
   x: "region",
   y: "revenue",

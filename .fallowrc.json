@@ -1,20 +1,35 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
+  // Build and coverage output: inert until a build runs, present afterwards.
+  // Kept so a post-build run never reads the emitted bundles as source.
   "ignorePatterns": [
-    "test/fixtures/**",
     "dist/**",
     "coverage/**",
+    // Foreign checkouts cloned for evidence — untracked and read-only.
     "research_repos/**",
-    "src/web/public/mockServiceWorker.js",
-    "pages/**",
+    // The docs site is a biac project: its config, loaders and helper
+    // modules are loaded at run time and its pages are content.
     "docs/**",
-    "maintainer/**"
+    // Loaded by `loadBiacConfig` through vite's `loadConfigFromFile`.
+    "biac.config.ts",
+    // Data loaders: the engine spawns each `data/<target>.js` as a program.
+    "data/**/*.js",
+    // Run by `examples/s3-sso/smoke.sh`.
+    "examples/s3-sso/smoke.ts",
+    // Imported only by the widget-module entry the build generates.
+    "src/web/src/features/widget-module/module-runtime.ts",
+    // Read by Stryker, never imported.
+    "vitest.stryker.config.ts"
   ],
-  "ignoreDependencies": [
-    "@tailwindcss/vite",
-    "tailwindcss",
-    "@vitejs/plugin-react",
-    "husky",
-    "msw"
-  ]
+  "ignoreDependencies": ["@vitejs/plugin-react", "msw"],
+  // The uuid floor in `pnpm-workspace.yaml` is a GHSA backstop for the
+  // cucumber→messages chain, which no longer resolves uuid; the lockfile
+  // still records the override, so it stays until that chain or the
+  // lockfile changes and the scanners re-check it.
+  "ignoreDependencyOverrides": [
+    { "package": "uuid", "source": "pnpm-workspace.yaml" }
+  ],
+  // A systemd tool the host supplies, not an npm package: the integration
+  // suite probes it the way scripts/run-capped.sh runs it.
+  "ignoreBinaries": ["systemd-run"]
 }

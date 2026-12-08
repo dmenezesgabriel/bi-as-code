@@ -9,7 +9,7 @@ import {
   readyHost,
 } from "../charts/series-chart.fixture";
 import { BigValue } from "../value/big-value";
-import { dbWith, KPI, KPI_ROWS, WEEKLY } from "../value/big-value.fixture";
+import { kpiDbWith, KPI, KPI_ROWS, WEEKLY } from "../value/big-value.fixture";
 import { Callout } from "./callout";
 import { Note } from "./note";
 import { Row } from "./row";
@@ -135,7 +135,7 @@ export const Widgets: Story = {
       />,
     ],
   },
-  decorators: [withQueryData([KPI, WEEKLY], dbWith(KPI_ROWS))],
+  decorators: [withQueryData([KPI, WEEKLY], kpiDbWith(KPI_ROWS))],
   play: async ({ canvas }) => {
     const revenue = await canvas.findByText("$1.2M");
     const orders = await canvas.findByText("Quarter revenue");

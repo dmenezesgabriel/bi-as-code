@@ -8,7 +8,7 @@ import { FakeDuckDb } from "../../data/fake-duckdb";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import { BigValue } from "./big-value";
 import {
-  dbWith,
+  kpiDbWith,
   filteredDbWith,
   KPI,
   KPI_ROWS,
@@ -27,7 +27,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const withData = (db: FakeDuckDb = dbWith(KPI_ROWS)) =>
+const withData = (db: FakeDuckDb = kpiDbWith(KPI_ROWS)) =>
   withQueryData([KPI, WEEKLY], db);
 
 /** Single-assertion play for the alert-state stories: the alert names the
@@ -96,7 +96,7 @@ export const PickRow: Story = {
   args: { column: "revenue", fmt: "usd", row: 1 },
   decorators: [
     withData(
-      dbWith([
+      kpiDbWith([
         { revenue: 1234567, wow_pct: 0.052, orders: 355 },
         { revenue: 500000, wow_pct: 0.01, orders: 120 },
       ]),
@@ -216,7 +216,7 @@ export const DownIsGood: Story = {
     downIsGood: true,
   },
   decorators: [
-    withData(dbWith([{ revenue: 900000, wow_pct: -0.041, orders: 300 }])),
+    withData(kpiDbWith([{ revenue: 900000, wow_pct: -0.041, orders: 300 }])),
   ],
   play: async ({ canvas }) => {
     const delta = await canvas.findByText("-4.1%");
@@ -268,7 +268,7 @@ export const Empty: Story = {
     delta: "wow_pct",
     sparkline: "weekly_revenue",
   },
-  decorators: [withData(dbWith([], []))],
+  decorators: [withData(kpiDbWith([], []))],
   play: async ({ canvas }) => {
     await expect(
       await canvas.findByText("Quarter revenue"),
