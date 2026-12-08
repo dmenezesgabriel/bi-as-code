@@ -43,6 +43,10 @@ function csvCell(value: unknown): string {
 
 function rawText(value: unknown): string {
   if (value === null || value === undefined) return "";
-  if (value instanceof Date) return value.toISOString();
+  // An invalid `Date` has no ISO text and `toISOString` throws; the cell
+  // writes empty so the rest of the file stays readable.
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "" : value.toISOString();
+  }
   return String(value);
 }
