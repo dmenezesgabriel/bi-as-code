@@ -25,6 +25,7 @@ const WEB_UNIT_DOM_TESTS = [
   "src/web/src/features/chrome/theme.unit.test.ts",
   "src/web/src/features/chrome/toc-headings.unit.test.ts",
   "src/web/src/features/chrome/use-media-query.unit.test.ts",
+  "src/web/src/features/chrome/use-sidebar-visibility.unit.test.ts",
   "src/web/src/features/data/duckdb-live.unit.test.ts",
   "src/web/src/features/data/register-source.unit.test.ts",
   "src/web/src/features/editor/page-source-language.unit.test.ts",
