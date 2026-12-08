@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { BaseAccordion as AccordionPrimitive } from "../../../components/accordion";
+import { cardSurface } from "../../../components/card-surface";
 import { ChevronDownIcon } from "../../../components/icons";
 import { cn } from "../../../lib/cn";
 import { NoCardScope } from "../card/card-scope";
@@ -11,12 +12,13 @@ import type {
   AccordionVariant,
 } from "./types";
 
-// Class maps ported from evidence's `tv()` variants for
-// its Accordion tag, on the same shadcn token names (accent, card, card-border) the Tabs variants use.
+// `card` and `well` are the card surface's two faces; the padding and the
+// rows between items are the accordion's own. Token names are shadcn's
+// (accent, card, card-border), shared with the Tabs variants.
 const VARIANTS: Record<AccordionVariant, string> = {
   default: "",
-  well: "rounded-lg border border-card-border bg-accent px-4 py-2",
-  card: "rounded-lg border border-card-border bg-card px-4 py-2 shadow-xs",
+  well: cardSurface("well", "px-4 py-2"),
+  card: cardSurface("card", "px-4 py-2"),
 };
 
 /**

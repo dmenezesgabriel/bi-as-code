@@ -1,9 +1,10 @@
 import type { ComponentType, ReactElement, ReactNode } from "react";
+import { cardSurface } from "../../../components/card-surface";
 import { NoCardScope, useCardScope } from "./card-scope";
 
-// The card face shared with `<Accordion variant="card">`: the same surface,
-// border, radius and shadow, padded 1rem like evidence's `p-card-pad`.
-const CARD_FACE = "rounded-lg border border-card-border bg-card p-4 shadow-xs";
+// The card face shared with `<Accordion variant="card">`; the 1rem padding
+// is this widget's own, like evidence's `p-card-pad`.
+const CARD_FACE = cardSurface("card", "p-4");
 
 function WidgetCard({ children }: { children: ReactNode }): ReactElement {
   const { cards, insideCard } = useCardScope();

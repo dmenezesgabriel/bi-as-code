@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { BaseTabs as TabsPrimitive } from "../../../components/tabs";
+import { cardSurface } from "../../../components/card-surface";
 import { cn } from "../../../lib/cn";
 import { requireItemChildren } from "./collect-children";
 import { WidgetError } from "./states";
@@ -10,7 +11,7 @@ import type { TabProps, TabsProps, TabsVariant } from "./types";
 // names; evidence's `muted` well is our `accent` (neutral-100/800).
 const LIST_VARIANTS: Record<TabsVariant, string> = {
   default: "border-b border-border text-muted-foreground-faded",
-  well: "rounded-lg border border-card-border bg-accent text-muted-foreground-faded",
+  well: cardSurface("well", "text-muted-foreground-faded"),
 };
 
 // Evidence draws the underline (default) or pill (well) indicator through
@@ -19,9 +20,12 @@ const LIST_VARIANTS: Record<TabsVariant, string> = {
 // to the List, so the List carries `relative` and the Indicator mounts
 // first — equal stacking order, earlier in the DOM — keeping it behind
 // the trigger labels without z-index.
+//
+// The well's pill is the card face at the tray's inner radius: `rounded-md`
+// is 8px minus the tray's 2px padding, so the two corners stay concentric.
 const INDICATOR_VARIANTS: Record<TabsVariant, string> = {
   default: "border-b border-foreground",
-  well: "rounded-md border border-card-border bg-card shadow-xs",
+  well: cardSurface("card", "rounded-md"),
 };
 
 // Evidence's active/hover text token (foreground for default, primary for

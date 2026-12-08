@@ -43,6 +43,8 @@ export function assertOverridesSurfaceUtility(
   );
 }
 
-function classesOf(value: string): string[] {
+/** A class attribute split into its utilities — the unit tests judge a
+ * surface by the tokens it emits, not by the string's order. */
+export function classesOf(value: string): string[] {
   return value.split(/\s+/).filter(Boolean);
 }
