@@ -6,6 +6,11 @@ describe("selectValueCodec.serialize", () => {
     expect(selectValueCodec.serialize("West")).toBe("West");
   });
 
+  it("quotes a lone string that would otherwise decode as JSON", () => {
+    expect(selectValueCodec.serialize('["a"]')).toBe('"[\\"a\\"]"');
+    expect(selectValueCodec.serialize('"West"')).toBe('"\\"West\\""');
+  });
+
   it("serializes an array as a JSON list", () => {
     expect(selectValueCodec.serialize(["Direct", "Marketplace"])).toBe(
       '["Direct","Marketplace"]',
@@ -39,8 +44,9 @@ describe("selectValueCodec.deserialize", () => {
     expect(selectValueCodec.deserialize("[bad")).toBe("[bad");
   });
 
-  it("treats a quoted string as a raw string — no legacy decode", () => {
-    expect(selectValueCodec.deserialize('"West"')).toBe('"West"');
+  it("decodes the quoted form serialize writes for a JSON-looking string", () => {
+    expect(selectValueCodec.deserialize('"West"')).toBe("West");
+    expect(selectValueCodec.deserialize('"[bad"')).toBe("[bad");
   });
 });
 
