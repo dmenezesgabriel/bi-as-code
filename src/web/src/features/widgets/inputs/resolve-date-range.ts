@@ -97,11 +97,25 @@ export function isRecognizedDateRange(range: string): boolean {
   if (LAST_DAYS_RE.test(trimmed)) return true;
   const literals = trimmed.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
   if (!literals.every(isValidIsoDate)) return false;
-  return (
-    CLOSED_RANGE_RE.test(trimmed) ||
-    FROM_RANGE_RE.test(trimmed) ||
-    UNTIL_RANGE_RE.test(trimmed)
-  );
+  if (CLOSED_RANGE_RE.test(trimmed)) {
+    return closedWindow(trimmed, new Date()) !== undefined;
+  }
+  return FROM_RANGE_RE.test(trimmed) || UNTIL_RANGE_RE.test(trimmed);
+}
+
+/**
+ * The closed range's window, or `undefined` when its ends are reversed — a
+ * window that matches nothing must never look like a working filter.
+ */
+function closedWindow(
+  trimmed: string,
+  today: Date,
+): { readonly start: string; readonly end: string } | undefined {
+  const closed = CLOSED_RANGE_RE.exec(trimmed);
+  if (!closed) return undefined;
+  const start = resolveBoundary(closed[1]!, today);
+  const end = resolveBoundary(closed[2]!, today);
+  return start <= end ? { start, end } : undefined;
 }
 
 /**
@@ -118,13 +132,7 @@ export function resolveDateRange(
   const lower = trimmed.toLowerCase();
   if (lower === "all time") return undefined;
 
-  const closed = CLOSED_RANGE_RE.exec(trimmed);
-  if (closed) {
-    return {
-      start: resolveBoundary(closed[1]!, today),
-      end: resolveBoundary(closed[2]!, today),
-    };
-  }
+  if (CLOSED_RANGE_RE.test(trimmed)) return closedWindow(trimmed, today);
   const from = FROM_RANGE_RE.exec(trimmed);
   if (from) return { start: resolveBoundary(from[1]!, today) };
   const until = UNTIL_RANGE_RE.exec(trimmed);
