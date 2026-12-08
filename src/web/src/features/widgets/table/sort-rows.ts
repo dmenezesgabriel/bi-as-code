@@ -52,17 +52,63 @@ function compareValues(
   return direction === "asc" ? result : -result;
 }
 
+/**
+ * A total preorder over the cell types a result can hold. Numbers and bigints
+ * compare numerically (`-` throws on a mix, so relational operators), dates
+ * temporally, strings and everything else as text — but never across types:
+ * each value first ranks by type, so `10` and `"9"` cannot be compared as
+ * text. `NaN` and an invalid `Date` are unordered and sort after every ordered
+ * value of their rank, which keeps the comparator antisymmetric and
+ * transitive where `NaN` returning 0 for every pair did not.
+ */
 function compareNonNull(a: unknown, b: unknown): number {
-  const numeric =
-    (typeof a === "number" || typeof a === "bigint") &&
-    (typeof b === "number" || typeof b === "bigint");
-  if (numeric) {
-    if (a < b) return -1;
-    if (a > b) return 1;
-    return 0;
+  const rankA = TYPE_RANK(a);
+  const rankB = TYPE_RANK(b);
+  if (rankA !== rankB) return rankA - rankB;
+  if (typeof a === "number" || typeof a === "bigint") {
+    return compareNumbers(a, b as number | bigint);
   }
   if (a instanceof Date && b instanceof Date) {
-    return a.getTime() - b.getTime();
+    return compareTimes(a.getTime(), b.getTime());
   }
   return String(a).localeCompare(String(b));
+}
+
+const TYPE_RANK = (value: unknown): number => {
+  if (typeof value === "number" || typeof value === "bigint") return 0;
+  if (value instanceof Date) return 1;
+  if (typeof value === "string") return 2;
+  return 3;
+};
+
+/** Numeric order with `NaN` after every number, `NaN` equal to itself. */
+function compareNumbers(a: number | bigint, b: number | bigint): number {
+  const unordered = compareUnordered(isNumberNaN(a), isNumberNaN(b));
+  if (unordered !== undefined) return unordered;
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
+/** Chronological order with an invalid date after every valid one. */
+function compareTimes(a: number, b: number): number {
+  const unordered = compareUnordered(Number.isNaN(a), Number.isNaN(b));
+  return unordered ?? a - b;
+}
+
+/** A number is unordered when it is `NaN`; a bigint never is. */
+const isNumberNaN = (value: number | bigint): boolean =>
+  typeof value === "number" && Number.isNaN(value);
+
+/**
+ * Two unordered values tie; one unordered value sorts after an ordered one.
+ * Both ordered answers `undefined`, so the caller applies its own order.
+ */
+function compareUnordered(
+  aUnordered: boolean,
+  bUnordered: boolean,
+): number | undefined {
+  if (!aUnordered && !bUnordered) return undefined;
+  if (aUnordered === bUnordered) return 0;
+  return aUnordered ? 1 : -1;
 }

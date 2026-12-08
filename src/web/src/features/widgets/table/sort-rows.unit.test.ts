@@ -68,12 +68,34 @@ describe("sortRows", () => {
     ).toEqual([3, 2, 1, null, undefined]);
   });
 
-  it("falls back to string comparison for mixed-type pairs", () => {
+  it("orders mixed-type pairs by type rank, never by their text", () => {
     const rows = [{ v: "10" }, { v: 2 }, { v: "a" }];
 
     expect(
       columnValues(sortRows(rows, { column: "v", direction: "asc" }), "v"),
-    ).toEqual(["10", 2, "a"]);
+    ).toEqual([2, "10", "a"]);
+  });
+
+  it("sorts NaN and an invalid Date after their ordered peers", () => {
+    const numbers = columnValues(
+      sortRows([{ n: Number.NaN }, { n: 2 }, { n: 1 }], {
+        column: "n",
+        direction: "asc",
+      }),
+      "n",
+    ) as number[];
+    expect(numbers.slice(0, 2)).toEqual([1, 2]);
+    expect(Number.isNaN(numbers[2])).toBe(true);
+
+    const dates = columnValues(
+      sortRows([{ d: new Date(Number.NaN) }, { d: new Date(0) }], {
+        column: "d",
+        direction: "asc",
+      }),
+      "d",
+    ) as Date[];
+    expect(dates[0]!.getTime()).toBe(0);
+    expect(Number.isNaN(dates[1]!.getTime())).toBe(true);
   });
 
   it("does not mutate the input array", () => {
