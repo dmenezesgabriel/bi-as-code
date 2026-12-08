@@ -51,7 +51,7 @@ export function toSeries(
  * kind from cell values. `spec` is the scatter spec's superset — `size` is
  * optional, so the series spec passes clean.
  */
-export function resolveSeriesSpec(
+function resolveSeriesSpec(
   rows: readonly Row[],
   spec: ScatterSpec,
   type: SeriesChartType | "scatter",
@@ -224,7 +224,7 @@ function collectX(
  * evidence's `formatXValue` guards against). Value/time axes keep the raw
  * cell.
  */
-export function normalizeX(value: unknown, xType: XAxisKind): unknown {
+function normalizeX(value: unknown, xType: XAxisKind): unknown {
   if (xType !== "category") return value;
   return typeof value === "number" || typeof value === "bigint"
     ? String(value)

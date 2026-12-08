@@ -1,6 +1,6 @@
 {
   "path": ["src", "test"],
   "ignore": ["**/node_modules/**", "**/fixtures/**"],
-  "threshold": 1,
+  "threshold": 0.5,
   "reporters": ["console"]
 }
