@@ -1,10 +1,11 @@
 /**
  * Sidebar chrome persistence, on `sessionStorage` — the tab keeps the
  * user's arrangement, a fresh tab falls back to defaults (Observable
- * Framework stores its sidebar state the same way). Every reader is
- * guarded: storage can throw in private modes and hand-edited values must
- * never break the shell.
+ * Framework stores its sidebar state the same way). Reads and writes go
+ * through the guarded store, so a private mode or a hand-edited value never
+ * breaks the shell.
  */
+import { browserSession } from "../../lib/safe-storage";
 
 const DESKTOP_OPEN_KEY = "biac.sidebar.open";
 const DIR_OPEN_KEY = "biac.sidebar.dirs";
@@ -15,14 +16,14 @@ const DIR_OPEN_KEY = "biac.sidebar.dirs";
  * ephemeral and never touches this key.
  */
 export function readDesktopOpen(): boolean | null {
-  const raw = read(DESKTOP_OPEN_KEY);
+  const raw = browserSession.read(DESKTOP_OPEN_KEY);
   if (raw === "true") return true;
   if (raw === "false") return false;
   return null;
 }
 
 export function writeDesktopOpen(open: boolean): void {
-  write(DESKTOP_OPEN_KEY, String(open));
+  browserSession.write(DESKTOP_OPEN_KEY, String(open));
 }
 
 /**
@@ -32,7 +33,7 @@ export function writeDesktopOpen(open: boolean): void {
  * active page".
  */
 export function readDirOpenMap(): Record<string, boolean> {
-  const raw = read(DIR_OPEN_KEY);
+  const raw = browserSession.read(DIR_OPEN_KEY);
   if (raw === null) return {};
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -45,22 +46,10 @@ export function readDirOpenMap(): Record<string, boolean> {
 }
 
 export function writeDirOpen(id: string, open: boolean): void {
-  write(DIR_OPEN_KEY, JSON.stringify({ ...readDirOpenMap(), [id]: open }));
-}
-
-function read(key: string): string | null {
-  try {
-    return window.sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: string): void {
-  try {
-    window.sessionStorage.setItem(key, value);
-  } catch {
-    // Storage unavailable (private mode, quota) — the sidebar still works,
-    // the choice just doesn't persist.
-  }
+  // A refused write leaves the directory arrangement working for the
+  // session; it just doesn't survive the tab.
+  browserSession.write(
+    DIR_OPEN_KEY,
+    JSON.stringify({ ...readDirOpenMap(), [id]: open }),
+  );
 }

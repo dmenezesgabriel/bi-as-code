@@ -17,7 +17,7 @@ Every number below is a command a human runs; the slice is not `shipped` until t
 5. `pnpm storybook` with two Storybook instances never sharing a Vite cache: `ls src/web/node_modules/.vite` unchanged by a Storybook run, `find node_modules/.cache/storybook-vite -maxdepth 1 -name 'deps_temp_*'` empty after the instance is stopped.
 6. `bin/biac dev` → `/weekly-review`: the theme toggle, language menu, sidebar toggle, filter selects (single + multi), date range, slider, toggle and CSV download all behave as before; screenshots at 1440×900 and 375×812 in light and dark match the pre-slice baseline.
 7. `bin/biac dev` → `/crossfilter-scale`: a bar click still cross-filters, `Reset` still clears it, the URL still round-trips `?region=West`.
-8. `bin/biac build` + `bin/biac preview` → `/` and `/weekly-review` render; `/%zz` answers `400`.
+8. `bin/biac build` + `bin/biac preview` → `/` and `/weekly-review` return `200` and render (a table's rows, a page's tabs), and the theme toggle still persists across a reload on the built app.
 9. `pnpm gate` green.
 
 ## Measured baseline
@@ -42,6 +42,8 @@ All numbers measured 2026-12-08 on `HEAD` `1c5173c` with the command named; re-m
 | Storybook cache              | `grep -n cacheDir src/web/.storybook/main.ts`                                     | absent — Storybook and the app both resolve Vite's default cache to `src/web/node_modules/.vite`                                                    | isolated directory                   |
 
 The backlog row for this slice says "8 `localStorage`/`sessionStorage` try/catch" and names `Button`, `Card`, `Field`, `Select`, `Badge` as the 11 pass-through files. Both are wrong: measured are 6 storage accesses in 3 modules (plus one `JSON.parse` guard that is not storage) and the 11 files are `accordion, autocomplete, collapsible, combobox, input, menu, popover, slider, switch, tabs, toggle-group`.
+
+**Found while running the demo, 2026-12-08** (not this slice's code, recorded so it is not repeated as a claim): SL-074's row and demo say `bin/biac preview` answers `/%zz` with `400`. Measured with `curl --path-as-is` on a fresh `bin/biac build` + `bin/biac preview`: `/%zz`, `/%FF` and `/%E0%A4%A` all answer `404` with an empty body, so `serveRoutesMiddleware`'s containment check (`src/cli/serve-routes.ts`) never runs for them — vite's own fallback answers first. `src/engine/contained-path.ts` `decodePathname` returns `null` for those inputs, and `src/cli/serve-routes.unit.test.ts` passes because it constructs the middleware directly. The fix belongs to a `fix:` commit on that middleware (a pre-middleware that answers only the malformed case, leaving the `301`/`404` behaviour SL-060 measured alone) with its own gate; it is out of scope here.
 
 ## Who else implements this
 
@@ -138,8 +140,8 @@ None. The four decisions this slice carries are settled above: the contract laye
 
 One TDD unit each, one conventional commit each. A task that changes a screen names what to navigate and measure; the executing session closes it with a `playwright-cli` pass.
 
-- [ ] T1 — Hygiene: delete the 9 stale `knip.json` entries; zero `fallow dead-code` (suppress the genuine entry points in `.fallowrc.json`, delete the rest, fix the 4 duplicate-export names); give Storybook its own `cacheDir` under `node_modules/.cache/storybook-vite` (a unit test on the resolved Vite config asserts it differs from the app's); add `fallow dead-code` to `scripts/gate.sh` so the class cannot regress. Closes: 9 → 0 knip hints, dead code → 0.
-- [ ] T2 — `src/web/src/lib/safe-storage.ts`: one guarded `readStored`/`writeStored` over an injected `Storage`; rewrite `theme.ts`, `language.ts`, `sidebar-storage.ts`. Tests: a named `ThrowingStorage` fake plus one `fast-check` property (any key and value, any throwing access, never throws).
+- [x] T1 — Hygiene: delete the 9 stale `knip.json` entries; zero `fallow dead-code` (suppress the genuine entry points in `.fallowrc.json`, delete the rest, fix the 4 duplicate-export names); give Storybook its own `cacheDir` under `node_modules/.cache/storybook-vite` (a unit test on the resolved Vite config asserts it differs from the app's); add `fallow dead-code` to `scripts/gate.sh` so the class cannot regress. Closes: 9 → 0 knip hints, dead code → 0.
+- [x] T2 — `src/web/src/lib/safe-storage.ts`: one guarded `readStored`/`writeStored` over an injected `Storage`; rewrite `theme.ts`, `language.ts`, `sidebar-storage.ts`. Tests: a named `ThrowingStorage` fake plus one `fast-check` property (any key and value, any throwing access, never throws).
 - [ ] T3 — `src/contract/`: the manifest/config/languages/search wire shapes and the single `translationText` (`string | undefined`); each `virtual-*.d.ts` becomes one `export *` through a `paths` alias (TS2439 forbids relative names in ambient declarations — verified); `.dependency-cruiser.cjs` gains a rule that the contract imports nothing; ADR-0042; `AGENTS.md` module map row.
 - [ ] T4 — Theme tokens: make `src/engine/default-theme-tokens.unit.test.ts` bidirectional (every declared token has a value both modes; every `ThemeTokenName` is declared in `styles.css`; no token in the checked set is missing from either side) and state the authority in the constant's comment.
 - [ ] T5 — `AppShell` and `FilterSelect`: extract `useSidebarVisibility` (breakpoint state, Escape, persisted desktop choice) and `buildSelectFieldProps`/`selectAllValues`; unit tests for the hook and the pure builders; cognitive ≤ 15 each; `playwright-cli` before/after screenshots equal at 1440×900 and 375×812, light and dark.
