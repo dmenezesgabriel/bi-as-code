@@ -1,27 +1,38 @@
 import type { BrandColours, ColourMode } from "./types.js";
 
-/** The theme tokens a brand colour is contrast-checked against. */
-export type ThemeTokenName =
-  | "--primary"
-  | "--primary-foreground"
-  | "--secondary"
-  | "--background"
-  | "--foreground"
-  | "--muted-foreground"
-  | "--muted-foreground-faded"
-  | "--ring"
-  | "--card"
-  | "--card-mode-background"
-  | "--positive"
-  | "--negative"
-  | "--field"
-  | "--sidebar"
-  | "--sidebar-foreground"
-  | "--chart-label-inside"
-  | SeriesTokenName;
+/**
+ * The named theme tokens a brand colour is contrast-checked against. The
+ * series tokens are appended separately, by position, because a brand
+ * palette lays its colours over them (ADR-0016).
+ *
+ * @example
+ * NAMED_THEME_TOKENS[0]; // → "--primary"
+ */
+const NAMED_THEME_TOKENS = [
+  "--primary",
+  "--primary-foreground",
+  "--secondary",
+  "--background",
+  "--foreground",
+  "--muted-foreground",
+  "--muted-foreground-faded",
+  "--ring",
+  "--card",
+  "--card-mode-background",
+  "--positive",
+  "--negative",
+  "--field",
+  "--sidebar",
+  "--sidebar-foreground",
+  "--chart-label-inside",
+] as const;
 
 /** A series colour token, `--chart-1`…`--chart-8`. */
 export type SeriesTokenName = `--chart-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
+
+/** The theme tokens a brand colour is contrast-checked against. */
+export type ThemeTokenName =
+  (typeof NAMED_THEME_TOKENS)[number] | SeriesTokenName;
 
 /**
  * The series tokens in palette order: a brand palette lays its colours over
@@ -42,6 +53,18 @@ export const SERIES_TOKENS: readonly SeriesTokenName[] = [
 ];
 
 /**
+ * Every token a brand colour is contrast-checked against, in declaration
+ * order: the named surfaces first, then the series palette.
+ *
+ * @example
+ * THEME_TOKEN_NAMES.length; // → 24
+ */
+export const THEME_TOKEN_NAMES: readonly ThemeTokenName[] = [
+  ...NAMED_THEME_TOKENS,
+  ...SERIES_TOKENS,
+];
+
+/**
  * The heatmap ramp token: one comma-separated list of colours, the way
  * Tailwind's `--tw-gradient-stops` carries a gradient, since a ramp has no
  * fixed length to number tokens by.
@@ -57,9 +80,11 @@ export type ThemeTokens = Readonly<
 >;
 
 /**
- * The default value of each checked token, per mode. These mirror
- * `src/web/src/styles.css`, which the engine cannot import — a unit test
- * fails when the two drift apart.
+ * The default value of each checked token, per mode. This table is the
+ * authority: `src/web/src/styles.css` mirrors it because Storybook and the
+ * exported widget's shadow root read the stylesheet, not the engine, and the
+ * engine cannot import CSS. The unit test fails when a value, an added name
+ * or a removed name drifts on either side.
  *
  * @example
  * DEFAULT_THEME_TOKENS.dark["--background"]; // → "#0a0a0a"
