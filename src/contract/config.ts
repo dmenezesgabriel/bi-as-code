@@ -1,0 +1,64 @@
+/**
+ * The browser's view of `biac.config.ts`, served by `virtual:biac-config`.
+ * This is the wire shape: every field here is serialised into the module the
+ * SPA reads, and nothing else crosses — interpreters, directory titles, brand
+ * values and the base path stay behind, each reaching the browser by its own
+ * route (`src/engine/config-module.ts`).
+ */
+export interface BiacConfig {
+  /** Site name: sidebar header and the document-title fallback. */
+  title: string;
+  /** Project theme default; a persisted user toggle overrides it. */
+  theme: BiacTheme;
+  nav: NavConfig;
+  /** Project-wide `sql:` tables — name → `data/` path; merged with each page's own `sqlTables`. */
+  sqlTables: SqlTableMap;
+  /** Project-wide page layout; a page's own layout front-matter overrides it key by key. */
+  layout: Required<PageLayout>;
+  embed: {
+    /** Origins allowed to frame the site; a framed page posts its height only to one of them. */
+    origins: readonly string[];
+  };
+}
+
+/** Chrome/navigation settings: the project's `nav` block. */
+export interface NavConfig {
+  /** False removes the sidebar entirely — content spans the viewport. */
+  sidebar: boolean;
+}
+
+/**
+ * The project-level theme default: a fixed mode or `"system"` to follow
+ * `prefers-color-scheme` until the user toggles.
+ */
+export type BiacTheme = "light" | "dark" | "system";
+
+/**
+ * How wide a page's content runs: `article` keeps the reading column,
+ * `full` fills the space beside the sidebar.
+ */
+export type PageWidth = "article" | "full";
+
+/**
+ * A page's validated layout front-matter. A key the author left out stays
+ * absent, so a project-wide default can still fill it.
+ */
+export interface PageLayout {
+  page_width?: PageWidth;
+  /** True puts each chart, table and big value on its own card. */
+  cards?: boolean;
+  /** False hides the right-rail table of contents. */
+  table_of_contents?: boolean;
+  /** The table of contents' heading and the name of its `nav` landmark. */
+  table_of_contents_label?: string;
+}
+
+/** The `PageLayout` keys that are strict on/off booleans. */
+export type LayoutSwitch = "cards" | "table_of_contents";
+
+/**
+ * A page's `sql:` front-matter after validation: table name → `data/` path
+ * relative to the project root. The client registers each entry as a duckdb
+ * table when the page mounts.
+ */
+export type SqlTableMap = Record<string, string>;

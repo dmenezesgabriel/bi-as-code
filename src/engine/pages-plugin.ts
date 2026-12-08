@@ -60,7 +60,7 @@ import {
   VIRTUAL_TRANSLATIONS_ID,
 } from "./translations-module.js";
 import type {
-  BiacConfig,
+  ProjectConfig,
   CompiledPage,
   ResolvedTranslations,
 } from "./types.js";
@@ -110,7 +110,7 @@ export function pagesPlugin(projectRoot: string): Plugin {
   // Page transforms consult the config's `sql:` map; `loadBiacConfig`
   // re-evaluates the file through vite's module runner on every call, so the
   // resolved config is memoized and dropped when the watcher reports an edit.
-  let configPromise: Promise<BiacConfig> | undefined;
+  let configPromise: Promise<ProjectConfig> | undefined;
   const getConfig = () => (configPromise ??= loadBiacConfig(root));
   // A config edit changes index.html and every route, so the page reloads
   // in full — sent here rather than left to vite's propagation, which stops

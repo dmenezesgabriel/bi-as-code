@@ -74,6 +74,21 @@ describe("the SPA's own vite config without the pages plugin", () => {
     },
   );
 
+  it("serves a search stub with the two functions the router imports", async () => {
+    // Arrange
+    const container = web.environments.client.pluginContainer;
+
+    // Act
+    const loaded = await container.load("\0biac:empty-search");
+
+    // Assert — `router.tsx` reads `searchDocumentsFor` and
+    // `subscribeSearchDocuments` off the module; the stale `documents`
+    // export this stub used to serve left the search box dead in a bare
+    // `vite build`.
+    expect(loaded).toContain("searchDocumentsFor");
+    expect(loaded).toContain("subscribeSearchDocuments");
+  });
+
   it("serves a config stub with every field AppShell dereferences", async () => {
     // Arrange
     const container = web.environments.client.pluginContainer;

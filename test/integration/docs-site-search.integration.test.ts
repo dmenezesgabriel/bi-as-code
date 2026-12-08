@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadProjectTranslations } from "@/engine/resolve-translations.js";
 import { projectSearchDocuments } from "@/engine/search-module.js";
-import type { SearchDocument, SearchDocumentSets } from "@/engine/types.js";
+import type { PageSearchDocument, SearchDocumentSets } from "@/engine/types.js";
 import { siteSearchExamples } from "../lib/site-search-examples.js";
 
 const DOCS_ROOT = new URL("../../docs", import.meta.url).pathname;
@@ -23,7 +23,9 @@ const PAGE_INDEX_MODULE = fileURLToPath(
 );
 
 let sets: SearchDocumentSets;
-let buildPageIndex: (documents: readonly SearchDocument[]) => BrowserPageIndex;
+let buildPageIndex: (
+  documents: readonly PageSearchDocument[],
+) => BrowserPageIndex;
 
 beforeAll(async () => {
   ({ buildPageIndex } = await import(PAGE_INDEX_MODULE));

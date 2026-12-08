@@ -1,42 +1,29 @@
 import type { ComponentType, ElementType } from "react";
+import type { PageLayout, SqlTableMap } from "@contract/config";
+import type { ManifestPageEntry as ManifestPageRow } from "@contract/manifest";
+import type { TranslationMap } from "@contract/translations";
 import type { Row } from "../data/types";
 
+export type { PageLayout, SqlTableMap } from "@contract/config";
+export type { TranslationMap } from "@contract/translations";
+
 /**
- * The contract of `virtual:biac-pages` and of each compiled page module,
- * mirrored web-side: the module ids are virtual, so there is no importable
- * source of truth for these shapes.
+ * One row of `virtual:biac-pages`: the wire fields the engine serialises
+ * (`src/contract/manifest.ts`) plus the loader that resolves this page's
+ * module — a browser-only shape, so it is added here rather than in the
+ * contract.
  */
-export interface ManifestPageEntry {
-  /** URL path the page serves — "/" for pages/index.md. */
-  route: string;
-  /** Page file relative to the project root, e.g. "pages/nested/page.md". */
-  file: string;
-  /** True when the route came from the index convention. */
-  isIndex: boolean;
-  /** Front-matter `title`, when the page declares one. */
-  title?: string;
-  /** Front-matter `sidebar_position`, when the page declares a number. */
-  sidebarPosition?: number;
-  /** Front-matter `sidebar`, when the page declares a boolean. */
-  sidebar?: boolean;
-  /** Front-matter `header`, when the page declares a boolean. */
-  header?: boolean;
-  /**
-   * Every table this route registers: the page's `sql:` sources merged with
-   * the project's. Present only when the route has SQL, so a loader can
-   * start the DuckDB worker before the page module loads.
-   */
-  sqlTables?: SqlTableMap;
+export type LoadablePageEntry = ManifestPageRow & {
   /** Lazily imports the page's module — invoked on route match. */
   load: () => Promise<PageModule>;
-}
+};
 
 /**
  * What the app chrome reads off a manifest entry: on the entry rather than
  * the page module, so the chrome is right before the module loads.
  */
 export type PageChromeEntry = Pick<
-  ManifestPageEntry,
+  LoadablePageEntry,
   "route" | "sidebar" | "header"
 >;
 
@@ -88,14 +75,6 @@ export interface CompiledPageModule {
   translationsFor?: (language: string | undefined) => TranslationMap;
 }
 
-/**
- * One language's translations from `translations.yaml`, key → text or
- * nested keys — mirrors `TranslationMap` in `src/engine/types.ts`.
- */
-export interface TranslationMap {
-  readonly [key: string]: string | TranslationMap;
-}
-
 export interface SqlBlock {
   name: string;
   sql: string;
@@ -111,26 +90,6 @@ export type QueryResult =
   | { readonly status: "loading" }
   | { readonly status: "error"; readonly message: string }
   | { readonly status: "success"; readonly rows: Row[] };
-
-/**
- * How wide a page's content runs: `article` keeps the reading column,
- * `full` fills the space beside the sidebar.
- */
-export type PageWidth = "article" | "full";
-
-/** A page's layout front-matter; a key the page leaves out stays absent. */
-export interface PageLayout {
-  page_width?: PageWidth;
-  /** True puts each chart, table and big value on its own card. */
-  cards?: boolean;
-  /** False hides the right-rail table of contents. */
-  table_of_contents?: boolean;
-  /** The table of contents' heading and the name of its `nav` landmark. */
-  table_of_contents_label?: string;
-}
-
-/** Table name → `data/` file path relative to the project root. */
-export type SqlTableMap = Record<string, string>;
 
 /** A changed `data/` file under `biac dev`: its served path and mtime. */
 export interface DataUpdate {

@@ -8,9 +8,9 @@ import { pageFrontmatter, parseFrontmatterBlock } from "./page-frontmatter.js";
 import { pageSearchFields } from "./page-search-frontmatter.js";
 import { pageProse, proseText, type PageProse } from "./page-search-text.js";
 import type {
-  PageManifestEntry,
+  DiscoveredPageEntry,
   ResolvedTranslations,
-  SearchDocument,
+  PageSearchDocument,
   SearchDocumentSets,
   TranslationMap,
 } from "./types.js";
@@ -112,7 +112,7 @@ export function searchDocumentSets(
  * // → { id: "/a", title: "A", keywords: "", prose: ["A"] }
  */
 export function searchablePage(
-  entry: PageManifestEntry,
+  entry: DiscoveredPageEntry,
   markdown: string,
 ): SearchablePage | undefined {
   const file = new VFile({ path: entry.file, value: markdown });
@@ -133,7 +133,7 @@ export function searchablePage(
 export function searchDocumentIn(
   page: SearchablePage,
   translations: TranslationMap,
-): SearchDocument {
+): PageSearchDocument {
   const { id, title, keywords, prose } = page;
   return { id, title, text: proseText(prose, translations), keywords };
 }

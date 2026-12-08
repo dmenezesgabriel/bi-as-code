@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import type {
-  SearchDocument,
+  PageSearchDocument,
   SearchDocumentSets,
 } from "../../src/engine/types.js";
 import {
@@ -29,7 +29,7 @@ async function servedSets(dev: ViteDevServer): Promise<SearchDocumentSets> {
 /** The untranslated documents of a project without translations.yaml. */
 async function servedDocuments(
   files: Record<string, string>,
-): Promise<SearchDocument[]> {
+): Promise<PageSearchDocument[]> {
   const { dev } = await serveProjectFiles(files);
   return (await servedSets(dev)).byLanguage[""] ?? [];
 }

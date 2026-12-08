@@ -2,8 +2,12 @@ import type { StorybookConfig } from "@storybook/react-vite";
 import { mergeConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import remarkGfm from "remark-gfm";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { STORYBOOK_PREBUNDLED_DEPS } from "./prebundled-deps";
 import { STORYBOOK_CACHE_DIR } from "./vite-cache";
+
+const storybookRoot = path.dirname(fileURLToPath(import.meta.url));
 
 // Colocated stories and MDX docs pages glob, telemetry off, viteFinal
 // merge. The tailwind plugin is merged in so component stories render with
@@ -47,6 +51,13 @@ const config: StorybookConfig = {
       // — see `vite-cache.ts`.
       cacheDir: STORYBOOK_CACHE_DIR,
       plugins: [tailwindcss()],
+      // The wire contract both the engine and the SPA import (ADR-0042);
+      // Storybook runs no app vite config, so it needs the alias itself.
+      resolve: {
+        alias: {
+          "@contract": path.resolve(storybookRoot, "../../../src/contract"),
+        },
+      },
       optimizeDeps: { include: [...STORYBOOK_PREBUNDLED_DEPS] },
     }),
 };

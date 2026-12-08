@@ -20,11 +20,11 @@ import {
   NON_BLANK_TEXT_SHAPE,
 } from "./page-layout-frontmatter.js";
 import { sqlTableMap } from "./sql-frontmatter.js";
-import type { BiacConfig, DirectoryTitles, LayoutSwitch } from "./types.js";
+import type { ProjectConfig, DirectoryTitles, LayoutSwitch } from "./types.js";
 
 const CONFIG_FILE = "biac.config.ts";
 
-const DEFAULTS: BiacConfig = {
+const DEFAULTS: ProjectConfig = {
   title: "biac",
   theme: "system",
   nav: { sidebar: true },
@@ -90,14 +90,16 @@ const CONFIG_SHAPE = `an object with optional fields { ${CONFIG_KEYS.join(", ")}
  * const config = await loadBiacConfig("/site");
  * // { title: "ACME", theme: "system", nav: { sidebar: true } }
  */
-export async function loadBiacConfig(projectRoot: string): Promise<BiacConfig> {
+export async function loadBiacConfig(
+  projectRoot: string,
+): Promise<ProjectConfig> {
   const file = join(projectRoot, CONFIG_FILE);
   if (!existsSync(file)) return structuredClone(DEFAULTS);
   try {
     const loaded = await loadConfigFile(file, projectRoot);
     // `loaded.config` is typed as vite's UserConfig but is whatever the file
     // default-exported — validate it field by field.
-    return toBiacConfig(loaded?.config);
+    return toProjectConfig(loaded?.config);
   } catch (error) {
     if (error instanceof ConfigFieldError) throw locatedError(error, file);
     throw error;
@@ -158,7 +160,7 @@ async function keepingNodeEnv<T>(load: () => Promise<T>): Promise<T> {
   }
 }
 
-function toBiacConfig(raw: unknown): BiacConfig {
+function toProjectConfig(raw: unknown): ProjectConfig {
   if (!isRecord(raw)) {
     throw invalid("default export", [], CONFIG_SHAPE, raw);
   }
@@ -184,7 +186,7 @@ function readTitle(spec: Record<string, unknown>): string {
   return spec.title;
 }
 
-function readTheme(spec: Record<string, unknown>): BiacConfig["theme"] {
+function readTheme(spec: Record<string, unknown>): ProjectConfig["theme"] {
   if (spec.theme === undefined) return DEFAULTS.theme;
   if (
     spec.theme === "light" ||
@@ -227,7 +229,7 @@ function readSidebar(spec: Record<string, unknown>): boolean {
   return spec.nav.sidebar;
 }
 
-function readLayout(spec: Record<string, unknown>): BiacConfig["layout"] {
+function readLayout(spec: Record<string, unknown>): ProjectConfig["layout"] {
   if (spec.layout === undefined) return { ...DEFAULTS.layout };
   if (!isRecord(spec.layout))
     throw invalid(
@@ -245,7 +247,7 @@ function readLayout(spec: Record<string, unknown>): BiacConfig["layout"] {
   };
 }
 
-function readPageWidth(width: unknown): BiacConfig["layout"]["page_width"] {
+function readPageWidth(width: unknown): ProjectConfig["layout"]["page_width"] {
   if (width === undefined) return DEFAULTS.layout.page_width;
   if (!isPageWidth(width))
     throw invalid(
@@ -324,7 +326,7 @@ function readDirectoryKey(key: string): string {
 
 function readInterpreters(
   spec: Record<string, unknown>,
-): BiacConfig["interpreters"] {
+): ProjectConfig["interpreters"] {
   if (spec.interpreters === undefined) return DEFAULTS.interpreters;
   if (!isRecord(spec.interpreters)) {
     throw invalid(

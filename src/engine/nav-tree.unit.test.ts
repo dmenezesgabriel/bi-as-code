@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildNavTree, pageNavName } from "./nav-tree.js";
-import type { PageManifestEntry } from "./types.js";
+import type { DiscoveredPageEntry } from "./types.js";
 
 interface NavFields {
   title?: string;
@@ -13,7 +13,7 @@ interface NavFields {
  * `/`, `pages/nested/index.md` → `/nested`, anything else → its path. The
  * function under test only reads the fields this builds.
  */
-function page(file: string, nav: NavFields = {}): PageManifestEntry {
+function page(file: string, nav: NavFields = {}): DiscoveredPageEntry {
   const stem = file.slice("pages/".length).replace(/\.(md|mdx)$/, "");
   const segments = stem.split("/");
   const isIndex = segments.at(-1) === "index";

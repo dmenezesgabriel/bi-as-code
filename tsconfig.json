@@ -23,7 +23,8 @@
     "useDefineForClassFields": true,
     "noEmit": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@contract/*": ["./src/contract/*"]
     },
     "types": ["node"]
   },

@@ -4,7 +4,7 @@ import type {
   NavDirectory,
   NavPage,
   NavTree,
-  PageManifestEntry,
+  DiscoveredPageEntry,
 } from "./types.js";
 
 interface FlatNavItem {
@@ -32,7 +32,7 @@ interface FlatNavItem {
  * //     directories: [{ id: "nested", name: "Planning", pages: [...] }] }
  */
 export function buildNavTree(
-  entries: PageManifestEntry[],
+  entries: DiscoveredPageEntry[],
   directories: DirectoryTitles,
 ): NavTree {
   const items = entries.map(toFlatItem).sort(compareFlatItems);
@@ -71,7 +71,7 @@ function toNavPage(item: FlatNavItem): NavPage {
   return page;
 }
 
-function toFlatItem(entry: PageManifestEntry): FlatNavItem {
+function toFlatItem(entry: DiscoveredPageEntry): FlatNavItem {
   return {
     slug: pageSlug(entry),
     isHome: entry.route === "/",
@@ -91,13 +91,13 @@ function toFlatItem(entry: PageManifestEntry): FlatNavItem {
  * pageNavName({ route: "/nested/allocation", file: "pages/nested/allocation.md", isIndex: false });
  * // → "Allocation"
  */
-export function pageNavName(entry: PageManifestEntry): string {
+export function pageNavName(entry: DiscoveredPageEntry): string {
   if (entry.title !== undefined) return entry.title;
   if (entry.route === "/") return "Home";
   return deslugify(pageSlug(entry).split("/").pop()!);
 }
 
-function pageSlug(entry: PageManifestEntry): string {
+function pageSlug(entry: DiscoveredPageEntry): string {
   return entry.file.slice("pages/".length).replace(/\.(md|mdx)$/, "");
 }
 
