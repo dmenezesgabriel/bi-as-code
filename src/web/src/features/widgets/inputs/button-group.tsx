@@ -5,7 +5,8 @@ import { cn } from "../../../lib/cn";
 import { FIELD_CONTROL_HEIGHT, FIELD_LABEL_ROW } from "./field-line";
 import { titleCase } from "./option-items";
 import type { ButtonGroupProps } from "./types";
-import { toSelectionArray, useSelectInput } from "./use-select-input";
+import { toSelectionArray } from "./select-value";
+import { useSelectInput } from "./use-select-input";
 
 const toggleClass =
   "inline-flex shrink-0 cursor-default items-center border-r border-input px-3 text-sm text-foreground select-none last:border-r-0 hover:bg-accent focus-visible:z-10 disabled:cursor-not-allowed disabled:opacity-60 data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:hover:bg-primary/90";

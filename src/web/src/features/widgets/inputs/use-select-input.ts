@@ -207,9 +207,3 @@ function reconcileSingleValue(
   if (!selectFirst || items.length === 0 || rawValue !== undefined) return;
   filter.setDefault(items[0]!.value);
 }
-
-/** `SelectValue | undefined` → a pressed-value list ("" means none). */
-export function toSelectionArray(raw: SelectValue | undefined): string[] {
-  if (raw === undefined || typeof raw === "string") return raw ? [raw] : [];
-  return [...raw];
-}
