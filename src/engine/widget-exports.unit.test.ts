@@ -179,20 +179,20 @@ describe("widgetEntrySource", () => {
       'import { mountWidget } from "/repo/src/web/src/features/widget-module/mount-widget.tsx";',
     );
     expect(source).toContain(
-      'import { moduleDuckDbLive } from "/repo/src/web/src/features/widget-module/module-runtime.ts";',
+      'import { moduleDataBase } from "/repo/src/web/src/features/widget-module/module-runtime.ts";',
     );
     expect(source).toContain('"data":"region_revenue"');
     expect(source).toContain('"sql":"select 1"');
   });
 
-  it("default-exports a mount whose layer the host cannot override", () => {
+  it("default-exports a mount whose data base the host cannot override", () => {
     const source = widgetEntrySource(module, {
       mountWidget: "/m.tsx",
       moduleRuntime: "/r.ts",
     });
 
     expect(source).toContain(
-      "export default (container, options = {}) => mountWidget(container, spec, { ...options, layer });",
+      "export default (container, options = {}) => mountWidget(container, spec, { ...options, dataBase: moduleDataBase() });",
     );
   });
 });

@@ -7,11 +7,10 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { Layer } from "effect";
 import { PageLanguageProvider } from "../chrome/page-language";
-import { DuckDb, type DuckDbService } from "../data/data-service";
+import type { DuckDbService } from "../data/data-service";
 import { FakeDuckDb } from "../data/fake-duckdb";
-import { DataRuntimeProvider } from "../data/runtime";
+import { DuckDbProvider } from "../data/runtime";
 import { usePageFilters } from "../filters/page-filters-context";
 import { usePageFilter } from "../filters/use-page-filter";
 import { MarkdownPage } from "./markdown-page";
@@ -37,15 +36,7 @@ function renderPage(
     history: createMemoryHistory({ initialEntries: [initialUrl] }),
   });
   const app = <RouterProvider router={router} />;
-  render(
-    db ? (
-      <DataRuntimeProvider layer={Layer.succeed(DuckDb, db)}>
-        {app}
-      </DataRuntimeProvider>
-    ) : (
-      app
-    ),
-  );
+  render(db ? <DuckDbProvider db={db}>{app}</DuckDbProvider> : app);
   return router;
 }
 
@@ -65,9 +56,9 @@ function renderSwappablePage(first: CompiledPageModule, db: DuckDbService) {
     history: createMemoryHistory(),
   });
   render(
-    <DataRuntimeProvider layer={Layer.succeed(DuckDb, db)}>
+    <DuckDbProvider db={db}>
       <RouterProvider router={router} />
-    </DataRuntimeProvider>,
+    </DuckDbProvider>,
   );
   return (next: CompiledPageModule) => act(() => handle.swap?.(next));
 }

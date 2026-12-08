@@ -6,6 +6,7 @@ import type {
   BiacConfig,
   DirectoryTitles,
   PageManifestEntry,
+  SqlTableMap,
 } from "./types.js";
 
 /** Module id prefix that resolves to one page file under `pages/`. */
@@ -29,11 +30,12 @@ export const VIRTUAL_PAGE_PREFIX = "virtual:biac-page/";
 export function manifestModuleSource(
   entries: PageManifestEntry[],
   directories: DirectoryTitles,
+  projectTables: SqlTableMap = {},
 ): string {
   return [
     "const hotPageModules = new Map();",
     "const pageUpdateListeners = new Set();",
-    `export const pages = [\n${entries.map(entryRow).join(",\n")}\n];`,
+    `export const pages = [\n${entries.map((entry) => entryRow(entry, projectTables)).join(",\n")}\n];`,
     `export const navTree = ${jsLiteral(buildNavTree(entries, directories))};`,
     "export function subscribePageUpdates(listener) {",
     "  pageUpdateListeners.add(listener);",
@@ -43,8 +45,17 @@ export function manifestModuleSource(
   ].join("\n");
 }
 
-function entryRow(entry: PageManifestEntry): string {
+/**
+ * One manifest row. `sqlTables` is the page's own sources plus the
+ * project's — a route loader starts the DuckDB worker for a page that has
+ * tables before its module has even loaded.
+ */
+function entryRow(
+  entry: PageManifestEntry,
+  projectTables: SqlTableMap,
+): string {
   const file = jsLiteral(entry.file);
+  const tables = { ...entry.sqlTables, ...projectTables };
   const fields = [
     `route: ${jsLiteral(entry.route)}`,
     `file: ${file}`,
@@ -55,6 +66,7 @@ function entryRow(entry: PageManifestEntry): string {
       : `sidebarPosition: ${jsLiteral(entry.sidebarPosition)}`,
     entry.sidebar === undefined ? null : `sidebar: ${entry.sidebar}`,
     entry.header === undefined ? null : `header: ${entry.header}`,
+    Object.keys(tables).length === 0 ? null : `sqlTables: ${jsLiteral(tables)}`,
     `load: async () => hotPageModules.get(${file}) ?? import(${pageId(entry)})`,
   ];
   return `  { ${fields.filter(Boolean).join(", ")} }`;
@@ -113,6 +125,7 @@ export function checkedManifestSource(
   root: string,
   directories: DirectoryTitles,
   configFile: string,
+  projectTables: SqlTableMap = {},
 ): string {
   const entries = discoverPages(root);
   try {
@@ -122,7 +135,7 @@ export function checkedManifestSource(
       throw locatedError(error, configFile);
     throw error;
   }
-  return manifestModuleSource(entries, directories);
+  return manifestModuleSource(entries, directories, projectTables);
 }
 
 /**
@@ -142,9 +155,10 @@ export async function manifestChanged(
   servedManifest: string | undefined,
 ): Promise<boolean> {
   try {
-    const { directories } = await getConfig();
+    const { directories, sqlTables } = await getConfig();
     return (
-      manifestModuleSource(discoverPages(root), directories) !== servedManifest
+      manifestModuleSource(discoverPages(root), directories, sqlTables) !==
+      servedManifest
     );
   } catch {
     return false;

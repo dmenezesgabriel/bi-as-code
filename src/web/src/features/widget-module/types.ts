@@ -1,5 +1,4 @@
-import type { Layer } from "effect";
-import type { DuckDb } from "../data/data-service";
+import type { DuckDbService } from "../data/data-service";
 import type { SqlBlock, SqlTableMap } from "../pages/types";
 import type { SeriesChartProps } from "../widgets/charts/types";
 
@@ -28,13 +27,15 @@ export interface WidgetSpec {
 export type MountMode = "light" | "dark";
 
 /**
- * Options of `mountWidget`. `layer` injects the `DuckDb` port — the live
- * DuckDB-WASM layer by default, a fake for tests and stories. `mode` picks
- * the token set the widget renders with.
+ * Options of `mountWidget`. `db` injects the data port — the live
+ * DuckDB-WASM service by default, a fake for tests and stories. `dataBase`
+ * moves the `data/…` tree beside the module (the build passes
+ * `moduleDataBase()`); `mode` picks the token set the widget renders with.
  */
 export interface MountOptions {
   readonly mode?: MountMode;
-  readonly layer?: Layer.Layer<DuckDb, unknown>;
+  readonly db?: DuckDbService;
+  readonly dataBase?: string;
 }
 
 /** Stops a mount: unmounts the widget and releases its runtime. */

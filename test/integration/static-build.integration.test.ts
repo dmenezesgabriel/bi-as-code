@@ -135,6 +135,24 @@ describe("biac build", () => {
     expect(initialJs).toBeLessThanOrEqual(INITIAL_JS_BUDGET);
   }, 120_000);
 
+  it("ships no effect runtime — the browser's data port is promises", async () => {
+    const root = makeTempProject();
+    writeProjectFile(root, "pages/index.md", `# ${PAGE_MARKER}\n`);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await build([root]);
+
+    const outDir = join(root, "build");
+    // Effect's dist carries its module ids as strings; one in an emitted
+    // chunk means the runtime the SPA dropped is back in the browser.
+    expect(assetsContaining(outDir, "effect/Effect")).toEqual([]);
+    expect(
+      readdirSync(join(outDir, "assets")).filter((name) =>
+        name.startsWith("effect-"),
+      ),
+    ).toEqual([]);
+  }, 120_000);
+
   it("ships no highlighter runtime and no grammar chunks — the fence is compiled", async () => {
     const root = makeTempProject();
     writeProjectFile(

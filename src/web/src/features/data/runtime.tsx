@@ -2,83 +2,115 @@ import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
-  useRef,
+  useState,
   type ReactNode,
 } from "react";
-import { ManagedRuntime, type Layer } from "effect";
-import type { DuckDb } from "./data-service";
-
-type Runtime = ManagedRuntime.ManagedRuntime<DuckDb, unknown>;
-
-/**
- * A `ManagedRuntime` handle that never builds its layer until the first
- * `run*` call — a page with no SQL never downloads the wasm. Implemented as
- * forwarding closures over a lazy accessor so the facade is stable across
- * renders while the underlying runtime can still be rebuilt after disposal.
- */
-export interface DataRuntime {
-  readonly runPromise: Runtime["runPromise"];
-  readonly runPromiseExit: Runtime["runPromiseExit"];
-  readonly runFork: Runtime["runFork"];
-}
-
-const DataRuntimeContext = createContext<() => Runtime>(() => {
-  throw new Error("useDataRuntime used outside DataRuntimeProvider");
-});
+import { duckDbLive, type LiveDuckDb } from "./duckdb-live";
+import type { DuckDbService } from "./data-service";
+import type { SqlTableMap } from "../pages/types";
 
 /**
- * Provides the `ManagedRuntime` that owns the `layer`'s resources for the
- * app's lifetime. Construction is deferred to the first `run*`; unmounting
- * (or a layer swap) disposes the scope, and the next `run*` rebuilds — so
- * StrictMode's mount/unmount/remount cycle is safe.
+ * The app's data port. `useDuckDb` throws outside a provider rather than
+ * handing back a service that would fail on its first call, so a missing
+ * provider names itself at the call site.
  */
-export function DataRuntimeProvider({
-  layer,
-  children,
-}: {
-  layer: Layer.Layer<DuckDb, unknown>;
-  children: ReactNode;
-}) {
-  const runtimeRef = useRef<Runtime | null>(null);
-  const getRuntime = useMemo(
-    () => () => (runtimeRef.current ??= ManagedRuntime.make(layer)),
-    [layer],
-  );
-  useEffect(
-    () => () => {
-      void runtimeRef.current?.dispose();
-      runtimeRef.current = null;
-    },
-    [layer],
-  );
-  return (
-    <DataRuntimeContext.Provider value={getRuntime}>
-      {children}
-    </DataRuntimeContext.Provider>
-  );
+const DuckDbContext = createContext<DuckDbService | null>(null);
+
+let shared: LiveDuckDb | null = null;
+
+/**
+ * The SPA's one live runtime. A shared instance is what lets a route loader
+ * start the worker before the provider that consumes it is rendered.
+ */
+function sharedDuckDb(): LiveDuckDb {
+  if (!shared) shared = duckDbLive();
+  return shared;
 }
 
 /**
- * The runtime facade for running effects against the data port. The
- * closures throw if no `DataRuntimeProvider` is mounted.
+ * Boots the SPA's DuckDB worker and registers the route's tables in the
+ * background. Called by a route loader when the page has tables: the wasm
+ * download and table materialization overlap the page module's own, so the
+ * registry's own registration (and the first query) find them done.
+ *
+ * A failure here is not reported: this is a prefetch. The registry mounts
+ * moments later, registers again and surfaces the error on the page.
  *
  * @example
- * const runtime = useDataRuntime();
- * useEffect(() => {
- *   const fiber = runtime.runFork(DuckDb.use((db) => db.queryRows(sql)));
- *   return () => void Effect.runPromise(Fiber.interrupt(fiber));
- * }, [runtime, sql]);
+ * // in the route loader, when entry.sqlTables is non-empty
+ * warmDuckDb(entry.sqlTables);
  */
-export function useDataRuntime(): DataRuntime {
-  const getRuntime = useContext(DataRuntimeContext);
-  return useMemo(
-    () => ({
-      runPromise: (effect, options) => getRuntime().runPromise(effect, options),
-      runPromiseExit: (effect, options) =>
-        getRuntime().runPromiseExit(effect, options),
-      runFork: (effect, options) => getRuntime().runFork(effect, options),
-    }),
-    [getRuntime],
+export function warmDuckDb(tables: SqlTableMap): void {
+  const live = sharedDuckDb();
+  void live.warm();
+  for (const [name, source] of Object.entries(tables)) {
+    void live.service.registerTable(name, source).catch(() => undefined);
+  }
+}
+
+/**
+ * Provides the `DuckDbService` the page's queries run against. `db` is a
+ * fake for tests and stories; otherwise the provider owns the live
+ * DuckDB-WASM runtime (`live`, or one it builds), whose worker is
+ * terminated on unmount and rebuilt on the next call.
+ *
+ * @example
+ * <DuckDbProvider>
+ *   <RouterProvider router={router} />
+ * </DuckDbProvider>
+ */
+export function DuckDbProvider({
+  db,
+  live,
+  children,
+}: {
+  db?: DuckDbService;
+  live?: LiveDuckDb;
+  children: ReactNode;
+}) {
+  const [owned] = useState(() => live ?? sharedDuckDb());
+  // Only a runtime this provider was handed is its to kill: the SPA's
+  // shared one must survive StrictMode's mount/unmount/remount, which would
+  // otherwise terminate the worker mid-boot on every dev page.
+  const ownsLive = live !== undefined;
+  useEffect(
+    () => () => {
+      if (ownsLive) void owned.dispose();
+    },
+    [owned, ownsLive],
   );
+  return (
+    <DuckDbContext.Provider value={db ?? owned.service}>
+      {children}
+    </DuckDbContext.Provider>
+  );
+}
+
+/**
+ * The page's data port, or `null` outside a provider — for components that
+ * render without one (a widget's own error face) and only query when a
+ * registry handed them work.
+ *
+ * @example
+ * const db = useOptionalDuckDb();
+ * if (!db) return;
+ * await db.queryRows("select 1");
+ */
+export function useOptionalDuckDb(): DuckDbService | null {
+  return useContext(DuckDbContext);
+}
+
+/**
+ * The page's data port. Answers with the service the provider holds; the
+ * live one boots its worker on the first call. Throws outside a provider,
+ * where a query could never run.
+ *
+ * @example
+ * const db = useDuckDb();
+ * const rows = await db.queryRows("select * from orders");
+ */
+export function useDuckDb(): DuckDbService {
+  const db = useOptionalDuckDb();
+  if (!db) throw new Error("useDuckDb used outside DuckDbProvider");
+  return db;
 }

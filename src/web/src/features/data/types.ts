@@ -1,5 +1,3 @@
-import { Data } from "effect";
-
 /**
  * One query-result row: column name → value. Arrow `Table` rows stay
  * proxied views over record batches; `toRows` copies them into plain
@@ -12,12 +10,22 @@ export type Row = Record<string, unknown>;
  * method that failed; `detail` carries the offending input (the SQL text,
  * the `name ← source` pair, …) so an inline error can say what broke.
  */
-export class DataError extends Data.TaggedError("DataError")<{
+export class DataError extends Error {
   readonly operation: "instantiate" | "registerTable" | "query";
   readonly detail: string;
   readonly cause: unknown;
-}> {
-  get message(): string {
-    return `${this.operation} failed (${this.detail}): ${String(this.cause)}`;
+
+  constructor(failure: {
+    operation: DataError["operation"];
+    detail: string;
+    cause: unknown;
+  }) {
+    super(
+      `${failure.operation} failed (${failure.detail}): ${String(failure.cause)}`,
+    );
+    this.name = "DataError";
+    this.operation = failure.operation;
+    this.detail = failure.detail;
+    this.cause = failure.cause;
   }
 }

@@ -1,114 +1,109 @@
-import { describe, expect, it } from "vitest";
-import { act, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { render } from "@testing-library/react";
 import { useEffect } from "react";
-import { Effect, Layer } from "effect";
-import { tableFromJSON } from "apache-arrow";
-import { DuckDb, type DuckDbService } from "./data-service";
-import { DataRuntimeProvider, useDataRuntime } from "./runtime";
+import type { AsyncDuckDB } from "@duckdb/duckdb-wasm";
+import type { DuckDbService } from "./data-service";
+import { duckDbLive, type LiveDuckDb } from "./duckdb-live";
+import { FakeDuckDb } from "./fake-duckdb";
+import { DuckDbProvider, useDuckDb } from "./runtime";
 
-function fakeDuckDb(): DuckDbService {
-  return {
-    registerTable: () => Effect.void,
-    query: () => Effect.succeed(tableFromJSON([{ n: 7 }])),
-    queryRows: () => Effect.succeed([{ n: 7 }]),
-  };
+/** A live runtime whose wasm bootstrap is a counter, not a Worker. */
+function watchedLive(): {
+  live: LiveDuckDb;
+  opened: { count: number; terminated: number };
+} {
+  const opened = { count: 0, terminated: 0 };
+  const instance = {
+    connect: async () => {
+      throw new Error("fake instance has no connections");
+    },
+    terminate: async () => {
+      opened.terminated += 1;
+    },
+  } as unknown as AsyncDuckDB;
+  const live = duckDbLive({
+    openDatabase: async () => {
+      opened.count += 1;
+      return instance;
+    },
+  });
+  return { live, opened };
 }
 
-function Probe({
-  onRuntime,
-}: {
-  onRuntime: (rt: ReturnType<typeof useDataRuntime>) => void;
-}) {
-  const runtime = useDataRuntime();
+function Probe({ onDb }: { onDb: (db: DuckDbService) => void }): null {
+  const db = useDuckDb();
   useEffect(() => {
-    onRuntime(runtime);
-  }, [runtime, onRuntime]);
+    onDb(db);
+  }, [db, onDb]);
   return null;
 }
 
-describe("DataRuntimeProvider", () => {
-  it("builds the layer lazily — mounting alone never touches it", async () => {
-    let builds = 0;
-    const layer = Layer.effect(
-      DuckDb,
-      Effect.sync(() => {
-        builds += 1;
-        return fakeDuckDb();
-      }),
-    );
-
-    let runtime: ReturnType<typeof useDataRuntime> | null = null;
+describe("DuckDbProvider", () => {
+  it("hands the injected service to useDuckDb", async () => {
+    const fake = FakeDuckDb.withRows([{ n: 7 }]);
+    let received: DuckDbService | null = null;
     render(
-      <DataRuntimeProvider layer={layer}>
-        <Probe onRuntime={(rt) => (runtime = rt)} />
-      </DataRuntimeProvider>,
+      <DuckDbProvider db={fake}>
+        <Probe onDb={(db) => (received = db)} />
+      </DuckDbProvider>,
     );
-    await act(async () => {});
 
-    expect(builds).toBe(0);
-    const rows = await runtime!.runPromise(
-      DuckDb.use((db) => db.queryRows("select 1")),
-    );
-    expect(builds).toBe(1);
-    expect(rows).toEqual([{ n: 7 }]);
+    await expect(
+      received!.queryRows("select 1").then((rows) => rows),
+    ).resolves.toEqual([{ n: 7 }]);
+    expect(fake.queries).toEqual([{ sql: "select 1", params: [] }]);
   });
 
-  it("disposes the runtime scope on unmount", async () => {
-    let released = false;
-    const layer = Layer.effect(
-      DuckDb,
-      Effect.acquireRelease(Effect.sync(fakeDuckDb), () =>
-        Effect.sync(() => {
-          released = true;
-        }),
-      ),
-    );
-
-    let runtime: ReturnType<typeof useDataRuntime> | null = null;
+  it("disposes the live runtime it was given on unmount", () => {
+    const { live } = watchedLive();
+    const dispose = vi.spyOn(live, "dispose");
     const { unmount } = render(
-      <DataRuntimeProvider layer={layer}>
-        <Probe onRuntime={(rt) => (runtime = rt)} />
-      </DataRuntimeProvider>,
+      <DuckDbProvider live={live}>
+        <Probe onDb={() => {}} />
+      </DuckDbProvider>,
     );
-    await runtime!.runPromise(DuckDb.use((db) => db.query("select 1")));
 
-    await act(async () => {
-      unmount();
-      await Promise.resolve();
-    });
+    unmount();
 
-    expect(released).toBe(true);
+    expect(dispose).toHaveBeenCalledTimes(1);
   });
 
-  it("rebuilds after the provider remounts (StrictMode double-mount)", async () => {
-    let builds = 0;
-    const layer = Layer.effect(
-      DuckDb,
-      Effect.sync(() => {
-        builds += 1;
-        return fakeDuckDb();
-      }),
+  it("throws a named error when no provider is mounted", () => {
+    expect(() => render(<Probe onDb={() => {}} />)).toThrow(
+      "useDuckDb used outside DuckDbProvider",
+    );
+  });
+});
+
+describe("duckDbLive", () => {
+  it("boots on the first call, not before", async () => {
+    const { live, opened } = watchedLive();
+    expect(opened.count).toBe(0);
+
+    await expect(live.service.queryRows("select 1")).rejects.toThrow(
+      "fake instance has no connections",
     );
 
-    const mounted = (
-      <DataRuntimeProvider layer={layer}>
-        <Probe onRuntime={(rt) => (runtimeRef.current = rt)} />
-      </DataRuntimeProvider>
-    );
-    const runtimeRef: { current: ReturnType<typeof useDataRuntime> | null } = {
-      current: null,
-    };
-    const first = render(mounted);
-    await runtimeRef.current!.runPromise(
-      DuckDb.use((db) => db.query("select 1")),
-    );
-    first.unmount();
-    const second = render(mounted);
-    await runtimeRef.current!.runPromise(
-      DuckDb.use((db) => db.query("select 1")),
-    );
-    second.unmount();
+    expect(opened.count).toBe(1);
+  });
 
-    expect(builds).toBe(2);
+  it("terminates the instance on dispose and boots a new one after", async () => {
+    const { live, opened } = watchedLive();
+    await expect(live.service.queryRows("select 1")).rejects.toThrow();
+
+    await live.dispose();
+    expect(opened.terminated).toBe(1);
+
+    await expect(live.service.queryRows("select 1")).rejects.toThrow();
+    expect(opened.count).toBe(2);
+  });
+
+  it("disposes only once and does nothing when never booted", async () => {
+    const { live, opened } = watchedLive();
+
+    await live.dispose();
+    await live.dispose();
+
+    expect(opened.terminated).toBe(0);
   });
 });

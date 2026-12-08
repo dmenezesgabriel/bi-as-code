@@ -4,6 +4,7 @@ import { getLanguages, subscribeLanguages } from "virtual:biac-languages";
 import { pageSourceClient } from "./features/editor/page-source-client";
 import { hmrDataUpdates } from "./features/pages/data-updates";
 import { buildPageRouter } from "./features/pages/page-router";
+import { warmDuckDb } from "./features/data/runtime";
 
 // Only the dev server mounts the page-source endpoint, and only the dev
 // server defines `import.meta.hot`; every build folds this to `undefined`
@@ -32,6 +33,7 @@ export const router = buildPageRouter(
   dataUpdates,
   { get: getLanguages, subscribe: subscribeLanguages },
   loadSearchDocuments,
+  warmDuckDb,
 );
 
 // A hot-swapped page re-runs the matched route's loader, which now resolves

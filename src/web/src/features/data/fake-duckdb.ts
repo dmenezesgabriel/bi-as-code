@@ -1,15 +1,17 @@
-import { Effect } from "effect";
-import type { DuckDbService } from "./data-service";
+import type { DuckDbService, RegisterOptions } from "./data-service";
 import { DataError, type Row } from "./types";
 
 /**
  * Recording `DuckDb` double for web-unit tests — captures registrations and
- * issued queries so callers assert what the layer would have run; `rows` is
- * the canned result, `registerCause`/`failWhen` inject failures. `query`
- * dies because consumers under test go through `queryRows`.
+ * issued queries so callers assert what the service would have run; `rows`
+ * is the canned result, `registerCause`/`failWhen` inject failures. `query`
+ * rejects because consumers under test go through `queryRows`.
  */
 export class FakeDuckDb implements DuckDbService {
+  /** Tables this fake was asked to materialize, in call order. */
   readonly registered: { name: string; source: string }[] = [];
+  /** Re-reads asked for by a dev data update — the refresh half of the port. */
+  readonly refreshed: { name: string; source: string }[] = [];
   readonly queries: { sql: string; params: readonly unknown[] }[] = [];
   rows: Row[] = [{ n: 1 }];
   registerCause: Error | null = null;
@@ -60,7 +62,7 @@ export class FakeDuckDb implements DuckDbService {
   /** A fake whose queries never resolve — for the loading state. */
   static pending(): FakeDuckDb {
     const db = new FakeDuckDb();
-    db.queryRows = () => Effect.promise(() => new Promise<Row[]>(() => {}));
+    db.queryRows = () => new Promise<Row[]>(() => {});
     return db;
   }
 
@@ -71,37 +73,38 @@ export class FakeDuckDb implements DuckDbService {
     return db;
   }
 
-  registerTable: DuckDbService["registerTable"] = (name, source) => {
-    this.registered.push({ name, source });
-    return this.registerCause
-      ? Effect.fail(
-          new DataError({
-            operation: "registerTable",
-            detail: `${name} ← ${source}`,
-            cause: this.registerCause,
-          }),
-        )
-      : Effect.void;
+  registerTable: DuckDbService["registerTable"] = async (
+    name,
+    source,
+    options?: RegisterOptions,
+  ) => {
+    const entry = { name, source };
+    if (options?.refresh) this.refreshed.push(entry);
+    else this.registered.push(entry);
+    if (this.registerCause) {
+      throw new DataError({
+        operation: "registerTable",
+        detail: `${name} ← ${source}`,
+        cause: this.registerCause,
+      });
+    }
   };
 
-  query: DuckDbService["query"] = () =>
-    Effect.die(new Error("FakeDuckDb.query is not implemented"));
+  query: DuckDbService["query"] = async () => {
+    throw new Error("FakeDuckDb.query is not implemented");
+  };
 
-  queryRows: DuckDbService["queryRows"] = (sql, params = []) => {
+  queryRows: DuckDbService["queryRows"] = async (sql, params = []) => {
     this.queries.push({ sql, params });
     const failure = this.failWhen?.(sql);
     if (failure) {
-      return Effect.fail(
-        new DataError({
-          operation: "query",
-          detail: sql,
-          cause: new Error(failure),
-        }),
-      );
+      throw new DataError({
+        operation: "query",
+        detail: sql,
+        cause: new Error(failure),
+      });
     }
     const held = this.holdWhen?.(sql, params);
-    return held
-      ? Effect.promise(() => held)
-      : Effect.succeed(this.rowsWhen?.(sql, params) ?? this.rows);
+    return held ?? this.rowsWhen?.(sql, params) ?? this.rows;
   };
 }

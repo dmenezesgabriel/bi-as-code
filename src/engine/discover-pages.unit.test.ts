@@ -189,6 +189,26 @@ describe("front-matter", () => {
     });
   });
 
+  it("carries the page's sql: sources onto its entry", () => {
+    const root = makeProject();
+    writeProjectFile(
+      root,
+      "pages/a.md",
+      "---\nsql:\n  orders: data/orders.parquet\n---\n# A\n",
+    );
+
+    expect(discoverPages(root)[0]).toMatchObject({
+      sqlTables: { orders: "data/orders.parquet" },
+    });
+  });
+
+  it("omits sqlTables when the page declares none", () => {
+    const root = makeProject();
+    writeProjectFile(root, "pages/a.md", "# A\n");
+
+    expect(discoverPages(root)[0]).not.toHaveProperty("sqlTables");
+  });
+
   it("drops a non-boolean header", () => {
     const root = makeProject();
     writeProjectFile(root, "pages/a.md", "---\nheader: no\n---\n# A\n");

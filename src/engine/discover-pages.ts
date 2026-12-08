@@ -2,6 +2,7 @@ import { existsSync, globSync } from "node:fs";
 import { join, sep } from "node:path";
 import { basename, dirname } from "node:path/posix";
 import { pageChrome } from "./page-chrome-frontmatter.js";
+import { sqlTableMap } from "./sql-frontmatter.js";
 import { readPageFrontmatter } from "./page-frontmatter.js";
 import { isPageIconName } from "./page-icon-frontmatter.js";
 import type { PageFrontmatter, PageManifestEntry } from "./types.js";
@@ -68,17 +69,37 @@ function toEntry(
 ): PageManifestEntry {
   const stem = relativeFile.replace(/\.(md|mdx)$/, "");
   const file = `pages/${relativeFile}`;
+  const sqlTables = pageSqlTables(relativeFile, frontmatter);
   if (basename(stem) !== "index") {
     return {
       route: `/${stem}`,
       file,
       isIndex: false,
       ...navFields(frontmatter),
+      ...sqlTables,
     };
   }
   const dir = dirname(stem);
   const route = dir === "." ? "/" : `/${dir}`;
-  return { route, file, isIndex: true, ...navFields(frontmatter) };
+  return {
+    route,
+    file,
+    isIndex: true,
+    ...navFields(frontmatter),
+    ...sqlTables,
+  };
+}
+
+/** The page's `sql:` sources, absent when it declares none. */
+function pageSqlTables(
+  relativeFile: string,
+  frontmatter: PageFrontmatter,
+): Pick<PageManifestEntry, "sqlTables"> {
+  const tables = sqlTableMap(
+    frontmatter.sql,
+    `front-matter in pages/${relativeFile}`,
+  );
+  return Object.keys(tables).length === 0 ? {} : { sqlTables: tables };
 }
 
 /**

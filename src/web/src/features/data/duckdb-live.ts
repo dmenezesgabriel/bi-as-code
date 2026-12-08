@@ -1,43 +1,151 @@
 import { AsyncDuckDB, selectBundle, VoidLogger } from "@duckdb/duckdb-wasm";
-import { Effect, Layer, Semaphore } from "effect";
+import { AsyncMutex } from "./async-mutex";
 import { duckDbBundles } from "./bundles";
-import { DuckDb, type DuckDbService } from "./data-service";
+import { connectionPool, type ConnectionPool } from "./connection-pool";
+import type { DuckDbService } from "./data-service";
 import { DUCKDB_QUERY_CASTS } from "./duckdb-query-casts";
 import { registerSource } from "./register-source";
 import { runQuery } from "./run-query";
 import { toRows } from "./to-rows";
 import { DataError } from "./types";
 
+/** A data port plus the teardown that kills the worker it owns. */
+export interface LiveDuckDb {
+  readonly service: DuckDbService;
+  /** Boots the worker now instead of on the first query. */
+  warm(): Promise<void>;
+  /** Terminates the worker; the next call boots a new one. */
+  dispose(): Promise<void>;
+}
+
+/**
+ * The live `DuckDb` service: one lazily-acquired `AsyncDuckDB` whose worker
+ * dies on `dispose()`. A page with no SQL never pays the wasm.
+ *
+ * `dataBase` overrides where the data files live: an exported widget
+ * module passes its deployment base (`new URL("../", import.meta.url)` in
+ * `mount-widget.tsx`), so registration resolves `data/…` beside the module
+ * instead of under the host page's root. The SPA passes nothing — the
+ * page's origin plus the baked base path.
+ *
+ * `openDatabase` replaces the wasm bootstrap in tests: jsdom has no
+ * Worker/wasm, so the lazy and dispose behaviour is unit-tested against a
+ * fake instance and the real bundle stays with the e2e-browser specs.
+ *
+ * @example
+ * const live = duckDbLive({ dataBase: "https://biac.example.com/biac/" });
+ * await live.service.queryRows("select 1");
+ * await live.dispose();
+ */
+export function duckDbLive(
+  options: {
+    dataBase?: string;
+    openDatabase?: () => Promise<AsyncDuckDB>;
+  } = {},
+): LiveDuckDb {
+  // One mutex per source path: a re-registration drops and re-reads that
+  // path, so two overlapping registrations of one source would drop the
+  // file under the other's read — duckdb then fails it with "No files
+  // found that match the pattern". Different sources have no such shared
+  // state and register in parallel.
+  const registrations = new Map<string, AsyncMutex>();
+  // `name → source` already materialized. A static route switch re-runs the
+  // page's registration with the same pairs; without this memo it would
+  // drop and re-read every file. A dev data change asks for `refresh`.
+  const registered = new Map<string, string>();
+  // One attempt per pair in flight: a route loader's eager registration and
+  // the registry's own call share it, so a failing source is fetched once.
+  const attempts = new Map<string, Promise<void>>();
+  let pool: ConnectionPool | null = null;
+  let opening: Promise<AsyncDuckDB> | null = null;
+
+  // Nothing boots until the first call: a page without SQL never fetches
+  // the wasm bundle, and a disposed service boots again on the next call
+  // (StrictMode unmounts and remounts in dev).
+  const database = () => (opening ??= (options.openDatabase ?? openDuckDb)());
+  const connections = async () => (pool ??= connectionPool(await database()));
+
+  const service: DuckDbService = {
+    registerTable: async (name, source, registerOptions = {}) => {
+      const key = `${name}\u0000${source}`;
+      const running = attempts.get(key);
+      if (running && !registerOptions.refresh) return running;
+      const attempt = registerPair(
+        database,
+        registrations,
+        registered,
+        name,
+        source,
+        registerOptions.refresh ?? false,
+        options.dataBase,
+      );
+      attempts.set(key, attempt);
+      const forget = () => {
+        if (attempts.get(key) === attempt) attempts.delete(key);
+      };
+      void attempt.then(forget, forget);
+      return attempt;
+    },
+    query: async (sql, params = [], queryOptions) => {
+      markFirstQuery();
+      return runQuery(await connections(), sql, params, queryOptions?.signal);
+    },
+    queryRows: async (sql, params = [], queryOptions) =>
+      toRows(await service.query(sql, params, queryOptions)),
+  };
+
+  return {
+    service,
+    warm: async () => {
+      await database();
+    },
+    async dispose() {
+      const pending = opening;
+      opening = null;
+      const borrowed = pool;
+      pool = null;
+      // Close connections before terminating the worker: duckdb-wasm frees a
+      // connection on disconnect, so a close posted after termination runs
+      // on freed memory.
+      await borrowed?.closeAll();
+      if (!pending) return;
+      const db = await pending.catch(() => null);
+      await db?.terminate();
+    },
+  };
+}
+
 /**
  * selectBundle → worker → instantiate → open. `DUCKDB_QUERY_CASTS` keeps
  * timestamps/ints/decimals in JS-native types for widgets.
- * Not unit-tested: jsdom has no Worker/wasm — the e2e-browser spec owns it.
  */
-const acquireDuckDb = Effect.acquireRelease(
-  Effect.tryPromise({
-    try: async () => {
-      const bundle = await selectBundle(duckDbBundles);
-      if (!bundle.mainWorker) {
-        throw new Error("selected duckdb-wasm bundle has no worker script");
-      }
-      const db = new AsyncDuckDB(
-        new VoidLogger(),
-        await startWorker(bundle.mainWorker),
-      );
-      await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
-      await db.open({ query: DUCKDB_QUERY_CASTS });
-      await disableExternalFileCache(db);
-      return db;
-    },
-    catch: (cause) =>
-      new DataError({
-        operation: "instantiate",
-        detail: "duckdb-wasm bootstrap",
-        cause,
-      }),
-  }),
-  (db) => Effect.promise(() => db.terminate()),
-);
+async function openDuckDb(): Promise<AsyncDuckDB> {
+  mark("biac:duckdb-boot");
+  try {
+    const bundle = await selectBundle(duckDbBundles);
+    if (!bundle.mainWorker) {
+      throw new Error("selected duckdb-wasm bundle has no worker script");
+    }
+    const db = new AsyncDuckDB(
+      new VoidLogger(),
+      await startWorker(bundle.mainWorker),
+    );
+    await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+    mark("biac:duckdb-instantiated");
+    await db.open({ query: DUCKDB_QUERY_CASTS });
+    mark("biac:duckdb-ready");
+    // The cache exists for re-reads a static deployment never does: only
+    // `biac dev` re-registers a path whose bytes changed on disk.
+    if (import.meta.env.DEV) await disableExternalFileCache(db);
+    return db;
+  } catch (cause) {
+    throw new DataError({
+      operation: "instantiate",
+      detail: "duckdb-wasm bootstrap",
+      cause,
+    });
+  }
+}
 
 /**
  * DuckDB's external file cache keeps a file's bytes and size by path, so
@@ -55,79 +163,82 @@ async function disableExternalFileCache(db: AsyncDuckDB): Promise<void> {
   }
 }
 
-/**
- * The live `DuckDb` layer: one lazily-acquired `AsyncDuckDB` whose worker
- * dies when the layer's scope closes (`ManagedRuntime.dispose`). The layer
- * is thin glue — the query path lives in `run-query.ts` and source dispatch
- * in `register-source.ts`, both unit-tested without wasm.
- *
- * `dataBase` overrides where the data files live: an exported widget
- * module passes its deployment base (`new URL("../", import.meta.url)` in
- * `module-runtime.ts`), so registration resolves `data/…` beside the
- * module instead of under the host page's root. The SPA's `DuckDbLive`
- * passes nothing — the page's origin plus the baked base path.
- *
- * @example
- * const moduleLayer = duckDbLive({
- *   dataBase: "https://biac.example.com/bi-as-code/",
- * });
- */
-export function duckDbLive(
-  options: { dataBase?: string } = {},
-): Layer.Layer<DuckDb, DataError> {
-  return Layer.effect(
-    DuckDb,
-    Effect.zipWith(acquireDuckDb, Semaphore.make(1), (db, registrations) =>
-      serviceOf(db, registrations, options.dataBase),
-    ),
-  );
-}
-
-export const DuckDbLive: Layer.Layer<DuckDb, DataError> = duckDbLive();
-
-/**
- * Registrations run one at a time: each drops and re-registers its file,
- * so two overlapping registrations of one source (a page left mid-load
- * while the next registers the same project-wide table) would drop the
- * file under the other's read — duckdb then fails it with "No files found
- * that match the pattern".
- */
-function serviceOf(
-  db: AsyncDuckDB,
-  registrations: Semaphore.Semaphore,
+/** One registration attempt, serialised against the same source only. */
+async function registerPair(
+  database: () => Promise<AsyncDuckDB>,
+  registrations: Map<string, AsyncMutex>,
+  registered: Map<string, string>,
+  name: string,
+  source: string,
+  refresh: boolean,
   dataBase: string | undefined,
-): DuckDbService {
-  return {
-    registerTable: (name, source) =>
-      registrations.withPermit(registerTableEffect(db, name, source, dataBase)),
-    query: (sql, params = []) => runQuery(db, sql, params),
-    queryRows: (sql, params = []) =>
-      Effect.map(runQuery(db, sql, params), toRows),
-  };
+): Promise<void> {
+  const db = await database();
+  let mutex = registrations.get(source);
+  if (!mutex) {
+    mutex = new AsyncMutex();
+    registrations.set(source, mutex);
+  }
+  await mutex.runExclusive(async () => {
+    if (!refresh && registered.get(name) === source) return;
+    // Forgetting first keeps a failed refresh retryable: the table was
+    // dropped, so the next registration must not be skipped.
+    registered.delete(name);
+    await registerTable(db, name, source, dataBase);
+    registered.set(name, source);
+  });
 }
 
-function registerTableEffect(
+/**
+ * Registers one table on a fresh connection. Registrations run one at a
+ * time (`AsyncMutex` above): each drops and re-registers its file, so two
+ * overlapping registrations of one source (a page left mid-load while the
+ * next registers the same project-wide table) would drop the file under
+ * the other's read — duckdb then fails it with "No files found that match
+ * the pattern".
+ */
+async function registerTable(
   db: AsyncDuckDB,
   name: string,
   source: string,
   dataBase: string | undefined,
-): Effect.Effect<void, DataError> {
+): Promise<void> {
   const fail = (cause: unknown) =>
     new DataError({
       operation: "registerTable",
       detail: `${name} ← ${source}`,
       cause,
     });
-  return Effect.gen(function* () {
-    const connection = yield* Effect.acquireRelease(
-      Effect.tryPromise({ try: () => db.connect(), catch: fail }),
-      (conn) => Effect.promise(() => conn.close()),
-    );
-    yield* Effect.tryPromise({
-      try: () => registerSource(db, connection, name, source, dataBase),
-      catch: fail,
-    });
-  }).pipe(Effect.scoped);
+  let connection;
+  try {
+    connection = await db.connect();
+  } catch (cause) {
+    throw fail(cause);
+  }
+  try {
+    await registerSource(db, connection, name, source, dataBase);
+  } catch (cause) {
+    throw fail(cause);
+  } finally {
+    await connection.close();
+  }
+}
+
+/**
+ * User Timing marks on the boot path, so a profiler reads when the wasm was
+ * ready and when the first query started on a real page — times are
+ * navigation-relative and cost nothing when unobserved.
+ */
+let firstQueryMarked = false;
+
+function markFirstQuery(): void {
+  if (firstQueryMarked) return;
+  firstQueryMarked = true;
+  mark("biac:first-query");
+}
+
+function mark(name: string): void {
+  performance.mark(name);
 }
 
 /**

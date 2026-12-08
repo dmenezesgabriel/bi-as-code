@@ -7,15 +7,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Effect, Exit } from "effect";
-import { DuckDb } from "../data/data-service";
-import { useDataRuntime } from "../data/runtime";
+import type { DuckDbService } from "../data/data-service";
+import { useDuckDb } from "../data/runtime";
 import {
   interpolateQuery,
   type InterpolatedQuery,
   type InterpolationContext,
 } from "./interpolate";
-import { runBlock } from "./run-block";
+import { runBlock, type RegistrationOutcome } from "./run-block";
 import type {
   DataUpdateSubscription,
   QueryResult,
@@ -50,7 +49,7 @@ export function useQueryResults(): Readonly<Record<string, QueryResult>> {
  */
 export interface QuerySource {
   readonly interpolated: Readonly<Record<string, InterpolatedQuery>>;
-  readonly registered: Promise<Exit.Exit<void, unknown>> | null;
+  readonly registered: Promise<RegistrationOutcome> | null;
 }
 
 const QuerySourceContext = createContext<QuerySource>({
@@ -105,7 +104,7 @@ export function QueryRegistryProvider({
   dataUpdates?: DataUpdateSubscription;
   children: ReactNode;
 }) {
-  const runtime = useDataRuntime();
+  const db = useDuckDb();
   const [results, setResults] = useState<Record<string, QueryResult>>(() =>
     initialResults(sqlBlocks),
   );
@@ -126,7 +125,7 @@ export function QueryRegistryProvider({
       const query = interpolated[name];
       if (!query) continue;
       const control = startRun(runs, name, query);
-      void runBlock(runtime, registered, name, query, control.signal).then(
+      void runBlock(db, registered, name, query, control.signal).then(
         (result) => {
           if (!control.signal.aborted) {
             setResults((prev) => ({ ...prev, [name]: result }));
@@ -134,7 +133,7 @@ export function QueryRegistryProvider({
         },
       );
     }
-  }, [runtime, registered, interpolated]);
+  }, [db, registered, interpolated]);
   useEffect(() => () => abortRuns(blockRuns), []);
 
   const source = useMemo(
@@ -150,7 +149,7 @@ export function QueryRegistryProvider({
   );
 }
 
-type Registration = Promise<Exit.Exit<void, unknown>>;
+type Registration = Promise<RegistrationOutcome>;
 
 /** What a block's `{{params.*}}` and `{{$translations.*}}` tokens bind to. */
 type BlockBindings = Pick<InterpolationContext, "params" | "translations">;
@@ -167,24 +166,24 @@ function useTableRegistration(
   sqlTables: SqlTableMap,
   dataUpdates: DataUpdateSubscription | undefined,
 ): Registration | null {
-  const runtime = useDataRuntime();
+  const db = useDuckDb();
   const registration = useRef<{ sig: string; done: Registration } | null>(null);
   const [registered, setRegistered] = useState<Registration | null>(null);
 
   useEffect(() => {
     const sig = signatureOf(sqlTables);
-    const register = () => {
-      const done = runtime.runPromiseExit(registerAll(sqlTables));
+    const register = (refresh: boolean) => {
+      const done = registerAll(db, sqlTables, refresh);
       registration.current = { sig, done };
       setRegistered(done);
     };
-    if (registration.current?.sig !== sig) register();
+    if (registration.current?.sig !== sig) register(false);
     if (!dataUpdates) return;
     const sources = new Set(Object.values(sqlTables));
     return dataUpdates((update) => {
-      if (sources.has(update.path)) register();
+      if (sources.has(update.path)) register(true);
     });
-  }, [runtime, sqlTables, dataUpdates]);
+  }, [db, sqlTables, dataUpdates]);
   return registered;
 }
 
@@ -246,7 +245,7 @@ function reuseUnchanged(
 
 /** The query each block last started, keyed by block name, per registration. */
 interface BlockRuns {
-  readonly registration: Promise<Exit.Exit<void, unknown>>;
+  readonly registration: Promise<RegistrationOutcome>;
   readonly byName: Map<
     string,
     { readonly query: InterpolatedQuery; readonly control: AbortController }
@@ -256,7 +255,7 @@ interface BlockRuns {
 /** The runs made against `registration` — a new registration starts over. */
 function runsFor(
   blockRuns: { current: BlockRuns | null },
-  registration: Promise<Exit.Exit<void, unknown>>,
+  registration: Promise<RegistrationOutcome>,
 ): BlockRuns {
   if (blockRuns.current?.registration !== registration) {
     abortRuns(blockRuns);
@@ -332,12 +331,26 @@ function initialResults(
   );
 }
 
-function registerAll(tables: SqlTableMap) {
-  return DuckDb.use((db) =>
-    Effect.forEach(
-      Object.entries(tables),
-      ([name, source]) => db.registerTable(name, source),
-      { discard: true },
+/**
+ * Registers every source, one at a time, and settles to an outcome instead
+ * of rejecting — the first failure names itself and leaves the promise
+ * safe to read from many consumers.
+ */
+async function registerAll(
+  db: DuckDbService,
+  tables: SqlTableMap,
+  refresh: boolean,
+): Promise<RegistrationOutcome> {
+  // Independent files register concurrently; the port serialises only two
+  // registrations of the same source path.
+  const settled = await Promise.allSettled(
+    Object.entries(tables).map(([name, source]) =>
+      db.registerTable(name, source, { refresh }),
     ),
   );
+  const failure = settled.find(
+    (outcome): outcome is PromiseRejectedResult =>
+      outcome.status === "rejected",
+  );
+  return failure ? { ok: false, error: failure.reason } : { ok: true };
 }

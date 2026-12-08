@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
@@ -262,7 +261,7 @@ describe("Dropdown — stale-value clearing", () => {
 
   it("keeps the URL value while the options query is pending", async () => {
     const db = new FakeDuckDb();
-    db.queryRows = () => Effect.promise(() => new Promise<Row[]>(() => {}));
+    db.queryRows = () => new Promise<Row[]>(() => {});
     const port = new FakeFilterUrlPort("?region=West");
     renderDropdown({}, { db, port });
 
@@ -307,7 +306,7 @@ describe("Dropdown — failure and loading faces", () => {
 
   it("disables the trigger while the option query is in flight", async () => {
     const db = new FakeDuckDb();
-    db.queryRows = () => Effect.promise(() => new Promise<Row[]>(() => {}));
+    db.queryRows = () => new Promise<Row[]>(() => {});
     renderDropdown({}, { db });
 
     await waitFor(() => expect(comboboxField()).toBeDisabled());

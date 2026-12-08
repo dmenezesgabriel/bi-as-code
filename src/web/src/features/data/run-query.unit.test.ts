@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { Effect, Fiber } from "effect";
 import { tableFromJSON, type RecordBatch, type Schema } from "apache-arrow";
 import { runQuery } from "./run-query";
 
@@ -60,6 +59,7 @@ class FakeConnection {
   sentSql: string[] = [];
   preparedSql: string[] = [];
   closed = false;
+  discarded = false;
   sendImpl: () => Promise<FakeReader> = async () => {
     throw new Error("send not stubbed");
   };
@@ -79,6 +79,10 @@ class FakeConnection {
   async close(): Promise<void> {
     this.calls.push("close");
     this.closed = true;
+  }
+  async discard(): Promise<void> {
+    this.calls.push("discard");
+    this.discarded = true;
   }
 }
 
@@ -116,21 +120,26 @@ function queuedCallsRun(): Promise<void> {
 }
 
 /**
- * Interrupts `fiber` once `reader`'s read is in flight, checks the
- * connection stays open while that read is pending, then lets it settle.
+ * Aborts `control` once `reader`'s read is in flight, checks the connection
+ * stays open while that read is pending, then lets it settle.
  */
-async function interruptMidRead(
-  fiber: Fiber.Fiber<unknown, unknown>,
+async function abortMidRead(
+  control: AbortController,
+  running: Promise<unknown>,
   connection: FakeConnection,
   reader: FakeReader,
-): Promise<void> {
+): Promise<unknown> {
   await vi.waitFor(() => expect(connection.calls).toContain("reader.next"));
-  const interrupted = Effect.runPromise(Fiber.interrupt(fiber));
+  control.abort();
   await queuedCallsRun();
   expect(connection.calls).not.toContain("close");
   reader.held?.resolve(undefined);
-  await interrupted;
+  const settled = await running.then(
+    () => "resolved",
+    (cause: unknown) => cause,
+  );
   await queuedCallsRun();
+  return settled;
 }
 
 describe("runQuery", () => {
@@ -139,8 +148,9 @@ describe("runQuery", () => {
     connection.sendImpl = async () =>
       readerOf([{ region: "West" }, { region: "East" }]);
 
-    const table = await Effect.runPromise(
-      runQuery(new FakeDb(connection), "select * from orders"),
+    const table = await runQuery(
+      new FakeDb(connection),
+      "select * from orders",
     );
 
     expect(connection.sentSql).toEqual(["select * from orders"]);
@@ -153,9 +163,10 @@ describe("runQuery", () => {
     const connection = new FakeConnection();
     connection.statement = new FakeStatement(readerOf([{ n: 5 }]));
 
-    const table = await Effect.runPromise(
-      runQuery(new FakeDb(connection), "select ? as n", [5, "x"]),
-    );
+    const table = await runQuery(new FakeDb(connection), "select ? as n", [
+      5,
+      "x",
+    ]);
 
     expect(connection.preparedSql).toEqual(["select ? as n"]);
     expect(connection.statement.sentParams).toEqual([5, "x"]);
@@ -164,55 +175,94 @@ describe("runQuery", () => {
     expect(table.numRows).toBe(1);
   });
 
-  describe("interrupted", () => {
-    it("waits out a query still being sent, reads none of it, then closes the connection", async () => {
-      const connection = new FakeConnection();
-      const sending = new HeldCall<FakeReader>();
-      connection.sendImpl = () => sending.promise;
-
-      const fiber = Effect.runFork(
-        runQuery(new FakeDb(connection), "select slow()"),
-      );
-      // Let connect+send reach in-flight before interrupting — an interrupt
-      // that lands earlier has no send to wait out.
-      await vi.waitFor(() => expect(connection.sentSql).toHaveLength(1));
-      const interrupted = Effect.runPromise(Fiber.interrupt(fiber));
-      await queuedCallsRun();
-      expect(connection.calls).toEqual(["send"]);
-      sending.resolve(readerOf([{ n: 1 }], connection.calls));
-      await interrupted;
-      await queuedCallsRun();
-
-      expect(connection.calls).toEqual(["send", "close"]);
-    });
-
-    it("closes the connection only after the read in flight settled, and reads no further", async () => {
+  describe("aborted", () => {
+    it("discards the connection instead of returning it to a pool", async () => {
       const connection = new FakeConnection();
       const reader = heldReaderOf(connection.calls);
       connection.sendImpl = async () => reader;
+      const control = new AbortController();
 
-      const fiber = Effect.runFork(
-        runQuery(new FakeDb(connection), "select * from flights"),
+      const running = runQuery(
+        new FakeDb(connection),
+        "select * from flights",
+        [],
+        control.signal,
       );
-      await interruptMidRead(fiber, connection, reader);
+      await vi.waitFor(() => expect(connection.calls).toContain("reader.next"));
+      control.abort();
+      reader.held?.resolve(undefined);
+      await running.catch(() => undefined);
 
+      expect(connection.discarded).toBe(true);
+      expect(connection.calls).not.toContain("close");
+    });
+
+    it("waits out a query still being sent, reads none of it, then discards the connection", async () => {
+      const connection = new FakeConnection();
+      const sending = new HeldCall<FakeReader>();
+      connection.sendImpl = () => sending.promise;
+      const control = new AbortController();
+
+      const running = runQuery(
+        new FakeDb(connection),
+        "select slow()",
+        [],
+        control.signal,
+      );
+      // Let connect+send reach in-flight before aborting — an abort that
+      // lands earlier has no send to wait out.
+      await vi.waitFor(() => expect(connection.sentSql).toHaveLength(1));
+      control.abort();
+      await queuedCallsRun();
+      expect(connection.calls).toEqual(["send"]);
+      sending.resolve(readerOf([{ n: 1 }], connection.calls));
+      const settled = await running.then(
+        () => "resolved",
+        (cause: Error) => cause,
+      );
+      await queuedCallsRun();
+
+      expect(connection.calls).toEqual(["send", "discard"]);
+      expect(settled).toBeInstanceOf(Error);
+      expect((settled as Error).message).toContain("aborted");
+    });
+
+    it("discards the connection only after the read in flight settled, and reads no further", async () => {
+      const connection = new FakeConnection();
+      const reader = heldReaderOf(connection.calls);
+      connection.sendImpl = async () => reader;
+      const control = new AbortController();
+
+      const running = runQuery(
+        new FakeDb(connection),
+        "select * from flights",
+        [],
+        control.signal,
+      );
+      const settled = await abortMidRead(control, running, connection, reader);
+
+      expect(settled).toBeInstanceOf(Error);
       expect(connection.calls).toEqual([
         "send",
         "reader.next",
         "reader.next settled",
-        "close",
+        "discard",
       ]);
     });
 
-    it("closes the prepared statement before the connection, and nothing after it", async () => {
+    it("closes the prepared statement before discarding the connection, and nothing after it", async () => {
       const connection = new FakeConnection();
       const reader = heldReaderOf(connection.calls);
       connection.statement = new FakeStatement(reader, connection.calls);
+      const control = new AbortController();
 
-      const fiber = Effect.runFork(
-        runQuery(new FakeDb(connection), "select ? as n", [5]),
+      const running = runQuery(
+        new FakeDb(connection),
+        "select ? as n",
+        [5],
+        control.signal,
       );
-      await interruptMidRead(fiber, connection, reader);
+      await abortMidRead(control, running, connection, reader);
 
       expect(connection.calls).toEqual([
         "prepare",
@@ -220,7 +270,7 @@ describe("runQuery", () => {
         "reader.next",
         "reader.next settled",
         "statement.close",
-        "close",
+        "discard",
       ]);
     });
   });
@@ -231,15 +281,17 @@ describe("runQuery", () => {
       throw new Error("Parser Error: no such table");
     };
 
-    const exit = await Effect.runPromiseExit(
-      runQuery(new FakeDb(connection), "select * from missing"),
+    const settled = await runQuery(
+      new FakeDb(connection),
+      "select * from missing",
+    ).then(
+      () => null,
+      (cause: unknown) => cause,
     );
 
-    expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure") {
-      const error = exit.cause;
-      expect(String(error)).toContain("Parser Error");
-    }
+    expect(settled).toBeInstanceOf(Error);
+    expect((settled as Error).message).toContain("Parser Error");
+    expect((settled as Error).message).toContain("select * from missing");
     expect(connection.closed).toBe(true);
   });
 });

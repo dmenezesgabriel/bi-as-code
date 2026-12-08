@@ -21,6 +21,12 @@ export interface ManifestPageEntry {
   sidebar?: boolean;
   /** Front-matter `header`, when the page declares a boolean. */
   header?: boolean;
+  /**
+   * Every table this route registers: the page's `sql:` sources merged with
+   * the project's. Present only when the route has SQL, so a loader can
+   * start the DuckDB worker before the page module loads.
+   */
+  sqlTables?: SqlTableMap;
   /** Lazily imports the page's module — invoked on route match. */
   load: () => Promise<PageModule>;
 }

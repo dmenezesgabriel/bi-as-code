@@ -1,9 +1,7 @@
 import { render } from "@testing-library/react";
-import { Layer } from "effect";
 import type { ReactElement } from "react";
-import { DuckDb } from "../../data/data-service";
 import { FakeDuckDb } from "../../data/fake-duckdb";
-import { DataRuntimeProvider } from "../../data/runtime";
+import { DuckDbProvider } from "../../data/runtime";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import { FiltersProvider } from "../../filters/page-filters-context";
 import { QueryRegistryProvider } from "../../pages/query-registry";
@@ -48,13 +46,13 @@ export function renderWithRegistry(
     port ?? (url === undefined ? undefined : new FakeFilterUrlPort(url));
   render(
     provider ? (
-      <DataRuntimeProvider layer={Layer.succeed(DuckDb, db)}>
+      <DuckDbProvider db={db}>
         {filtersPort === undefined ? (
           registry
         ) : (
           <FiltersProvider port={filtersPort}>{registry}</FiltersProvider>
         )}
-      </DataRuntimeProvider>
+      </DuckDbProvider>
     ) : (
       element
     ),

@@ -1,4 +1,3 @@
-import { Data } from "effect";
 import type { FilterIds } from "../../filters/filter-ids";
 
 /**
@@ -6,14 +5,17 @@ import type { FilterIds } from "../../filters/filter-ids";
  * or a value type the code cannot format — so a bad `fmt` never takes down
  * the page around it.
  */
-export class FormatError extends Data.TaggedError("FormatError")<{
+export class FormatError extends Error {
   /** The `fmt` code the author wrote (`"date"`/`"num"` when unset). */
   readonly code: string;
   /** What was wrong — the received value/type and the expected shape. */
   readonly detail: string;
-}> {
-  get message(): string {
-    return `fmt="${this.code}": ${this.detail}`;
+
+  constructor(failure: { code: string; detail: string }) {
+    super(`fmt="${failure.code}": ${failure.detail}`);
+    this.name = "FormatError";
+    this.code = failure.code;
+    this.detail = failure.detail;
   }
 }
 
@@ -51,16 +53,23 @@ export interface FormatRange {
  * message inline as `role=alert`, naming the absent column and listing the
  * ones the query actually returned.
  */
-export class ColumnError extends Data.TaggedError("ColumnError")<{
+export class ColumnError extends Error {
   /** The column name the author wrote. */
   readonly column: string;
   /** Every key present on the result rows. */
   readonly available: readonly string[];
-}> {
-  get message(): string {
+
+  constructor(failure: { column: string; available: readonly string[] }) {
     const cols =
-      this.available.length === 0 ? "(no columns)" : this.available.join(", ");
-    return `column "${this.column}" is not in the result — available: ${cols}`;
+      failure.available.length === 0
+        ? "(no columns)"
+        : failure.available.join(", ");
+    super(
+      `column "${failure.column}" is not in the result — available: ${cols}`,
+    );
+    this.name = "ColumnError";
+    this.column = failure.column;
+    this.available = failure.available;
   }
 }
 

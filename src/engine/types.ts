@@ -19,6 +19,12 @@ export interface PageManifestEntry {
   sidebar?: boolean;
   /** Front-matter `header`; absent when omitted or not a boolean. */
   header?: boolean;
+  /**
+   * The page's own `sql:` front-matter — table name → `data/` path. The
+   * manifest merges it with the project's tables, so a route loader knows
+   * its page has SQL before the page module loads.
+   */
+  sqlTables?: SqlTableMap;
 }
 
 /**

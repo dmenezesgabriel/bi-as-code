@@ -1,8 +1,8 @@
 import type { ComponentType, ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { ThemeModeProvider } from "../chrome/theme-mode";
-import { DuckDbLive } from "../data/duckdb-live";
-import { DataRuntimeProvider } from "../data/runtime";
+import { duckDbLive, type LiveDuckDb } from "../data/duckdb-live";
+import { DuckDbProvider } from "../data/runtime";
 import { QueryRegistryProvider } from "../pages/query-registry";
 import { BarChart } from "../widgets/charts/bar-chart";
 import { TokenProbeParentContext } from "../widgets/charts/css-token-reader";
@@ -46,8 +46,8 @@ const mounts = new WeakMap<Element, MountState>();
  * styles and the host page's stay apart (the shadow boundary; the tokens
  * resolve through the mode-classed wrapper, Tailwind's `@theme` output
  * targets `:root, :host`). The widget's data comes from the publishing
- * origin — the spec's blocks run against the injected `DuckDb` layer, whose
- * URLs the build bakes absolute.
+ * origin — the spec's blocks run against the data port, whose URLs the
+ * build bakes absolute (`moduleDataBase()`).
  *
  * Returns a teardown that unmounts the widget and empties the shadow root.
  * A container still hosting a live mount is refused; a torn-down one is
@@ -94,7 +94,12 @@ export function mountWidget(
     <MountedWidget
       spec={spec}
       Widget={Widget}
-      layer={options.layer ?? DuckDbLive}
+      db={options.db}
+      live={
+        options.dataBase === undefined
+          ? undefined
+          : duckDbLive({ dataBase: options.dataBase })
+      }
       mode={mode}
       probeParent={shadowRoot}
     />,
@@ -114,7 +119,7 @@ export function mountWidget(
 
 /**
  * The provider tree a page route mounts, narrowed to one widget:
- * `DataRuntimeProvider` owns the DuckDB-WASM runtime, `ThemeModeProvider`
+ * `DuckDbProvider` owns the DuckDB-WASM runtime, `ThemeModeProvider`
  * the token mode the chart reads, `TokenProbeParentContext` points the
  * chart's token probe at the shadow root, `CardsProvider` carries the
  * page's `cards` setting, and `QueryRegistryProvider` registers the spec's
@@ -123,18 +128,20 @@ export function mountWidget(
 function MountedWidget({
   spec,
   Widget,
-  layer,
+  db,
+  live,
   mode,
   probeParent,
 }: {
   spec: WidgetSpec;
   Widget: ComponentType<SeriesChartProps>;
-  layer: NonNullable<MountOptions["layer"]>;
+  db: MountOptions["db"];
+  live: LiveDuckDb | undefined;
   mode: MountMode;
   probeParent: Node;
 }): ReactElement {
   return (
-    <DataRuntimeProvider layer={layer}>
+    <DuckDbProvider db={db} live={live}>
       <ThemeModeProvider mode={mode}>
         <TokenProbeParentContext.Provider value={probeParent}>
           <CardsProvider cards={spec.cards}>
@@ -148,6 +155,6 @@ function MountedWidget({
           </CardsProvider>
         </TokenProbeParentContext.Provider>
       </ThemeModeProvider>
-    </DataRuntimeProvider>
+    </DuckDbProvider>
   );
 }

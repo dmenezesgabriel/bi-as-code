@@ -1,10 +1,8 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { describe, expect, it } from "vitest";
-import { Layer } from "effect";
-import { DuckDb } from "../data/data-service";
 import { FakeDuckDb } from "../data/fake-duckdb";
-import { DataRuntimeProvider } from "../data/runtime";
+import { DuckDbProvider } from "../data/runtime";
 import type { Row } from "../data/types";
 import { QueryRegistryProvider } from "../pages/query-registry";
 import type { QueryResult, SqlBlock, SqlTableMap } from "../pages/types";
@@ -82,7 +80,7 @@ function renderFiltered({
   const filteredFlags: boolean[] = [];
   const filtersRef: { current: Filters | undefined } = { current: undefined };
   const tree = (
-    <DataRuntimeProvider layer={Layer.succeed(DuckDb, db)}>
+    <DuckDbProvider db={db}>
       <QueryRegistryProvider
         sqlBlocks={blocks}
         sqlTables={tables}
@@ -104,7 +102,7 @@ function renderFiltered({
           />
         </FiltersProvider>
       </QueryRegistryProvider>
-    </DataRuntimeProvider>
+    </DuckDbProvider>
   );
   const view = render(tree);
   return {
@@ -127,7 +125,7 @@ function renderOwnerVsConsumer({ url, db }: { url?: string; db: FakeDuckDb }) {
   const emittedOrders: (QueryResult | undefined)[] = [];
   const filtersRef: { current: Filters | undefined } = { current: undefined };
   render(
-    <DataRuntimeProvider layer={Layer.succeed(DuckDb, db)}>
+    <DuckDbProvider db={db}>
       <QueryRegistryProvider
         sqlBlocks={[ORDERS_BLOCK, OPTS_BLOCK]}
         sqlTables={{
@@ -158,7 +156,7 @@ function renderOwnerVsConsumer({ url, db }: { url?: string; db: FakeDuckDb }) {
           />
         </FiltersProvider>
       </QueryRegistryProvider>
-    </DataRuntimeProvider>,
+    </DuckDbProvider>,
   );
   return {
     filtersRef,
@@ -321,7 +319,7 @@ describe("useFilteredQueryRows", () => {
       return null;
     }
     render(
-      <DataRuntimeProvider layer={Layer.succeed(DuckDb, db)}>
+      <DuckDbProvider db={db}>
         <QueryRegistryProvider
           sqlBlocks={[ORDERS_BLOCK]}
           sqlTables={{}}
@@ -329,7 +327,7 @@ describe("useFilteredQueryRows", () => {
         >
           <BareProbe />
         </QueryRegistryProvider>
-      </DataRuntimeProvider>,
+      </DuckDbProvider>,
     );
 
     await waitFor(() =>

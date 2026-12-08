@@ -7,7 +7,7 @@ import {
   readyHost,
 } from "../widgets/charts/series-chart.fixture";
 import { mountWidget } from "./mount-widget";
-import { REVENUE_BY_REGION, specLayer } from "./widget-module.fixture";
+import { REVENUE_BY_REGION, specDb } from "./widget-module.fixture";
 
 /**
  * A stand-in host page: its own heading, styled by a rule the play injects
@@ -56,7 +56,7 @@ export const Mounted: Story = {
     const hostMargin = getComputedStyle(heading).marginTop;
     expect(hostMargin).not.toBe("0px");
 
-    mountWidget(container, REVENUE_BY_REGION, { layer: specLayer() });
+    mountWidget(container, REVENUE_BY_REGION, { db: specDb() });
 
     const shadow = container.shadowRoot;
     if (!shadow) throw new Error("no shadow root on the mount container");
@@ -76,7 +76,7 @@ export const DarkMode: Story = {
     const container = mountContainer(canvasElement);
 
     mountWidget(container, REVENUE_BY_REGION, {
-      layer: specLayer(),
+      db: specDb(),
       mode: "dark",
     });
 
@@ -96,7 +96,7 @@ export const TokensStayInside: Story = {
   play: async ({ canvasElement }) => {
     const container = mountContainer(canvasElement);
 
-    mountWidget(container, REVENUE_BY_REGION, { layer: specLayer() });
+    mountWidget(container, REVENUE_BY_REGION, { db: specDb() });
 
     const shadow = container.shadowRoot;
     if (!shadow) throw new Error("no shadow root on the mount container");
@@ -120,7 +120,7 @@ export const TornDown: Story = {
     const container = mountContainer(canvasElement);
 
     const teardown = mountWidget(container, REVENUE_BY_REGION, {
-      layer: specLayer(),
+      db: specDb(),
     });
     const shadow = container.shadowRoot;
     if (!shadow) throw new Error("no shadow root on the mount container");

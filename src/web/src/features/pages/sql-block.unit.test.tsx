@@ -1,9 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Effect, Layer } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DuckDb } from "../data/data-service";
 import { FakeDuckDb } from "../data/fake-duckdb";
-import { DataRuntimeProvider } from "../data/runtime";
+import { DuckDbProvider } from "../data/runtime";
 import type { Row } from "../data/types";
 import { QueryRegistryProvider } from "./query-registry";
 import { SqlBlockPre } from "./sql-block";
@@ -54,11 +52,11 @@ function renderFence({
   );
   render(
     provider ? (
-      <DataRuntimeProvider layer={Layer.succeed(DuckDb, db)}>
+      <DuckDbProvider db={db}>
         <QueryRegistryProvider sqlBlocks={blocks} sqlTables={{}} params={{}}>
           {element}
         </QueryRegistryProvider>
-      </DataRuntimeProvider>
+      </DuckDbProvider>
     ) : (
       element
     ),
@@ -145,7 +143,7 @@ describe("SqlBlockPre", () => {
 
   it("shows a loading skeleton while the query is in flight", async () => {
     const db = new FakeDuckDb();
-    db.queryRows = () => Effect.promise(() => new Promise<Row[]>(() => {}));
+    db.queryRows = () => new Promise<Row[]>(() => {});
     renderFence({ db });
 
     expect(await screen.findByRole("status")).toBeInTheDocument();

@@ -1,8 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
-import { DuckDbLive } from "./features/data/duckdb-live";
-import { DataRuntimeProvider } from "./features/data/runtime";
+import { DuckDbProvider } from "./features/data/runtime";
 import { router } from "./router.js";
 import "./styles.css";
 
@@ -15,8 +14,8 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <DataRuntimeProvider layer={DuckDbLive}>
+    <DuckDbProvider>
       <RouterProvider router={router} />
-    </DataRuntimeProvider>
+    </DuckDbProvider>
   </StrictMode>,
 );

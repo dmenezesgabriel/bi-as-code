@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Effect, Fiber } from "effect";
 import { NodeDuckDb } from "./node-duckdb.fixture";
 import { runQuery, type ResultReader } from "./run-query";
 
@@ -41,7 +40,7 @@ function fetchesFor(posted: readonly string[], connection: number): number {
 }
 
 /**
- * Runs `sql` on connection 1, interrupts it the first time `interruptOn` is
+ * Runs `sql` on connection 1, aborts it the first time `interruptOn` is
  * posted for it, and returns every request posted for that connection.
  */
 async function abandonedOn(
@@ -56,9 +55,11 @@ async function abandonedOn(
     posted.push(request);
     if (request === `1:${interruptOn}`) reached();
   });
-  const fiber = Effect.runFork(runQuery(factory, sql, params));
+  const control = new AbortController();
+  const running = runQuery(factory, sql, params, control.signal);
   await reachedRequest;
-  await Effect.runPromise(Fiber.interrupt(fiber));
+  control.abort();
+  await running.catch(() => undefined);
   return postedFor(posted, 1);
 }
 
@@ -75,9 +76,7 @@ describe("runQuery on the real engine", () => {
     const posted: string[] = [];
     const factory = db.connectionFactory((request) => posted.push(request));
 
-    const table = await Effect.runPromise(
-      runQuery(factory, SERIES, [KEPT_ROWS]),
-    );
+    const table = await runQuery(factory, SERIES, [KEPT_ROWS]);
 
     expect(table.numRows).toBe(KEPT_ROWS);
     expect(posted.slice(-2)).toEqual(["1:CLOSE_PREPARED", "1:DISCONNECT"]);
@@ -87,9 +86,7 @@ describe("runQuery on the real engine", () => {
     const posted: string[] = [];
     const factory = db.connectionFactory((request) => posted.push(request));
 
-    const table = await Effect.runPromise(
-      runQuery(factory, "select i from range(30000) t(i)"),
-    );
+    const table = await runQuery(factory, "select i from range(30000) t(i)");
 
     expect(table.numRows).toBe(KEPT_ROWS);
     expect(posted.at(0)).toBe("1:START_PENDING_QUERY");
@@ -132,13 +129,18 @@ describe("runQuery on the real engine", () => {
       const keptStatement = await kept.prepare(SERIES);
       const keptStream = await keptStatement.send(KEPT_ROWS);
 
-      const fiber = Effect.runFork(runQuery(factory, SERIES, [ABANDONED_ROWS]));
-      await midRead;
-      await Effect.runPromise(Fiber.interrupt(fiber));
-      const abandoned = postedFor(posted, ABANDONED);
-      const completed = await Effect.runPromise(
-        runQuery(factory, SERIES, [ABANDONED_ROWS]),
+      const control = new AbortController();
+      const running = runQuery(
+        factory,
+        SERIES,
+        [ABANDONED_ROWS],
+        control.signal,
       );
+      await midRead;
+      control.abort();
+      await running.catch(() => undefined);
+      const abandoned = postedFor(posted, ABANDONED);
+      const completed = await runQuery(factory, SERIES, [ABANDONED_ROWS]);
 
       expect(abandoned.slice(-2)).toEqual(["CLOSE_PREPARED", "DISCONNECT"]);
       expect(postedFor(posted, ABANDONED)).toEqual(abandoned);
