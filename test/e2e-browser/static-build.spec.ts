@@ -2,13 +2,9 @@ import type { Page } from "@playwright/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  buildProject,
-  startBiacServer,
-  startDevServer,
-  type DevServer,
-} from "../lib/dev-server.js";
+import { startDevServer, type DevServer } from "../lib/dev-server.js";
 import { copyShippedProject } from "../lib/shipped-project.js";
+import { startShippedPreview, stopShippedPreview } from "./shipped-preview.js";
 import {
   installCrossfilterProbe,
   pageNow,
@@ -44,6 +40,7 @@ test.use({ channel: "chromium" });
 let projectDir: string;
 let preview: DevServer;
 
+/** A temp copy of the shipped project for a one-off dev server, unbuilt. */
 function shippedCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), "biac-static-"));
   copyShippedProject(dir);
@@ -51,14 +48,11 @@ function shippedCopy(): string {
 }
 
 test.beforeAll(async () => {
-  projectDir = shippedCopy();
-  buildProject(projectDir);
-  preview = await startBiacServer("preview", projectDir);
+  ({ projectDir, preview } = await startShippedPreview("biac-static-"));
 });
 
 test.afterAll(async () => {
-  await preview.stop();
-  rmSync(projectDir, { recursive: true, force: true });
+  await stopShippedPreview({ projectDir, preview });
 });
 
 test.beforeEach(async ({ page }) => {

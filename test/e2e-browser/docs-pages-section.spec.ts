@@ -266,13 +266,18 @@ test.describe("the SQL tables and fences the reference describes", () => {
 test.describe("the parameters the reference describes", () => {
   const route = "/sql/params-in-queries";
 
+  /** The params reference page at desktop width, its main column located. */
+  async function openParamsPage(page: Page, url: string): Promise<Locator> {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${url}${route}`);
+    return page.locator("main");
+  }
+
   test("a typed value reruns the queries that read it, lands in the URL and survives a reload", async ({
     page,
     biacDev,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`${biacDev.url}${route}`);
-    const main = page.locator("main");
+    const main = await openParamsPage(page, biacDev.url);
     const islands = islandsNamed(main).filter({ hasText: "Torgersen" });
     const typed = main.getByRole("table").filter({ hasText: "nothing typed" });
     await expect(islands.getByRole("row")).toHaveCount(4);
@@ -303,9 +308,7 @@ test.describe("the parameters the reference describes", () => {
     page,
     biacDev,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`${biacDev.url}${route}`);
-    const main = page.locator("main");
+    const main = await openParamsPage(page, biacDev.url);
     const picked = main.getByRole("table").filter({ hasText: "Species Count" });
     await expect(picked.getByRole("row")).toHaveCount(4);
 
@@ -331,9 +334,7 @@ test.describe("the parameters the reference describes", () => {
     page,
     biacDev,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`${biacDev.url}${route}`);
-    const main = page.locator("main");
+    const main = await openParamsPage(page, biacDev.url);
     const species = main.getByRole("table").filter({ hasText: "Chinstrap" });
     await expect(species.getByRole("row")).toHaveCount(4);
 

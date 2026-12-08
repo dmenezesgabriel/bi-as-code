@@ -23,6 +23,32 @@ async function transformed(dev: ViteDevServer, id: string): Promise<string> {
   return (await dev.transformRequest(id))?.code ?? "";
 }
 
+interface ServedTranslationsPage {
+  readonly root: string;
+  readonly dev: ViteDevServer;
+  readonly pagePath: string;
+  readonly graph: ViteDevServer["environments"]["client"]["moduleGraph"];
+}
+
+/**
+ * A served page that reads `translations.yaml`, with the page and
+ * `moduleId` transformed and the file watched — the baseline an edit test
+ * then writes against.
+ */
+async function serveTranslationsPage(
+  moduleId: string,
+): Promise<ServedTranslationsPage> {
+  const { root, dev } = await serveProjectFiles({
+    "translations.yaml": TRANSLATIONS,
+    "pages/index.md": PAGE,
+  });
+  const pagePath = join(root, "pages/index.md");
+  await transformed(dev, `/@fs${pagePath}`);
+  await transformed(dev, moduleId);
+  await waitForWatch(dev, root, "translations.yaml");
+  return { root, dev, pagePath, graph: dev.environments.client.moduleGraph };
+}
+
 describe("virtual:biac-translations", () => {
   it("serves every declared language resolved, the en fallback applied", async () => {
     const { dev } = await serveProjectFiles({
@@ -196,15 +222,9 @@ describe("a project without translations.yaml", () => {
 
 describe("editing translations.yaml", () => {
   it("re-serves the translations module and the page that reads it", async () => {
-    const { root, dev } = await serveProjectFiles({
-      "translations.yaml": TRANSLATIONS,
-      "pages/index.md": PAGE,
-    });
-    const pagePath = join(root, "pages/index.md");
-    await transformed(dev, `/@fs${pagePath}`);
-    await transformed(dev, VIRTUAL_TRANSLATIONS_ID);
-    await waitForWatch(dev, root, "translations.yaml");
-    const graph = dev.environments.client.moduleGraph;
+    const { root, dev, pagePath, graph } = await serveTranslationsPage(
+      VIRTUAL_TRANSLATIONS_ID,
+    );
 
     await expectInvalidated(graph.getModuleById(pagePath), () =>
       writeProjectFile(root, "translations.yaml", "en:\n  revenue: Turnover\n"),
@@ -219,15 +239,8 @@ describe("editing translations.yaml", () => {
   });
 
   it("hot-updates the languages module with the new list", async () => {
-    const { root, dev } = await serveProjectFiles({
-      "translations.yaml": TRANSLATIONS,
-      "pages/index.md": PAGE,
-    });
-    const pagePath = join(root, "pages/index.md");
-    await transformed(dev, `/@fs${pagePath}`);
-    await transformed(dev, VIRTUAL_LANGUAGES_ID);
-    await waitForWatch(dev, root, "translations.yaml");
-    const graph = dev.environments.client.moduleGraph;
+    const { root, dev, pagePath, graph } =
+      await serveTranslationsPage(VIRTUAL_LANGUAGES_ID);
 
     await expectInvalidated(graph.getModuleById(pagePath), () =>
       writeProjectFile(

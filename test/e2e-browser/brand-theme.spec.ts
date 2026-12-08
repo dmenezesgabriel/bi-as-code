@@ -99,6 +99,25 @@ async function rewriteConfig(
   });
 }
 
+/**
+ * Writes the brand block into the live `biac.config.ts`. A config edit
+ * reloads the tab in full, so the returned promise settles only after the
+ * new page load — read the restyled page after it lands.
+ */
+async function applyBrandConfig(
+  page: Page,
+  configFile: string,
+  log: () => readonly string[],
+): Promise<void> {
+  const reloaded = page.waitForEvent("load", { timeout: 20_000 });
+  await rewriteConfig(
+    configFile,
+    brandedConfig(readFileSync(configFile, "utf8"), BRAND_BLOCK),
+    log,
+  );
+  await reloaded;
+}
+
 // The weekly-review heatmap's ramp: it starts on the canvas surface the
 // chart theme read from `--background` and ends on `--chart-scale`.
 // The brand the document wears: `--primary`, series 1 of every ready chart,
@@ -160,13 +179,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
 
       // A config edit reloads the tab in full; read only after it lands.
-      const reloaded = page.waitForEvent("load", { timeout: 20_000 });
-      await rewriteConfig(
-        configFile,
-        brandedConfig(readFileSync(configFile, "utf8"), BRAND_BLOCK),
-        biacDevMutable.log,
-      );
-      await reloaded;
+      await applyBrandConfig(page, configFile, biacDevMutable.log);
       await expect(readyCharts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT);
 
       expect(await readRootToken(page, "--primary")).toBe(brand.primary);
@@ -301,13 +314,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(biacDevMutable.url);
       await expect(readyCharts(page)).toHaveCount(1);
       const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
-      const reloaded = page.waitForEvent("load", { timeout: 20_000 });
-      await rewriteConfig(
-        configFile,
-        brandedConfig(readFileSync(configFile, "utf8"), BRAND_BLOCK),
-        biacDevMutable.log,
-      );
-      await reloaded;
+      await applyBrandConfig(page, configFile, biacDevMutable.log);
       await expect(readyCharts(page)).toHaveCount(1);
       const sidebar = page.getByRole("navigation", { name: "Site navigation" });
       // BRAND_BLOCK's project type and shape, which the page does not set.

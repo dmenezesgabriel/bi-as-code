@@ -2,10 +2,12 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { rewriteUntilServerLogs } from "../lib/write-until-logged.js";
+import { describePerColorScheme } from "./color-schemes.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
 import type { BiacDev } from "./dev-server.fixture.js";
 import { expectProbes, TOKENS } from "./theme-probes.js";
 import type { ChromeProbe } from "./theme-probes.js";
+import { openWeeklyReview as openWeeklyReviewPage } from "./weekly-review.js";
 
 function callout(page: Page, title: string) {
   return page.getByRole("note").filter({ hasText: title });
@@ -223,8 +225,9 @@ async function overrideTokens(page: Page): Promise<void> {
 }
 
 async function openWeeklyReview(page: Page, url: string): Promise<void> {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(`${url}weekly-review`);
+  await openWeeklyReviewPage(page, url, {
+    viewport: { width: 1280, height: 720 },
+  });
   await expect(kpi(page).locator('[data-status="positive"]')).toBeVisible();
 }
 
@@ -257,38 +260,35 @@ async function openTonesPage(
   await expect(page.locator('[data-status="negative"]')).toBeVisible();
 }
 
-for (const colorScheme of ["light", "dark"] as const) {
-  test.describe(`${colorScheme} mode`, () => {
-    test.use({ colorScheme });
-    const tokens = TOKENS[colorScheme];
+describePerColorScheme((colorScheme) => {
+  const tokens = TOKENS[colorScheme];
 
-    test("the content widgets paint from the tokens", async ({
-      page,
-      biacDevMutable,
-    }) => {
-      const errors = collectConsoleErrors(page);
-      await openWeeklyReview(page, biacDevMutable.url);
-      await expectProbes(page, REVIEW_PROBES, tokens);
-      expect(errors).toEqual([]);
-    });
-
-    test("the content widgets follow a changed token", async ({
-      page,
-      biacDevMutable,
-    }) => {
-      await openWeeklyReview(page, biacDevMutable.url);
-      await overrideTokens(page);
-      await expectProbes(page, REVIEW_PROBES, { ...tokens, ...SENTINELS });
-    });
-
-    test("the error and negative tones paint from the tokens", async ({
-      page,
-      biacDevMutable,
-    }) => {
-      await openTonesPage(page, biacDevMutable);
-      await expectProbes(page, TONES_PROBES, tokens);
-      await overrideTokens(page);
-      await expectProbes(page, TONES_PROBES, { ...tokens, ...SENTINELS });
-    });
+  test("the content widgets paint from the tokens", async ({
+    page,
+    biacDevMutable,
+  }) => {
+    const errors = collectConsoleErrors(page);
+    await openWeeklyReview(page, biacDevMutable.url);
+    await expectProbes(page, REVIEW_PROBES, tokens);
+    expect(errors).toEqual([]);
   });
-}
+
+  test("the content widgets follow a changed token", async ({
+    page,
+    biacDevMutable,
+  }) => {
+    await openWeeklyReview(page, biacDevMutable.url);
+    await overrideTokens(page);
+    await expectProbes(page, REVIEW_PROBES, { ...tokens, ...SENTINELS });
+  });
+
+  test("the error and negative tones paint from the tokens", async ({
+    page,
+    biacDevMutable,
+  }) => {
+    await openTonesPage(page, biacDevMutable);
+    await expectProbes(page, TONES_PROBES, tokens);
+    await overrideTokens(page);
+    await expectProbes(page, TONES_PROBES, { ...tokens, ...SENTINELS });
+  });
+});

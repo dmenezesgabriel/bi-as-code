@@ -1,54 +1,34 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { After, BeforeAll, Given, Then, When } from "@cucumber/cucumber";
-// .ts specifiers, not .js — Node's type stripping resolves the real files.
-import {
-  buildCli,
-  startDevServer,
-  type DevServer,
-} from "../../../lib/dev-server.ts";
+import { Given, Then, When } from "@cucumber/cucumber";
 import { getOk, getOkResponse } from "../../../lib/http.ts";
-import { copyShippedProject } from "../../../lib/shipped-project.ts";
+import {
+  startShippedWorld,
+  startWorldServer,
+  worldProjectRoot,
+  worldServer,
+} from "./dev-world.ts";
 
 // Joined onto `base`, which already ends in "/" — see dev-server.steps.ts.
 const CONFIG_URL = "@id/virtual:biac-config";
 
-let projectRoot: string | undefined;
-let server: DevServer | undefined;
-
-BeforeAll(() => {
-  buildCli();
-});
-
-After(async () => {
-  server?.kill();
-  if (projectRoot) rmSync(projectRoot, { recursive: true, force: true });
-  server = undefined;
-  projectRoot = undefined;
-});
-
 Given("the shipped project with its data files", () => {
-  projectRoot = mkdtempSync(join(tmpdir(), "biac-data-"));
-  copyShippedProject(projectRoot);
+  startShippedWorld("biac-data-");
 });
 
 When("biac dev serves the project", async () => {
-  assert.ok(projectRoot, "project must exist before starting the server");
-  server = await startDevServer(projectRoot);
+  await startWorldServer();
 });
 
 /** Compiled page module through vite's /@fs/ transform — the `?import`
  * marks it a JS module request, same as the manifest's lazy import(). */
 function pageModule(file: string): Promise<string> {
-  assert.ok(server && projectRoot, "server must be running");
-  return getOk(`${server.url}@fs${projectRoot}/pages/${file}?import`);
+  return getOk(
+    `${worldServer().url}@fs${worldProjectRoot()}/pages/${file}?import`,
+  );
 }
 
 Then("the orders parquet serves with parquet magic bytes", async () => {
-  assert.ok(server, "server must be running");
-  const res = await getOkResponse(`${server.url}data/orders.parquet`);
+  const res = await getOkResponse(`${worldServer().url}data/orders.parquet`);
   assert.equal(
     res.headers.get("content-type"),
     "application/vnd.apache.parquet",
@@ -59,8 +39,7 @@ Then("the orders parquet serves with parquet magic bytes", async () => {
 });
 
 Then("the channels csv serves with the csv content type", async () => {
-  assert.ok(server, "server must be running");
-  const res = await getOkResponse(`${server.url}data/channels.csv`);
+  const res = await getOkResponse(`${worldServer().url}data/channels.csv`);
   assert.equal(res.headers.get("content-type"), "text/csv");
   assert.match(await res.text(), /^channel,share,orders\nDirect,46,163/);
 });
@@ -208,8 +187,7 @@ Then(
 );
 
 Then("the config module declares the channels table", async () => {
-  assert.ok(server, "server must be running");
-  const code = await getOk(`${server.url}${CONFIG_URL}`);
+  const code = await getOk(`${worldServer().url}${CONFIG_URL}`);
   assert.match(code, /"sqlTables":\{"channels":"data\/channels\.csv"\}/);
 });
 
@@ -220,6 +198,5 @@ Then("the allocation module has channel_mix and no sql tables", async () => {
 });
 
 Then("the data server stops on SIGINT", async () => {
-  assert.ok(server, "server must be running");
-  assert.equal(await server.stop(), 0);
+  assert.equal(await worldServer().stop(), 0);
 });

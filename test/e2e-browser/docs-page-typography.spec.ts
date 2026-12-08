@@ -1,4 +1,5 @@
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
+import { expectKeyboardScrolled } from "./scroll.js";
 
 // The wide table lives on a docs guide, so this spec runs over the docs
 // project. A file-level `test.use` is the only place the project option can
@@ -27,9 +28,6 @@ test("a markdown table too wide for a phone scrolls inside itself", async ({
 
   expect(scroll.pageOverflow).toBe(0);
   expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
-  await expect(scroller).toBeFocused();
-  await expect
-    .poll(() => scroller.evaluate((node) => node.scrollLeft))
-    .toBeGreaterThan(0);
+  await expectKeyboardScrolled(scroller);
   expect(errors).toEqual([]);
 });

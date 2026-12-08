@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
+import { describePerColorScheme } from "./color-schemes.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
 import { expectProbes, TOKENS } from "./theme-probes.js";
 import type { ChromeProbe } from "./theme-probes.js";
+import { openWeeklyReview } from "./weekly-review.js";
 
 function sliderThumb(page: Page) {
   return page.getByRole("slider", { name: "Minimum" }).locator("..");
@@ -117,42 +119,39 @@ const SENTINELS: Record<string, string> = {
   "--popover": "#8000ff",
 };
 
-async function openWeeklyReview(page: Page, url: string): Promise<void> {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(`${url}weekly-review`);
-  await expect(page.getByRole("slider", { name: "Minimum" })).toBeVisible();
-}
-
 async function openDateRange(page: Page): Promise<void> {
   await page.locator("#ordered").click();
   await expect(page.locator("[aria-label='Ordered range']")).toBeVisible();
 }
 
-for (const colorScheme of ["light", "dark"] as const) {
-  test.describe(`${colorScheme} mode`, () => {
-    test.use({ colorScheme });
-    const tokens = TOKENS[colorScheme];
+describePerColorScheme((colorScheme) => {
+  const tokens = TOKENS[colorScheme];
 
-    test("the inputs paint from the tokens", async ({ page, biacDev }) => {
-      const errors = collectConsoleErrors(page);
-      await openWeeklyReview(page, biacDev.url);
-      await expectProbes(page, INPUT_PROBES, tokens);
-      await openDateRange(page);
-      await expectProbes(page, POPUP_PROBES, tokens);
-      expect(errors).toEqual([]);
+  test("the inputs paint from the tokens", async ({ page, biacDev }) => {
+    const errors = collectConsoleErrors(page);
+    await openWeeklyReview(page, biacDev.url, {
+      viewport: { width: 1280, height: 720 },
+      slider: "Minimum",
     });
-
-    test("the inputs follow a changed token", async ({ page, biacDev }) => {
-      await openWeeklyReview(page, biacDev.url);
-      await page.evaluate((sentinels) => {
-        for (const [token, value] of Object.entries(sentinels)) {
-          document.documentElement.style.setProperty(token, value);
-        }
-      }, SENTINELS);
-      const changed = { ...tokens, ...SENTINELS };
-      await expectProbes(page, INPUT_PROBES, changed);
-      await openDateRange(page);
-      await expectProbes(page, POPUP_PROBES, changed);
-    });
+    await expectProbes(page, INPUT_PROBES, tokens);
+    await openDateRange(page);
+    await expectProbes(page, POPUP_PROBES, tokens);
+    expect(errors).toEqual([]);
   });
-}
+
+  test("the inputs follow a changed token", async ({ page, biacDev }) => {
+    await openWeeklyReview(page, biacDev.url, {
+      viewport: { width: 1280, height: 720 },
+      slider: "Minimum",
+    });
+    await page.evaluate((sentinels) => {
+      for (const [token, value] of Object.entries(sentinels)) {
+        document.documentElement.style.setProperty(token, value);
+      }
+    }, SENTINELS);
+    const changed = { ...tokens, ...SENTINELS };
+    await expectProbes(page, INPUT_PROBES, changed);
+    await openDateRange(page);
+    await expectProbes(page, POPUP_PROBES, changed);
+  });
+});

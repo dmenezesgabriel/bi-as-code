@@ -1,40 +1,47 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  PAGE_SWAP_LOGGED_PATH,
-  rewriteUntilServerLogs,
-} from "../lib/write-until-logged.js";
+import type { Page } from "@playwright/test";
 import { contrastRatio, readRootToken } from "./contrast.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
+import {
+  expectProbeSurvived,
+  markPageProbe,
+  rewriteProjectFile,
+} from "./in-place-edit.js";
 import { cardCount, mainWidth, readCards } from "./widget-cards.js";
+import { openWeeklyReview } from "./weekly-review.js";
+
+/** The uncarded index page: no card host, and the page's own background. */
+async function expectUncardedHome(page: Page): Promise<void> {
+  await expect(page).toHaveURL((url) => url.pathname === "/");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Orders overview" }),
+  ).toBeVisible();
+  expect(await readCards(page)).toMatchObject({
+    cards: 0,
+    tint: "rgba(0, 0, 0, 0)",
+  });
+}
 
 test("front-matter cards: true cards each chart, table and big value in place, and a bad value shows its error", async ({
   page,
   biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`${biacDevMutable.url}/weekly-review`);
-  const heading = page.getByRole("heading", {
-    level: 1,
-    name: "Weekly review",
+  await openWeeklyReview(page, biacDevMutable.url, {
+    viewport: { width: 1920, height: 1080 },
+    heading: true,
   });
-  await expect(heading).toBeVisible();
   expect(await cardCount(page)).toBe(0);
-  await page.evaluate(() => {
-    (window as unknown as { __probe: string }).__probe = "kept";
-  });
+  await markPageProbe(page);
 
   const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
-  const original = readFileSync(file, "utf8");
-  const withCards = (value: string) =>
+  const withCards = (value: string) => (original: string) =>
     original.replace("title: Weekly review\n", `$&cards: ${value}\n`);
-  await rewriteUntilServerLogs({
-    rewrite: () => writeFileSync(file, withCards("true")),
+  const original = await rewriteProjectFile({
+    file,
     log: biacDevMutable.log,
-    loggedPath: PAGE_SWAP_LOGGED_PATH,
-    attemptMs: 3_000,
-    timeoutMs: 20_000,
+    edit: withCards("true"),
   });
   // 3 big values, 8 charts and 3 tables — one in each of the two tabs.
   await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(14);
@@ -45,20 +52,18 @@ test("front-matter cards: true cards each chart, table and big value in place, a
     calloutCarded: false,
     tint: "rgb(250, 250, 250)",
   });
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { __probe?: string }).__probe,
-    ),
-  ).toBe("kept");
+  await expectProbeSurvived(page);
 
-  writeFileSync(file, withCards("yes please"));
+  writeFileSync(file, withCards("yes please")(original));
   await expect(page.getByRole("alert")).toContainText(
     'cards: expected a boolean, got "yes please"',
     { timeout: 20_000 },
   );
 
   writeFileSync(file, original);
-  await expect(heading).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Weekly review" }),
+  ).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => cardCount(page)).toBe(0);
   expect(errors).toEqual([]);
 });
@@ -116,14 +121,7 @@ test("biac.config.ts layout.cards cards every page, and a page's cards: false op
     .getByRole("navigation", { name: "Site navigation" })
     .getByRole("link", { name: "Orders overview" })
     .click();
-  await expect(page).toHaveURL((url) => url.pathname === "/");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Orders overview" }),
-  ).toBeVisible();
-  expect(await readCards(page)).toMatchObject({
-    cards: 0,
-    tint: "rgba(0, 0, 0, 0)",
-  });
+  await expectUncardedHome(page);
 
   writeFileSync(configFile, validConfig);
   writeFileSync(index, originalIndex);
@@ -154,13 +152,7 @@ test("the shipped orders dashboard spans the full width on cards, and Orders ove
     .getByRole("navigation", { name: "Site navigation" })
     .getByRole("link", { name: "Orders overview" })
     .click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Orders overview" }),
-  ).toBeVisible();
-  expect(await readCards(page)).toMatchObject({
-    cards: 0,
-    tint: "rgba(0, 0, 0, 0)",
-  });
+  await expectUncardedHome(page);
   expect(await mainWidth(page)).toBe(896);
   expect(errors).toEqual([]);
 });

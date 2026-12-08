@@ -55,6 +55,24 @@ function histogramHosts(page: Page): Promise<number[]> {
   );
 }
 
+/**
+ * The histogram docs page with every chart painted, at an optional width.
+ * Returns the histogram hosts; a page with none would pass every
+ * per-host loop vacuously.
+ */
+async function openHistogramPage(
+  page: Page,
+  url: string,
+  width?: number,
+): Promise<number[]> {
+  if (width !== undefined) await page.setViewportSize({ width, height: 812 });
+  await page.goto(`${url}/components/histogram`);
+  await expect(page.locator("main [role=status]")).toHaveCount(0);
+  const hosts = await histogramHosts(page);
+  expect(hosts.length).toBeGreaterThan(0);
+  return hosts;
+}
+
 /** The y of every point a stacked chart's series draw, gaps as `null`. */
 function stackedYs(option: AppliedOption): unknown[] {
   return option.series
@@ -218,12 +236,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         biacDev,
       }) => {
         const errors = collectConsoleErrors(page);
-        await page.setViewportSize({ width, height: 812 });
-
-        await page.goto(`${biacDev.url}/components/histogram`);
-        await expect(page.locator("main [role=status]")).toHaveCount(0);
-        const hosts = await histogramHosts(page);
-        expect(hosts.length).toBeGreaterThan(0);
+        const hosts = await openHistogramPage(page, biacDev.url, width);
         for (const host of hosts) {
           const labels = await xAxisLabelBoxes(page, host);
           const texts = labels.map((label) => label.text);
@@ -241,10 +254,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     }) => {
       const errors = collectConsoleErrors(page);
 
-      await page.goto(`${biacDev.url}/components/histogram`);
-      await expect(page.locator("main [role=status]")).toHaveCount(0);
-      const hosts = await histogramHosts(page);
-      expect(hosts.length).toBeGreaterThan(0);
+      const hosts = await openHistogramPage(page, biacDev.url);
       // The last bin has the largest edges, so a unit that rounds them
       // together (`6k – 6k`) shows up there first.
       for (const host of hosts) {

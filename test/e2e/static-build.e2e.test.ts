@@ -40,6 +40,13 @@ afterAll(() => {
   cleanupProjects();
 });
 
+/** Runs `biac build` over a repaired project and asserts the shell landed. */
+function expectBuildSucceeds(root: string): void {
+  // execFileSync throws on a non-zero exit, so returning is the exit-0 check.
+  execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
+  expect(existsSync(join(root, "build", "index.html"))).toBe(true);
+}
+
 describe("biac build", () => {
   it("builds the shipped project into <project>/build and names it", () => {
     const root = makeTempProject("biac-e2e-build-");
@@ -108,8 +115,7 @@ describe("biac build", () => {
     );
     expect(existsSync(join(root, "build"))).toBe(false);
     writeProjectFile(root, "pages/index.md", shipped);
-    execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
-    expect(existsSync(join(root, "build", "index.html"))).toBe(true);
+    expectBuildSucceeds(root);
   }, 240_000);
 
   it("exits 1 naming a broken image's page line and path, then builds once its file exists", () => {
@@ -137,8 +143,7 @@ describe("biac build", () => {
     );
     expect(existsSync(join(root, "build"))).toBe(false);
     writeProjectFile(root, "data/gone.png", PNG_SIGNATURE);
-    execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
-    expect(existsSync(join(root, "build", "index.html"))).toBe(true);
+    expectBuildSucceeds(root);
   }, 240_000);
 
   it("writes the brand colours, palette, scale and fonts into build/index.html", () => {
@@ -501,6 +506,19 @@ describe("biac preview", () => {
       return `assets/${asset}`;
     }
 
+    /** Fetches `path` once, then revalidates by ETag: a 304 keeps the origin. */
+    async function expectRevalidatedByEtag(path: string): Promise<void> {
+      const url = `${server!.url}${path}`;
+      const first = await fetch(url, { headers: { Origin: LISTED } });
+      await first.arrayBuffer();
+
+      const revalidated = await corsPolicy(url, LISTED, {
+        headers: { "If-None-Match": first.headers.get("etag") ?? "" },
+      });
+
+      expect(revalidated).toMatchObject({ status: 304, allowOrigin: LISTED });
+    }
+
     beforeAll(() => {
       const config = readFileSync(join(root, "biac.config.ts"), "utf8");
       writeProjectFile(
@@ -564,29 +582,13 @@ describe("biac preview", () => {
 
     it("keeps the allowed origin on a 304", async () => {
       server = await startBiacServer("preview", root);
-      const url = `${server.url}data/channels.csv`;
-      const first = await fetch(url, { headers: { Origin: LISTED } });
-      await first.arrayBuffer();
-
-      const revalidated = await corsPolicy(url, LISTED, {
-        headers: { "If-None-Match": first.headers.get("etag") ?? "" },
-      });
-
-      expect(revalidated).toMatchObject({ status: 304, allowOrigin: LISTED });
+      await expectRevalidatedByEtag("data/channels.csv");
       expect(await server.stop()).toBe(0);
     }, 60_000);
 
     it("keeps the allowed origin on the widget module's 304", async () => {
       server = await startBiacServer("preview", root);
-      const url = `${server.url}widgets/revenue-by-region.js`;
-      const first = await fetch(url, { headers: { Origin: LISTED } });
-      await first.arrayBuffer();
-
-      const revalidated = await corsPolicy(url, LISTED, {
-        headers: { "If-None-Match": first.headers.get("etag") ?? "" },
-      });
-
-      expect(revalidated).toMatchObject({ status: 304, allowOrigin: LISTED });
+      await expectRevalidatedByEtag("widgets/revenue-by-region.js");
       expect(await server.stop()).toBe(0);
     }, 60_000);
   });

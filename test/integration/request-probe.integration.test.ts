@@ -1,6 +1,5 @@
-import { createServer, type Server, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { HeldResponseServer } from "../lib/held-response-server.js";
 import {
   classifyHang,
   formatBlankPageReport,
@@ -12,26 +11,12 @@ import {
  * A dev server stand-in that answers `/ok` and never answers `/stall` — the
  * two behaviours a re-request of an unanswered URL has to tell apart.
  */
-class FakeStallingServer {
-  private readonly server: Server;
-  private readonly held: ServerResponse[] = [];
-
+class FakeStallingServer extends HeldResponseServer {
   constructor() {
-    this.server = createServer((request, response) => {
-      if (request.url === "/stall") return void this.held.push(response);
+    super((request, response) => {
+      if (request.url === "/stall") return this.hold(response);
       response.end("export {};");
     });
-  }
-
-  async listen(): Promise<string> {
-    await new Promise<void>((done) => this.server.listen(0, done));
-    return `http://localhost:${(this.server.address() as AddressInfo).port}`;
-  }
-
-  async close(): Promise<void> {
-    for (const response of this.held) response.destroy();
-    this.server.closeAllConnections();
-    await new Promise((done) => this.server.close(done));
   }
 }
 

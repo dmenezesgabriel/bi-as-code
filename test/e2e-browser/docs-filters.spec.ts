@@ -6,6 +6,7 @@ import {
   urlParam,
 } from "./dev-server.fixture.js";
 import type { Page } from "@playwright/test";
+import { expectDreamIslandNarrowed } from "./docs-filters-page.js";
 
 test.use({ biacProject: "docs" });
 
@@ -176,11 +177,8 @@ test("a shared link into the filters-and-URL page opens it narrowed, and clearin
 }) => {
   const errors = collectConsoleErrors(page);
   await page.goto(`${biacDev.url}/filters/filters-and-urls?island=Dream`);
-  const island = page.getByRole("combobox", { name: "Island" }).first();
-  const rows = resultTables(page).first().locator("tbody tr");
   // Dream holds two of the five island × species pairs.
-  await expect(island).toHaveText("Dream");
-  await expect(rows).toHaveCount(2);
+  const { island, rows } = await expectDreamIslandNarrowed(page);
 
   await island.click();
   await page.getByRole("button", { name: "Clear" }).click();
@@ -202,8 +200,7 @@ test("an in-app link to the open page applies its filter params, as a fresh load
   const link = page.getByRole("link", { name: "This link" });
 
   await link.click();
-  await expect(island).toHaveText("Dream");
-  await expect(rows).toHaveCount(2);
+  await expectDreamIslandNarrowed(page);
 
   // A pick rewrites the URL behind the router's back; the same link must still apply.
   await island.click();

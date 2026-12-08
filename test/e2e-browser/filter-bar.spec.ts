@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import {
   collectConsoleErrors,
   expect,
@@ -11,6 +12,16 @@ import {
  * writing their URL params from the docked card.
  */
 
+/** weekly-review's bar controls, scoped to the sticky bar, not the ToC aside. */
+function filterBarControls(page: Page) {
+  return {
+    bar: page.locator("div.sticky", { hasText: "Region" }),
+    filters: page.getByRole("button", { name: "Filters", exact: true }),
+    region: page.getByRole("combobox", { name: "Region" }),
+    toggle: page.getByRole("switch", { name: "Large orders only" }),
+  };
+}
+
 test("the FilterBar docks at 64px as one Filters row, holds the page still and its opened inputs keep writing", async ({
   page,
   biacDev,
@@ -21,9 +32,7 @@ test("the FilterBar docks at 64px as one Filters row, holds the page still and i
 
   // The bar is the sticky `div` holding the inputs — the TOC is sticky too
   // but is an `aside`, so the element scoping pins the bar alone.
-  const bar = page.locator("div.sticky", { hasText: "Region" });
-  const filters = page.getByRole("button", { name: "Filters", exact: true });
-  const toggle = page.getByRole("switch", { name: "Large orders only" });
+  const { bar, filters, toggle } = filterBarControls(page);
   await expect(bar).toBeVisible();
   await expect(bar).toContainText("Region");
 
@@ -98,9 +107,7 @@ test("at 375px the opened docked FilterBar stays open through a Region pick, fit
   // so the bound and the scroll inside the card are both exercised.
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto(`${biacDev.url}weekly-review`);
-  const bar = page.locator("div.sticky", { hasText: "Region" });
-  const filters = page.getByRole("button", { name: "Filters", exact: true });
-  const region = page.getByRole("combobox", { name: "Region" });
+  const { bar, filters, region } = filterBarControls(page);
   await expect(region).toBeEnabled();
 
   await page.evaluate(() => window.scrollTo(0, 900));
@@ -142,9 +149,7 @@ test("the docked Filters row counts the applied inputs and drops the count when 
   test.slow();
   const errors = collectConsoleErrors(page);
   await page.goto(`${biacDev.url}weekly-review`);
-  const filters = page.getByRole("button", { name: "Filters", exact: true });
-  const region = page.getByRole("combobox", { name: "Region" });
-  const toggle = page.getByRole("switch", { name: "Large orders only" });
+  const { filters, region, toggle } = filterBarControls(page);
   await expect(region).toBeEnabled();
 
   // Picked at rest, where the inputs are page content and no count shows.

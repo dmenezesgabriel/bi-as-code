@@ -1,19 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
-import {
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  buildProject,
-  startBiacServer,
-  type DevServer,
-} from "../lib/dev-server.js";
-import { copyShippedProject } from "../lib/shipped-project.js";
+import type { DevServer } from "../lib/dev-server.js";
 import {
   collectConsoleErrors,
   expect,
@@ -21,6 +9,7 @@ import {
   test,
 } from "./dev-server.fixture.js";
 import { chartHosts } from "./echart-hosts.js";
+import { startShippedPreview, stopShippedPreview } from "./shipped-preview.js";
 
 const FAILING_LOADER = `process.stderr.write("upstream timed out\\n");
 process.exit(3);
@@ -337,15 +326,11 @@ test.describe("off the static build", () => {
   let preview: DevServer;
 
   test.beforeAll(async () => {
-    projectDir = mkdtempSync(join(tmpdir(), "biac-loader-build-"));
-    copyShippedProject(projectDir);
-    buildProject(projectDir);
-    preview = await startBiacServer("preview", projectDir);
+    ({ projectDir, preview } = await startShippedPreview("biac-loader-build-"));
   });
 
   test.afterAll(async () => {
-    await preview.stop();
-    rmSync(projectDir, { recursive: true, force: true });
+    await stopShippedPreview({ projectDir, preview });
   });
 
   test("the build ships every loader's output and no loader source", () => {

@@ -5,12 +5,8 @@ import { buildProject } from "../lib/dev-server.js";
 import { servePrefixed } from "../lib/prefixed-host.js";
 import { copyDocsProject } from "../lib/shipped-project.js";
 import type { StaticDir } from "../lib/static-server.js";
-import {
-  collectConsoleErrors,
-  expect,
-  resultTables,
-  test,
-} from "./dev-server.fixture.js";
+import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
+import { expectDreamIslandNarrowed } from "./docs-filters-page.js";
 
 // The docs project as GitHub Pages serves it: its own committed `base`
 // (docs/biac.config.ts), built, then placed beneath that prefix on a host
@@ -62,12 +58,9 @@ test.describe("the docs build under its GitHub Pages base", () => {
     const filtered = `${staticHost.url}${BASE}filters/filters-and-urls/?island=Dream`;
 
     expect((await page.goto(filtered))?.status()).toBe(200);
-    const island = page.getByRole("combobox", { name: "Island" }).first();
-    const rows = resultTables(page).first().locator("tbody tr");
     // Dream holds two of the five island × species pairs, so two rows mean
     // data/penguins.csv was read from beneath the prefix.
-    await expect(island).toHaveText("Dream");
-    await expect(rows).toHaveCount(2);
+    const { island, rows } = await expectDreamIslandNarrowed(page);
     expect((await page.reload())?.status()).toBe(200);
     await expect(island).toHaveText("Dream");
     await expect(rows).toHaveCount(2);

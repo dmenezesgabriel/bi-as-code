@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { rewriteUntilServerLogs } from "../lib/write-until-logged.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
+import { expectProbeSurvived } from "./in-place-edit.js";
 import { chooseLanguage } from "./language-menu.js";
 
 /** The search documents accept their own updates, so vite logs them by id. */
@@ -147,11 +148,7 @@ test("a saved page's keywords reach the open search box in place, and index: fal
   await saveWith("index: false");
   await box.fill("fulfilment");
   await expect(nav.getByText("No results")).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { __probe?: string }).__probe,
-    ),
-  ).toBe("kept");
+  await expectProbeSurvived(page);
   expect(errors).toEqual([]);
 });
 

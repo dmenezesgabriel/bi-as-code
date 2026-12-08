@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 import { contrastRatio } from "./contrast.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
+import { expectKeyboardScrolled } from "./scroll.js";
 import { textBounds } from "./text-bounds.js";
 
 interface TypeMetrics {
@@ -343,10 +344,7 @@ for (const route of ["/", "/weekly-review"]) {
     // The gutter is part of the pre's width, so a fence scrolled to its
     // end still shows it after the last column.
     expect(scroll.prePaddingRight).toBeGreaterThan(0);
-    await expect(scroller).toBeFocused();
-    await expect
-      .poll(() => scroller.evaluate((node) => node.scrollLeft))
-      .toBeGreaterThan(0);
+    await expectKeyboardScrolled(scroller);
     expect(errors).toEqual([]);
   });
 }

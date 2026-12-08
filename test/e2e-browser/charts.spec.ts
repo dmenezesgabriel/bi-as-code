@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   collectConsoleErrors,
   expect,
+  expectNoNewWorkerPosts,
   instrumentWorkerPosts,
   test,
   testBadRefs,
@@ -110,8 +111,6 @@ test("weekly-review renders every chart bound to their fences", async ({
   ]);
   expect(weekdays.xAxis[0]?.data).toEqual(["North", "South", "West"]);
 
-  const posts = await workerPosts(page);
-  expect(await workerPosts(page)).toBe(posts);
   expect(errors).toEqual([]);
 });
 
@@ -195,8 +194,6 @@ test("the scatter, histogram and heatmap apply their own option shapes", async (
   expect(heatmap.visualMap?.[0]?.min).toBe(4);
   expect(heatmap.visualMap?.[0]?.max).toBe(22);
 
-  const posts = await workerPosts(page);
-  expect(await workerPosts(page)).toBe(posts);
   expect(errors).toEqual([]);
 });
 
@@ -217,7 +214,7 @@ test("hovering the line chart shows an axis tooltip listing all regions", async 
   await expect(tip).toContainText("South:");
   await expect(tip).toContainText("West:");
 
-  expect(await workerPosts(page)).toBe(posts);
+  await expectNoNewWorkerPosts(page, posts);
   expect(errors).toEqual([]);
 });
 
@@ -254,7 +251,7 @@ test("the scatter, histogram and heatmap tooltips name their bound columns", asy
   await expect(heatmapTip).toContainText("region:");
   await expect(heatmapTip).toContainText("orders:");
 
-  expect(await workerPosts(page)).toBe(posts);
+  await expectNoNewWorkerPosts(page, posts);
   expect(errors).toEqual([]);
 });
 
@@ -373,7 +370,7 @@ test("the theme toggle repaints every chart in the other palette", async ({
   await toggleTheme(page, "light");
 
   // A repaint is client-side theme work — no re-query reaches the worker.
-  expect(await workerPosts(page)).toBe(posts);
+  await expectNoNewWorkerPosts(page, posts);
   expect(errors).toEqual([]);
 });
 
@@ -524,8 +521,6 @@ test("?region=West narrows the filter-declaring charts while the trend charts st
   const line = await optionAt(page, 3);
   expect(line.series.map((s) => s.name)).toEqual(["North", "South", "West"]);
 
-  const posts = await workerPosts(page);
-  expect(await workerPosts(page)).toBe(posts);
   expect(errors).toEqual([]);
 });
 

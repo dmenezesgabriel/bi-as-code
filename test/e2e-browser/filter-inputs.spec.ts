@@ -11,6 +11,7 @@ import {
   urlParam,
   type BiacDev,
 } from "./dev-server.fixture.js";
+import { pickWeeklyReviewRegion } from "./weekly-review.js";
 
 /**
  * Opens weekly-review and picks `name` in the Region dropdown — the
@@ -23,14 +24,13 @@ async function pickRegion(
   name: string,
 ): Promise<Locator> {
   await page.goto(`${biacDev.url}weekly-review/`);
-  const region = page.getByRole("combobox", { name: "Region" });
-  await expect(region).toHaveText("Select Region");
+  await expect(page.getByRole("combobox", { name: "Region" })).toHaveText(
+    "Select Region",
+  );
   // Disabled until its options load. A click that has to wait retries with
   // a different scroll alignment each time, and one that lands the bar on
   // its dock line collapses it and hides the dropdown being clicked.
-  await expect(region).toBeEnabled();
-  await region.click();
-  await page.getByRole("option", { name }).click();
+  const region = await pickWeeklyReviewRegion(page, name);
   expect(urlParam(page, "region")).toBe(name);
   return region;
 }
@@ -143,17 +143,27 @@ test("picking channels in the multi-select chips the field, filters the table an
   await expect(results.nth(0)).toContainText("Marketplace");
   await expect(results.nth(0)).not.toContainText("Partner");
 
-  await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Remove Direct" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Remove Marketplace" }),
-  ).toBeVisible();
+  await reloadKeepsChips(page, ["Direct", "Marketplace"]);
   await expect(resultTables(page).nth(0).getByRole("row")).toHaveCount(3);
   expect(urlParam(page, "channel")).toBe('["Direct","Marketplace"]');
   expect(errors).toEqual([]);
 });
+
+/**
+ * Reloads the page and asserts every picked channel still shows its chip —
+ * the URL's picks survive a full document load.
+ */
+async function reloadKeepsChips(
+  page: Page,
+  names: readonly string[],
+): Promise<void> {
+  await page.reload();
+  for (const name of names) {
+    await expect(
+      page.getByRole("button", { name: `Remove ${name}` }),
+    ).toBeVisible();
+  }
+}
 
 /**
  * The live table over `order_detail` — the `<Table>` widget, its fence
@@ -236,10 +246,7 @@ test("a region holding one amount states it as text, and another region brings t
   await expect(page.getByText("only one value in range")).toBeVisible();
   await expect(page.getByRole("slider", { name: "Minimum" })).toHaveCount(0);
 
-  const region = page.getByRole("combobox", { name: "Region" });
-  await expect(region).toBeEnabled();
-  await region.click();
-  await page.getByRole("option", { name: "West" }).click();
+  await pickWeeklyReviewRegion(page, "West");
 
   await expect(page.getByRole("slider", { name: "Minimum" })).toBeEnabled();
   await expect(page.getByRole("slider", { name: "Maximum" })).toBeEnabled();
@@ -465,10 +472,7 @@ test("the Channel button group picks Direct, syncs the multi-select and persists
   await expect(results.nth(0)).toContainText("Direct");
   await expect(results.nth(0)).not.toContainText("Partner");
 
-  await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Remove Direct" }),
-  ).toBeVisible();
+  await reloadKeepsChips(page, ["Direct"]);
   await expect(direct).toHaveAttribute("aria-pressed", "true");
   await expect(resultTables(page).nth(0).getByRole("row")).toHaveCount(2);
   expect(errors).toEqual([]);
