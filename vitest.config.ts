@@ -5,6 +5,35 @@ import { chartSourceFixes } from "./src/web/vite-plugins/chart-source-fixes.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const webAlias = {
+  alias: { "@": path.resolve(__dirname, "./src/web/src") },
+};
+
+// The web unit tests whose `.ts` name hides a browser dependency: they read
+// `document`/`window`, `location`, storage or layout APIs, or render through
+// Testing Library, CodeMirror's `EditorView` or a chart's canvas. One list
+// feeds both web projects — the jsdom project includes it, the node project
+// excludes it — so a DOM test added without a line here fails loudly in node
+// instead of passing with its DOM reads unobserved. `.unit.test.tsx` needs no
+// line: its extension keeps it in the jsdom project.
+const WEB_UNIT_DOM_TESTS = [
+  "src/web/src/features/chrome/language.unit.test.ts",
+  "src/web/src/features/chrome/sidebar-storage.unit.test.ts",
+  "src/web/src/features/chrome/theme.unit.test.ts",
+  "src/web/src/features/chrome/toc-headings.unit.test.ts",
+  "src/web/src/features/chrome/use-media-query.unit.test.ts",
+  "src/web/src/features/data/duckdb-live.unit.test.ts",
+  "src/web/src/features/data/register-source.unit.test.ts",
+  "src/web/src/features/editor/page-source-language.unit.test.ts",
+  "src/web/src/features/editor/save-keymap.unit.test.ts",
+  "src/web/src/features/filters/filter-url-port.unit.test.ts",
+  "src/web/src/features/widgets/charts/css-token-reader.unit.test.ts",
+  "src/web/src/features/widgets/charts/use-settled-chart-result.unit.test.ts",
+  "src/web/src/features/widgets/inputs/use-docked-dismissal.unit.test.ts",
+  "src/web/src/features/widgets/inputs/use-text-draft.unit.test.ts",
+  "src/web/src/features/widgets/table/save-csv.unit.test.ts",
+];
+
 export default defineConfig({
   test: {
     // A passing run prints its summary and nothing else: `minimal` prints a
@@ -45,11 +74,13 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          // Colocated web component tests (`component-name.unit.test.tsx`)
-          // need a DOM — jsdom, the @testing-library default environment.
+          // Web tests that need a DOM — every `.tsx` test and the `.ts` ones
+          // listed in WEB_UNIT_DOM_TESTS. jsdom, the @testing-library default
+          // environment, plus the setup file that installs its matchers and
+          // layout APIs.
           name: "web-unit",
           environment: "jsdom",
-          include: ["src/web/src/**/*.unit.test.{ts,tsx}"],
+          include: ["src/web/src/**/*.unit.test.tsx", ...WEB_UNIT_DOM_TESTS],
           setupFiles: ["src/web/vitest.setup.ts"],
           // Vitest loads node_modules through node, not vite, so the chart
           // libraries are inlined for the fixes below to reach them.
@@ -58,11 +89,20 @@ export default defineConfig({
         plugins: [chartSourceFixes()],
         // The web app's `@/` alias points inside src/web/src — the root
         // alias (node-side `src/`) must not leak into web tests.
-        resolve: {
-          alias: {
-            "@": path.resolve(__dirname, "./src/web/src"),
-          },
+        resolve: webAlias,
+      },
+      {
+        extends: true,
+        test: {
+          // Pure-Node web logic (URL/filter codecs, chart option builders,
+          // cross-filter algebra): no jsdom globals and no setup file, which
+          // is most of this tier's per-file cost.
+          name: "web-unit-node",
+          environment: "node",
+          include: ["src/web/src/**/*.unit.test.ts"],
+          exclude: [...WEB_UNIT_DOM_TESTS, "node_modules/**"],
         },
+        resolve: webAlias,
       },
       {
         extends: true,
