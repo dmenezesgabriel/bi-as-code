@@ -39,6 +39,9 @@ export function connectionPool(
   let closed = false;
 
   const borrow = async (): Promise<QueryConnection> => {
+    // A closed pool has no connections to give and no release coming, so a
+    // borrow after `closeAll` is refused instead of queued forever.
+    if (closed) throw new Error("connection pool is closed");
     const free = idle.pop();
     if (free) return lease(free);
     if (created < size) return lease(await open());
