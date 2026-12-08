@@ -64,7 +64,7 @@ Verify every path on disk in the session that writes the PRD. Symbol greps only 
 
 - Run the full gate (`pnpm gate`) and put the results in the **commit body**, never in a doc: typecheck, lint, lint:style, format:check, knip, dep:cruise, jscpd, unit, web-unit, integration, e2e, cucumber, e2e-browser, plus the `playwright-cli` pass from §5.
 - Commit each step or subtask with a conventional commit.
-- Update the PRD's checkbox and the backlog ledger by **editing** them: one line per slice, no appended corrections, no dated blocks.
+- Update the PRD's checkbox and the backlog ledger by **editing** them: one line per slice, no appended corrections, no dated blocks. When marking a slice `shipped`, move `**open ← next**` to the next `open` slice in the same commit so the loop never stops with no marked row.
 - When a `GAP-NNN` is closed and re-measured, mark it closed in the research ledger that holds it (`grep -rln "GAP-NNN" maintainer/research/`).
 - When the slice ships (its demo run by a human), delete its PRD. Anything worth keeping becomes an ADR or a code comment first. Code comments state their fact so it stands alone. They may cite an ADR or a real source of truth, never `research_repos/`, a slice or task id, or a planning doc.
 - Stop, and tell me what shipped, what you measured, and what the next task is.
