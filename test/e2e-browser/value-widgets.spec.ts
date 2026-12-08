@@ -30,10 +30,10 @@ test.beforeEach(async ({ page }) => {
 
 test("weekly-review's <BigValue> renders title, $15k scalar, green delta, 13-point sparkline", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const widget = kpi(page);
   await expect(widget.getByText("Quarter revenue")).toBeVisible();
@@ -71,10 +71,10 @@ test("weekly-review's <BigValue> renders title, $15k scalar, green delta, 13-poi
 
 test("every Overview <BigValue> figure is set in tabular numerals", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const figures = page.locator("span.block > span.flex > span.text-xl");
   await expect(figures).toHaveText(["$15k", "355", "9.9%"]);
@@ -86,10 +86,10 @@ test("every Overview <BigValue> figure is set in tabular numerals", async ({
 
 test("<Value> and <Delta> render formatted scalars inside prose", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const sentence = page.locator("p", {
     hasText: "Quarter revenue closed at",
@@ -100,7 +100,7 @@ test("<Value> and <Delta> render formatted scalars inside prose", async ({
   await expect(sentence.locator('[data-status="positive"]')).toHaveCount(1);
 
   // index.md's inline <Value> binds `orders` row 0 — West, $6,100.
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
   const lead = page.locator("p", {
     hasText: "The West leads on revenue at",
   });
@@ -111,11 +111,11 @@ test("<Value> and <Delta> render formatted scalars inside prose", async ({
 for (const colorScheme of ["light", "dark"] as const) {
   test(`every ${colorScheme} delta reads at text contrast on its background`, async ({
     page,
-    biacDev,
+    biacDevMutable,
   }) => {
     const errors = collectConsoleErrors(page);
     await page.emulateMedia({ colorScheme });
-    await page.goto(`${biacDev.url}weekly-review`);
+    await page.goto(`${biacDevMutable.url}weekly-review`);
     // The Quarter revenue <BigValue> chip and the inline prose <Delta>.
     const deltas = page.locator("main span[data-status]");
     await expect(deltas).toHaveCount(2);
@@ -135,10 +135,10 @@ for (const colorScheme of ["light", "dark"] as const) {
 
 test("standalone <Sparkline> renders the same series as a line and as bars", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   // Three `weekly_revenue` renderings total: the KPI's plus the two
   // standalone tags in the Trend lines paragraph.
@@ -156,10 +156,10 @@ test("standalone <Sparkline> renders the same series as a line and as bars", asy
 
 test("?region=Atlantis is pruned by the Region dropdown so the KPI renders unfiltered", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review?region=Atlantis`);
+  await page.goto(`${biacDevMutable.url}weekly-review?region=Atlantis`);
 
   // Atlantis is not a region option: the dropdown drops the stale param
   // once its options load, so the KPI renders the full-quarter read with
@@ -175,10 +175,10 @@ test("?region=Atlantis is pruned by the Region dropdown so the KPI renders unfil
 
 test("?region=West narrows the KPI through its fences' raw param surface", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review?region=West`);
+  await page.goto(`${biacDevMutable.url}weekly-review?region=West`);
 
   // The KPI's fences still interpolate {{params.region}} — sum(amount) over
   // the West weeks is 6100, `usd` auto-scaling to `usd0k`, with the West

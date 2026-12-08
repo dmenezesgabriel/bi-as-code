@@ -43,10 +43,10 @@ const BROKEN_SNIPPET = '<BarChart data="region_share" x= y="pct_of_total" />';
 
 test("an mdx echo snippet draws its chart, then shows the markup that drew it", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const chart = page.getByRole("img", {
     name: "bar chart of pct_of_total by region",
@@ -68,14 +68,14 @@ test("an mdx echo snippet draws its chart, then shows the markup that drew it", 
 
 test("an mdx echo snippet that fails to parse fails the page at its line in the page file", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const pageFile = join(biacDev.projectDir, "pages/weekly-review.md");
+  const pageFile = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   writeFileSync(
     pageFile,
     readFileSync(pageFile, "utf8").replace(SHARE_SNIPPET, BROKEN_SNIPPET),
   );
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");
@@ -84,10 +84,10 @@ test("an mdx echo snippet that fails to parse fails the page at its line in the 
 
 test("the page renders the three callout variants with their type tints", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   // Document order: Reading guide (info), Concentration risk (warning),
   // Clean lift (success) — each carries its palette as classes.
@@ -104,10 +104,10 @@ test("the page renders the three callout variants with their type tints", async 
 
 test("<Details> toggles aria-expanded and reveals its panel", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const trigger = page.getByRole("button", { name: "Metric definitions" });
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -124,10 +124,10 @@ test("<Details> toggles aria-expanded and reveals its panel", async ({
 
 test("the <Details> triggers are at least 24 px tall", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   // The three triggers stack with no spacing between them, so SC 2.5.8's
   // spacing exception cannot apply: each box has to reach 24 px itself.
@@ -144,11 +144,11 @@ test("the <Details> triggers are at least 24 px tall", async ({
 
 test("<Details openMobile> resolves against the viewport only at mount", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const trigger = page.getByRole("button", { name: "Mobile summary" });
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -164,10 +164,10 @@ test("<Details openMobile> resolves against the viewport only at mount", async (
 
 test("the order-mix tablist switches panels by click and arrow keys", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const chartTab = page.getByRole("tab", { name: "Chart" });
   const tableTab = page.getByRole("tab", { name: "Table" });
@@ -197,10 +197,10 @@ test("the order-mix tablist switches panels by click and arrow keys", async ({
 
 test("the single accordion closes the open item; the multi accordion keeps both", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const methodology = page.getByRole("button", { name: "Methodology" });
   const quality = page.getByRole("button", { name: "Data quality" });
@@ -225,11 +225,11 @@ test("the single accordion closes the open item; the multi accordion keeps both"
 
 test("the KPI row shares thirds at 1280px and wraps to full-width lines at 500px", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const row = kpiRow(page);
   await expect(row.locator("> *")).toHaveCount(3);

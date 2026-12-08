@@ -28,12 +28,12 @@ process.exit(3);
 
 test("a failing data loader shows inline errors naming it and its exit code", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const indexFile = join(biacDev.projectDir, "pages/index.md");
+  const indexFile = join(biacDevMutable.projectDir, "pages/index.md");
   writeFileSync(
-    join(biacDev.projectDir, "data/broken.parquet.js"),
+    join(biacDevMutable.projectDir, "data/broken.parquet.js"),
     FAILING_LOADER,
   );
   writeFileSync(
@@ -43,7 +43,7 @@ test("a failing data loader shows inline errors naming it and its exit code", as
       "data/broken.parquet",
     ),
   );
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
 
   // Every call site of the `orders` result — fence table, `<Table>`,
   // `<Value>`, `<BarChart>` — carries the loader's own failure, read from
@@ -115,10 +115,10 @@ async function expectWeeklyOrders(
 
 test("a page queries a data loader's output on biac dev", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await expectWeeklyOrders(page, biacDev.url, biacDev.projectDir);
+  await expectWeeklyOrders(page, biacDevMutable.url, biacDevMutable.projectDir);
   expect(errors).toEqual([]);
 });
 
@@ -131,14 +131,17 @@ function weeklyLoaderRuns(log: readonly string[]): number {
 
 test("editing a data loader refreshes the open page in place, through a failure and back", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   // Arrange
   const errors = collectConsoleErrors(page);
-  const loaderFile = join(biacDev.projectDir, "data/weekly-orders.csv.js");
+  const loaderFile = join(
+    biacDevMutable.projectDir,
+    "data/weekly-orders.csv.js",
+  );
   const original = readFileSync(loaderFile, "utf8");
-  const [week, orders, revenue] = firstWeekCells(biacDev.projectDir);
-  await expectWeeklyOrders(page, biacDev.url, biacDev.projectDir);
+  const [week, orders, revenue] = firstWeekCells(biacDevMutable.projectDir);
+  await expectWeeklyOrders(page, biacDevMutable.url, biacDevMutable.projectDir);
   await page.evaluate(() => ((window as { __mark?: number }).__mark = 1));
   const cells = page.locator("tbody tr").first().locator("td");
   const alerts = page.getByRole("alert");
@@ -153,7 +156,7 @@ test("editing a data loader refreshes the open page in place, through a failure 
   await expect(cells).toHaveText([week, String(2 * Number(orders)), revenue], {
     timeout: 15_000,
   });
-  expect(weeklyLoaderRuns(biacDev.log())).toBe(2);
+  expect(weeklyLoaderRuns(biacDevMutable.log())).toBe(2);
 
   // Act: the loader throws.
   writeFileSync(loaderFile, `throw new Error("boom");\n${original}`);
@@ -183,13 +186,17 @@ test("editing a data loader refreshes the open page in place, through a failure 
 
 test("biac dev serves the loader's output and never its source", async ({
   request,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const output = await request.get(`${biacDev.url}data/weekly-orders.csv`);
+  const output = await request.get(
+    `${biacDevMutable.url}data/weekly-orders.csv`,
+  );
   expect(output.status()).toBe(200);
   expect(output.headers()["content-type"]).toContain("text/csv");
   expect(await output.text()).toMatch(/^week,orders,revenue\n1,/);
-  const source = await request.get(`${biacDev.url}data/weekly-orders.csv.js`);
+  const source = await request.get(
+    `${biacDevMutable.url}data/weekly-orders.csv.js`,
+  );
   expect(source.status()).toBe(404);
 });
 
@@ -290,20 +297,28 @@ function loaderRuns(log: readonly string[], loader: string): number {
 
 test("a page queries Python and shell loaders' outputs on biac dev", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await expectRegionalOrders(page, biacDev.url, biacDev.projectDir);
-  expect(loaderRuns(biacDev.log(), "data/region-revenue.csv.py")).toBe(1);
-  expect(loaderRuns(biacDev.log(), "data/daily-orders.csv.sh")).toBe(1);
+  await expectRegionalOrders(
+    page,
+    biacDevMutable.url,
+    biacDevMutable.projectDir,
+  );
+  expect(loaderRuns(biacDevMutable.log(), "data/region-revenue.csv.py")).toBe(
+    1,
+  );
+  expect(loaderRuns(biacDevMutable.log(), "data/daily-orders.csv.sh")).toBe(1);
   expect(errors).toEqual([]);
 });
 
 test("biac dev serves Python and shell loaders' outputs and never their sources", async ({
   request,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const output = await request.get(`${biacDev.url}data/region-revenue.csv`);
+  const output = await request.get(
+    `${biacDevMutable.url}data/region-revenue.csv`,
+  );
   expect(output.status()).toBe(200);
   expect(output.headers()["content-type"]).toContain("text/csv");
   expect(await output.text()).toMatch(/^region,orders,revenue\n/);
@@ -311,7 +326,9 @@ test("biac dev serves Python and shell loaders' outputs and never their sources"
     "data/region-revenue.csv.py",
     "data/daily-orders.csv.sh",
   ]) {
-    expect((await request.get(`${biacDev.url}${source}`)).status()).toBe(404);
+    expect((await request.get(`${biacDevMutable.url}${source}`)).status()).toBe(
+      404,
+    );
   }
 });
 

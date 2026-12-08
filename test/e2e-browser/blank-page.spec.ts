@@ -2,6 +2,10 @@ import { expect, test } from "./dev-server.fixture.js";
 import { rootIsEmpty } from "./pending-requests.js";
 import { StallingProxy } from "./stalling-proxy.js";
 
+// This spec's subject is the blank-page report, whose body is the dev server's
+// log — so its server keeps vite's per-request debug lines on for every test.
+test.use({ biacVerbose: true });
+
 // A module in the app's static import graph: while it is unanswered the
 // graph never evaluates, so `#root` stays empty — the blank page the report
 // exists to explain.

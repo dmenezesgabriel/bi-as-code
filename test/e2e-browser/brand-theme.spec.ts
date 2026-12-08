@@ -151,20 +151,20 @@ for (const colorScheme of ["light", "dark"] as const) {
 
     test("brand colours, palette, scale and fonts in biac.config.ts restyle the chrome, the sidebar, the input surface, the checked toggle, the deltas, the text, the chart surface, series, heatmap ramp, chart text and corners", async ({
       page,
-      biacDev,
+      biacDevMutable,
     }) => {
       const errors = collectConsoleErrors(page);
       const brand = BRAND[colorScheme];
       await page.setViewportSize({ width: 1440, height: 900 });
-      await openWeeklyReviewCharts(page, biacDev.url);
-      const configFile = join(biacDev.projectDir, "biac.config.ts");
+      await openWeeklyReviewCharts(page, biacDevMutable.url);
+      const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
 
       // A config edit reloads the tab in full; read only after it lands.
       const reloaded = page.waitForEvent("load", { timeout: 20_000 });
       await rewriteConfig(
         configFile,
         brandedConfig(readFileSync(configFile, "utf8"), BRAND_BLOCK),
-        biacDev.log,
+        biacDevMutable.log,
       );
       await reloaded;
       await expect(readyCharts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT);
@@ -252,13 +252,13 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
     test("pages/crossfilter-scale.md's front-matter brand applies to that page only, across client navigation both ways", async ({
       page,
-      biacDev,
+      biacDevMutable,
     }) => {
       const errors = collectConsoleErrors(page);
       const project = PROJECT_DEFAULT[colorScheme];
       const scalePage = SCALE_PAGE_BRAND[colorScheme];
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(biacDev.url);
+      await page.goto(biacDevMutable.url);
       await expect(readyCharts(page)).toHaveCount(1);
       const sidebar = page.getByRole("navigation", { name: "Site navigation" });
       const projectBrand = {
@@ -294,18 +294,18 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
     test("pages/crossfilter-scale.md's front-matter font and radius override the project's key by key, and leave with the page", async ({
       page,
-      biacDev,
+      biacDevMutable,
     }) => {
       const errors = collectConsoleErrors(page);
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(biacDev.url);
+      await page.goto(biacDevMutable.url);
       await expect(readyCharts(page)).toHaveCount(1);
-      const configFile = join(biacDev.projectDir, "biac.config.ts");
+      const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
       const reloaded = page.waitForEvent("load", { timeout: 20_000 });
       await rewriteConfig(
         configFile,
         brandedConfig(readFileSync(configFile, "utf8"), BRAND_BLOCK),
-        biacDev.log,
+        biacDevMutable.log,
       );
       await reloaded;
       await expect(readyCharts(page)).toHaveCount(1);
@@ -343,19 +343,19 @@ for (const colorScheme of ["light", "dark"] as const) {
 // `message` at `location`, then restores the file and expects the page back.
 async function expectLocatedThenRecovered(
   page: Page,
-  biacDev: BiacDev,
+  biacDevMutable: BiacDev,
   brandBlock: string,
   failure: { message: string; location: RegExp },
 ): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openWeeklyReviewCharts(page, biacDev.url);
-  const configFile = join(biacDev.projectDir, "biac.config.ts");
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
+  const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
   const shipped = readFileSync(configFile, "utf8");
 
   await rewriteConfig(
     configFile,
     brandedConfig(shipped, brandBlock),
-    biacDev.log,
+    biacDevMutable.log,
   );
 
   const overlay = page.locator("vite-error-overlay");
@@ -439,8 +439,13 @@ const OVERLAY_FAILURES = [
 for (const failure of OVERLAY_FAILURES) {
   test(`${failure.what} is located in the overlay, and fixing it brings the page back`, async ({
     page,
-    biacDev,
+    biacDevMutable,
   }) => {
-    await expectLocatedThenRecovered(page, biacDev, failure.brandLine, failure);
+    await expectLocatedThenRecovered(
+      page,
+      biacDevMutable,
+      failure.brandLine,
+      failure,
+    );
   });
 }

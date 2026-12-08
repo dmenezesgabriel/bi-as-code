@@ -140,12 +140,12 @@ async function openEditorFromHeader(page: Page, url: string) {
 
 test("edits a page from the header: Mod-s saves to disk and the preview swaps in place", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  const file = join(biacDev.projectDir, PAGE_FILE);
-  await openEditorFromHeader(page, biacDev.url);
+  const file = join(biacDevMutable.projectDir, PAGE_FILE);
+  await openEditorFromHeader(page, biacDevMutable.url);
   const url = new URL(page.url());
   expect(url.searchParams.get("region")).toBe("West");
   expect(url.searchParams.get("edit")).toBe("true");
@@ -182,11 +182,11 @@ test("edits a page from the header: Mod-s saves to disk and the preview swaps in
 
 test("a reload reopens the saved source, and Done returns to the plain page", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  await openEditorFromHeader(page, biacDev.url);
+  await openEditorFromHeader(page, biacDevMutable.url);
   await appendToLine(page, "# {$translations.weekly_review}", ", on disk");
   await saveWithModS(page);
 
@@ -210,7 +210,7 @@ test("a reload reopens the saved source, and Done returns to the plain page", as
 
 test("the panes sit side by side at desktop width and stack on a phone", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   const boxes = async () => {
@@ -224,7 +224,7 @@ test("the panes sit side by side at desktop width and stack on a phone", async (
     return { source, preview };
   };
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`${biacDev.url}weekly-review?edit`);
+  await page.goto(`${biacDevMutable.url}weekly-review?edit`);
   await expect(sourceEditor(page)).toBeVisible();
 
   const wide = await boxes();
@@ -281,11 +281,11 @@ test("the panes sit side by side at desktop width and stack on a phone", async (
 
 test("a broken tag shows its compile error in the preview, and the fix renders the page again", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  await openEditorFromHeader(page, biacDev.url);
+  await openEditorFromHeader(page, biacDevMutable.url);
 
   await appendToLine(page, "# {$translations.weekly_review}", "\n<Callout");
   await saveWithModS(page);
@@ -302,7 +302,7 @@ test("a broken tag shows its compile error in the preview, and the fix renders t
 
 test("a self-closed widget typed in the editor is left as typed and the page compiles", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
@@ -311,7 +311,7 @@ test("a self-closed widget typed in the editor is left as typed and the page com
   // the heading's next block — counting every table on the page instead
   // races the preview's other widgets as they mount.
   const typedTable = livePreview(page).locator("h1 + *").getByRole("table");
-  await openEditorFromHeader(page, biacDev.url);
+  await openEditorFromHeader(page, biacDevMutable.url);
   await expect(typedTable).toHaveCount(0);
 
   await appendToLine(
@@ -337,14 +337,14 @@ test("a self-closed widget typed in the editor is left as typed and the page com
 
 test("a filter named with the editor's own URL key is a compile error at the attribute that names it", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
   const reservedInput = '\n<TextInput id="edit" title="Edit" />';
   const reservedConsumer = '\n<BarChart data="orders" filters="edit" />';
   const alert = livePreview(page).getByRole("alert");
-  await openEditorFromHeader(page, biacDev.url);
+  await openEditorFromHeader(page, biacDevMutable.url);
 
   await appendToLine(page, "# {$translations.weekly_review}", reservedInput);
   await saveWithModS(page);
@@ -372,17 +372,17 @@ test("a filter named with the editor's own URL key is a compile error at the att
 
 test("an input id computed to the editor's own URL key fails the page instead of opening the editor", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const file = join(biacDev.projectDir, PAGE_FILE);
+  const file = join(biacDevMutable.projectDir, PAGE_FILE);
   // An expression the compiler cannot read, so the check runs in the page.
   writeFileSync(
     file,
     `${readFileSync(file, "utf8")}\n<TextInput id={"ed" + "it"} title="Computed" />\n`,
   );
 
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   await expect(
     page.getByRole("heading", { name: "This page failed to render" }),
@@ -399,11 +399,11 @@ test("an input id computed to the editor's own URL key fails the page instead of
 
 test("broken front-matter shows its error in the preview instead of taking the app down", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  await openEditorFromHeader(page, biacDev.url);
+  await openEditorFromHeader(page, biacDevMutable.url);
 
   // A second `:` on the line is a nested mapping YAML rejects; brackets and
   // quotes would be auto-closed by the editor into valid YAML.
@@ -421,10 +421,10 @@ test("broken front-matter shows its error in the preview instead of taking the a
 
 test("a page already broken on disk still opens in the editor", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const file = join(biacDev.projectDir, PAGE_FILE);
+  const file = join(biacDevMutable.projectDir, PAGE_FILE);
   writeFileSync(
     file,
     readFileSync(file, "utf8").replace(
@@ -433,7 +433,7 @@ test("a page already broken on disk still opens in the editor", async ({
     ),
   );
 
-  await page.goto(`${biacDev.url}weekly-review?edit`);
+  await page.goto(`${biacDevMutable.url}weekly-review?edit`);
 
   await expect(sourceEditor(page)).toContainText("<Callout");
   await expect(livePreview(page).getByRole("alert")).toContainText(
@@ -445,13 +445,13 @@ test("a page already broken on disk still opens in the editor", async ({
 
 test("a fence reading {{params.edit}} sees no value while the editor's flag is in the URL", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const file = join(biacDev.projectDir, PAGE_FILE);
+  const file = join(biacDevMutable.projectDir, PAGE_FILE);
   writeFileSync(file, `${readFileSync(file, "utf8")}\n${EDIT_FLAG_FENCE}`);
 
-  await page.goto(`${biacDev.url}weekly-review?region=West&edit=true`);
+  await page.goto(`${biacDevMutable.url}weekly-review?region=West&edit=true`);
 
   await expect(sourceEditor(page)).toContainText(
     "# {$translations.weekly_review}",
@@ -464,13 +464,13 @@ test("a fence reading {{params.edit}} sees no value while the editor's flag is i
 
 test("leaving an editor with unsaved changes asks first; a filter change does not", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  const file = join(biacDev.projectDir, PAGE_FILE);
+  const file = join(biacDevMutable.projectDir, PAGE_FILE);
   const onDisk = readFileSync(file, "utf8");
-  const dialogs = await openWithUnsavedEdit(page, biacDev.url);
+  const dialogs = await openWithUnsavedEdit(page, biacDevMutable.url);
 
   await sidebarLink(page, "Orders overview").click();
   await expect.poll(() => dialogs.seen).toEqual([LEAVE_ASK]);
@@ -506,11 +506,11 @@ test("leaving an editor with unsaved changes asks first; a filter change does no
 
 test("reloading an unsaved buffer raises the browser's leave prompt", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  const dialogs = await openWithUnsavedEdit(page, biacDev.url);
+  const dialogs = await openWithUnsavedEdit(page, biacDevMutable.url);
 
   // Dismissing the prompt cancels the reload, so there is no load to await.
   await page.evaluate(() => location.reload());
@@ -525,16 +525,16 @@ test("reloading an unsaved buffer raises the browser's leave prompt", async ({
 
 test("a saved buffer leaves the editor without asking", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  const dialogs = await openWithUnsavedEdit(page, biacDev.url);
+  const dialogs = await openWithUnsavedEdit(page, biacDevMutable.url);
   await saveWithModS(page);
 
   await sidebarLink(page, "Orders overview").click();
 
-  await expect(page).toHaveURL(`${biacDev.url}`);
+  await expect(page).toHaveURL(`${biacDevMutable.url}`);
   expect(dialogs.seen).toEqual([]);
   expect(errors).toEqual([]);
 });

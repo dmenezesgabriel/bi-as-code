@@ -65,20 +65,25 @@ function corsRefusals(errors: readonly string[]): number {
 
 test("biac dev lets only the origins biac.config.ts lists read /data/", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const listed = await serveHostPage(FETCH_PAGE);
   const unlisted = await serveHostPage(FETCH_PAGE);
   const errors = collectConsoleErrors(page);
   try {
     const host = originOf(listed);
-    expect(await readsFrom(page, host, biacDev.url)).toEqual(REFUSED);
+    expect(await readsFrom(page, host, biacDevMutable.url)).toEqual(REFUSED);
 
-    await listOrigins(biacDev.projectDir, biacDev.log, [host], "dataOrigins");
-    expect(await readsFrom(page, host, biacDev.url)).toEqual(READ);
-    expect(await readsFrom(page, originOf(unlisted), biacDev.url)).toEqual(
-      REFUSED,
+    await listOrigins(
+      biacDevMutable.projectDir,
+      biacDevMutable.log,
+      [host],
+      "dataOrigins",
     );
+    expect(await readsFrom(page, host, biacDevMutable.url)).toEqual(READ);
+    expect(
+      await readsFrom(page, originOf(unlisted), biacDevMutable.url),
+    ).toEqual(REFUSED);
 
     expect(corsRefusals(errors)).toBe(6);
     expect(unexpectedErrors(errors)).toEqual([]);

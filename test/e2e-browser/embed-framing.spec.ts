@@ -52,9 +52,9 @@ function refusal(sources: string): string {
 
 test("a page is framed only by an origin biac.config.ts lists", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const src = `${biacDev.url}${EMBED_PAGE}`;
+  const src = `${biacDevMutable.url}${EMBED_PAGE}`;
   const host = await serveHostPage(framedPage(src));
   const { port } = host.address() as AddressInfo;
   const listedHost = `http://localhost:${port}`;
@@ -64,7 +64,9 @@ test("a page is framed only by an origin biac.config.ts lists", async ({
     const byDefault = await openFrame(page, listedHost);
     await expect.poll(() => byDefault.url()).toBe(REFUSED_FRAME_URL);
 
-    await listOrigins(biacDev.projectDir, biacDev.log, [listedHost]);
+    await listOrigins(biacDevMutable.projectDir, biacDevMutable.log, [
+      listedHost,
+    ]);
     const listed = await openFrame(page, listedHost);
     await expect(listed.getByText("Revenue by week")).toBeVisible();
 
@@ -82,12 +84,16 @@ test("a page is framed only by an origin biac.config.ts lists", async ({
 
 test("a listed parent sizes its frame to the framed page's height", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const host = await serveHostPage(framedPage(`${biacDev.url}${EMBED_PAGE}`));
+  const host = await serveHostPage(
+    framedPage(`${biacDevMutable.url}${EMBED_PAGE}`),
+  );
   const { port } = host.address() as AddressInfo;
   const listedHost = `http://localhost:${port}`;
-  await listOrigins(biacDev.projectDir, biacDev.log, [listedHost]);
+  await listOrigins(biacDevMutable.projectDir, biacDevMutable.log, [
+    listedHost,
+  ]);
   const errors = collectConsoleErrors(page);
   try {
     await page.setViewportSize({ width: 1280, height: 900 });

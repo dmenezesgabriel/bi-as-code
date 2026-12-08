@@ -23,9 +23,9 @@ async function openAtDesktop(
 
 test("the sidebar search box finds pages by body word, ranks titles first, and opens a result with the keyboard", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const { errors, nav, box } = await openAtDesktop(page, biacDev.url);
+  const { errors, nav, box } = await openAtDesktop(page, biacDevMutable.url);
   const results = nav.getByRole("option");
 
   await box.fill("fulfilment");
@@ -49,9 +49,9 @@ test("the sidebar search box finds pages by body word, ranks titles first, and o
 
 test("/ and Ctrl-K focus the search box, Escape clears then leaves it, and results take the page links' place", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const { errors, nav, box } = await openAtDesktop(page, biacDev.url);
+  const { errors, nav, box } = await openAtDesktop(page, biacDevMutable.url);
   const pageLink = nav.getByRole("link", { name: "Weekly review" });
   const status = nav.getByRole("status");
   // The box mounts in the same commit that starts listening for shortcuts.
@@ -89,11 +89,11 @@ test("/ and Ctrl-K focus the search box, Escape clears then leaves it, and resul
 
 test("below lg, / opens the drawer and focuses the search box; Escape clears it, then closes the drawer", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
   const toggle = page.getByRole("button", { name: "Toggle sidebar" });
   // The closed drawer is `visibility: hidden`, out of the accessibility tree.
   const box = page.getByRole("combobox", {
@@ -121,21 +121,21 @@ test("below lg, / opens the drawer and focuses the search box; Escape clears it,
 
 test("a saved page's keywords reach the open search box in place, and index: false takes the page out", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const { errors, nav, box } = await openAtDesktop(page, biacDev.url);
+  const { errors, nav, box } = await openAtDesktop(page, biacDevMutable.url);
   await box.fill("tariff");
   await expect(nav.getByText("No results")).toBeVisible();
   await page.evaluate(() => {
     (window as unknown as { __probe: string }).__probe = "kept";
   });
-  const file = join(biacDev.projectDir, "pages/nested/allocation.md");
+  const file = join(biacDevMutable.projectDir, "pages/nested/allocation.md");
   const original = readFileSync(file, "utf8");
   const saveWith = (line: string) =>
     rewriteUntilServerLogs({
       rewrite: () =>
         writeFileSync(file, original.replace("---\n", `---\n${line}\n`)),
-      log: biacDev.log,
+      log: biacDevMutable.log,
       loggedPath: SEARCH_SWAP_LOGGED_PATH,
       attemptMs: 3_000,
       timeoutMs: 20_000,
@@ -157,11 +157,11 @@ test("a saved page's keywords reach the open search box in place, and index: fal
 
 test("the search box searches the page's language: ?lang=fr finds French words, English does not", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const { errors, nav, box } = await openAtDesktop(
     page,
-    `${biacDev.url}weekly-review?lang=fr`,
+    `${biacDevMutable.url}weekly-review?lang=fr`,
   );
 
   await box.fill("hebdomadaire");

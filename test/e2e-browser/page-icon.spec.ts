@@ -27,10 +27,10 @@ async function openWeeklyReviewNav(page: Page, url: string): Promise<Locator> {
 
 test("each page's front-matter icon shows, decorative, before its sidebar link's name", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const nav = await openWeeklyReviewNav(page, biacDev.url);
+  const nav = await openWeeklyReviewNav(page, biacDevMutable.url);
   const links = nav.locator("li a");
 
   expect((await links.allTextContents()).sort()).toEqual(
@@ -53,12 +53,12 @@ test("each page's front-matter icon shows, decorative, before its sidebar link's
 
 test("editing a page's front-matter icon redraws its sidebar link, and deleting it leaves the name alone", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const nav = await openWeeklyReviewNav(page, biacDev.url);
+  const nav = await openWeeklyReviewNav(page, biacDevMutable.url);
   const link = nav.getByRole("link", { name: "Weekly review" });
-  const file = join(biacDev.projectDir, "pages/weekly-review.md");
+  const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   const original = readFileSync(file, "utf8");
 
   writeFileSync(file, original.replace("icon: calendar\n", "icon: clock\n"));
@@ -76,17 +76,17 @@ test("editing a page's front-matter icon redraws its sidebar link, and deleting 
 
 test("front-matter icon outside the catalog shows its error with the closest name, and a catalog name recovers the page", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}/weekly-review`);
+  await page.goto(`${biacDevMutable.url}/weekly-review`);
   const heading = page.getByRole("heading", {
     level: 1,
     name: "Weekly review",
   });
   await expect(heading).toBeVisible();
 
-  const file = join(biacDev.projectDir, "pages/weekly-review.md");
+  const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   const original = readFileSync(file, "utf8");
   const withIcon = (value: string) =>
     original.replace("icon: calendar\n", `icon: ${value}\n`);
