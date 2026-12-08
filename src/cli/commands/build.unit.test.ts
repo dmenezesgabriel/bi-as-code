@@ -51,8 +51,9 @@ describe("build", () => {
 
     const config = viteBuild.mock.calls[0]![0];
     expect(config.configFile).toMatch(/src[/\\]web[/\\]vite\.config\.ts$/);
-    expect(config.plugins).toHaveLength(1);
-    expect(config.plugins[0].name).toBe("biac:pages");
+    expect(
+      config.plugins.map((plugin: { name: string }) => plugin.name),
+    ).toEqual(expect.arrayContaining(["biac:pages"]));
     expect(config.build.outDir).toBe(join(process.cwd(), "site", "build"));
     expect(config.build.emptyOutDir).toBe(true);
     // The vendor split belongs to the SPA build alone: the exported widget

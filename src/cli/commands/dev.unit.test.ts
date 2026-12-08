@@ -70,8 +70,9 @@ describe("dev", () => {
 
     const config = createServer.mock.calls[0]![0];
     expect(config.configFile).toMatch(/src[/\\]web[/\\]vite\.config\.ts$/);
-    expect(config.plugins).toHaveLength(1);
-    expect(config.plugins[0].name).toBe("biac:pages");
+    expect(
+      config.plugins.map((plugin: { name: string }) => plugin.name),
+    ).toEqual(expect.arrayContaining(["biac:pages"]));
     expect(config.server).toEqual({ port: 0 });
     expect(server.listen).toHaveBeenCalledOnce();
     expect(server.printUrls).toHaveBeenCalledOnce();

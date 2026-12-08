@@ -39,7 +39,7 @@ export async function dev(args: string[]): Promise<void> {
   const { projectRoot, port } = parseDevArgs(args);
   const server = await createServer({
     configFile: WEB_CONFIG,
-    plugins: [pagesPlugin(projectRoot)],
+    plugins: [...pagesPlugin(projectRoot)],
     server: port === undefined ? {} : { port },
   });
   await server.listen();

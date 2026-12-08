@@ -1,0 +1,76 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import type { Plugin } from "vite";
+import { compilePage } from "./compile-page.js";
+import { diskQueryFiles } from "./disk-query-files.js";
+import {
+  compileErrorModuleSource,
+  pageCompileError,
+} from "./page-compile-error.js";
+import { isPageFile, pageFileOf } from "./project-paths.js";
+import type { ProjectContext } from "./project-context.js";
+import { queryFilesRead } from "./query-files.js";
+import type { CompiledPage } from "./types.js";
+
+/**
+ * Compiles every `pages/` module through {@link compilePage}. A page that
+ * fails to compile fails `vite build`; the dev server instead serves a module
+ * carrying the error, which the SPA renders where the page would be — an
+ * author mid-edit keeps the app, and the next good save hot-updates like any
+ * other.
+ *
+ * @example
+ * // in pagesPlugin: pageTransformPlugin(context)
+ */
+export function pageTransformPlugin(context: ProjectContext): Plugin {
+  const { paths, getConfig, getTranslations } = context;
+  const queryFiles = diskQueryFiles(paths.root);
+  return {
+    name: "biac:pages:transform",
+    async transform(code, id) {
+      if (!isPageFile(id, paths)) return;
+      const file = pageFileOf(id, paths);
+      const { sqlTables, brand } = await getConfig();
+      const compile = () =>
+        compilePage(code, file, sqlTables, brand, queryFiles, getTranslations);
+      const compiled = context.isDevServer()
+        ? await compiledOrErrorModule(compile, file)
+        : await compile();
+      // The page module inlines each query file's SQL rather than importing
+      // it, so vite learns of the file here: an edit to it re-transforms
+      // every page that read it and swaps them in place like a page edit.
+      for (const queryFile of queryFilesRead(compiled.sqlBlocks)) {
+        this.addWatchFile(join(paths.root, queryFile));
+      }
+      // Vite resolves a watched file as an import, so a missing one would
+      // fail the page; its creation reloads every page instead.
+      if (compiled.readsTranslations && existsSync(paths.translationsFile))
+        this.addWatchFile(paths.translationsFile);
+      return { code: compiled.code, map: null };
+    },
+  };
+}
+
+/**
+ * The page's compiled module, or — when it does not compile — the module
+ * that carries the error to the SPA. Throwing here would make vite answer
+ * the module request with a 500 and cover the whole app, the page's own
+ * source editor included, with its error overlay.
+ */
+async function compiledOrErrorModule(
+  compile: () => Promise<CompiledPage>,
+  file: string,
+): Promise<Pick<CompiledPage, "code" | "sqlBlocks" | "readsTranslations">> {
+  try {
+    return await compile();
+  } catch (error) {
+    // A page that fails to compile carries no blocks, so it reads no query
+    // file. It may have failed on translations.yaml, so it counts as reading
+    // that: it watches the file, and fixing the file recovers the page.
+    return {
+      code: compileErrorModuleSource(pageCompileError(error, file)),
+      sqlBlocks: [],
+      readsTranslations: true,
+    };
+  }
+}
