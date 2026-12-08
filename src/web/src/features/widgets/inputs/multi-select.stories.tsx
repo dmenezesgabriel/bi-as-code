@@ -3,12 +3,14 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import {
+  pendingData,
   withPageFilters,
   withQueryData,
 } from "../../../../.storybook/decorators";
 import { MultiSelect } from "./multi-select";
 import {
   CHANNELS,
+  cascadedChannelDecorators,
   channelDecorators,
   expectAlert,
   labelledChannelDecorators,
@@ -245,10 +247,7 @@ export const StaticOptions: Story = {
 /** While the option query is in flight the field is disabled — URL-seeded
  * chips still render. */
 export const Loading: Story = {
-  decorators: [
-    withQueryData([MIX], FakeDuckDb.pending()),
-    withPageFilters(new FakeFilterUrlPort('?channel=["Direct"]')),
-  ],
+  decorators: pendingData([MIX], '?channel=["Direct"]'),
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("combobox")).toBeDisabled();
     await expect(
@@ -309,15 +308,7 @@ export const WithoutSearchOrClear: Story = {
  * `?region=West` param narrows the list to Direct alone. */
 export const CascadedOptions: Story = {
   args: { title: "Channel", filters: "region" },
-  decorators: [
-    withQueryData(
-      [MIX],
-      FakeDuckDb.withRowsWhen(CHANNELS, (sql) =>
-        sql.includes('where "region" = ?') ? [CHANNELS[0]!] : null,
-      ),
-    ),
-    withPageFilters(new FakeFilterUrlPort("?region=West")),
-  ],
+  decorators: cascadedChannelDecorators(),
   play: async ({ canvas }) => {
     await openField(canvas);
     await waitFor(() => expect(popup().getAllByRole("option")).toHaveLength(1));

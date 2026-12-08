@@ -3,9 +3,12 @@ import { expect } from "storybook/test";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
 import {
+  failingData,
+  pendingData,
   withFilteredData,
   withQueryData,
 } from "../../../../.storybook/decorators";
+import { expectErrorAlert, expectLoadingStatus } from "../state-plays.fixture";
 import type { SqlBlock } from "../../pages/types";
 import type { ValueProps } from "./types";
 import { Value } from "./value";
@@ -124,10 +127,8 @@ export const UnknownFmt: Story = {
 
 /** While the query is in flight the pulse stands in for the scalar. */
 export const Loading: Story = {
-  decorators: [withQueryData([KPI], FakeDuckDb.pending())],
-  play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("status")).toBeVisible();
-  },
+  decorators: pendingData([KPI]),
+  play: expectLoadingStatus,
 };
 
 /** `filters="region"` wraps the fence's sql with the page filter's bound
@@ -147,15 +148,6 @@ export const Filtered: Story = {
 
 /** The query's own failure surfaces inline, naming the block. */
 export const QueryError: Story = {
-  decorators: [
-    withQueryData(
-      [KPI],
-      FakeDuckDb.failing("Catalog Error: Table orders does not exist"),
-    ),
-  ],
-  play: async ({ canvas }) => {
-    const alert = await canvas.findByRole("alert");
-    await expect(alert).toHaveTextContent("kpi");
-    await expect(alert).toHaveTextContent("does not exist");
-  },
+  decorators: failingData([KPI], "Catalog Error: Table orders does not exist"),
+  play: expectErrorAlert("kpi", "does not exist"),
 };

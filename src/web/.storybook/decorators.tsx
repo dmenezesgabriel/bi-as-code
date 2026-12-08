@@ -134,6 +134,43 @@ export function withPageFilters(port: FilterUrlPort): Decorator {
 }
 
 /**
+ * The loading face of a query-backed story: `blocks` never resolve, under
+ * an empty page-filter scope, so the widget's pending state is the one on
+ * screen. Fresh fakes per call, like `withQueryData`.
+ *
+ * @example
+ * decorators: pendingData([ORDERS])
+ */
+export function pendingData(
+  blocks: readonly SqlBlock[],
+  search = "",
+): Decorator[] {
+  return [
+    withQueryData(blocks, FakeDuckDb.pending()),
+    withPageFilters(new FakeFilterUrlPort(search)),
+  ];
+}
+
+/**
+ * The failure face of a query-backed story: `blocks` reject with `message`,
+ * under an empty page-filter scope, so the widget's inline alert is the one
+ * on screen.
+ *
+ * @example
+ * decorators: failingData([ORDERS], "Catalog Error: Table orders does not exist")
+ */
+export function failingData(
+  blocks: readonly SqlBlock[],
+  message: string,
+  search = "",
+): Decorator[] {
+  return [
+    withQueryData(blocks, FakeDuckDb.failing(message)),
+    withPageFilters(new FakeFilterUrlPort(search)),
+  ];
+}
+
+/**
  * The filtered-state story decorator, the whole wiring in one call: a
  * `FakeDuckDb` whose wrapped queries (`where <filterId> = ?`) return
  * `filteredRows` — defaulting to `allRows` narrowed to rows whose

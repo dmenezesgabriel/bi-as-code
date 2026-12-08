@@ -1,7 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent } from "storybook/test";
 import { FakeDuckDb } from "../data/fake-duckdb";
-import { withQueryData } from "../../../.storybook/decorators";
+import {
+  failingData,
+  pendingData,
+  withQueryData,
+} from "../../../.storybook/decorators";
+import {
+  expectErrorAlert,
+  expectLoadingTableFace,
+} from "../widgets/state-plays.fixture";
 import { SqlBlockPre } from "./sql-block";
 import type { SqlBlock } from "./types";
 
@@ -69,27 +77,18 @@ export const EchoAndDisplay: Story = {
 /** The query is still in flight — a skeleton stands in for the result. */
 export const Loading: Story = {
   args: { children: sqlFence("orders") },
-  decorators: [withQueryData([ORDERS], FakeDuckDb.pending())],
-  play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("status")).toBeVisible();
-    await expect(canvas.queryByRole("table")).toBeNull();
-  },
+  decorators: pendingData([ORDERS]),
+  play: expectLoadingTableFace,
 };
 
 /** The query failed — the error names the block inline, under the code. */
 export const QueryError: Story = {
   args: { children: sqlFence("orders") },
-  decorators: [
-    withQueryData(
-      [ORDERS],
-      FakeDuckDb.failing("Catalog Error: Table orders does not exist"),
-    ),
-  ],
-  play: async ({ canvas }) => {
-    const alert = await canvas.findByRole("alert");
-    await expect(alert).toHaveTextContent("orders");
-    await expect(alert).toHaveTextContent("Table orders does not exist");
-  },
+  decorators: failingData(
+    [ORDERS],
+    "Catalog Error: Table orders does not exist",
+  ),
+  play: expectErrorAlert("orders", "Table orders does not exist"),
 };
 
 /** Zero rows is a success state of its own — "0 rows" under the code. */
@@ -152,12 +151,10 @@ export const DisplayOnly: Story = {
  * a block never hides a failure. */
 export const HiddenError: Story = {
   args: { children: sqlFence("orders", { echo: false, display: false }) },
-  decorators: [
-    withQueryData(
-      [ORDERS],
-      FakeDuckDb.failing("Catalog Error: Table orders does not exist"),
-    ),
-  ],
+  decorators: failingData(
+    [ORDERS],
+    "Catalog Error: Table orders does not exist",
+  ),
   play: async ({ canvas, canvasElement }) => {
     const alert = await canvas.findByRole("alert");
     await expect(alert).toHaveTextContent("Table orders does not exist");
