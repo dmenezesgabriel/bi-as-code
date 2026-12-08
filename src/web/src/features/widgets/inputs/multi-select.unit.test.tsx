@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
-import { FIELD_CONTROL_MIN_HEIGHT, FIELD_LABEL_ROW } from "./field-line";
+import {
+  FIELD_CONTROL_MIN_HEIGHT,
+  FIELD_LABEL_ROW,
+} from "../../../components/field-surface";
 import { MultiSelect } from "./multi-select";
 import {
   CHANNEL_MIX,

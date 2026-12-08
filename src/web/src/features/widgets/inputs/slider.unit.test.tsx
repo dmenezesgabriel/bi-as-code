@@ -16,7 +16,7 @@ import { usePageFilter } from "../../filters/use-page-filter";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import type { SqlBlock } from "../../pages/types";
 import { renderWithRegistry } from "../value/registry-harness";
-import { FIELD_LABEL_TEXT } from "./field-line";
+import { FIELD_LABEL_TEXT } from "../../../components/field-surface";
 import { Slider } from "./slider";
 import type { SliderProps } from "./types";
 

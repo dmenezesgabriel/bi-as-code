@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { Filter } from "../../filters/filter";
 import { usePageFilter } from "../../filters/use-page-filter";
 import { DraftTextField } from "./draft-text-field";
-import { FIELD_CONTROL_HEIGHT } from "./field-line";
+import { FIELD_CONTROL_HEIGHT } from "../../../components/field-surface";
 import { titleCase } from "./option-items";
 import { searchClause } from "./search-clause";
 import { formatMatchCount, useSearchMatchCount } from "./search-count";

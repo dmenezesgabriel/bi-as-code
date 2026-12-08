@@ -11,7 +11,7 @@ import type { FilterIds } from "../../filters/filter-ids";
 import { useFilteredQueryRows } from "../../filters/use-filtered-query-rows";
 import { usePageFilter } from "../../filters/use-page-filter";
 import { WidgetError } from "../markdown/states";
-import { FIELD_LABEL_TEXT } from "./field-line";
+import { FIELD_LABEL_TEXT } from "../../../components/field-surface";
 import { titleCase } from "./option-items";
 import {
   clampSliderValue,

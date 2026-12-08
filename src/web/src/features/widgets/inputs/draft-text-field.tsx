@@ -1,8 +1,10 @@
 import type { ReactElement } from "react";
-import { Input } from "../../../components/input";
-import { cn } from "../../../lib/cn";
+import {
+  FIELD_CONTROL_HEIGHT,
+  FIELD_LABEL_ROW,
+} from "../../../components/field-surface";
+import { Input } from "../../../components/field";
 import type { Filter } from "../../filters/filter";
-import { FIELD_CONTROL_HEIGHT, FIELD_LABEL_ROW } from "./field-line";
 import { useTextDraft } from "./use-text-draft";
 
 interface DraftTextFieldProps {
@@ -46,10 +48,7 @@ export function DraftTextField({
         }}
         placeholder={placeholder}
         disabled={!filter}
-        className={cn(
-          FIELD_CONTROL_HEIGHT,
-          "w-full rounded-md border border-input bg-field px-2 text-sm text-foreground placeholder:text-muted-foreground-faded disabled:cursor-not-allowed disabled:opacity-60",
-        )}
+        className={`${FIELD_CONTROL_HEIGHT} w-full px-2 placeholder:text-muted-foreground-faded disabled:cursor-not-allowed disabled:opacity-60`}
       />
     </div>
   );

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Autocomplete } from "../../components/autocomplete";
+import { fieldBox } from "../../components/field-surface";
 import { usePageLanguage } from "../chrome/page-language";
 import type {
   LoadPageSearchDocuments,
@@ -72,7 +73,9 @@ export function SiteSearch({
             prepare();
             if (event.key === "Escape") escape(event, query, changeQuery);
           }}
-          className="h-8 w-full rounded-md border border-input bg-field px-2 text-sm text-foreground placeholder:text-muted-foreground-faded"
+          className={fieldBox(
+            "h-8 w-full px-2 placeholder:text-muted-foreground-faded",
+          )}
         />
         <Autocomplete.Status className="px-2 pt-1.5 text-xs text-muted-foreground empty:hidden">
           {searching ? searchStatusMessage(state, results.length) : ""}
