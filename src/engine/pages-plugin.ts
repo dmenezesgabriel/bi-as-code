@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { join } from "node:path";
 import type {
   DevEnvironment,
   EnvironmentModuleNode,
@@ -54,7 +54,13 @@ import {
   VIRTUAL_SEARCH_ID,
 } from "./search-module.js";
 import { serveDataDir } from "./serve-data-dir.js";
-import { TRANSLATIONS_FILE } from "./translations-file.js";
+import { classifyHotUpdate } from "./hot-update-decision.js";
+import {
+  isInsidePages,
+  isPageFile,
+  pageFileOf,
+  projectPaths,
+} from "./project-paths.js";
 import {
   translationsModuleSource,
   VIRTUAL_TRANSLATIONS_ID,
@@ -71,7 +77,6 @@ const RESOLVED_CONFIG_ID = `\0${VIRTUAL_CONFIG_ID}`;
 const RESOLVED_TRANSLATIONS_ID = `\0${VIRTUAL_TRANSLATIONS_ID}`;
 const RESOLVED_LANGUAGES_ID = `\0${VIRTUAL_LANGUAGES_ID}`;
 const RESOLVED_SEARCH_ID = `\0${VIRTUAL_SEARCH_ID}`;
-const CONFIG_FILE = "biac.config.ts";
 
 /**
  * Vite plugin that puts `pages/**\/*.{md,mdx}` inside the module graph: every
@@ -95,13 +100,9 @@ const CONFIG_FILE = "biac.config.ts";
  * });
  */
 export function pagesPlugin(projectRoot: string): Plugin {
-  const root = resolve(projectRoot);
-  const pagesDir = join(root, "pages");
-  const pagesDirPosix = toPosix(pagesDir);
-  const dataDir = join(root, "data");
-  const configFile = join(root, CONFIG_FILE);
+  const paths = projectPaths(projectRoot);
+  const { root, pagesDir, dataDir, configFile, translationsFile } = paths;
   const queryFiles = diskQueryFiles(root);
-  const translationsFile = join(root, TRANSLATIONS_FILE);
   // Resolving runs i18next over every language, so — like the config — the
   // result is memoized and dropped when the watcher reports an edit.
   let translationsPromise: Promise<ResolvedTranslations> | undefined;
@@ -131,7 +132,7 @@ export function pagesPlugin(projectRoot: string): Plugin {
     // clear either without touching the page file, so cached page
     // transforms must re-run against the new config.
     const stalePages = [...graph.idToModuleMap.values()].filter(
-      (mod) => mod.id && isPageFile(mod.id, pagesDirPosix),
+      (mod) => mod.id && isPageFile(mod.id, paths),
     );
     const configModule = graph.getModuleById(RESOLVED_CONFIG_ID);
     // `directories` titles live in the manifest's nav tree.
@@ -180,6 +181,23 @@ export function pagesPlugin(projectRoot: string): Plugin {
       .filter((mod) => mod !== undefined);
     generated.forEach((mod) => graph.invalidateModule(mod));
     return [...modules, ...generated];
+  };
+  // A page change invalidates the search documents and, when it alters what
+  // the manifest would serve, the manifest itself — which no importer
+  // accepts, so propagation dead-ends into a full reload and the route tree
+  // rebuilds.
+  const updatedPageModules = async (
+    environment: DevEnvironment,
+    modules: EnvironmentModuleNode[],
+  ): Promise<EnvironmentModuleNode[]> => {
+    const graph = environment.moduleGraph;
+    const updated = [...modules, ...invalidatedSearchModule(graph)];
+    if (!(await manifestChanged(root, getConfig, servedManifest)))
+      return updated;
+    const manifest = graph.getModuleById(RESOLVED_MANIFEST_ID);
+    if (!manifest) return updated;
+    graph.invalidateModule(manifest);
+    return [...updated, manifest];
   };
   // The manifest last handed to vite — a page change that regenerates the
   // same source is content-only and must not invalidate it.
@@ -253,7 +271,7 @@ export function pagesPlugin(projectRoot: string): Plugin {
       if (id === VIRTUAL_SEARCH_ID) return RESOLVED_SEARCH_ID;
       if (!id.startsWith(VIRTUAL_PAGE_PREFIX)) return;
       const file = join(root, id.slice(VIRTUAL_PAGE_PREFIX.length));
-      if (!toPosix(file).startsWith(`${pagesDirPosix}/`)) return null;
+      if (!isInsidePages(file, paths)) return null;
       return file;
     },
     async load(id) {
@@ -290,8 +308,8 @@ export function pagesPlugin(projectRoot: string): Plugin {
       return servedManifest;
     },
     async transform(code, id) {
-      if (!isPageFile(id, pagesDirPosix)) return;
-      const file = `pages/${toPosix(id).slice(pagesDirPosix.length + 1)}`;
+      if (!isPageFile(id, paths)) return;
+      const file = pageFileOf(id, paths);
       const { sqlTables, brand } = await getConfig();
       const compile = () =>
         compilePage(code, file, sqlTables, brand, queryFiles, getTranslations);
@@ -374,36 +392,24 @@ export function pagesPlugin(projectRoot: string): Plugin {
       await copyShellToRoutes(dir, root);
     },
     async hotUpdate({ file, modules, type }) {
-      // Ahead of the data push, which awaits the config: after a failed
-      // load that memo is a rejection, and awaiting it would throw before
-      // the edit that fixes it could drop it.
-      if (file === configFile) {
-        reloadAfterProjectFileEdit(this.environment, configFile);
+      const outcome = classifyHotUpdate({
+        file,
+        changeType: type,
+        environmentName: this.environment.name,
+        paths,
+      });
+      if (outcome === "project-file-reload") {
+        reloadAfterProjectFileEdit(this.environment, file);
         return [];
       }
-      if (file === translationsFile && type !== "update") {
-        reloadAfterProjectFileEdit(this.environment, translationsFile);
-        return [];
-      }
-      if (file === translationsFile) {
+      if (outcome === "translations-update")
         return hotUpdateTranslations(this.environment, modules);
+      if (outcome === "data-file") {
+        const pushed = await pushDataUpdate(this.environment.hot, file);
+        return pushed ? [] : undefined;
       }
-      // No module changed, so none is handed back to vite. Only the client
-      // environment pushes: vite runs this hook once per environment.
-      const isClient = this.environment.name === "client";
-      if (isClient && (await pushDataUpdate(this.environment.hot, file)))
-        return [];
-      if (!isPageFile(file, pagesDirPosix)) return;
-      const graph = this.environment.moduleGraph;
-      const updated = [...modules, ...invalidatedSearchModule(graph)];
-      if (!(await manifestChanged(root, getConfig, servedManifest)))
-        return updated;
-      // The manifest has no accepting importer upstream, so propagation
-      // dead-ends into a full reload and the route tree rebuilds.
-      const manifest = graph.getModuleById(RESOLVED_MANIFEST_ID);
-      if (!manifest) return updated;
-      graph.invalidateModule(manifest);
-      return [...updated, manifest];
+      if (outcome === "page-file")
+        return updatedPageModules(this.environment, modules);
     },
   };
 }
@@ -457,26 +463,6 @@ async function compiledOrErrorModule(
 function brandStyleTags(css: string): HtmlTagDescriptor[] {
   if (css === "") return [];
   return [{ tag: "style", children: css, injectTo: "body-prepend" }];
-}
-
-const VITE_INTERNAL_QUERY_PARAMS = new Set(["import", "t", "v"]);
-
-function isPageFile(id: string, pagesDirPosix: string): boolean {
-  const [file, query] = toPosix(id).split("?");
-  if (!file?.startsWith(`${pagesDirPosix}/`)) return false;
-  if (!file.endsWith(".md") && !file.endsWith(".mdx")) return false;
-  // importAnalysis rewrites lazy page imports to `....md?import` — vite-internal
-  // queries still compile; foreign ones (`?raw`, `?url`) pass through raw.
-  return (
-    !query ||
-    query
-      .split("&")
-      .every((param) => VITE_INTERNAL_QUERY_PARAMS.has(param.split("=")[0]!))
-  );
-}
-
-function toPosix(path: string): string {
-  return path.split(sep).join("/");
 }
 
 /**
