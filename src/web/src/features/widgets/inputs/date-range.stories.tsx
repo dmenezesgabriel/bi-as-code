@@ -29,7 +29,7 @@ const JANUARY_ROWS: Row[] = [
 /** Serves the January rows once the `BETWEEN ? AND ?` predicate wraps the fence. */
 function orderedDb(): FakeDuckDb {
   return FakeDuckDb.withRowsWhen(ALL_ROWS, (sql) =>
-    sql.includes("order_date BETWEEN ? AND ?") ? JANUARY_ROWS : null,
+    sql.includes('"order_date" BETWEEN ? AND ?') ? JANUARY_ROWS : null,
   );
 }
 
@@ -186,7 +186,7 @@ export const PredicateConsumption: Story = {
     );
     await waitFor(() =>
       expect(consumptionDb.queries).toContainEqual({
-        sql: "select * from (select * from orders) where order_date BETWEEN ? AND ?",
+        sql: `select * from (select * from orders) where "order_date" BETWEEN ? AND ?`,
         params: ["2026-01-01", "2026-01-31"],
       }),
     );

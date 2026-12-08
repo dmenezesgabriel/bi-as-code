@@ -191,7 +191,7 @@ export const SelectCrossfilterBrush: Story = {
 function dbHoldingBrushedRequery(): ReturnType<typeof dbSelectable> {
   const db = dbSelectable("amount", AMOUNT_ROWS);
   db.holdWhen = (sql) =>
-    sql.includes("amount BETWEEN") ? new Promise(() => {}) : null;
+    sql.includes('"amount" BETWEEN') ? new Promise(() => {}) : null;
   return db;
 }
 

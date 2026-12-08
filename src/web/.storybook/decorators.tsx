@@ -153,7 +153,7 @@ export function withFilteredData(
   filteredRows?: Row[],
 ): Decorator {
   const fake = FakeDuckDb.withRowsWhen(allRows, (sql) =>
-    sql.includes(`where ${filterId} = ?`)
+    sql.includes(`where "${filterId}" = ?`)
       ? (filteredRows ?? allRows.filter((row) => row[filterId] === filterValue))
       : null,
   );

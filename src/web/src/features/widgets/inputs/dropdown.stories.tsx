@@ -205,7 +205,7 @@ export const CascadedOptions: Story = {
       (() => {
         const db = new FakeDuckDb();
         db.rowsWhen = (sql) =>
-          sql.includes("where channel = ?")
+          sql.includes('where "channel" = ?')
             ? [{ region: "West" }]
             : [{ region: "West" }, { region: "North" }];
         return db;
@@ -381,7 +381,7 @@ export const ParamsConsumption: Story = {
   play: async () => {
     await waitFor(() =>
       expect(consumptionDb.queries).toContainEqual({
-        sql: `select count(*) as orders from orders where "region" = ?`,
+        sql: "select count(*) as orders from orders where region = ?",
         params: ["West"],
       }),
     );
