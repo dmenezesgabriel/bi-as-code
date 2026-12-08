@@ -2,6 +2,7 @@ import { Outlet } from "@tanstack/react-router";
 import { useRef, type ReactNode } from "react";
 import type { BiacConfig } from "virtual:biac-config";
 import type { NavTree } from "virtual:biac-pages";
+import { Button } from "./components/button";
 import { Breadcrumbs } from "./features/chrome/breadcrumbs";
 import { EditPageLink } from "./features/chrome/edit-page-link";
 import {
@@ -253,18 +254,16 @@ function SidebarToggle({
   desktopVisible: boolean;
 }) {
   return (
-    <button
-      type="button"
+    <Button
       aria-label="Toggle sidebar"
       aria-expanded={expanded}
       onClick={onToggle}
       className={cn(
-        "rounded-sm p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground",
         floating && FLOATING_TOGGLE,
         floating && desktopVisible && "lg:left-74",
       )}
     >
       <span aria-hidden>☰</span>
-    </button>
+    </Button>
   );
 }

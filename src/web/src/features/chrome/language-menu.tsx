@@ -1,4 +1,5 @@
 import { CheckIcon, LanguagesIcon } from "../../components/icons";
+import { buttonSurface } from "../../components/button-surface";
 import { Menu } from "../../components/menu";
 import { popupSurface } from "../../components/popup-surface";
 import { languageDisplayName } from "./language";
@@ -31,7 +32,7 @@ export function LanguageMenu({
       <Menu.Trigger
         aria-label="Language"
         title="Language"
-        className="ml-2 rounded-sm p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground data-[popup-open]:bg-accent"
+        className={buttonSurface("ghost", "ml-2 data-[popup-open]:bg-accent")}
       >
         <LanguagesIcon />
       </Menu.Trigger>

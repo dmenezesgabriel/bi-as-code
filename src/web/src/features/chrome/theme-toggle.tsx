@@ -1,4 +1,5 @@
 import { MoonIcon, SunIcon } from "../../components/icons";
+import { Button } from "../../components/button";
 import type { ThemeMode } from "./theme";
 
 /**
@@ -21,14 +22,13 @@ export function ThemeToggle({
 }) {
   const target: ThemeMode = mode === "dark" ? "light" : "dark";
   return (
-    <button
-      type="button"
+    <Button
       aria-label={`Switch to ${target} mode`}
       title={`Switch to ${target} mode`}
       onClick={onToggle}
-      className="ml-2 rounded-sm p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+      className="ml-2"
     >
       {mode === "dark" ? <SunIcon /> : <MoonIcon />}
-    </button>
+    </Button>
   );
 }
