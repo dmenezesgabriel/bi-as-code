@@ -132,7 +132,7 @@ describe("series chart tags", () => {
   it("wraps the fence with the declared filter's bound predicate", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?")
+      sql.includes('where "region" = ?')
         ? REGIONAL_ROWS.filter((row) => row.region === "West")
         : REGIONAL_ROWS;
     renderWithRegistry(
@@ -152,7 +152,7 @@ describe("series chart tags", () => {
     expect(points).toHaveLength(1);
     expect(points?.[0]?.[0]).toBe("West");
     expect(db.queries).toContainEqual({
-      sql: "select * from (select region, revenue, orders from orders) where region = ?",
+      sql: `select * from (select region, revenue, orders from orders) where "region" = ?`,
       params: ["West"],
     });
   });
@@ -418,7 +418,7 @@ describe('series chart — select="crossfilter"', () => {
     // it, so no wrapped `orders` query ever issues and its three bars hold.
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: "select * from (select * from opts) where region = ?",
+        sql: `select * from (select * from opts) where "region" = ?`,
         params: ["West"],
       }),
     );
@@ -470,7 +470,7 @@ describe('series chart — select="crossfilter"', () => {
     act(() => clickMark(host, 1));
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: "select * from (select * from opts) where region = ?",
+        sql: `select * from (select * from opts) where "region" = ?`,
         params: ["North"],
       }),
     );
@@ -546,7 +546,7 @@ describe('series chart — select="crossfilter"', () => {
 
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: "select * from (select * from opts) where region IN (?, ?)",
+        sql: `select * from (select * from opts) where "region" IN (?, ?)`,
         params: ["West", "North"],
       }),
     );

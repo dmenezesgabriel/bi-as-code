@@ -20,7 +20,7 @@ describe("Delta", () => {
   it("wraps the fence with the declared filter's bound predicate", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?")
+      sql.includes('where "region" = ?')
         ? [{ wow_pct: 0.052, revenue: 100 }]
         : [{ wow_pct: -0.041, revenue: 100 }];
     renderDelta(
@@ -31,7 +31,7 @@ describe("Delta", () => {
     await screen.findByText("+5.2%");
     expect(screen.queryByText("-4.1%")).toBeNull();
     expect(db.queries).toContainEqual({
-      sql: "select * from (select revenue, wow_pct from orders) where region = ?",
+      sql: `select * from (select revenue, wow_pct from orders) where "region" = ?`,
       params: ["West"],
     });
   });

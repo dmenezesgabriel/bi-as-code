@@ -56,14 +56,14 @@ describe("sliderValueCodec.deserialize", () => {
 describe("sliderClause", () => {
   it("binds a single value as `column >= ?` in single mode", () => {
     expect(sliderClause(false)("amount", 30, ctx).predicate).toEqual({
-      sql: "amount >= ?",
+      sql: '"amount" >= ?',
       params: [30],
     });
   });
 
   it("binds a pair as `column BETWEEN ? AND ?` in range mode", () => {
     expect(sliderClause(true)("amount", [10, 40], ctx).predicate).toEqual({
-      sql: "amount BETWEEN ? AND ?",
+      sql: '"amount" BETWEEN ? AND ?',
       params: [10, 40],
     });
   });

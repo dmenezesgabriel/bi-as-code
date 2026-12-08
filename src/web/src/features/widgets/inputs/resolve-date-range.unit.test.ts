@@ -193,7 +193,7 @@ describe("dateRangeClause", () => {
     expect(
       dateRangeClause("order_date", "2026-01-01 to 2026-01-31", ctx).predicate,
     ).toEqual({
-      sql: "order_date BETWEEN ? AND ?",
+      sql: '"order_date" BETWEEN ? AND ?',
       params: ["2026-01-01", "2026-01-31"],
     });
   });
@@ -202,13 +202,13 @@ describe("dateRangeClause", () => {
     expect(
       dateRangeClause("order_date", "from 2026-01-01", ctx).predicate,
     ).toEqual({
-      sql: "order_date >= ?",
+      sql: '"order_date" >= ?',
       params: ["2026-01-01"],
     });
     expect(
       dateRangeClause("order_date", "until 2026-01-31", ctx).predicate,
     ).toEqual({
-      sql: "order_date <= ?",
+      sql: '"order_date" <= ?',
       params: ["2026-01-31"],
     });
   });

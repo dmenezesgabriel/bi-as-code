@@ -1,3 +1,4 @@
+import { identifier } from "../data/sql-identifier";
 import type {
   ClauseMetadata,
   ClauseOptions,
@@ -27,7 +28,10 @@ export function clausePoint(
     clients,
     fields: [field],
     value,
-    predicate: value == null ? null : { sql: `${field} = ?`, params: [value] },
+    predicate:
+      value == null
+        ? null
+        : { sql: `${identifier(field)} = ?`, params: [value] },
   };
 }
 
@@ -48,7 +52,7 @@ export function clauseList(
     !value || value.length === 0
       ? null
       : {
-          sql: `${field} IN (${value.map(() => "?").join(", ")})`,
+          sql: `${identifier(field)} IN (${value.map(() => "?").join(", ")})`,
           params: [...value],
         };
   return {
@@ -78,11 +82,14 @@ export function clauseInterval(
   const [lo, hi] = extent ?? [];
   let predicate: FilterPredicate | null = null;
   if (lo !== undefined && hi !== undefined) {
-    predicate = { sql: `${field} BETWEEN ? AND ?`, params: [lo, hi] };
+    predicate = {
+      sql: `${identifier(field)} BETWEEN ? AND ?`,
+      params: [lo, hi],
+    };
   } else if (lo !== undefined) {
-    predicate = { sql: `${field} >= ?`, params: [lo] };
+    predicate = { sql: `${identifier(field)} >= ?`, params: [lo] };
   } else if (hi !== undefined) {
-    predicate = { sql: `${field} <= ?`, params: [hi] };
+    predicate = { sql: `${identifier(field)} <= ?`, params: [hi] };
   }
   return {
     meta: { type: "interval" },
@@ -130,7 +137,9 @@ export function clauseMatch(
   { source, clients, method = "contains", caseSensitive = false }: MatchOptions,
 ): SelectionClause {
   const fn = MATCH_METHODS[method];
-  const fieldExpr = caseSensitive ? field : `lower(${field})`;
+  const fieldExpr = caseSensitive
+    ? identifier(field)
+    : `lower(${identifier(field)})`;
   const valueExpr = caseSensitive ? "?" : "lower(?)";
   const meta: MatchMetadata = { type: "match", method };
   return {

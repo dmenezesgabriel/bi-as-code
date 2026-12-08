@@ -20,6 +20,17 @@ describe("rowsSatisfying", () => {
     expect(rows).toEqual([ROWS[1]]);
   });
 
+  it("reads a quoted identifier the clause builders now write", () => {
+    // Arrange
+    const sql = 'select * from (select 1) where "region" = ?';
+
+    // Act
+    const rows = rowsSatisfying("region", ROWS, sql, ["North"]);
+
+    // Assert
+    expect(rows).toEqual([ROWS[1]]);
+  });
+
   it("keeps the rows a list fragment holds", () => {
     const rows = rowsSatisfying("region", ROWS, "region IN (?, ?)", [
       "West",

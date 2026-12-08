@@ -84,7 +84,7 @@ describe("Search — predicate", () => {
 
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: `${FILTERED} contains(lower(region), lower(?))`,
+        sql: `${FILTERED} contains(lower("region"), lower(?))`,
         params: ["We"],
       }),
     );
@@ -97,7 +97,7 @@ describe("Search — predicate", () => {
 
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: `${FILTERED} prefix(lower(region), lower(?))`,
+        sql: `${FILTERED} prefix(lower("region"), lower(?))`,
         params: ["We"],
       }),
     );
@@ -109,7 +109,7 @@ describe("Search — predicate", () => {
     expect(searchbox()).toHaveValue("west");
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: `${FILTERED} contains(lower(region), lower(?))`,
+        sql: `${FILTERED} contains(lower("region"), lower(?))`,
         params: ["west"],
       }),
     );
@@ -203,7 +203,7 @@ describe("Search — match count", () => {
       expect(screen.getByRole("status")).toHaveTextContent("1 match"),
     );
     expect(db.queries).toContainEqual({
-      sql: "select count(*) as match_count from (select * from orders) where contains(lower(region), lower(?))",
+      sql: `select count(*) as match_count from (select * from orders) where contains(lower("region"), lower(?))`,
       params: ["we"],
     });
   });
@@ -226,7 +226,7 @@ describe("Search — match count", () => {
     );
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: "select count(*) as match_count from (select * from orders) where (contains(lower(channel), lower(?))) AND (contains(lower(region), lower(?)))",
+        sql: `select count(*) as match_count from (select * from orders) where (contains(lower("channel"), lower(?))) AND (contains(lower("region"), lower(?)))`,
         params: ["web", "we"],
       }),
     );

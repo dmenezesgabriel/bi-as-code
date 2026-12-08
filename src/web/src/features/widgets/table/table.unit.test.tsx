@@ -162,7 +162,7 @@ describe("Table", () => {
   it("wraps the fence with the declared filter's bound predicate", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?")
+      sql.includes('where "region" = ?')
         ? [{ region: "West", orders: 140 }]
         : [
             { region: "West", orders: 140 },
@@ -174,7 +174,7 @@ describe("Table", () => {
     expect(screen.getByRole("cell", { name: "West" })).toBeInTheDocument();
     expect(screen.queryByRole("cell", { name: "North" })).toBeNull();
     expect(db.queries).toContainEqual({
-      sql: "select * from (select * from orders) where region = ?",
+      sql: `select * from (select * from orders) where "region" = ?`,
       params: ["West"],
     });
   });

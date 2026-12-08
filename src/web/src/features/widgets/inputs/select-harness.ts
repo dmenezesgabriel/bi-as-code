@@ -120,18 +120,18 @@ export function regionCascadeDb(
   filtered: Row[],
 ): FakeDuckDb {
   return FakeDuckDb.withRowsWhen(unfiltered, (sql) =>
-    sql.includes("where region = ?") ? filtered : null,
+    sql.includes('where "region" = ?') ? filtered : null,
   );
 }
 
-/** Asserts the `region = 'West'` cascade wrapped `fenceSql`. */
+/** Asserts the `"region" = 'West'` cascade wrapped `fenceSql`. */
 export async function expectRegionCascade(
   db: FakeDuckDb,
   fenceSql: string,
 ): Promise<void> {
   await waitFor(() =>
     expect(db.queries).toContainEqual({
-      sql: `select * from (${fenceSql}) where region = ?`,
+      sql: `select * from (${fenceSql}) where "region" = ?`,
       params: ["West"],
     }),
   );

@@ -28,7 +28,7 @@ describe("clausePoint", () => {
       clients: undefined,
       fields: ["region"],
       value: "West",
-      predicate: { sql: "region = ?", params: ["West"] },
+      predicate: { sql: '"region" = ?', params: ["West"] },
     });
   });
 
@@ -57,13 +57,13 @@ describe("clauseList", () => {
       clients: undefined,
       fields: ["region"],
       value: ["West", "North"],
-      predicate: { sql: "region IN (?, ?)", params: ["West", "North"] },
+      predicate: { sql: '"region" IN (?, ?)', params: ["West", "North"] },
     });
   });
 
   it("binds a single-element array as IN with one hole", () => {
     expect(clauseList("channel", ["online"], { source }).predicate).toEqual({
-      sql: "channel IN (?)",
+      sql: '"channel" IN (?)',
       params: ["online"],
     });
   });
@@ -85,7 +85,7 @@ describe("clauseInterval", () => {
       clients: undefined,
       fields: ["amount"],
       value: [10, 20],
-      predicate: { sql: "amount BETWEEN ? AND ?", params: [10, 20] },
+      predicate: { sql: '"amount" BETWEEN ? AND ?', params: [10, 20] },
     });
   });
 
@@ -93,7 +93,7 @@ describe("clauseInterval", () => {
     expect(
       clauseInterval("amount", [10, undefined], { source }).predicate,
     ).toEqual({
-      sql: "amount >= ?",
+      sql: '"amount" >= ?',
       params: [10],
     });
   });
@@ -101,7 +101,7 @@ describe("clauseInterval", () => {
   it("degrades a hi-only extent to <=", () => {
     expect(
       clauseInterval("amount", [undefined, 20], { source }).predicate,
-    ).toEqual({ sql: "amount <= ?", params: [20] });
+    ).toEqual({ sql: '"amount" <= ?', params: [20] });
   });
 
   it("clears on a fully open extent", () => {
@@ -126,7 +126,10 @@ describe("clauseMatch", () => {
       clients: undefined,
       fields: ["region"],
       value: "West",
-      predicate: { sql: "contains(lower(region), lower(?))", params: ["West"] },
+      predicate: {
+        sql: 'contains(lower("region"), lower(?))',
+        params: ["West"],
+      },
     });
   });
 
@@ -135,19 +138,19 @@ describe("clauseMatch", () => {
     expect(
       clauseMatch("region", "We", { ...options, method: "prefix" }).predicate,
     ).toEqual({
-      sql: "prefix(lower(region), lower(?))",
+      sql: 'prefix(lower("region"), lower(?))',
       params: ["We"],
     });
     expect(
       clauseMatch("region", "st", { ...options, method: "suffix" }).predicate,
     ).toEqual({
-      sql: "suffix(lower(region), lower(?))",
+      sql: 'suffix(lower("region"), lower(?))',
       params: ["st"],
     });
     expect(
       clauseMatch("region", "W.st", { ...options, method: "regexp" }).predicate,
     ).toEqual({
-      sql: "regexp_matches(lower(region), lower(?))",
+      sql: 'regexp_matches(lower("region"), lower(?))',
       params: ["W.st"],
     });
   });
@@ -155,7 +158,7 @@ describe("clauseMatch", () => {
   it("skips the lower() transform when caseSensitive", () => {
     expect(
       clauseMatch("region", "West", { source, caseSensitive: true }).predicate,
-    ).toEqual({ sql: "contains(region, ?)", params: ["West"] });
+    ).toEqual({ sql: 'contains("region", ?)', params: ["West"] });
   });
 
   it("clears on a falsy value", () => {
@@ -178,8 +181,8 @@ describe("clauseNone", () => {
 });
 
 describe("composeAnd", () => {
-  const p1: FilterPredicate = { sql: "region = ?", params: ["West"] };
-  const p2: FilterPredicate = { sql: "channel = ?", params: ["online"] };
+  const p1: FilterPredicate = { sql: `"region" = ?`, params: ["West"] };
+  const p2: FilterPredicate = { sql: `"channel" = ?`, params: ["online"] };
 
   it("returns undefined for no fragments — nothing contributes", () => {
     expect(composeAnd([])).toBeUndefined();
@@ -191,15 +194,15 @@ describe("composeAnd", () => {
 
   it("joins fragments parenthesized with params in clause order", () => {
     expect(composeAnd([p1, p2])).toEqual({
-      sql: "(region = ?) AND (channel = ?)",
+      sql: `("region" = ?) AND ("channel" = ?)`,
       params: ["West", "online"],
     });
   });
 });
 
 describe("composeOr", () => {
-  const p1: FilterPredicate = { sql: "region = ?", params: ["West"] };
-  const p2: FilterPredicate = { sql: "channel = ?", params: ["online"] };
+  const p1: FilterPredicate = { sql: `"region" = ?`, params: ["West"] };
+  const p2: FilterPredicate = { sql: `"channel" = ?`, params: ["online"] };
 
   it("returns undefined for no fragments", () => {
     expect(composeOr([])).toBeUndefined();
@@ -211,7 +214,7 @@ describe("composeOr", () => {
 
   it("joins fragments parenthesized so each stays self-contained", () => {
     expect(composeOr([p1, p2])).toEqual({
-      sql: "(region = ?) OR (channel = ?)",
+      sql: `("region" = ?) OR ("channel" = ?)`,
       params: ["West", "online"],
     });
   });

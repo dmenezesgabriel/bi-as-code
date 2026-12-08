@@ -46,14 +46,14 @@ describe("Sparkline", () => {
   it("wraps the fence with the declared filter's bound predicate", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?") ? WEEKS.slice(0, 2) : WEEKS;
+      sql.includes('where "region" = ?') ? WEEKS.slice(0, 2) : WEEKS;
     renderSparkline({ filters: "region" }, { db, url: "?region=West" });
 
     const svg = await screen.findByRole("img");
     const d = svg.querySelector("path")!.getAttribute("d")!;
     expect(d.split("L")).toHaveLength(2);
     expect(db.queries).toContainEqual({
-      sql: "select * from (select week, revenue from orders) where region = ?",
+      sql: `select * from (select week, revenue from orders) where "region" = ?`,
       params: ["West"],
     });
   });

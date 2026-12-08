@@ -277,7 +277,7 @@ export const FilteredByTwo: Story = {
     withQueryData(
       [ORDERS],
       FakeDuckDb.withRowsWhen(CHANNEL_ORDERS, (sql) =>
-        sql.includes("region = ?") && sql.includes("channel = ?")
+        sql.includes('"region" = ?') && sql.includes('"channel" = ?')
           ? CHANNEL_ORDERS.slice(0, 1)
           : null,
       ),

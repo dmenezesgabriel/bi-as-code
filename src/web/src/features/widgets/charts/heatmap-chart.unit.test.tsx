@@ -67,7 +67,7 @@ describe("<Heatmap>", () => {
   it("wraps the fence with the declared filter's bound predicate", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?")
+      sql.includes('where "region" = ?')
         ? TREND_ROWS.filter((row) => row.region === "South")
         : TREND_ROWS;
     renderWithRegistry(
@@ -89,7 +89,7 @@ describe("<Heatmap>", () => {
       [2, 0, 100],
     ]);
     expect(db.queries).toContainEqual({
-      sql: "select * from (select week, region, orders from trend) where region = ?",
+      sql: `select * from (select week, region, orders from trend) where "region" = ?`,
       params: ["South"],
     });
   });

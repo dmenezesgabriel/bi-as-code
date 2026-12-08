@@ -106,7 +106,7 @@ describe("<Histogram>", () => {
       errors: [],
     };
     expect(db.queries).toContainEqual({
-      sql: histogramQuery(block, { sql: "region = ?", params: [] }, spec).sql,
+      sql: histogramQuery(block, { sql: `"region" = ?`, params: [] }, spec).sql,
       params: ["North"],
     });
   });

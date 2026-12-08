@@ -25,7 +25,7 @@ const RICE_COUNT = "greatest(1, ceil(2 * cbrt(n)))";
  * `series` is bound. Every value binds as a `?` arg (ADR-0005).
  *
  * @example
- * histogramQuery(block, { sql: "region = ?", params: ["West"] }, { value: "amount" });
+ * histogramQuery(block, { sql: '"region" = ?', params: ["West"] }, { value: "amount" });
  * // → { sql: "with base as (…), stats as (…) … group by all", params: [...block.params, "West"] }
  */
 export function histogramQuery(

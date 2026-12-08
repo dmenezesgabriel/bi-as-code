@@ -18,7 +18,7 @@ import {
 
 const ORDERS_BLOCK: SqlBlock = { name: "orders", sql: "select * from orders" };
 const OPTS_BLOCK: SqlBlock = { name: "opts", sql: "select * from opts" };
-const WRAPPED = "select * from (select * from orders) where region = ?";
+const WRAPPED = `select * from (select * from orders) where "region" = ?`;
 
 function FilteredProbe({
   name,
@@ -235,7 +235,7 @@ describe("useFilteredQueryRows", () => {
 
     await waitFor(() => expect(latest()?.status).toBe("success"));
     expect(db.queries).toContainEqual({
-      sql: "select * from (select * from orders) where (region = ?) AND (channel = ?)",
+      sql: `select * from (select * from orders) where ("region" = ?) AND ("channel" = ?)`,
       params: ["West", "online"],
     });
   });
@@ -256,7 +256,7 @@ describe("useFilteredQueryRows", () => {
 
     await waitFor(() => expect(latest()?.status).toBe("success"));
     expect(db.queries).toContainEqual({
-      sql: "select * from (select * from orders where amount > ?) where region = ?",
+      sql: `select * from (select * from orders where amount > ?) where "region" = ?`,
       params: [100, "West"],
     });
   });
@@ -435,8 +435,7 @@ describe("useFilteredQueryRows", () => {
 });
 
 describe("useFilteredQueryClient query shape", () => {
-  const COUNTED =
-    "select count(*) as n from (select * from orders) where region = ?";
+  const COUNTED = `select count(*) as n from (select * from orders) where "region" = ?`;
   const countShape: QueryShape = (block, predicate) => ({
     sql: `select count(*) as n from (${block.sql}) where ${predicate.sql}`,
     params: [...block.params, ...predicate.params],

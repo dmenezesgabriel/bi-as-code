@@ -73,7 +73,7 @@ describe("Selection", () => {
     selection.update(clausePoint("amount", 10, { source: sourceB }));
 
     expect(selection.predicate()).toEqual({
-      sql: "(region = ?) AND (amount = ?)",
+      sql: '("region" = ?) AND ("amount" = ?)',
       params: ["West", 10],
     });
   });
@@ -84,7 +84,7 @@ describe("Selection", () => {
     selection.update(clausePoint("region", "East", { source: sourceB }));
 
     expect(selection.predicate()).toEqual({
-      sql: "(region = ?) OR (region = ?)",
+      sql: '("region" = ?) OR ("region" = ?)',
       params: ["West", "East"],
     });
   });
@@ -123,7 +123,7 @@ describe("Selection", () => {
 
     selection.update(clausePoint("region", "West", { source: sourceA }));
     expect(selection.predicate()).toEqual({
-      sql: "region = ?",
+      sql: '"region" = ?',
       params: ["West"],
     });
   });
@@ -140,7 +140,7 @@ describe("Selection", () => {
     expect(selection.skip(undefined, clause)).toBe(false);
     expect(selection.predicate(client)).toBeUndefined();
     expect(selection.predicate({ ...client })).toEqual({
-      sql: "region = ?",
+      sql: '"region" = ?',
       params: ["West"],
     });
   });
@@ -155,7 +155,7 @@ describe("Selection", () => {
 
     expect(selection.skip(client, clause)).toBe(false);
     expect(selection.predicate(client)).toEqual({
-      sql: "region = ?",
+      sql: '"region" = ?',
       params: ["West"],
     });
   });
@@ -171,11 +171,11 @@ describe("Selection", () => {
     selection.update(clausePoint("amount", 10, { source: sourceB }));
 
     expect(selection.predicate(client)).toEqual({
-      sql: "amount = ?",
+      sql: '"amount" = ?',
       params: [10],
     });
     expect(selection.predicate({ ...client })).toEqual({
-      sql: "(region = ?) AND (amount = ?)",
+      sql: '("region" = ?) AND ("amount" = ?)',
       params: ["West", 10],
     });
   });

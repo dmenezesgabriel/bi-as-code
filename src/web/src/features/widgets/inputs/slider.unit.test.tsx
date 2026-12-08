@@ -168,7 +168,7 @@ describe("Slider — bounds source", () => {
   it("narrows the bounds source through the filters prop", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?") ? [{ amount: 99 }] : AMOUNTS;
+      sql.includes('where "region" = ?') ? [{ amount: 99 }] : AMOUNTS;
     renderSlider(
       { filters: "region" },
       { db, port: new FakeFilterUrlPort("?region=West") },
@@ -178,7 +178,7 @@ describe("Slider — bounds source", () => {
     // states the one value rather than erroring.
     await expectPinnedReadout("99");
     expect(db.queries).toContainEqual({
-      sql: "select * from (select * from orders) where region = ?",
+      sql: `select * from (select * from orders) where "region" = ?`,
       params: ["West"],
     });
   });
@@ -328,7 +328,7 @@ describe("Slider — value lifecycle", () => {
   it("re-seeds the full extent when a cascade-narrowed extent widens back", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?")
+      sql.includes('where "region" = ?')
         ? AMOUNTS.filter(({ region }) => region === "West")
         : AMOUNTS;
     renderSlider(
@@ -357,7 +357,7 @@ describe("Slider — value lifecycle", () => {
   it("restores a clamped URL window, param included, when bounds widen back", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?")
+      sql.includes('where "region" = ?')
         ? AMOUNTS.filter(({ region }) => region === "West")
         : AMOUNTS;
     const port = new FakeFilterUrlPort("?amount=20 - 40");
@@ -377,7 +377,7 @@ describe("Slider — value lifecycle", () => {
   it("keeps a reader-picked value that equals the seed when bounds move", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?")
+      sql.includes('where "region" = ?')
         ? [{ amount: 5 }, { amount: 48 }]
         : AMOUNTS;
     renderSlider({ filters: "region" }, { db, regionPicker: true });
@@ -411,7 +411,7 @@ describe("Slider — predicate", () => {
 
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: "select * from (select * from orders) where amount >= ?",
+        sql: `select * from (select * from orders) where "amount" >= ?`,
         params: [20],
       }),
     );
@@ -425,7 +425,7 @@ describe("Slider — predicate", () => {
 
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: "select * from (select * from orders) where amount BETWEEN ? AND ?",
+        sql: `select * from (select * from orders) where "amount" BETWEEN ? AND ?`,
         params: [10, 40],
       }),
     );

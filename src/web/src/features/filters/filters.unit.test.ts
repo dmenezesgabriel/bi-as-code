@@ -24,7 +24,7 @@ describe("Filters.ensure", () => {
     const filter = filters.ensure("region");
     filter.value = "West";
     expect(publishedPredicate(filter)).toEqual({
-      sql: "region = ?",
+      sql: `"region" = ?`,
       params: ["West"],
     });
   });
@@ -36,7 +36,7 @@ describe("Filters.ensure", () => {
     });
     filter.value = "Web";
     expect(publishedPredicate(filter)).toEqual({
-      sql: "sales_channel = ?",
+      sql: `"sales_channel" = ?`,
       params: ["Web"],
     });
   });
@@ -62,7 +62,7 @@ describe("Filters.ensure", () => {
     expect(configured).toBe(bare);
     expect(configured.value).toEqual(["a", "b"]);
     expect(publishedPredicate(configured)).toEqual({
-      sql: "sales_channel IN (?, ?)",
+      sql: `"sales_channel" IN (?, ?)`,
       params: ["a", "b"],
     });
     expect(port.written).toHaveLength(0);
@@ -77,7 +77,7 @@ describe("Filters.ensure", () => {
     const second = filters.ensure("channel");
     second.value = ["a", "b"];
     expect(publishedPredicate(second)).toEqual({
-      sql: "sales_channel IN (?, ?)",
+      sql: `"sales_channel" IN (?, ?)`,
       params: ["a", "b"],
     });
   });
@@ -130,7 +130,7 @@ describe("Filters selections and coordinator", () => {
     const filters = new Filters(new FakeFilterUrlPort("?region=West"));
     const selection = filters.selection("region");
     expect(selection.clauses[0]?.predicate).toEqual({
-      sql: "region = ?",
+      sql: `"region" = ?`,
       params: ["West"],
     });
   });

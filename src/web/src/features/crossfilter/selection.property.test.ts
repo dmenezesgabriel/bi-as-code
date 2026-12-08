@@ -121,7 +121,7 @@ describe("Selection.predicate invariants", () => {
 
     expect(selection.active?.value).toBe("West");
     expect(selection.predicate(clientA)).toEqual({
-      sql: "channel = ?",
+      sql: '"channel" = ?',
       params: ["Direct"],
     });
   });

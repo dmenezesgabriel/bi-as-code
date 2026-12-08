@@ -1,3 +1,4 @@
+import { identifier } from "../../data/sql-identifier";
 import type {
   ClauseOptions,
   FilterPredicate,
@@ -165,10 +166,10 @@ function intervalSql(
   range: ResolvedRange | undefined,
 ): string | null {
   if (range?.start !== undefined && range.end !== undefined) {
-    return `${column} BETWEEN ? AND ?`;
+    return `${identifier(column)} BETWEEN ? AND ?`;
   }
-  if (range?.start !== undefined) return `${column} >= ?`;
-  if (range?.end !== undefined) return `${column} <= ?`;
+  if (range?.start !== undefined) return `${identifier(column)} >= ?`;
+  if (range?.end !== undefined) return `${identifier(column)} <= ?`;
   return null;
 }
 

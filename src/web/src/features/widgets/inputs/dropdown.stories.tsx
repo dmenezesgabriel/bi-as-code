@@ -123,7 +123,7 @@ export const NarrowsATable: Story = {
         const db = new FakeDuckDb();
         db.rows = REGION_ORDERS;
         db.rowsWhen = (sql, params) =>
-          sql.includes("where region = ?")
+          sql.includes('where "region" = ?')
             ? REGION_ORDERS.filter((row) => row.region === params[0])
             : null;
         return db;
@@ -381,7 +381,7 @@ export const ParamsConsumption: Story = {
   play: async () => {
     await waitFor(() =>
       expect(consumptionDb.queries).toContainEqual({
-        sql: "select count(*) as orders from orders where region = ?",
+        sql: `select count(*) as orders from orders where "region" = ?`,
         params: ["West"],
       }),
     );

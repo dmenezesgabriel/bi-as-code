@@ -38,7 +38,7 @@ export function dbWith(
 }
 
 /**
- * The filtered-state fake: the wrapped queries (`where region = ?`) get the
+ * The filtered-state fake: the wrapped queries (`where "region" = ?`) get the
  * West-only kpi/weekly rows, the plain ones the full sets — the `filters`
  * prop's dual-fence contract, seeded by tests and stories alike.
  */
@@ -48,7 +48,7 @@ export function filteredDbWith(
 ): FakeDuckDb {
   const db = new FakeDuckDb();
   db.rowsWhen = (sql) => {
-    if (sql.includes("where region = ?")) {
+    if (sql.includes('where "region" = ?')) {
       return sql.includes("weekly") ? westWeeklyRows : westKpiRows;
     }
     return sql.includes("weekly") ? WEEKLY_ROWS : KPI_ROWS;
