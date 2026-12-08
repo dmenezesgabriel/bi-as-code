@@ -5,7 +5,8 @@
 # `pnpm gate` runs this inside scripts/run-capped.sh, so the whole gate —
 # and anything a step leaves behind — lives in one capped scope. Before
 # each test tier that loads the host, scripts/wait-for-host.sh holds the
-# gate back while the 1 min load exceeds the core count.
+# gate back while the 1 min load exceeds the core count — unless the gate
+# already runs as a devjob, whose admission gate applies the same rule.
 # BIAC_GATE_SKIP_BROWSER=1 leaves the browser tier out, for a CI job that
 # runs it separately and sharded.
 set -euo pipefail
@@ -27,14 +28,24 @@ step() {
 for script in typecheck lint lint:style format:check knip dep:cruise jscpd; do
   step "$script" pnpm -s "$script"
 done
-scripts/wait-for-host.sh
+
+# A devjob already waited for a slot and a quiet host before the gate started
+# (devjob's own load gate, scripts/run-capped.sh's reasoning for dropping its
+# caps). Waiting a second time spends the 90m runtime cap on a decision
+# already made.
+wait_for_host() {
+  [[ -n "${DEVJOB_UNIT:-}" ]] && return 0
+  scripts/wait-for-host.sh
+}
+
+wait_for_host
 # One vitest process over every project shares a single capped worker pool.
 step "vitest (unit, web-unit, integration, e2e)" pnpm -s exec vitest run
 step cucumber pnpm -s test:cucumber
 if [[ ${BIAC_GATE_SKIP_BROWSER:-} == 1 ]]; then
   exit 0
 fi
-scripts/wait-for-host.sh
+wait_for_host
 # One retry per failing test, as CI already does (playwright.config.ts retries 2): a gate that fails
 # one test out of 466 after 36-54 minutes otherwise costs a full rerun. Measured 2026-11-09: 6 of 8
 # failed gates lost 1-3 tests, a different test each time, and all 125 specs of those files passed
