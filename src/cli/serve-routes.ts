@@ -1,15 +1,35 @@
 import { readFileSync, statSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { join } from "node:path";
 import type { Connect, Plugin } from "vite";
+import { decodePathname, resolveContained } from "../engine/contained-path.js";
 
 function isFile(path: string): boolean {
   return statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
-/** The build path a pathname names, or `undefined` when it escapes `outDir`. */
-function insideBuild(outDir: string, pathname: string): string | undefined {
-  const resolved = resolve(outDir, `.${decodeURIComponent(pathname)}`);
-  if (resolved.startsWith(`${resolve(outDir)}${sep}`)) return resolved;
+/** The build path a pathname names, `undefined` when it escapes `outDir`, `null` when the escape itself is malformed. */
+function insideBuild(
+  outDir: string,
+  pathname: string,
+): string | null | undefined {
+  const decoded = decodePathname(pathname);
+  if (decoded === null) return null;
+  return resolveContained(outDir, decoded) ?? undefined;
+}
+
+/** The request's raw (still encoded) pathname and query, without parsing a URL. */
+function splitRequestUrl(url: string | undefined): {
+  pathname: string;
+  search: string;
+} {
+  const raw = url ?? "/";
+  const [pathAndQuery = "/"] = raw.split("#", 1);
+  const queryStart = pathAndQuery.indexOf("?");
+  if (queryStart === -1) return { pathname: pathAndQuery, search: "" };
+  return {
+    pathname: pathAndQuery.slice(0, queryStart),
+    search: pathAndQuery.slice(queryStart),
+  };
 }
 
 function readNotFoundPage(outDir: string): string | undefined {
@@ -38,8 +58,13 @@ export function serveRoutesMiddleware(
 ): Connect.NextHandleFunction {
   return (req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
-    const { pathname, search } = new URL(req.url ?? "/", "http://serve.test");
+    const { pathname, search } = splitRequestUrl(req.url);
     const target = insideBuild(outDir, pathname);
+    if (target === null) {
+      res.statusCode = 400;
+      res.end();
+      return;
+    }
     // htmlFallback rewrites `/route/` to `/route/index.html` without serving
     // it; vite's index.html middleware, which runs after this one, does.
     if (target !== undefined && isFile(target)) return next();

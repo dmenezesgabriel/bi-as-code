@@ -110,6 +110,20 @@ describe("serveRoutesMiddleware", () => {
     expect(response.body).toBeUndefined();
   });
 
+  it("answers a malformed escape with 400 instead of throwing", () => {
+    const { response, nextCalls } = run("/%zz");
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body).toBe("");
+    expect(nextCalls).toEqual([]);
+  });
+
+  it("answers a percent-encoded traversal with 404, never the shell", () => {
+    const { response } = run("/%2e%2e/%2e%2e/etc/passwd");
+
+    expect(response.statusCode).toBe(404);
+  });
+
   it("never redirects a path that escapes the build directory", () => {
     const { response } = run("/%2e%2e/%2e%2e/etc");
 
