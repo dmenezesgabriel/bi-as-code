@@ -477,3 +477,93 @@ export const ResizedColumn: Story = {
     await expect(divider).toHaveAttribute("aria-valuenow", "76");
   },
 };
+
+const WEEK_REGION: Row[] = [
+  { week: "2026-01-05", region: "North", orders: 3 },
+  { week: "2026-01-05", region: "South", orders: 2 },
+  { week: "2026-01-05", region: "North", orders: 4 },
+  { week: "2026-01-12", region: "West", orders: 7 },
+];
+
+/** `pivot` turns the column's values into columns and sums `value` in each
+ * row-key cell; an unobserved combination reads `0`. */
+export const Pivoted: Story = {
+  args: { data: "orders", pivot: "region", value: "orders" },
+  decorators: [withQueryData([ORDERS], fakeDb(WEEK_REGION))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("table")).toBeVisible();
+    await expectHeaders(canvas, ["Week", "North", "South", "West"]);
+    const first = canvas.getAllByRole("row")[1]!;
+    await expect(
+      within(first)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["2026-01-05", "7", "2", "0"]);
+  },
+};
+
+/** `agg="count"` counts the non-null measure values per cell instead of
+ * summing them. */
+export const PivotedCount: Story = {
+  args: { data: "orders", pivot: "region", value: "orders", agg: "count" },
+  decorators: [withQueryData([ORDERS], fakeDb(WEEK_REGION))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("table")).toBeVisible();
+    const first = canvas.getAllByRole("row")[1]!;
+    await expect(
+      within(first)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["2026-01-05", "2", "1", "0"]);
+  },
+};
+
+/** A pivot column the result lacks renders one alert naming the columns
+ * that do exist. */
+export const PivotMissingColumn: Story = {
+  args: { data: "orders", pivot: "regionn", value: "orders" },
+  decorators: [withQueryData([ORDERS], fakeDb(WEEK_REGION))],
+  play: async ({ canvas }) => {
+    const alert = await canvas.findByRole("alert");
+    await expect(alert).toHaveTextContent(
+      'column "regionn" is not in the result — available: week, region, orders',
+    );
+    await expect(canvas.queryByRole("table")).toBeNull();
+  },
+};
+
+/** More than 100 distinct pivot values renders the limit alert instead of a
+ * silently reshaped table; the filter suggestion names the column. */
+export const PivotTooManyValues: Story = {
+  args: { data: "orders", pivot: "region", value: "orders" },
+  decorators: [
+    withQueryData(
+      [ORDERS],
+      fakeDb(
+        Array.from({ length: 101 }, (_, i) => ({
+          week: "w1",
+          region: `Region ${i + 1}`,
+          orders: 1,
+        })),
+      ),
+    ),
+  ],
+  play: async ({ canvas }) => {
+    const alert = await canvas.findByRole("alert");
+    await expect(alert).toHaveTextContent(
+      '101 distinct "region" values exceed the 100-column pivot limit',
+    );
+  },
+};
+
+/** A query that returns no rows keeps the shared empty state, not a pivot
+ * error — there is nothing to validate against. */
+export const PivotedEmpty: Story = {
+  args: { data: "orders", pivot: "region", value: "orders" },
+  decorators: [withQueryData([ORDERS], fakeDb([]))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("0 rows")).toBeVisible();
+    await expect(canvas.queryByRole("table")).toBeNull();
+    await expect(canvas.queryByRole("alert")).toBeNull();
+  },
+};

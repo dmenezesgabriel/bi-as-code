@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FilterIds } from "../../filters/filter-ids";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { SqlBlock } from "../../pages/types";
@@ -14,6 +14,7 @@ import {
   expectPendingTable,
 } from "./table-result.harness";
 import { Table } from "./table";
+import type { PivotAggregate } from "./types";
 
 vi.mock("./save-csv", () => ({ saveCsv: vi.fn() }));
 
@@ -34,6 +35,9 @@ function renderTable({
   filters,
   url,
   children,
+  pivot,
+  value,
+  agg,
 }: {
   db?: FakeDuckDb;
   blocks?: SqlBlock[];
@@ -43,9 +47,19 @@ function renderTable({
   filters?: FilterIds;
   url?: string;
   children?: ReactNode;
+  pivot?: string;
+  value?: string;
+  agg?: PivotAggregate;
 } = {}) {
   return renderWithRegistry(
-    <Table data={data} pageSize={pageSize} filters={filters}>
+    <Table
+      data={data}
+      pageSize={pageSize}
+      filters={filters}
+      pivot={pivot}
+      value={value}
+      agg={agg}
+    >
       {children}
     </Table>,
     { db, blocks, provider, url },
@@ -244,5 +258,183 @@ describe("Table", () => {
         "orders: only accepts <Column> children",
       );
     });
+  });
+});
+
+describe("Table with a pivot", () => {
+  const WEEK_REGION = [
+    { week: "2026-01-05", region: "North", orders: 3 },
+    { week: "2026-01-05", region: "South", orders: 2 },
+    { week: "2026-01-05", region: "North", orders: 4 },
+    { week: "2026-01-12", region: "West", orders: 7 },
+  ];
+
+  const headers = () =>
+    screen.getAllByRole("columnheader").map((th) => th.textContent);
+
+  const bodyRows = () =>
+    screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((tr) =>
+        [...(tr as HTMLTableRowElement).cells].map((td) => td.textContent),
+      );
+
+  function renderPivot({
+    rows = WEEK_REGION,
+    pivot = "region",
+    value = "orders",
+    agg,
+    pageSize,
+    children,
+  }: {
+    rows?: Record<string, unknown>[];
+    pivot?: string;
+    value?: string;
+    agg?: PivotAggregate;
+    pageSize?: number;
+    children?: ReactNode;
+  } = {}) {
+    const db = new FakeDuckDb();
+    db.rows = rows;
+    renderTable({ db, pivot, value, agg, pageSize, children });
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("turns the pivot values into columns and sums the measure per week", async () => {
+    renderPivot();
+
+    expect(await screen.findByRole("table")).toBeVisible();
+    expect(headers()).toEqual(["Week", "North", "South", "West"]);
+    expect(bodyRows()).toEqual([
+      ["2026-01-05", "7", "2", "0"],
+      ["2026-01-12", "0", "0", "7"],
+    ]);
+  });
+
+  it("counts non-null measure values with agg=count", async () => {
+    renderPivot({ agg: "count" });
+
+    expect(await screen.findByRole("table")).toBeVisible();
+    expect(bodyRows()).toEqual([
+      ["2026-01-05", "2", "1", "0"],
+      ["2026-01-12", "0", "0", "1"],
+    ]);
+  });
+
+  it("alerts when the pivot column is not in the result", async () => {
+    renderPivot({ pivot: "regionn" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'column "regionn" is not in the result — available: week, region, orders',
+    );
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("alerts when the aggregate is not sum or count", async () => {
+    renderPivot({ agg: "avg" as PivotAggregate });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'agg="avg" is not an aggregate',
+    );
+  });
+
+  it("alerts when the pivot would generate more than 100 columns", async () => {
+    const rows = Array.from({ length: 101 }, (_, i) => ({
+      week: "w1",
+      region: `r${i}`,
+      orders: 1,
+    }));
+    renderPivot({ rows });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      '101 distinct "region" values exceed the 100-column pivot limit',
+    );
+  });
+
+  it("rejects <Column> children on a pivoted table", async () => {
+    renderPivot({ children: [<Column key="w" id="week" />] });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "a pivoted table cannot also declare <Column> children",
+    );
+  });
+
+  function pivotDb(): FakeDuckDb {
+    const db = new FakeDuckDb();
+    db.rows = WEEK_REGION;
+    return db;
+  }
+
+  it("alerts when pivot has no value, naming the missing measure", async () => {
+    renderTable({ db: pivotDb(), pivot: "region" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'pivot="region" needs value="<measure>"',
+    );
+  });
+
+  it("alerts when value has no pivot, naming the missing column", async () => {
+    renderTable({ db: pivotDb(), value: "orders" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'value="orders" needs pivot="<column>"',
+    );
+  });
+
+  it("alerts when agg is given without a pivot and value", async () => {
+    renderTable({ db: pivotDb(), agg: "count" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'agg="count" needs pivot="<column>" and value="<measure>"',
+    );
+  });
+
+  it("shows the empty state for a result with no rows", async () => {
+    renderPivot({ rows: [] });
+
+    expect(await screen.findByText("0 rows")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the empty state when every pivot value is null", async () => {
+    renderPivot({
+      rows: [{ week: "w1", region: null, orders: 3 }],
+    });
+
+    expect(await screen.findByText("0 rows")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("downloads the generated columns under their pivot titles", async () => {
+    renderPivot();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Download CSV" }),
+    );
+
+    expect(saveCsv).toHaveBeenCalledWith(
+      "orders.csv",
+      "\ufeffWeek,North,South,West\r\n2026-01-05,7,2,0\r\n2026-01-12,0,0,7",
+    );
+  });
+
+  it("hides a generated column from the Columns menu", async () => {
+    renderPivot();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Columns" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "South" }));
+
+    expect(headers()).toEqual(["Week", "North", "West"]);
+    expect(
+      window.localStorage.getItem("biac.table-columns:/:orders"),
+    ).toContain("pivot:text:South");
   });
 });

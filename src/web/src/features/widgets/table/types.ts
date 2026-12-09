@@ -10,13 +10,18 @@ export type SortDirection = "asc" | "desc";
  * fence on the same page registered; `pageSize` caps visible rows before
  * the pager kicks in; `filters` names the page filters whose predicates
  * wrap the fence's query (a lone id or a list); `<Column>` children pick,
- * order and format the columns shown — none shows every column.
+ * order and format the columns shown — none shows every column. `pivot` and
+ * `value` turn the result into a pivot instead: the values of `pivot` become
+ * columns and each cell aggregates `value` with `agg` (default `sum`).
  */
 export interface TableProps {
   readonly data: string;
   readonly pageSize?: number;
   readonly filters?: FilterIds;
   readonly children?: ReactNode;
+  readonly pivot?: string;
+  readonly value?: string;
+  readonly agg?: PivotAggregate;
 }
 
 /**
