@@ -8,7 +8,9 @@ import ChevronLeft from "lucide-react/icons/chevron-left";
 import ChevronRight from "lucide-react/icons/chevron-right";
 import ChevronsLeft from "lucide-react/icons/chevrons-left";
 import ChevronsRight from "lucide-react/icons/chevrons-right";
+import Columns3 from "lucide-react/icons/columns-3";
 import Download from "lucide-react/icons/download";
+import GripVertical from "lucide-react/icons/grip-vertical";
 import Languages from "lucide-react/icons/languages";
 import ListFilter from "lucide-react/icons/list-filter";
 import LoaderCircle from "lucide-react/icons/loader-circle";
@@ -117,6 +119,16 @@ export function XIcon(props: LucideProps) {
 /** Funnel over lines — the table filter's trigger. */
 export function ListFilterIcon(props: LucideProps) {
   return <ListFilter aria-hidden size={14} {...props} />;
+}
+
+/** Three columns — the table's column-layout trigger. */
+export function Columns3Icon(props: LucideProps) {
+  return <Columns3 aria-hidden size={14} {...props} />;
+}
+
+/** Raised dots — the drag handle on a column-layout row. */
+export function GripVerticalIcon(props: LucideProps) {
+  return <GripVertical aria-hidden size={14} {...props} />;
 }
 
 /** Spinning ring — a select trigger's option query is in flight. */

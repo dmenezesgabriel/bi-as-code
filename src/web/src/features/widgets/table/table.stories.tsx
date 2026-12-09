@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import {
   failingData,
   pendingData,
+  withCleanColumnLayouts,
   withFilteredData,
   withPageFilters,
   withQueryData,
@@ -42,6 +43,7 @@ const meta = {
   title: "Widgets/Table",
   component: Table,
   args: { data: "orders" },
+  decorators: [withCleanColumnLayouts],
 } satisfies Meta<TableProps>;
 
 export default meta;
@@ -364,5 +366,94 @@ export const BadFormat: Story = {
   play: async ({ canvas }) => {
     const alert = await canvas.findByRole("alert");
     await expect(alert).toHaveTextContent('fmt="usd"');
+  },
+};
+
+const COLUMN_ROWS: Row[] = [
+  { region: "West", orders: 140 },
+  { region: "East", orders: 98 },
+];
+
+function columnDb(): FakeDuckDb {
+  return fakeDb(COLUMN_ROWS);
+}
+
+/** The `Columns` menu lists every column with a checkbox and two move
+ * buttons, and `Select all` is checked while nothing is hidden. */
+export const ColumnsMenuOpen: Story = {
+  decorators: [withQueryData([ORDERS], columnDb())],
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Columns" }),
+    );
+    const menu = within(document.body);
+    await expect(
+      await menu.findByRole("checkbox", { name: "Region" }),
+    ).toBeChecked();
+    await expect(menu.getByRole("checkbox", { name: "Orders" })).toBeChecked();
+    await expect(
+      menu.getByRole("checkbox", { name: "Select all columns" }),
+    ).toBeChecked();
+  },
+};
+
+/** Hiding a column drops it from the header and the rows, and the trigger
+ * counts it while the layout differs from the authored columns. */
+export const HiddenColumn: Story = {
+  decorators: [withQueryData([ORDERS], columnDb())],
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Columns" }),
+    );
+    const menu = within(document.body);
+    await userEvent.click(
+      await menu.findByRole("checkbox", { name: "Orders" }),
+    );
+
+    await expect(
+      canvas.queryByRole("columnheader", { name: "Orders" }),
+    ).toBeNull();
+    await expect(
+      canvas.getByRole("columnheader", { name: "Region" }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: "Columns" }),
+    ).toHaveTextContent("1");
+  },
+};
+
+/** The move buttons reorder the rendered columns without a query. */
+export const ReorderedColumns: Story = {
+  decorators: [withQueryData([ORDERS], columnDb())],
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Columns" }),
+    );
+    const menu = within(document.body);
+    await userEvent.click(
+      await menu.findByRole("button", { name: "Move Orders up" }),
+    );
+
+    await expectHeaders(canvas, ["Orders", "Region"]);
+  },
+};
+
+/** With every column hidden the table offers one click back to all of them. */
+export const AllColumnsHidden: Story = {
+  decorators: [withQueryData([ORDERS], columnDb())],
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Columns" }),
+    );
+    const menu = within(document.body);
+    await userEvent.click(
+      await menu.findByRole("checkbox", { name: "Select all columns" }),
+    );
+    await expect(canvas.getByText("No columns shown.")).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Show all columns" }),
+    );
+    await expectHeaders(canvas, ["Region", "Orders"]);
   },
 };

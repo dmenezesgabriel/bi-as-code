@@ -234,6 +234,37 @@ export function withPageLanguage(language: string): Decorator {
 }
 
 /**
+ * Clears the table column layouts earlier stories wrote, once per mount, so
+ * the story sweep never carries a hidden column or a width into the next
+ * story that renders the same block name. The real app scopes layouts by
+ * page pathname; every story shares Storybook's `/iframe.html`.
+ *
+ * @example
+ * decorators: [withCleanColumnLayouts]
+ */
+export function withCleanColumnLayouts(
+  Story: Parameters<Decorator>[0],
+): ReactElement {
+  useState(() => {
+    clearColumnLayoutStorage();
+    return null;
+  });
+  return <Story />;
+}
+
+function clearColumnLayoutStorage(): void {
+  try {
+    for (const key of Object.keys(globalThis.localStorage)) {
+      if (key.startsWith("biac.table-columns:")) {
+        globalThis.localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // Storage denied: there is no layout to clear.
+  }
+}
+
+/**
  * A story `beforeEach` that puts `css` in `<head>` before the story renders
  * and removes it after — the storybook analogue of the brand stylesheet
  * `biac.config.ts` injects into index.html. A `<style>` rendered by a

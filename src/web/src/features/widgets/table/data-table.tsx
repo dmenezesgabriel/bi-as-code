@@ -12,11 +12,18 @@ import {
 import { Button } from "../../../components/button";
 import { cn } from "../../../lib/cn";
 import type { Row } from "../../data/types";
+import {
+  moveColumn,
+  toggleColumnHidden,
+  visibleColumnIds,
+} from "./column-layout";
+import { ColumnsMenu, type ColumnsMenuProps } from "./columns-menu";
 import { saveCsv } from "./save-csv";
 import { nextSort, sortRows } from "./sort-rows";
 import { TableEmpty } from "./states";
 import { defaultTableColumns } from "./table-columns";
 import { toCsv } from "./table-csv";
+import { useColumnLayout } from "./use-column-layout";
 import type { ColumnAlign, Sort, TableColumn } from "./types";
 
 const ALIGN_CLASS: Record<ColumnAlign, string> = {
@@ -55,6 +62,37 @@ export function DataTable({
 }) {
   const [sort, setSort] = useState<Sort | null>(null);
   const [page, setPage] = useState(0);
+  const allColumns = columns ?? defaultTableColumns(rows);
+  const control = useColumnLayout(
+    downloadName,
+    allColumns.map((column) => column.id),
+  );
+  const layout = control.layout;
+  const columnById = new Map(allColumns.map((column) => [column.id, column]));
+  const shown = visibleColumnIds(layout).flatMap((id) => {
+    const column = columnById.get(id);
+    return column === undefined ? [] : [column];
+  });
+  const authored = allColumns.map((column) => column.id).join("\u0000");
+  const menu: ColumnsMenuProps = {
+    columns: allColumns,
+    order: layout.order,
+    hidden: layout.hidden,
+    isCustom:
+      layout.hidden.length > 0 ||
+      Object.keys(layout.widths).length > 0 ||
+      layout.order.join("\u0000") !== authored,
+    onToggle: (id) =>
+      control.update((current) => toggleColumnHidden(current, id)),
+    onMove: (id, toIndex) =>
+      control.update((current) => moveColumn(current, id, toIndex)),
+    onToggleAll: () =>
+      control.update((current) => ({
+        ...current,
+        hidden: current.hidden.length === 0 ? [...current.order] : [],
+      })),
+    onReset: control.reset,
+  };
   const sorted = useMemo(
     () => (sort === null ? rows : sortRows(rows, sort)),
     [rows, sort],
@@ -62,7 +100,6 @@ export function DataTable({
 
   if (rows.length === 0) return <TableEmpty />;
 
-  const shown = columns ?? defaultTableColumns(rows);
   const pageCount = Math.ceil(rows.length / pageSize);
   // `page` can outlive the data: when a `{{params}}` re-run shrinks `rows`,
   // the view clamps to the last available page instead of rendering nothing.
@@ -73,6 +110,32 @@ export function DataTable({
     setSort((prev) => nextSort(prev, column));
     setPage(0);
   };
+
+  const footer = (
+    <TableFooter
+      current={current}
+      pageCount={pageCount}
+      totalRows={rows.length}
+      onPage={setPage}
+      menu={menu}
+      onDownload={() => saveCsv(`${downloadName}.csv`, toCsv(sorted, shown))}
+      downloadDisabled={shown.length === 0}
+    />
+  );
+
+  if (shown.length === 0) {
+    return (
+      <div className="py-2">
+        <div className="flex items-center justify-between border-b border-border py-2 text-sm text-muted-foreground">
+          <span>No columns shown.</span>
+          <Button className="h-7 px-2 text-xs" onClick={control.reset}>
+            Show all columns
+          </Button>
+        </div>
+        {footer}
+      </div>
+    );
+  }
 
   return (
     <div className="py-2">
@@ -113,13 +176,7 @@ export function DataTable({
           </tbody>
         </table>
       </div>
-      <TableFooter
-        current={current}
-        pageCount={pageCount}
-        totalRows={rows.length}
-        onPage={setPage}
-        onDownload={() => saveCsv(`${downloadName}.csv`, toCsv(sorted, shown))}
-      />
+      {footer}
     </div>
   );
 }
@@ -177,21 +234,26 @@ function SortGlyph({ direction }: { direction: Sort["direction"] | null }) {
 }
 
 /**
- * The row under the table: the pager (only past one page) and the download
- * button, which stays at the right edge whatever the page count.
+ * The row under the table: the pager (only past one page), the column-layout
+ * menu and the download button, which stays at the right edge whatever the
+ * page count.
  */
 function TableFooter({
   current,
   pageCount,
   totalRows,
   onPage,
+  menu,
   onDownload,
+  downloadDisabled,
 }: {
   current: number;
   pageCount: number;
   totalRows: number;
   onPage: (page: number) => void;
+  menu: ColumnsMenuProps;
   onDownload: () => void;
+  downloadDisabled: boolean;
 }) {
   const paged = pageCount > 1;
   return (
@@ -201,7 +263,7 @@ function TableFooter({
           Page {current + 1} of {pageCount} · {totalRows} rows
         </span>
       )}
-      <div className="ml-auto flex items-center">
+      <div className="ml-auto flex items-center gap-1">
         {paged && (
           <PagerButtons
             current={current}
@@ -209,7 +271,12 @@ function TableFooter({
             onPage={onPage}
           />
         )}
-        <PagerButton label="Download CSV" disabled={false} onClick={onDownload}>
+        <ColumnsMenu {...menu} />
+        <PagerButton
+          label="Download CSV"
+          disabled={downloadDisabled}
+          onClick={onDownload}
+        >
           <DownloadIcon />
         </PagerButton>
       </div>
