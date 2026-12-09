@@ -52,7 +52,7 @@ The group's state is kept in the tab's `sessionStorage`, under `biac.sidebar.dir
 
 ## Showing and hiding the sidebar
 
-The ☰ button, named Toggle sidebar, shows and hides the sidebar. It reports its state in `aria-expanded`.
+The sidebar icon button, named Toggle sidebar, shows and hides the sidebar. It reports its state in `aria-expanded`.
 
 | Window width     | The sidebar is                  | The choice                                                     |
 | ---------------- | ------------------------------- | -------------------------------------------------------------- |

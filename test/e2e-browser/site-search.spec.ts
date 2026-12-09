@@ -88,6 +88,40 @@ test("/ and Ctrl-K focus the search box, Escape clears then leaves it, and resul
   expect(errors).toEqual([]);
 });
 
+test("the box names the shortcut it listens for, and the sidebar button draws an icon", async ({
+  page,
+  biacDevMutable,
+}) => {
+  const { errors, nav } = await openAtDesktop(page, biacDevMutable.url);
+  const hint = nav.getByText(/^(⌘K|Ctrl K)$/);
+
+  await expect(hint).toBeVisible();
+  expect(await hint.evaluate((element) => element.tagName)).toBe("KBD");
+  await expect(hint).toHaveAttribute("aria-hidden", "true");
+
+  const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+  await expect(toggle.locator("svg")).toHaveCount(1);
+  await expect(toggle).not.toContainText("☰");
+  expect(errors).toEqual([]);
+});
+
+test("the shortcut badge hides below the sm breakpoint and returns above it", async ({
+  page,
+  biacDevMutable,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.setViewportSize({ width: 600, height: 900 });
+  await page.goto(biacDevMutable.url);
+  const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+  await toggle.click();
+  const hint = page.getByText(/^(⌘K|Ctrl K)$/);
+  await expect(hint).toBeHidden();
+
+  await page.setViewportSize({ width: 700, height: 900 });
+  await expect(hint).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("below lg, / opens the drawer and focuses the search box; Escape clears it, then closes the drawer", async ({
   page,
   biacDevMutable,

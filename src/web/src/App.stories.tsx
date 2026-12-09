@@ -40,9 +40,9 @@ export const Default: Story = {
     await expect(
       canvas.getByRole("navigation", { name: "Site navigation" }),
     ).toBeVisible();
-    await expect(
-      canvas.getByRole("button", { name: "Toggle sidebar" }),
-    ).toHaveAttribute("aria-expanded", "true");
+    const toggle = canvas.getByRole("button", { name: "Toggle sidebar" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle.querySelector("svg")).not.toBeNull();
     await expect(
       canvas.getByRole("navigation", { name: "breadcrumb" }),
     ).toHaveTextContent("Home");

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { PageLanguageProvider } from "../chrome/page-language";
 import { renderWithRouter } from "../chrome/router-harness";
 import {
@@ -174,6 +174,42 @@ describe("SiteSearch — results", () => {
 
     expect(box).toHaveAttribute("aria-keyshortcuts", "/ Control+K Meta+K");
   });
+});
+
+describe("SiteSearch — shortcut hint", () => {
+  const originalPlatform = navigator.platform;
+
+  afterEach(() => {
+    Object.defineProperty(navigator, "platform", {
+      configurable: true,
+      value: originalPlatform,
+    });
+  });
+
+  function stubPlatform(value: string): void {
+    Object.defineProperty(navigator, "platform", {
+      configurable: true,
+      value,
+    });
+  }
+
+  it.each([
+    ["MacIntel", "⌘K"],
+    ["Win32", "Ctrl K"],
+  ])(
+    "shows the platform's shortcut on a %s reader's box",
+    async (platform, label) => {
+      stubPlatform(platform);
+
+      await renderSearch(new FakeSearchDocuments(PAGES, { held: false }));
+
+      const hint = screen.getByText(label);
+      expect(hint.tagName).toBe("KBD");
+      // The box's `aria-keyshortcuts` already names the keys; the badge is
+      // visual and must not be announced a second time.
+      expect(hint).toHaveAttribute("aria-hidden", "true");
+    },
+  );
 });
 
 /** Presses Escape on the box; returns how often it reached the window. */

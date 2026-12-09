@@ -3,6 +3,7 @@ import { useRef, type ReactNode } from "react";
 import type { BiacConfig } from "virtual:biac-config";
 import type { NavTree } from "virtual:biac-pages";
 import { Button } from "./components/button";
+import { PanelLeftIcon } from "./components/icons";
 import { Breadcrumbs } from "./features/chrome/breadcrumbs";
 import { EditPageLink } from "./features/chrome/edit-page-link";
 import {
@@ -263,7 +264,7 @@ function SidebarToggle({
         floating && desktopVisible && "lg:left-74",
       )}
     >
-      <span aria-hidden>☰</span>
+      <PanelLeftIcon />
     </Button>
   );
 }

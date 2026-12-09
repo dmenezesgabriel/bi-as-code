@@ -6,6 +6,7 @@ import {
   ChevronRightIcon,
   LanguagesIcon,
   MoonIcon,
+  PanelLeftIcon,
 } from "./icons";
 
 const onClick = fn();
@@ -26,7 +27,7 @@ export const Ghost: Story = {
   render: () => (
     <div className="flex items-center gap-2">
       <Button aria-label="Toggle sidebar" onClick={onClick}>
-        <span aria-hidden>☰</span>
+        <PanelLeftIcon />
       </Button>
       <Button aria-label="Language" title="Language">
         <LanguagesIcon />
