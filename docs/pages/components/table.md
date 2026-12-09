@@ -119,6 +119,8 @@ A `DATE` or `TIMESTAMP` column takes a date code: `longdate` spells the month ou
 
 `filters` also takes a list, `filters={["island", "sex"]}`, and every listed filter narrows the query.
 
+To narrow the table by a column's own values or range — a value checklist for text, a minimum/maximum for numbers, from/to for dates — add a [`<TableFilter>`](/filters/table-filter) beside it and list its id in `filters`.
+
 ### Download
 
 The `Download CSV` button under a table saves all its rows, not only the page on screen, as a CSV file named after the query (`species_by_island.csv`). The rows come in the order the reader sorted them, under the headers the table shows. Cells hold the full raw values, not the grouped and rounded text on screen, and dates are ISO text. The file opens in Excel with accents intact.
