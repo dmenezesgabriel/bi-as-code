@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Row } from "../../data/types";
 import type { FilterIds } from "../../filters/filter-ids";
 
 /** Direction of one column sort — `desc` first, matching evidence's cycle. */
@@ -40,6 +41,36 @@ export interface ColumnProps {
   readonly id: string;
   readonly fmt?: string;
   readonly title?: string;
+}
+
+/** How a pivot combines its measure in each cell. */
+export type PivotAggregate = "sum" | "count";
+
+/**
+ * A table's pivot: `pivot` names the result column whose distinct values
+ * become generated columns, `value` the measure each cell aggregates, and
+ * `agg` how (default `sum`).
+ */
+export interface PivotSpec {
+  readonly pivot: string;
+  readonly value: string;
+  readonly agg?: PivotAggregate;
+}
+
+/**
+ * One generated pivot column: `id` keys the cell on every pivoted row —
+ * namespaced, so a pivot value can never overwrite a result column of the
+ * same name — and `title` is the text a reader sees over the column.
+ */
+export interface PivotColumn {
+  readonly id: string;
+  readonly title: string;
+}
+
+/** The pivoted view of a result: row-key rows plus the generated columns. */
+export interface PivotResult {
+  readonly rows: Row[];
+  readonly columns: readonly PivotColumn[];
 }
 
 /** Which edge a column's header and cells sit against. */
