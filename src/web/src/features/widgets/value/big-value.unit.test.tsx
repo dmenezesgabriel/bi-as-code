@@ -292,10 +292,33 @@ describe("BigValue", () => {
     );
   });
 
-  it("pulses a placeholder while the query is in flight", async () => {
-    renderBigValue({ column: "revenue" }, { db: FakeDuckDb.pending() });
+  it("reserves the KPI card while the query is in flight", async () => {
+    renderBigValue(
+      { column: "revenue", title: "Quarter revenue" },
+      { db: FakeDuckDb.pending() },
+    );
 
-    expect(await screen.findByRole("status")).toBeInTheDocument();
+    const status = await screen.findByRole("status", {
+      name: "Loading query result",
+    });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("Loading…")).toBeVisible();
+    expect(status.querySelector("[data-skeleton]")).not.toBeNull();
+  });
+
+  it("reserves the delta row only when the KPI declares a delta", async () => {
+    renderBigValue({ column: "revenue" }, { db: FakeDuckDb.pending() });
+    await screen.findByRole("status");
+    expect(document.querySelector("[data-kpi-loading-delta]")).toBeNull();
+  });
+
+  it("reserves a delta row when the KPI declares one", async () => {
+    renderBigValue(
+      { column: "revenue", delta: "wow_pct", deltaFmt: "pct1" },
+      { db: FakeDuckDb.pending() },
+    );
+    await screen.findByRole("status");
+    expect(document.querySelector("[data-kpi-loading-delta]")).not.toBeNull();
   });
 
   it("marks a negative delta good under downIsGood", async () => {

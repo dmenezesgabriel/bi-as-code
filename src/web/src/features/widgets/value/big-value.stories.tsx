@@ -10,6 +10,7 @@ import { CardsProvider } from "../card/card-scope";
 import { withCard } from "../card/with-card";
 import { Row } from "../markdown/row";
 import { BigValue } from "./big-value";
+import { KpiLoading } from "./states";
 import {
   kpiDbWith,
   filteredDbWith,
@@ -357,12 +358,52 @@ export const UnknownSparkline: Story = {
   },
 };
 
-/** While the query is in flight the pulse stands in for the KPI. */
+/** While the query is in flight the KPI's own stack stands in: a visible
+ * status line in the title slot, the brand rule and the hero line. */
 export const Loading: Story = {
-  args: { column: "revenue" },
+  args: { column: "revenue", title: "Quarter revenue" },
   decorators: [withData(FakeDuckDb.pending())],
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("status")).toBeVisible();
+    const status = await canvas.findByRole("status", {
+      name: "Loading query result",
+    });
+    await expect(status).toHaveAttribute("aria-busy", "true");
+    await expect(canvas.getByText("Loading…")).toBeVisible();
+  },
+};
+
+/** The loading stack and the loaded KPI occupy the same height — the KPI
+ * card does not grow or shrink when its rows land. */
+export const LoadingReservesTheCard: Story = {
+  render: () => (
+    <div className="flex items-start gap-6">
+      <div data-testid="loading">
+        <KpiLoading delta sparkline />
+      </div>
+      <div data-testid="loaded">
+        <BigValue
+          data="kpi"
+          column="revenue"
+          title="Quarter revenue"
+          fmt="usd"
+          delta="wow_pct"
+          deltaFmt="pct1"
+          sparkline="weekly_revenue"
+        />
+      </div>
+    </div>
+  ),
+  decorators: [withData()],
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await canvas.findByText("$1.2M")).toBeInTheDocument();
+    const [loading, loaded] = ["loading", "loaded"].map((id) =>
+      canvasElement.querySelector<HTMLElement>(`[data-testid=${id}]`)!,
+    );
+    const delta = Math.abs(
+      loading!.getBoundingClientRect().height -
+        loaded!.getBoundingClientRect().height,
+    );
+    await expect(delta).toBeLessThan(1.1);
   },
 };
 

@@ -46,7 +46,7 @@ export function Table({ data, pageSize = 10, filters, children }: TableProps) {
       />
     );
   }
-  if (result.status === "loading") return <TableLoading />;
+  if (result.status === "loading") return <TableLoading rows={pageSize} />;
   if (result.status === "error") {
     return <TableError name={data} message={result.message} />;
   }

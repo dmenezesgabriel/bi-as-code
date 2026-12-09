@@ -39,6 +39,8 @@
   --primary: #1c1917; /* stone-900 — filled, selected, checked */
   --primary-foreground: #ffffff; /* white */
   --secondary: #e7e5e4; /* stone-200 — unfilled slider/switch track */
+  --skeleton: #e7e5e4; /* stone-200 — the loading placeholder's base */
+  --skeleton-highlight: #fafaf9; /* stone-50 — the shimmer's crest */
   --card: #ffffff; /* white — raised panels: accordion card, active well tab */
   --card-border: #e7e5e4; /* stone-200 */
 
@@ -183,6 +185,8 @@
   --primary: #e7e5e4; /* stone-200 — filled, selected, checked */
   --primary-foreground: #1c1917; /* stone-900 */
   --secondary: #44403c; /* stone-700 — unfilled slider/switch track */
+  --skeleton: #292524; /* stone-800 — 1.30:1 on the page, the light mode's 1.26:1 step */
+  --skeleton-highlight: #44403c; /* stone-700 — the shimmer's crest */
   --card: #1c1917; /* stone-900 */
   --card-border: #44403c; /* stone-700 */
 
@@ -271,6 +275,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
+  --color-skeleton: var(--skeleton);
   --color-card: var(--card);
   --color-card-border: var(--card-border);
   --color-card-mode-background: var(--card-mode-background);
@@ -304,6 +309,21 @@
   --shadow-elevation-1: var(--elevation-1);
   --shadow-elevation-2: var(--elevation-2);
   --shadow-elevation-3: var(--elevation-3);
+
+  /* One sweep for every loading placeholder (`animate-shimmer`), so the
+     skeleton primitive and its reduced-motion reset are the only places the
+     motion is decided. */
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+
+    to {
+      background-position: -200% 0;
+    }
+  }
 
   /* Preflight sets `html` in the default family and `code, kbd, samp, pre`
      in the default mono one, so pointing those at the font tokens restyles
@@ -344,6 +364,20 @@
      would let a heading run wider than the paragraph under it. Only text
      takes it — charts and tables keep the full column a BI page needs. */
   --container-measure: 40rem;
+}
+
+/* The loading placeholder's one surface treatment: a highlight sweeping
+   across the skeleton's base tone, clipped to the caller's box. The sweep is
+   the only motion the primitive adds; `motion-reduce:animate-none` on the
+   component keeps the gradient as a still block under reduced motion. */
+@utility skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--skeleton) 25%,
+    var(--skeleton-highlight) 50%,
+    var(--skeleton) 75%
+  );
+  background-size: 200% 100%;
 }
 
 /* One focus ring for every focusable element — ours, Base UI's, shiki's

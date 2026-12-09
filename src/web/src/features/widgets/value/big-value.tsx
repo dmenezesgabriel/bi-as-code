@@ -7,7 +7,7 @@ import { DeltaDisplay } from "./delta-display";
 import { formatValue } from "./format";
 import { projectSparklinePoints, sparklineLabel } from "./sparkline-points";
 import { SparklineDisplay } from "./sparkline";
-import { ValueResult } from "./states";
+import { KpiLoading, ValueResult } from "./states";
 import type { BigValueProps, SparklineType } from "./types";
 
 /**
@@ -34,7 +34,16 @@ export function BigValue({
   // width from jittering under the reader's eye as the value changes.
   return (
     <span data-kpi className="block tabular-nums">
-      <ValueResult name={data} result={result}>
+      <ValueResult
+        name={data}
+        result={result}
+        loading={
+          <KpiLoading
+            delta={props.delta !== undefined}
+            sparkline={props.sparkline !== undefined}
+          />
+        }
+      >
         {(rows) => (
           <BigValueSuccess
             resolved={resolveCells(rows, props)}

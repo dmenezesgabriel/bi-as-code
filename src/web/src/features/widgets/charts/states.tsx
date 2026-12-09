@@ -1,4 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
+import {
+  LoadingCaption,
+  LoadingStatus,
+  Skeleton,
+} from "../../../components/skeleton";
 import type { Row } from "../../data/types";
 import type { QueryResult } from "../../pages/types";
 import { ColumnError, FormatError } from "../value/types";
@@ -10,15 +15,15 @@ import { ColumnError, FormatError } from "../value/types";
  * are block boxes — charts are block-level MDX content.
  */
 
-/** Skeleton pulse at the chart's height while a query is in flight. */
+/** Shimmering plot area at the chart's height while a query is in flight —
+ * the caption takes the first line and the block fills the rest, so the box
+ * the canvas will claim is already reserved on the page. */
 export function ChartLoading({ height }: { height: number }): ReactElement {
   return (
-    <div
-      role="status"
-      aria-label="Loading query result"
-      className="w-full animate-pulse rounded-sm bg-secondary"
-      style={{ height }}
-    />
+    <LoadingStatus className="flex w-full flex-col" style={{ height }}>
+      <LoadingCaption />
+      <Skeleton className="mt-1 min-h-0 w-full flex-1" />
+    </LoadingStatus>
   );
 }
 
