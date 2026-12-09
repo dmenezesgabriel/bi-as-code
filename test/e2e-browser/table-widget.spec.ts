@@ -405,3 +405,77 @@ test("a region filter narrows the order_detail download, not weekly_trend's", as
   expect(trend.lines).toHaveLength(40);
   expect(errors).toEqual([]);
 });
+
+/**
+ * The order table's own column filter: `Filter orders` narrows the fence
+ * through the page-filter pipeline, so the pager total, the visible rows and
+ * the CSV all follow the narrowed set, and the URL restores it on reload.
+ */
+test("weekly-review's order table narrows by column and downloads only its rows", async ({
+  page,
+  biacDevMutable,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
+
+  const widget = tableRegions(page).filter({ hasText: "Order ID" }).last();
+  const table = widget.locator("table");
+  await expect(table.getByRole("row")).toHaveCount(11);
+
+  await page.getByRole("button", { name: "Filter orders" }).click();
+  await page.locator('button[aria-label="Region"]').click();
+  await page.getByRole("button", { name: /^West/ }).click();
+  await page.getByRole("button", { name: /^North/ }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
+
+  await expect(
+    page.getByRole("button", { name: "Remove Region filter" }),
+  ).toBeVisible();
+  const footer = widget.getByText(/· [\d,]+ rows/);
+  await expect(footer).not.toContainText("355 rows");
+  const total = totalRows(await footer.textContent());
+  expect(total).toBeGreaterThan(0);
+  expect(total).toBeLessThan(355);
+
+  const regions = await table
+    .locator("tbody tr td:nth-child(3)")
+    .allTextContents();
+  expect(regions.length).toBeGreaterThan(0);
+  expect(regions.every((region) => ["West", "North"].includes(region))).toBe(
+    true,
+  );
+
+  const param = new URL(page.url()).searchParams.get("orders_filter");
+  expect(param).not.toBeNull();
+  expect(JSON.parse(param!)).toEqual({
+    conditions: [{ column: "region", kind: "text", values: ["West", "North"] }],
+  });
+
+  const { filename, lines } = await downloadCsv(page, widget);
+  expect(filename).toBe("order_detail.csv");
+  expect(lines).toHaveLength(total + 1);
+  for (const line of lines.slice(1)) {
+    expect(["West", "North"]).toContain(line.split(",")[2]);
+  }
+
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Remove Region filter" }),
+  ).toBeVisible();
+  const restored = tableRegions(page).filter({ hasText: "Order ID" }).last();
+  await expect(restored.getByText(/· [\d,]+ rows/)).toContainText(
+    `${total} rows`,
+  );
+
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(restored.getByText(/· [\d,]+ rows/)).toContainText("355 rows");
+  expect(new URL(page.url()).searchParams.has("orders_filter")).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+/** The row total in a pager caption ("Page 1 of 36 · 355 rows"). */
+function totalRows(text: string | null): number {
+  const match = text?.match(/· ([\d,]+) rows/);
+  if (!match) throw new Error(`no row total in "${text}"`);
+  return Number(match[1]!.replaceAll(",", ""));
+}

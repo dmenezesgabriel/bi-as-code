@@ -1,14 +1,18 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import { useFilteredQueryRows } from "../../filters/use-filtered-query-rows";
 import type { SqlBlock } from "../../pages/types";
 import { renderWithRegistry } from "../value/registry-harness";
+import { saveCsv } from "./save-csv";
+import { Table } from "./table";
 import { TableFilter } from "./table-filter";
 import type { TableFilterProps } from "./types";
+
+vi.mock("./save-csv", () => ({ saveCsv: vi.fn() }));
 
 const ORDERS: SqlBlock = { name: "orders", sql: "select * from orders" };
 
@@ -371,5 +375,55 @@ describe("TableFilter — URL state", () => {
         conditions: [{ column: "region", kind: "text", values: ["West"] }],
       });
     });
+  });
+});
+
+/** The popover's column button — the table's sort header shares its name. */
+function popoverColumn(name: string): HTMLElement {
+  const found = [
+    ...document.body.querySelectorAll<HTMLButtonElement>("button[aria-label]"),
+  ].find((button) => button.getAttribute("aria-label") === name);
+  if (!found) throw new Error(`no popover column "${name}"`);
+  return found;
+}
+
+describe("TableFilter — with its table", () => {
+  const WEST = ALL.filter((row) => row.region === "West");
+
+  /** The filter beside a `<Table>` that declares its id, fed by a filtered result. */
+  function renderWithTable(): void {
+    const db = FakeDuckDb.withRowsWhen([...ALL], (sql) =>
+      sql.includes('"region" IN (?)') ? WEST : null,
+    );
+    renderWithRegistry(
+      <>
+        <TableFilter id="orders_filter" data="orders" title="Filter orders" />
+        <Table data="orders" filters="orders_filter" />
+      </>,
+      { db, blocks: [ORDERS], port: new FakeFilterUrlPort("") },
+    );
+  }
+
+  it("narrows the table and the download to the filtered rows", async () => {
+    vi.mocked(saveCsv).mockClear();
+    renderWithTable();
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(4));
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Filter orders" }),
+    );
+    fireEvent.click(popoverColumn("Region"));
+    fireEvent.click(await screen.findByRole("button", { name: /^West/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(3));
+
+    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    const call = vi.mocked(saveCsv).mock.calls.at(-1);
+    expect(call?.[0]).toBe("orders.csv");
+    const lines = String(call?.[1]).split("\r\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain("Region");
+    expect(lines.slice(1).every((line) => line.includes("West"))).toBe(true);
   });
 });
