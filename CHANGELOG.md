@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.2.0...v0.3.0) (2026-12-09)
+
+
+### Features
+
+* add the Geist design system and shared UI primitives ([#54](https://github.com/dmenezesgabriel/bi-as-code/issues/54)) ([8d1df99](https://github.com/dmenezesgabriel/bi-as-code/commit/8d1df99506b091c170b8dc06374ae98a23d66ee8))
+
+
+### Bug Fixes
+
+* harden table, filter and path handling against property counterexamples ([#53](https://github.com/dmenezesgabriel/bi-as-code/issues/53)) ([abe860d](https://github.com/dmenezesgabriel/bi-as-code/commit/abe860df8f85a3400490e62567c5cf0c5e6e2c9f))
+
+
+### Performance Improvements
+
+* shrink the bundles and drop the effect runtime from the SPA ([#52](https://github.com/dmenezesgabriel/bi-as-code/issues/52)) ([4099aed](https://github.com/dmenezesgabriel/bi-as-code/commit/4099aed20fd0355d3462d7919977b07cc0afe009))
+
 ## [0.2.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.1.1...v0.2.0) (2026-11-13)
 
 
