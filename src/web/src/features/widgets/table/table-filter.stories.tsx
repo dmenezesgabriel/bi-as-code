@@ -49,6 +49,11 @@ function trigger(canvas: Popup): HTMLElement {
   return canvas.getByRole("button", { name: /^Filter orders/ });
 }
 
+/** The open popover, scoped away from a table's sort-header buttons. */
+async function filterDialog(): Promise<Popup> {
+  return within(await popup().findByRole("dialog"));
+}
+
 const CITIES = new FakeFilterUrlPort(
   `?orders_filter=${encodeURIComponent(
     JSON.stringify({
@@ -105,15 +110,14 @@ export const TextValues: Story = {
   ],
   play: async ({ canvas }) => {
     await userEvent.click(trigger(canvas));
-    await userEvent.click(
-      await popup().findByRole("button", { name: "Region" }),
-    );
-    const west = popup().getByRole("button", { name: /^West/ });
+    const dialog = await filterDialog();
+    await userEvent.click(dialog.getByRole("button", { name: "Region" }));
+    const west = dialog.getByRole("button", { name: /^West/ });
     await expect(west).toHaveTextContent("2");
     await expect(west).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(west);
     await expect(west).toHaveAttribute("aria-pressed", "true");
-    await expect(popup().getByText("1 selected")).toBeVisible();
+    await expect(dialog.getByText("1 selected")).toBeVisible();
   },
 };
 
@@ -132,13 +136,10 @@ export const AppliedToTable: Story = {
   play: async ({ canvas }) => {
     await waitFor(() => expect(canvas.getAllByRole("row")).toHaveLength(4));
     await userEvent.click(trigger(canvas));
-    await userEvent.click(
-      await popup().findByRole("button", { name: "Region" }),
-    );
-    await userEvent.click(
-      await popup().findByRole("button", { name: /^West/ }),
-    );
-    await userEvent.click(popup().getByRole("button", { name: "Apply" }));
+    const dialog = await filterDialog();
+    await userEvent.click(dialog.getByRole("button", { name: "Region" }));
+    await userEvent.click(dialog.getByRole("button", { name: /^West/ }));
+    await userEvent.click(dialog.getByRole("button", { name: "Apply" }));
 
     await expect(
       await canvas.findByRole("button", { name: "Remove Region filter" }),
@@ -156,16 +157,15 @@ export const NumberRange: Story = {
   ],
   play: async ({ canvas }) => {
     await userEvent.click(trigger(canvas));
-    await userEvent.click(
-      await popup().findByRole("button", { name: "Amount" }),
-    );
-    fireEvent.change(popup().getByLabelText("Amount minimum"), {
+    const dialog = await filterDialog();
+    await userEvent.click(dialog.getByRole("button", { name: "Amount" }));
+    fireEvent.change(dialog.getByLabelText("Amount minimum"), {
       target: { value: "40" },
     });
-    fireEvent.change(popup().getByLabelText("Amount maximum"), {
+    fireEvent.change(dialog.getByLabelText("Amount maximum"), {
       target: { value: "42" },
     });
-    await userEvent.click(popup().getByRole("button", { name: "Apply" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Apply" }));
 
     await expect(
       await canvas.findByRole("button", { name: "Remove Amount filter" }),
@@ -182,16 +182,15 @@ export const DateRange: Story = {
   ],
   play: async ({ canvas }) => {
     await userEvent.click(trigger(canvas));
-    await userEvent.click(
-      await popup().findByRole("button", { name: "Ordered" }),
-    );
-    fireEvent.change(popup().getByLabelText("Ordered from"), {
+    const dialog = await filterDialog();
+    await userEvent.click(dialog.getByRole("button", { name: "Ordered" }));
+    fireEvent.change(dialog.getByLabelText("Ordered from"), {
       target: { value: "2026-01-01" },
     });
-    fireEvent.change(popup().getByLabelText("Ordered to"), {
+    fireEvent.change(dialog.getByLabelText("Ordered to"), {
       target: { value: "2026-01-31" },
     });
-    await userEvent.click(popup().getByRole("button", { name: "Apply" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Apply" }));
 
     await expect(
       await canvas.findByRole("button", { name: "Remove Ordered filter" }),
@@ -227,14 +226,13 @@ export const NoMatchingValues: Story = {
   ],
   play: async ({ canvas }) => {
     await userEvent.click(trigger(canvas));
-    await userEvent.click(
-      await popup().findByRole("button", { name: "Region" }),
-    );
+    const dialog = await filterDialog();
+    await userEvent.click(dialog.getByRole("button", { name: "Region" }));
     await userEvent.type(
-      popup().getByRole("textbox", { name: "Search Region values" }),
+      dialog.getByRole("textbox", { name: "Search Region values" }),
       "zzz",
     );
-    await expect(popup().getByText("No matching values")).toBeVisible();
+    await expect(dialog.getByText("No matching values")).toBeVisible();
   },
 };
 
