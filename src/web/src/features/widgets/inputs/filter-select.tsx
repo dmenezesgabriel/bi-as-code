@@ -47,6 +47,7 @@ export function FilterSelect({
     labelColumn,
     options,
     filters,
+    title,
     initialValue,
     multiple,
     selectFirst,

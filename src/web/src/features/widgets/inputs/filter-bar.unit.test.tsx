@@ -133,34 +133,39 @@ describe("FilterBar", () => {
     });
   });
 
-  describe("card face", () => {
-    it("renders at rest, not floating, before the sentinel is observed", () => {
+  describe("common region", () => {
+    it("renders as a framed card at rest, before the sentinel is observed", () => {
       stubIntersectionObserver();
 
       renderBar();
 
-      // `default: true` — the bar must not paint its card face on first
-      // render and flash back when the observer lands.
-      expect(bar().className).toContain("border-transparent");
-      expect(bar().className).toContain("shadow-none");
-      expect(bar().className).not.toContain(" bg-background");
+      // `default: true` — the bar must not repaint its face on first
+      // observation and flash back when the observer lands.
+      for (const cls of [
+        "rounded-lg",
+        "border-card-border",
+        "bg-card",
+        "shadow-elevation-1",
+        "px-4",
+      ]) {
+        expect(bar().className).toContain(cls);
+      }
     });
 
-    it("gains the floating card style when the sentinel leaves the viewport", () => {
+    it("gains the deeper floating elevation when the sentinel leaves the viewport", () => {
       const io = stubIntersectionObserver();
       renderBar();
 
       act(() => io.fire(false));
 
       const el = bar();
-      expect(el.className).toContain("border-border");
-      expect(el.className).toContain("bg-background");
+      expect(el.className).toContain("bg-card");
       expect(el.className).toContain("px-4");
-      expect(el.className).toContain("shadow");
-      expect(el.className).not.toContain("border-transparent");
+      expect(el.className).toContain("shadow-elevation-3");
+      expect(el.className).not.toContain("shadow-elevation-1");
     });
 
-    it("drops the card style when the sentinel re-enters the viewport", () => {
+    it("drops the deeper elevation when the sentinel re-enters the viewport", () => {
       const io = stubIntersectionObserver();
       renderBar();
 
@@ -168,9 +173,8 @@ describe("FilterBar", () => {
       act(() => io.fire(true));
 
       const el = bar();
-      expect(el.className).toContain("border-transparent");
-      expect(el.className).toContain("shadow-none");
-      expect(el.className).not.toContain(" bg-background");
+      expect(el.className).toContain("shadow-elevation-1");
+      expect(el.className).not.toContain("shadow-elevation-3");
     });
 
     it("disconnects the sentinel observer on unmount", () => {

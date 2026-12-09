@@ -9,10 +9,10 @@ function pageFilters(search = ""): Filters {
 
 describe("FilterRoster", () => {
   describe("getSnapshot", () => {
-    it("is 0 with no members", () => {
+    it("is empty with no members", () => {
       const roster = new FilterRoster();
 
-      expect(roster.getSnapshot()).toBe(0);
+      expect(roster.getSnapshot()).toEqual({ activeCount: 0, chips: [] });
     });
 
     it("counts only the members that are applied", () => {
@@ -22,7 +22,7 @@ describe("FilterRoster", () => {
       roster.enlist(filters.ensure("region"));
       roster.enlist(filters.ensure("channel"));
 
-      expect(roster.getSnapshot()).toBe(1);
+      expect(roster.getSnapshot().activeCount).toBe(1);
     });
 
     it("counts a filter enlisted twice once", () => {
@@ -32,7 +32,7 @@ describe("FilterRoster", () => {
       roster.enlist(filters.ensure("region"));
       roster.enlist(filters.ensure("region"));
 
-      expect(roster.getSnapshot()).toBe(1);
+      expect(roster.getSnapshot().activeCount).toBe(1);
     });
 
     it("keeps a twice-enlisted filter until its last enlistment ends", () => {
@@ -42,11 +42,84 @@ describe("FilterRoster", () => {
       const leaveSecond = roster.enlist(filters.ensure("region"));
 
       leaveFirst();
-      const countAfterFirst = roster.getSnapshot();
+      const countAfterFirst = roster.getSnapshot().activeCount;
       leaveSecond();
 
       expect(countAfterFirst).toBe(1);
-      expect(roster.getSnapshot()).toBe(0);
+      expect(roster.getSnapshot()).toEqual({ activeCount: 0, chips: [] });
+    });
+
+    it("keeps its snapshot identity until a member changes", () => {
+      const filters = pageFilters("?region=West");
+      const roster = new FilterRoster();
+      roster.enlist(filters.ensure("region"));
+
+      const first = roster.getSnapshot();
+      const second = roster.getSnapshot();
+
+      expect(second).toBe(first);
+    });
+  });
+
+  describe("chips", () => {
+    it("names an applied member by its title and formatted value", () => {
+      const filters = pageFilters("?region=West");
+      const roster = new FilterRoster();
+
+      roster.enlist(filters.ensure("region"), { title: "Region" });
+
+      expect(roster.getSnapshot().chips).toEqual([
+        {
+          id: "region",
+          title: "Region",
+          display: "West",
+          clear: expect.any(Function),
+        },
+      ]);
+    });
+
+    it("falls back to the filter id and the default display", () => {
+      const filters = pageFilters("?region=West");
+      const roster = new FilterRoster();
+      roster.enlist(filters.ensure("region"));
+
+      expect(
+        roster.getSnapshot().chips.map((chip) => [chip.title, chip.display]),
+      ).toEqual([["region", "West"]]);
+    });
+
+    it("uses the input's own formatter when it supplies one", () => {
+      const filters = pageFilters("?region=West");
+      const roster = new FilterRoster();
+
+      roster.enlist(filters.ensure("region"), {
+        title: "Region",
+        format: (value) => `<${String(value)}>`,
+      });
+
+      expect(roster.getSnapshot().chips[0]?.display).toBe("<West>");
+    });
+
+    it("clears the member's value and drops its chip", () => {
+      const filters = pageFilters("?region=West");
+      const roster = new FilterRoster();
+      roster.enlist(filters.ensure("region"), { title: "Region" });
+
+      roster.getSnapshot().chips[0]?.clear();
+
+      expect(filters.ensure("region").value).toBeUndefined();
+      expect(roster.getSnapshot().chips).toEqual([]);
+    });
+
+    it("keeps the last title when a shared filter is enlisted twice", () => {
+      const filters = pageFilters("?region=West");
+      const roster = new FilterRoster();
+      const region = filters.ensure("region");
+
+      roster.enlist(region, { title: "Region" });
+      roster.enlist(region, { title: "Sales region" });
+
+      expect(roster.getSnapshot().chips[0]?.title).toBe("Sales region");
     });
   });
 
@@ -74,7 +147,7 @@ describe("FilterRoster", () => {
       region.value = "West";
 
       expect(listener).toHaveBeenCalledTimes(1);
-      expect(roster.getSnapshot()).toBe(1);
+      expect(roster.getSnapshot().activeCount).toBe(1);
     });
 
     it("stops following a member that left", () => {
@@ -89,7 +162,7 @@ describe("FilterRoster", () => {
       region.value = "West";
 
       expect(listener).not.toHaveBeenCalled();
-      expect(roster.getSnapshot()).toBe(0);
+      expect(roster.getSnapshot().activeCount).toBe(0);
     });
 
     it("stops notifying a listener that unsubscribed", () => {

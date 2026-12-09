@@ -1,8 +1,18 @@
 import { Coordinator } from "../crossfilter/coordinator";
 import type { Selection } from "../crossfilter/selection";
 import { Filter, type FilterOptions } from "./filter";
+import { describeClause } from "./filter-display";
 import type { FilterUrlPort } from "./filter-url-port";
 import { decodeSearchParam } from "./search-param-value";
+
+/** The one chart-sourced clause a page-level clear can drop, as the bar names it. */
+export interface ChartSelectionEntry {
+  /** Stable across a re-render of the same clause set — the row's React key. */
+  readonly key: string;
+  /** Reader-facing text: `region = West`, `amount 38–39.6`. */
+  readonly text: string;
+  readonly clear: () => void;
+}
 
 /**
  * A page's named filters — the port of evidence's `Filters` collection —
@@ -16,6 +26,7 @@ export class Filters {
   readonly #port: FilterUrlPort;
   readonly #coordinator: Coordinator;
   readonly #listeners = new Set<() => void>();
+  #chartSelections: readonly ChartSelectionEntry[] = [];
 
   constructor(port: FilterUrlPort, coordinator = new Coordinator()) {
     this.#port = port;
@@ -52,6 +63,9 @@ export class Filters {
     );
     this.#filters.set(id, filter);
     filter.subscribe(() => this.#notify());
+    // A chart publishes into this filter's selection; the bar's indicator
+    // listens here too, so a chart clause re-renders it.
+    filter.selection.subscribe(() => this.#notify());
     return filter;
   }
 
@@ -80,10 +94,43 @@ export class Filters {
     for (const filter of this.#filters.values()) filter.syncFromUrl();
   }
 
-  /** Fires on any filter's value change, filters created later included. */
+  /**
+   * Fires on any filter's value change and on any chart clause published
+   * into a filter's selection. Both change what a page-level bar shows.
+   */
   subscribe(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
+  }
+
+  /**
+   * Every chart-sourced clause on the page, in filter order — what a
+   * cross-filter indicator names. The filter's own value clause is left
+   * out: the bar's chips already name it. The array is cached between
+   * notifications, so it can be read through `useSyncExternalStore`.
+   *
+   * @example
+   * filters.chartSelections[0]?.text; // "region = West"
+   */
+  get chartSelections(): readonly ChartSelectionEntry[] {
+    return this.#chartSelections;
+  }
+
+  /**
+   * Clears the page: every held value (deleting its URL param) and every
+   * selection, chart clauses included. A `selectFirst`/`defaultTopN`
+   * filter re-seeds its authored default on the next reconcile rather than
+   * leaving the page unfiltered.
+   *
+   * @example
+   * filters.resetAll(); // URL and chart selections empty
+   */
+  resetAll() {
+    for (const filter of this.#filters.values()) {
+      filter.value = undefined;
+      filter.selection.reset();
+    }
+    this.#notify();
   }
 
   /**
@@ -111,6 +158,32 @@ export class Filters {
   }
 
   #notify() {
+    this.#chartSelections = this.#readChartSelections();
     for (const listener of this.#listeners) listener();
+  }
+
+  #readChartSelections(): readonly ChartSelectionEntry[] {
+    const entries: ChartSelectionEntry[] = [];
+    for (const filter of this.#filters.values()) {
+      for (const clause of filter.selection.clauses) {
+        if (clause.source === filter || clause.predicate === null) continue;
+        const text = describeClause(clause);
+        if (text === "") continue;
+        entries.push({
+          key: `${filter.id}:${entries.length}:${text}`,
+          text,
+          clear: () => this.#clearChartSelection(filter, clause.source),
+        });
+      }
+    }
+    return entries;
+  }
+
+  /** Drop the source's live clause — by source, so a stale entry never clears a newer one. */
+  #clearChartSelection(filter: Filter, source: object) {
+    const clauses = filter.selection.clauses.filter(
+      (clause) => clause.source === source,
+    );
+    if (clauses.length > 0) filter.selection.reset(clauses);
   }
 }

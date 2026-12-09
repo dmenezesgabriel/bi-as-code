@@ -39,11 +39,18 @@ export function Toggle({
   invert = false,
   initialValue,
 }: ToggleProps): ReactElement {
-  const filter = usePageFilter<boolean>(id, {
-    column: false,
-    deserialize: (raw) => raw === "true",
-    initialValue: initialValue ?? false,
-  });
+  const filter = usePageFilter<boolean>(
+    id,
+    {
+      column: false,
+      deserialize: (raw) => raw === "true",
+      initialValue: initialValue ?? false,
+    },
+    {
+      title: label ?? titleCase(id),
+      format: (value) => (value ? "On" : "Off"),
+    },
+  );
   const face = (filter?.value ?? false) !== invert;
   // The Switch renders a real (visually hidden) checkbox under this id, so
   // a native <label htmlFor> both names it — base-ui resolves the label to

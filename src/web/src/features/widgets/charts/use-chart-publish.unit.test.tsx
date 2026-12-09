@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { clausePoint } from "../../crossfilter/clause";
 import type { QueryClient } from "../../crossfilter/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
@@ -26,11 +26,11 @@ function wrapper({ children }: { children: ReactNode }) {
   );
 }
 
-function renderPublish() {
+function renderPublish(onReset?: () => void) {
   return renderHook(
     () => ({
       filters: usePageFilters() as Filters,
-      seam: useChartPublish(CLIENT),
+      seam: useChartPublish(CLIENT, onReset),
     }),
     { wrapper },
   );
@@ -124,6 +124,18 @@ describe("useChartPublish", () => {
     );
 
     expect(filters.has("region")).toBe(false);
+  });
+
+  it("gives its source the reset hook external clears invoke", () => {
+    const onReset = vi.fn();
+    const { result } = renderPublish(onReset);
+    const { filters, seam } = result.current;
+    act(() => seam.publish(clausePoint("region", "West", seam.clauseOptions)));
+
+    act(() => filters.selection("region").reset());
+
+    expect(onReset).toHaveBeenCalledOnce();
+    expect(filters.selection("region").clauses).toEqual([]);
   });
 
   it("is a no-op outside a FiltersProvider", () => {

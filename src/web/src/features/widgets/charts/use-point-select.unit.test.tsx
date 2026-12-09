@@ -262,4 +262,41 @@ describe("usePointSelect", () => {
       },
     ]);
   });
+
+  it("undims the held marks when its published clause is reset externally", () => {
+    const { result } = renderPointSelect("region");
+    const { filters, point } = result.current;
+    const applied: unknown[] = [];
+    const instance = {
+      getOption: () => ({
+        series: [
+          {
+            data: [
+              ["West", 6100],
+              ["North", 4800],
+            ],
+          },
+        ],
+      }),
+      setOption: (option: unknown) => applied.push(option),
+    } as unknown as EChartsType;
+    act(() => point.optionApplied(instance));
+    act(() => point.click?.(seriesClick("West")));
+    applied.length = 0;
+
+    act(() => filters.selection("region").reset());
+
+    expect(applied).toEqual([
+      {
+        series: [
+          {
+            data: [
+              ["West", 6100],
+              ["North", 4800],
+            ],
+          },
+        ],
+      },
+    ]);
+  });
 });

@@ -53,17 +53,22 @@ export function useSelectInput({
   labelColumn,
   options,
   filters,
+  title,
   initialValue,
   multiple = false,
   selectFirst = false,
   defaultTopN,
 }: SelectInputProps): SelectInputState {
   const result = useFilteredQueryRows(data ?? "", filters, id);
-  const filter = usePageFilter<SelectValue>(id, {
-    column: valueColumn,
-    ...selectValueCodec,
-    initialValue,
-  });
+  const filter = usePageFilter<SelectValue>(
+    id,
+    {
+      column: valueColumn,
+      ...selectValueCodec,
+      initialValue,
+    },
+    { title },
+  );
 
   const dataMode = data !== undefined;
   const queryPending = dataMode && result?.status !== "success";

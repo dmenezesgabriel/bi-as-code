@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { expect, userEvent, waitFor } from "storybook/test";
+import { clausePoint } from "../../crossfilter/clause";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import { FakeDuckDb } from "../../data/fake-duckdb";
+import { usePageFilters } from "../../filters/page-filters-context";
 import {
   withPageFilters,
   withQueryData,
@@ -34,9 +36,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The authored shape: children share one horizontal line, ends aligned,
- * no card chrome at rest — `border-transparent` keeps the border's 1px so
- * floating adds color without shifting layout — and no `Filters` trigger:
- * at rest the bar is page content and shows every input. */
+ * on the same framed card the bar wears while it floats — the rest face is
+ * a common region, not page content — and no `Filters` trigger: at rest the
+ * bar is page content and shows every input. */
 export const Default: Story = {
   // The bar rests only while its sentinel — one dock offset (4rem) above
   // it — is on screen, so it needs that much page above it, as a page's
@@ -56,8 +58,14 @@ export const Default: Story = {
       await expect(inputs.className).toContain(cls);
     }
     await expect(bar.className).toContain("top-(--dock-top,4rem)");
-    await expect(bar.className).toContain("border-transparent");
-    await expect(bar.className).not.toContain(" bg-background");
+    for (const cls of [
+      "border-card-border",
+      "bg-card",
+      "shadow-elevation-1",
+      "px-4",
+    ]) {
+      await expect(bar.className).toContain(cls);
+    }
     await expect(canvas.queryByRole("button", { name: "Filters" })).toBeNull();
   },
 };
@@ -84,7 +92,9 @@ export const PinnedSliderOnLabelLine: Story = {
   play: async ({ canvas }) => {
     const note = await canvas.findByText("only one value in range");
     const top = (text: string) =>
-      canvas.getByText(text).getBoundingClientRect().top;
+      canvas
+        .getByText(text, { selector: "label, span.text-label" })
+        .getBoundingClientRect().top;
     await expect(top("Amount")).toBe(top("Region"));
     await expect(note.parentElement!.getBoundingClientRect().height).toBe(64);
   },
@@ -158,16 +168,16 @@ export const FloatsOnScroll: Story = {
   decorators: [withPageFilters(new FakeFilterUrlPort(""))],
   render: () => <ScrollingReport />,
   play: async ({ canvas }) => {
-    await expect(stickyBar(canvas).className).toContain("border-transparent");
+    await expect(stickyBar(canvas).className).toContain("shadow-elevation-1");
 
     const bar = await dockBar(canvas);
-    await expect(bar.className).toContain(" bg-background");
-    await expect(bar.className).toContain("shadow");
+    await expect(bar.className).toContain(" shadow-elevation-3");
+    await expect(bar.className).toContain(" bg-card");
     expect(Math.round(bar.getBoundingClientRect().top)).toBe(64);
 
     window.scrollTo(0, 0);
-    await waitFor(() => expect(bar.className).toContain("border-transparent"));
-    await expect(bar.className).not.toContain(" bg-background");
+    await waitFor(() => expect(bar.className).toContain("shadow-elevation-1"));
+    await expect(bar.className).not.toContain(" shadow-elevation-3");
     await expect(canvas.queryByRole("button", { name: "Filters" })).toBeNull();
     await expect(canvas.getByLabelText("Region")).toBeVisible();
   },
@@ -189,7 +199,7 @@ export const BelowTheFold: Story = {
     await firstIntersectionReading(bar.previousElementSibling!);
 
     await expect(canvas.queryByRole("button", { name: "Filters" })).toBeNull();
-    await expect(bar.className).toContain("border-transparent");
+    await expect(bar.className).toContain("shadow-elevation-1");
 
     bar.scrollIntoView({ block: "start" });
     window.scrollBy(0, 400);
@@ -277,6 +287,78 @@ export const DockedActiveCount: Story = {
 
     await userEvent.clear(canvas.getByLabelText("Region"));
     await waitFor(() => expect(trigger).not.toHaveAccessibleDescription());
+  },
+};
+
+/** Applied filters read as removable chips — label and value — and one
+ * `Reset all` clears every value and URL param at once. */
+export const AppliedFilters: Story = {
+  decorators: [
+    withPageFilters(new FakeFilterUrlPort("?region=West&large_orders=true")),
+  ],
+  render: () => <ScrollingReport />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Region: West")).toBeInTheDocument();
+    await expect(canvas.getByText("Large orders: On")).toBeInTheDocument();
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Remove Region filter" }),
+    );
+    await waitFor(() => expect(canvas.queryByText("Region: West")).toBeNull());
+    await expect(canvas.getByText("Large orders: On")).toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Reset all" }));
+    await waitFor(() =>
+      expect(canvas.queryByText("Large orders: On")).toBeNull(),
+    );
+    await expect(canvas.getByLabelText("Region")).toHaveValue("");
+  },
+};
+
+/** Publishes a chart clause into `region`'s selection, as a chart gesture does. */
+function ChartSelectionProbe() {
+  const filters = usePageFilters();
+  return (
+    <button
+      type="button"
+      className="mt-4 rounded-md border border-input px-2 py-1 text-sm"
+      onClick={() =>
+        filters?.selection("region").update(
+          clausePoint("region", "West", {
+            source: {},
+            clients: new Set(),
+          }),
+        )
+      }
+    >
+      Select West
+    </button>
+  );
+}
+
+/** A chart click narrows the page with nothing in the URL; the bar names
+ * the clause it published and clears it in one click. */
+export const CrossFilterSelection: Story = {
+  decorators: [withPageFilters(new FakeFilterUrlPort(""))],
+  render: () => (
+    <>
+      <ChartSelectionProbe />
+      <ScrollingReport />
+    </>
+  ),
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Select West" }));
+
+    await expect(canvas.getByText("Chart · region = West")).toBeInTheDocument();
+
+    await userEvent.click(
+      canvas.getByRole("button", {
+        name: "Clear chart selection region = West",
+      }),
+    );
+    await waitFor(() =>
+      expect(canvas.queryByText("Chart · region = West")).toBeNull(),
+    );
   },
 };
 

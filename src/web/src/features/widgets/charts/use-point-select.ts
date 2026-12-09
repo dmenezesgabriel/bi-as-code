@@ -142,9 +142,14 @@ export function usePointSelect(
   click: ChartClickHandler | undefined;
   optionApplied: (instance: EChartsType) => void;
 } {
-  const { clauseOptions, publish } = useChartPublish(client);
   const selectedRef = useRef<readonly unknown[]>([]);
   const instanceRef = useRef<EChartsType | undefined>(undefined);
+  const reset = useCallback(() => {
+    selectedRef.current = [];
+    const instance = instanceRef.current;
+    if (instance) dimSeries(instance, []);
+  }, []);
+  const { clauseOptions, publish } = useChartPublish(client, reset);
   const click = useCallback(
     (params: ChartClickParams) => {
       if (field === undefined || params.componentType !== "series") return;

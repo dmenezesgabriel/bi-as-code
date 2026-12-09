@@ -38,6 +38,7 @@ export function ButtonGroup({
 }: ButtonGroupProps): ReactElement {
   const { filter, items, loading, failure } = useSelectInput({
     ...props,
+    title,
     multiple,
   });
   if (failure) return failure;

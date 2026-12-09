@@ -164,6 +164,24 @@ describe("useLegendSelect", () => {
     expect(filters.selection("region").clauses).toHaveLength(0);
   });
 
+  it("re-enables every series when its clause is reset externally", () => {
+    const { result } = renderLegendSelect();
+    const { filters, legend } = result.current;
+    const dispatched: unknown[] = [];
+    const instance = {
+      setOption: () => {},
+      dispatchAction: (action: unknown) => dispatched.push(action),
+    } as unknown as EChartsType;
+    act(() => legend.optionApplied(instance));
+    act(() => legend.changed(toggledOff("North"), REGION));
+    dispatched.length = 0;
+
+    act(() => filters.selection("region").reset());
+
+    expect(dispatched).toContainEqual({ type: "legendAllSelect" });
+    expect(filters.selection("region").clauses).toHaveLength(0);
+  });
+
   it("re-applies the held legend selection after a repaint", () => {
     const { result } = renderLegendSelect();
     const { legend } = result.current;

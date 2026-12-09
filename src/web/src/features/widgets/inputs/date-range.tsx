@@ -108,12 +108,16 @@ export function DateRange({
   const [open, setOpen] = useState(false);
   const badInitial =
     initialValue !== undefined && !isRecognizedDateRange(initialValue);
-  const filter = usePageFilter<string | undefined>(id, {
-    column: valueColumn ?? false,
-    clause: dateRangeClause,
-    deserialize: (raw) => raw.trim() || undefined,
-    initialValue: badInitial ? undefined : initialValue,
-  });
+  const filter = usePageFilter<string | undefined>(
+    id,
+    {
+      column: valueColumn ?? false,
+      clause: dateRangeClause,
+      deserialize: (raw) => raw.trim() || undefined,
+      initialValue: badInitial ? undefined : initialValue,
+    },
+    { title: title ?? titleCase(id), format: displayText },
+  );
 
   if (badInitial) {
     return (

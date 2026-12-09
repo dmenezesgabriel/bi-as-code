@@ -5,7 +5,7 @@ import * as FilterBarStories from "./filter-bar.stories";
 
 # FilterBar
 
-`<FilterBar>` lays the filters inside it out as one bar and keeps it in reach while the reader scrolls. At rest every filter shows side by side; once the reader scrolls past it, the bar sticks under the page header as one Filters button that opens the filters in a card. The bar holds no value: each filter inside it narrows its widgets and writes the page URL as it would outside the bar.
+`<FilterBar>` lays the filters inside it out as one framed bar and keeps it in reach while the reader scrolls. At rest it is a card on the page: every filter shows side by side, and every applied filter appears below as a removable chip with one `Reset all`. Once the reader scrolls past it, the bar sticks under the page header and shrinks to a single Filters button, so it never hides what the reader is reading; a click on the button opens the filters in a card over the page. The bar holds no value: each filter inside it narrows its widgets and writes the page URL as it would outside the bar.
 
 The reader-facing reference is `docs/pages/filters/filter-bar.md` (`/filters/filter-bar` in `bin/biac dev docs`); each example there has a story here.
 
@@ -13,15 +13,33 @@ The reader-facing reference is `docs/pages/filters/filter-bar.md` (`/filters/fil
 
 ### Gather a page's filters
 
-At rest the bar is page content: every filter side by side, no card face and no Filters button. Any kind of filter lines up on the same row, labels on one line, even a slider with nothing to range over. Use one bar per page; a second would dock on the same line over the first.
+At rest the bar is a framed card: every filter side by side, no Filters button. Any kind of filter lines up on the same row, labels on one line, even a slider with nothing to range over. Use one bar per page; a second would dock on the same line over the first.
 
 <Canvas of={FilterBarStories.Default} />
 
 <Canvas of={FilterBarStories.PinnedSliderOnLabelLine} />
 
+### Applied filters
+
+An applied filter reads as a chip — its title and value — with a 24 px remove target, and one `Reset all` clears every value and URL param on the page. The row appears only while something is applied.
+
+<Canvas
+  of={FilterBarStories.AppliedFilters}
+  story={{ inline: false, height: "420px" }}
+/>
+
+### Cross-filter selections
+
+A chart gesture narrows the page in session state with no URL param. The bar names that clause beside the applied filters — `Chart · region = West` — and clears it in one click, so a chart selection is never invisible.
+
+<Canvas
+  of={FilterBarStories.CrossFilterSelection}
+  story={{ inline: false, height: "420px" }}
+/>
+
 ### Docked
 
-Scrolled past, the bar docks as one Filters row; the row counts the filters holding a pick, read out as "2 active", and follows a pick changed in the opened card.
+Scrolled past, the bar docks as one Filters row; the row counts the filters holding a pick, read out as "2 active", keeps chart clauses and `Reset all` in reach, and follows a pick changed in the opened card.
 
 <Canvas
   of={FilterBarStories.DockedActiveCount}

@@ -71,8 +71,9 @@ export interface FilterSelectProps extends FilterInputCommonProps {
  */
 export interface SelectInputProps extends Omit<
   FilterInputCommonProps,
-  "title" | "placeholder" | "search" | "clear"
+  "placeholder" | "search" | "clear"
 > {
+  readonly title?: string;
   readonly multiple?: boolean;
   readonly initialValue?: SelectValue;
   readonly defaultTopN?: number;

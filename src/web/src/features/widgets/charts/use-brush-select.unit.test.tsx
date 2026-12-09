@@ -247,6 +247,18 @@ describe("useBrushSelect", () => {
 
     expect(instance.dispatched).toEqual([ARM_CURSOR]);
   });
+
+  it("clears the chart's area when its clause is reset externally", () => {
+    const { filters, brush } = renderAndBrush();
+    const instance = new CursorFlushingChart(() => {});
+    act(() => brush.optionApplied(instance.asEChart()));
+    instance.dispatched.length = 0;
+
+    act(() => filters.selection("amount").reset());
+
+    expect(instance.dispatched).toContainEqual({ type: "brush", areas: [] });
+    expect(filters.selection("amount").clauses).toHaveLength(0);
+  });
 });
 
 echarts.use([

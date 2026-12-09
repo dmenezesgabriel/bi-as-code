@@ -420,7 +420,9 @@ test("the order text input and large_orders toggle re-query order_detail", async
   const errors = collectConsoleErrors(page);
   await page.goto(`${biacDev.url}weekly-review`);
 
-  const order = page.getByLabel("Order id");
+  // Exact: an applied filter also names its remove target "Remove Order id
+  // filter", so a substring label lookup would match two controls.
+  const order = page.getByLabel("Order id", { exact: true });
   await expect(order).toBeEnabled();
   await order.fill("42");
   // The `{{params.order}}` interpolation narrows the fence the table reads.
@@ -436,7 +438,7 @@ test("the order text input and large_orders toggle re-query order_detail", async
   await expect(page.getByText("0 rows", { exact: true })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel("Order id")).toHaveValue("42");
+  await expect(page.getByLabel("Order id", { exact: true })).toHaveValue("42");
   // The label names both the switch face and its hidden checkbox input —
   // the role locator pins the one carrying the checked face.
   await expect(
