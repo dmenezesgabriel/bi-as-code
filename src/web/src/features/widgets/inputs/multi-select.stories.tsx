@@ -313,7 +313,7 @@ export const CascadedOptions: Story = {
     withQueryData(
       [MIX],
       FakeDuckDb.withRowsWhen(CHANNELS, (sql) =>
-        sql.includes("where region = ?") ? [CHANNELS[0]!] : null,
+        sql.includes('where "region" = ?') ? [CHANNELS[0]!] : null,
       ),
     ),
     withPageFilters(new FakeFilterUrlPort("?region=West")),

@@ -207,7 +207,7 @@ describe("DateRange — predicate", () => {
     );
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: "select * from (select * from orders) where order_date BETWEEN ? AND ?",
+        sql: `select * from (select * from orders) where "order_date" BETWEEN ? AND ?`,
         params: ["2026-01-01", "2026-01-31"],
       }),
     );
@@ -223,7 +223,7 @@ describe("DateRange — predicate", () => {
     );
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: "select * from (select * from orders) where order_date >= ?",
+        sql: `select * from (select * from orders) where "order_date" >= ?`,
         params: ["2026-01-01"],
       }),
     );
@@ -241,7 +241,7 @@ describe("DateRange — predicate", () => {
       }),
     );
     expect(
-      db.queries.filter(({ sql }) => sql.includes("order_date")),
+      db.queries.filter(({ sql }) => sql.includes('"order_date"')),
     ).toHaveLength(0);
   });
 

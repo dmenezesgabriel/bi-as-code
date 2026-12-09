@@ -106,7 +106,7 @@ describe("Dropdown — option source", () => {
   it("narrows the option source through the filters prop", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?")
+      sql.includes('where "region" = ?')
         ? [{ region: "West" }]
         : [{ region: "West" }, { region: "North" }];
     // A different filter id — consuming its own selection skips the options
@@ -118,7 +118,7 @@ describe("Dropdown — option source", () => {
 
     await waitFor(() =>
       expect(db.queries).toContainEqual({
-        sql: "select * from (select * from orders) where region = ?",
+        sql: `select * from (select * from orders) where "region" = ?`,
         params: ["West"],
       }),
     );

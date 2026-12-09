@@ -213,7 +213,7 @@ describe("Filter clause publication — value change publishes into its selectio
       new FakeFilterUrlPort("?region=West"),
     );
     expect(publishedPredicate(filter)).toEqual({
-      sql: "region = ?",
+      sql: `"region" = ?`,
       params: ["West"],
     });
   });
@@ -227,7 +227,10 @@ describe("Filter clause publication — value change publishes into its selectio
     filter.value = "West";
     const clause = filter.selection.clauses[0];
     expect(clause?.source).toBe(filter);
-    expect(clause?.predicate).toEqual({ sql: "region = ?", params: ["West"] });
+    expect(clause?.predicate).toEqual({
+      sql: `"region" = ?`,
+      params: ["West"],
+    });
   });
 
   it("binds an array as a list clause `column IN (?, …)`", () => {
@@ -238,7 +241,7 @@ describe("Filter clause publication — value change publishes into its selectio
     );
     filter.value = ["West", "East"];
     expect(publishedPredicate(filter)).toEqual({
-      sql: "region IN (?, ?)",
+      sql: `"region" IN (?, ?)`,
       params: ["West", "East"],
     });
   });
@@ -253,7 +256,7 @@ describe("Filter clause publication — value change publishes into its selectio
     filter.value = "East";
     expect(filter.selection.clauses).toHaveLength(1);
     expect(publishedPredicate(filter)).toEqual({
-      sql: "region = ?",
+      sql: `"region" = ?`,
       params: ["East"],
     });
   });
@@ -290,7 +293,7 @@ describe("Filter clause publication — value change publishes into its selectio
     );
     filter.setDefault("West");
     expect(publishedPredicate(filter)).toEqual({
-      sql: "region = ?",
+      sql: `"region" = ?`,
       params: ["West"],
     });
   });
@@ -305,7 +308,7 @@ describe("Filter clause publication — value change publishes into its selectio
     filter.normalize("North");
     expect(filter.value).toBe("North");
     expect(publishedPredicate(filter)).toEqual({
-      sql: "region = ?",
+      sql: `"region" = ?`,
       params: ["West"],
     });
   });
@@ -318,7 +321,7 @@ describe("Filter clause publication — value change publishes into its selectio
     );
     filter.normalize("North");
     expect(publishedPredicate(filter)).toEqual({
-      sql: "region = ?",
+      sql: `"region" = ?`,
       params: ["North"],
     });
   });
@@ -357,13 +360,13 @@ describe("Filter clause publication — per-input factory and column opt-out", (
     );
     filter.value = [10, 40];
     expect(publishedPredicate(filter)).toEqual({
-      sql: "amount BETWEEN ? AND ?",
+      sql: `"amount" BETWEEN ? AND ?`,
       params: [10, 40],
     });
     expect(filter.selection.clauses[0]?.meta).toEqual({ type: "interval" });
     filter.value = 10;
     expect(publishedPredicate(filter)).toEqual({
-      sql: "amount >= ?",
+      sql: `"amount" >= ?`,
       params: [10],
     });
   });
@@ -403,12 +406,12 @@ describe("Filter clause publication — per-input factory and column opt-out", (
     );
     filter.value = 10;
     expect(publishedPredicate(filter)).toEqual({
-      sql: "amount = ?",
+      sql: `"amount" = ?`,
       params: [10],
     });
     filter.configure(rangeOptions);
     expect(publishedPredicate(filter)).toEqual({
-      sql: "amount >= ?",
+      sql: `"amount" >= ?`,
       params: [10],
     });
     // Only the user interaction wrote — configure is silent.
@@ -444,7 +447,7 @@ describe("Filter.configure — late-arriving options", () => {
     filter.configure({ column: "sales_region" });
     filter.value = "West";
     expect(publishedPredicate(filter)).toEqual({
-      sql: "sales_region = ?",
+      sql: `"sales_region" = ?`,
       params: ["West"],
     });
   });
@@ -458,7 +461,7 @@ describe("Filter.configure — late-arriving options", () => {
     filter.configure({ deserialize: (raw) => raw });
     filter.value = "West";
     expect(publishedPredicate(filter)).toEqual({
-      sql: "sales_region = ?",
+      sql: `"sales_region" = ?`,
       params: ["West"],
     });
   });
@@ -476,7 +479,7 @@ describe("Filter.configure — late-arriving options", () => {
     filter.configure({ deserialize: listOptions.deserialize });
     expect(filter.value).toEqual(["a", "b"]);
     expect(publishedPredicate(filter)).toEqual({
-      sql: "channel IN (?, ?)",
+      sql: `"channel" IN (?, ?)`,
       params: ["a", "b"],
     });
     expect(port.written).toHaveLength(0);

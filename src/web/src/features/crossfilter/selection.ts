@@ -165,7 +165,10 @@ export class Selection {
     for (const downstream of this.#relay) downstream.reset([...dropped]);
     this.#emit({
       clauses: this.#latest.clauses.filter((clause) => !dropped.has(clause)),
-      active: this.#latest.active,
+      // The reset clause list is built fresh, so the most recently updated
+      // clause is gone with it — a stale `active` would let `predicate` keep
+      // consulting a clause no reader can see any more.
+      active: undefined,
     });
     return this;
   }
@@ -197,19 +200,19 @@ export class Selection {
 
   /**
    * The predicate filtering a client's data: clauses minus the ones that
-   * skip it, composed under the strategy. `undefined` = no filtering; a
-   * skipped active clause also yields `undefined` (the client is excluded
-   * from its own selection entirely).
+   * skip it, composed under the strategy. `undefined` = no filtering. A
+   * skipped clause — including the most recently updated one — is dropped on
+   * its own, so the client that published it keeps every other source's
+   * filter rather than showing unfiltered data.
    *
    * @example
    * client.query(selection.predicate(client));
    */
   predicate(client?: QueryClient | null): FilterPredicate | undefined {
-    const { clauses, active } = this.#delivered;
+    const { clauses } = this.#delivered;
     if (this.#empty && clauses.length === 0) {
       return { sql: "false", params: [] };
     }
-    if (this.skip(client, active)) return undefined;
     const predicates = clauses
       .filter((clause) => !this.skip(client, clause))
       .map((clause) => clause.predicate)

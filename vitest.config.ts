@@ -67,7 +67,12 @@ export default defineConfig({
           // exclusion the web tests run twice with the wrong `@/` alias.
           // test/lib holds measurement helpers that later specs trust, so
           // their own unit tests run here too.
-          include: ["src/**/*.unit.test.ts", "test/lib/**/*.unit.test.ts"],
+          include: [
+            "src/**/*.unit.test.ts",
+            "src/**/*.property.test.ts",
+            "test/lib/**/*.unit.test.ts",
+            "test/lib/**/*.property.test.ts",
+          ],
           exclude: ["src/web/src/**", "node_modules/**"],
         },
       },
@@ -99,7 +104,10 @@ export default defineConfig({
           // is most of this tier's per-file cost.
           name: "web-unit-node",
           environment: "node",
-          include: ["src/web/src/**/*.unit.test.ts"],
+          include: [
+            "src/web/src/**/*.unit.test.ts",
+            "src/web/src/**/*.property.test.ts",
+          ],
           exclude: [...WEB_UNIT_DOM_TESTS, "node_modules/**"],
         },
         resolve: webAlias,

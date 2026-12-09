@@ -62,7 +62,7 @@ describe("<ScatterChart>", () => {
   it("wraps the fence with the declared filter's bound predicate", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?")
+      sql.includes('where "region" = ?')
         ? SCATTER_ROWS.filter((row) => row.region === "North")
         : SCATTER_ROWS;
     renderWithRegistry(
@@ -81,7 +81,7 @@ describe("<ScatterChart>", () => {
     expect(option.series.map((s) => s.name)).toEqual(["North"]);
     expect(option.series[0]?.data).toHaveLength(2);
     expect(db.queries).toContainEqual({
-      sql: "select * from (select region, revenue, orders from orders) where region = ?",
+      sql: `select * from (select region, revenue, orders from orders) where "region" = ?`,
       params: ["North"],
     });
   });

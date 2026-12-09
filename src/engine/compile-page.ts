@@ -6,6 +6,7 @@ import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import { NO_BRAND } from "./brand-config.js";
 import { brandCss } from "./brand-css.js";
+import { jsLiteral } from "./js-literal.js";
 import { rehypeHighlightFences } from "./highlight-fence.js";
 import { pageBrand } from "./page-brand-frontmatter.js";
 import { assertPageChrome } from "./page-chrome-frontmatter.js";
@@ -189,11 +190,11 @@ function metadataExports(
   page: Omit<CompiledPage, "code" | "readsTranslations">,
 ): string {
   return [
-    `export const frontmatter = ${JSON.stringify(page.frontmatter)};`,
-    `export const title = ${JSON.stringify(page.title)};`,
-    `export const sqlBlocks = ${JSON.stringify(page.sqlBlocks)};`,
-    `export const sqlTables = ${JSON.stringify(page.sqlTables)};`,
-    `export const layout = ${JSON.stringify(page.layout)};`,
-    `export const brandCss = ${JSON.stringify(page.brandCss)};`,
+    `export const frontmatter = ${jsLiteral(page.frontmatter)};`,
+    `export const title = ${jsLiteral(page.title)};`,
+    `export const sqlBlocks = ${jsLiteral(page.sqlBlocks)};`,
+    `export const sqlTables = ${jsLiteral(page.sqlTables)};`,
+    `export const layout = ${jsLiteral(page.layout)};`,
+    `export const brandCss = ${jsLiteral(page.brandCss)};`,
   ].join("\n");
 }

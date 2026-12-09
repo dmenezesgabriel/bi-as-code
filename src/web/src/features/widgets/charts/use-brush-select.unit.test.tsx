@@ -105,14 +105,14 @@ describe("brushClause", () => {
     const clause = brushClause(VALUE_AXIS, [10, 20], OPTIONS);
     expect(clause.meta?.type).toBe("interval");
     expect(clause.predicate).toEqual({
-      sql: "amount BETWEEN ? AND ?",
+      sql: `"amount" BETWEEN ? AND ?`,
       params: [10, 20],
     });
   });
 
   it("sorts a reversed drag into a lo–hi extent", () => {
     expect(brushClause(VALUE_AXIS, [20, 10], OPTIONS).predicate).toEqual({
-      sql: "amount BETWEEN ? AND ?",
+      sql: `"amount" BETWEEN ? AND ?`,
       params: [10, 20],
     });
   });
@@ -127,7 +127,7 @@ describe("brushClause", () => {
     const clause = brushClause(CATEGORY_AXIS, [0, 1], OPTIONS);
     expect(clause.meta?.type).toBe("list");
     expect(clause.predicate).toEqual({
-      sql: "region IN (?, ?)",
+      sql: `"region" IN (?, ?)`,
       params: ["West", "North"],
     });
   });
@@ -143,7 +143,7 @@ describe("brushClause", () => {
       const clause = brushClause(BINS_AXIS, range, OPTIONS);
       expect(clause.meta?.type).toBe("interval");
       expect(clause.predicate).toEqual({
-        sql: "amount BETWEEN ? AND ?",
+        sql: `"amount" BETWEEN ? AND ?`,
         params: edges,
       });
     },
@@ -166,7 +166,7 @@ describe("useBrushSelect", () => {
     const clauses = filters.selection("amount").clauses;
     expect(clauses).toHaveLength(1);
     expect(clauses[0]?.predicate).toEqual({
-      sql: "amount BETWEEN ? AND ?",
+      sql: `"amount" BETWEEN ? AND ?`,
       params: [10, 20],
     });
     expect(clauses[0]?.clients?.has(CLIENT)).toBe(true);
@@ -174,7 +174,7 @@ describe("useBrushSelect", () => {
     expect(
       filters.selection("amount").predicate(new IdleQueryClient()),
     ).toEqual({
-      sql: "amount BETWEEN ? AND ?",
+      sql: `"amount" BETWEEN ? AND ?`,
       params: [10, 20],
     });
   });
@@ -186,7 +186,7 @@ describe("useBrushSelect", () => {
     act(() => brush.selected(brushSelected([10, 20]), VALUE_AXIS));
     const first = filters.selection("amount").clauses[0];
     expect(first?.predicate).toEqual({
-      sql: "amount BETWEEN ? AND ?",
+      sql: `"amount" BETWEEN ? AND ?`,
       params: [10, 20],
     });
 

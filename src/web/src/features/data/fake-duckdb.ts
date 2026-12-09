@@ -47,7 +47,8 @@ export class FakeDuckDb implements DuckDbService {
    * the full set.
    *
    * @example
-   * FakeDuckDb.withRowsWhen(ALL, (sql) => sql.includes("where region = ?") ? WEST : null);
+   * FakeDuckDb.withRowsWhen(ALL, (sql) =>
+   *   sql.includes('where "region" = ?') ? WEST : null);
    */
   static withRowsWhen(
     rows: Row[],

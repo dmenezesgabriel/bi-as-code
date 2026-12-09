@@ -79,13 +79,13 @@ describe("pointSelectClause", () => {
     const point = pointSelectClause("region", ["West"], OPTIONS);
     expect(point.meta?.type).toBe("point");
     expect(point.predicate).toEqual({
-      sql: "region = ?",
+      sql: `"region" = ?`,
       params: ["West"],
     });
     const list = pointSelectClause("region", ["West", "North"], OPTIONS);
     expect(list.meta?.type).toBe("list");
     expect(list.predicate).toEqual({
-      sql: "region IN (?, ?)",
+      sql: `"region" IN (?, ?)`,
       params: ["West", "North"],
     });
   });
@@ -160,14 +160,14 @@ describe("usePointSelect", () => {
     const clauses = filters.selection("region").clauses;
     expect(clauses).toHaveLength(1);
     const clause = clauses[0]!;
-    expect(clause.predicate).toEqual({ sql: "region = ?", params: ["West"] });
+    expect(clause.predicate).toEqual({ sql: `"region" = ?`, params: ["West"] });
     expect(clause.clients?.has(CLIENT)).toBe(true);
     // The publisher's own client is skipped; every other client is narrowed.
     expect(filters.selection("region").predicate(CLIENT)).toBeUndefined();
     expect(
       filters.selection("region").predicate(new IdleQueryClient()),
     ).toEqual({
-      sql: "region = ?",
+      sql: `"region" = ?`,
       params: ["West"],
     });
   });

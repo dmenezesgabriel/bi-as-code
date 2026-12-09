@@ -1,7 +1,13 @@
 import type { Row } from "../../data/types";
 
-/** One `field = ?`, `field IN (?, …)` or `field BETWEEN ? AND ?` fragment. */
-const FRAGMENT = /\b(\w+) (= \?|IN \(([?, ]+)\)|BETWEEN \? AND \?)/g;
+/**
+ * One `field = ?`, `field IN (?, …)` or `field BETWEEN ? AND ?` fragment,
+ * with the field written as a bare word or a quoted identifier (`"region"`).
+ * A name that itself holds a quote is not matched here; the clause's SQL for
+ * that case is proved against DuckDB in `clause.integration.test.ts`.
+ */
+const FRAGMENT =
+  /("([^"]+)"|\b(\w+)) (= \?|IN \(([?, ]+)\)|BETWEEN \? AND \?)/g;
 
 type RowTest = (row: Row) => boolean;
 
@@ -41,7 +47,8 @@ export function rowsSatisfying(
 ): Row[] | undefined {
   const tests: RowTest[] = [];
   let next = 0;
-  for (const [, column, operator, holes] of sql.matchAll(FRAGMENT)) {
+  for (const [, , quoted, bare, operator, holes] of sql.matchAll(FRAGMENT)) {
+    const column = quoted ?? bare!;
     const count = holeCount(operator!, holes);
     if (column === field)
       tests.push(rowTest(field, operator!, params.slice(next, next + count)));

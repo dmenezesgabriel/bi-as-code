@@ -54,11 +54,11 @@ describe("BigValue", () => {
     expect(screen.queryByText("$1.2M")).toBeNull();
     expect(await screen.findByRole("img")).toBeInTheDocument();
     expect(db.queries).toContainEqual({
-      sql: "select * from (select revenue, wow_pct, orders from orders) where region = ?",
+      sql: `select * from (select revenue, wow_pct, orders from orders) where "region" = ?`,
       params: ["West"],
     });
     expect(db.queries).toContainEqual({
-      sql: "select * from (select week, revenue from weekly) where region = ?",
+      sql: `select * from (select week, revenue from weekly) where "region" = ?`,
       params: ["West"],
     });
   });

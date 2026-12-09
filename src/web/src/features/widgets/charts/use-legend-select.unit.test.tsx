@@ -46,7 +46,7 @@ describe("legendClause", () => {
     const clause = legendClause("region", ["South", "West"], 3, OPTIONS);
     expect(clause.meta?.type).toBe("list");
     expect(clause.predicate).toEqual({
-      sql: "region IN (?, ?)",
+      sql: `"region" IN (?, ?)`,
       params: ["South", "West"],
     });
   });
@@ -104,7 +104,7 @@ describe("useLegendSelect", () => {
     const clauses = filters.selection("region").clauses;
     expect(clauses).toHaveLength(1);
     expect(clauses[0]?.predicate).toEqual({
-      sql: "region IN (?, ?)",
+      sql: `"region" IN (?, ?)`,
       params: ["South", "West"],
     });
     expect(clauses[0]?.clients?.has(CLIENT)).toBe(true);
@@ -112,7 +112,7 @@ describe("useLegendSelect", () => {
     expect(
       filters.selection("region").predicate(new IdleQueryClient()),
     ).toEqual({
-      sql: "region IN (?, ?)",
+      sql: `"region" IN (?, ?)`,
       params: ["South", "West"],
     });
   });
@@ -137,7 +137,7 @@ describe("useLegendSelect", () => {
     );
 
     expect(filters.selection("week").clauses[0]?.predicate).toEqual({
-      sql: "week IN (?, ?)",
+      sql: `"week" IN (?, ?)`,
       params: [1, 3],
     });
   });

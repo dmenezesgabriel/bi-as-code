@@ -167,7 +167,7 @@ export const CascadedBounds: Story = {
     withQueryData(
       [ORDERS],
       FakeDuckDb.withRowsWhen(AMOUNTS, (sql) =>
-        sql.includes("where channel = ?") ? [{ amount: 20 }] : null,
+        sql.includes('where "channel" = ?') ? [{ amount: 20 }] : null,
       ),
     ),
     withPageFilters(new FakeFilterUrlPort("?channel=web")),

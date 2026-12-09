@@ -118,7 +118,7 @@ describe("Coordinator", () => {
     await vi.waitFor(() => expect(client.results).toEqual([[{ n: 1 }]]));
     expect(client.pendingCount).toBe(1);
     expect(db.queries).toEqual([
-      { sql: "select * from (base) where region = ?", params: ["West"] },
+      { sql: `select * from (base) where "region" = ?`, params: ["West"] },
     ]);
   });
 
@@ -144,8 +144,8 @@ describe("Coordinator", () => {
     );
     expect(second.results).toHaveLength(1);
     expect(db.queries).toEqual([
-      { sql: "select * from (base) where region = ?", params: ["West"] },
-      { sql: "select * from (base) where region = ?", params: ["West"] },
+      { sql: `select * from (base) where "region" = ?`, params: ["West"] },
+      { sql: `select * from (base) where "region" = ?`, params: ["West"] },
     ]);
   });
 
@@ -176,7 +176,7 @@ describe("Coordinator", () => {
     );
 
     expect(client.asked[1]).toEqual({
-      sql: "(region = ?) AND (amount >= ?)",
+      sql: '("region" = ?) AND ("amount" >= ?)',
       params: ["West", 10],
     });
   });
@@ -198,7 +198,7 @@ describe("Coordinator", () => {
     expect(publisher.pendingCount).toBe(0);
     expect(publisher.asked).toEqual([]);
     expect(db.queries).toEqual([
-      { sql: "select * from (base) where region = ?", params: ["West"] },
+      { sql: `select * from (base) where "region" = ?`, params: ["West"] },
     ]);
   });
 
@@ -216,7 +216,7 @@ describe("Coordinator", () => {
     );
 
     expect(db.queries[1]).toEqual({
-      sql: "select * from (base) where region = ?",
+      sql: `select * from (base) where "region" = ?`,
       params: ["East"],
     });
   });
@@ -253,7 +253,7 @@ describe("Coordinator", () => {
     region.update(clauseNone(regionSource));
     await vi.waitFor(() => expect(client.results).toHaveLength(3));
 
-    expect(client.asked[2]).toEqual({ sql: "amount >= ?", params: [10] });
+    expect(client.asked[2]).toEqual({ sql: '"amount" >= ?', params: [10] });
   });
 
   it("runs only the latest publish once the in-flight re-query settles", async () => {

@@ -32,6 +32,9 @@ export function resolveContained(
 ): string | null {
   const base = resolve(root);
   const file = resolve(base, `.${pathname}`);
-  if (file !== base && !file.startsWith(`${base}${sep}`)) return null;
-  return file;
+  if (file === base) return file;
+  // A root that is already the filesystem root must not get a second
+  // separator: `/` + `/` is `//`, which no child path starts with.
+  const prefix = base.endsWith(sep) ? base : `${base}${sep}`;
+  return file.startsWith(prefix) ? file : null;
 }

@@ -82,7 +82,8 @@ describe("<BoundChart> while a cross-filter re-query is pending", () => {
   it("keeps the painted chart, marked busy, instead of the loading face", async () => {
     const db = renderPublisherAndConsumer();
     const held = deferredRows();
-    db.holdWhen = (sql) => (sql.includes("region IN (") ? held.promise : null);
+    db.holdWhen = (sql) =>
+      sql.includes('"region" IN (') ? held.promise : null;
     const [publisher, consumer] = await readyHosts();
     const instance = consumer.echartsInstance;
 
@@ -100,7 +101,8 @@ describe("<BoundChart> while a cross-filter re-query is pending", () => {
   it("repaints the same instance with the settled rows and clears busy", async () => {
     const db = renderPublisherAndConsumer();
     const held = deferredRows();
-    db.holdWhen = (sql) => (sql.includes("region IN (") ? held.promise : null);
+    db.holdWhen = (sql) =>
+      sql.includes('"region" IN (') ? held.promise : null;
     const [publisher, consumer] = await readyHosts();
     const instance = consumer.echartsInstance;
     act(() => legendToggle(publisher, "North"));
@@ -119,7 +121,7 @@ describe("<BoundChart> while a cross-filter re-query is pending", () => {
 
   it("swaps the kept chart for the alert when the re-query fails", async () => {
     const db = renderPublisherAndConsumer();
-    db.failWhen = (sql) => (sql.includes("region IN (") ? "boom" : null);
+    db.failWhen = (sql) => (sql.includes('"region" IN (') ? "boom" : null);
     const [publisher] = await readyHosts();
 
     act(() => legendToggle(publisher, "North"));

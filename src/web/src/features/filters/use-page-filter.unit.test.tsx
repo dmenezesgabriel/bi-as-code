@@ -62,7 +62,7 @@ describe("usePageFilter", () => {
     expect(filter).toBeDefined();
     expect(filter!.value).toEqual(["a", "b"]);
     expect(filter!.selection.clauses[0]?.predicate).toEqual({
-      sql: "sales_channel IN (?, ?)",
+      sql: `"sales_channel" IN (?, ?)`,
       params: ["a", "b"],
     });
   });

@@ -8,7 +8,7 @@ const block: InterpolatedQuery = {
   params: [2024],
   errors: [],
 };
-const predicate: FilterPredicate = { sql: "region = ?", params: ["West"] };
+const predicate: FilterPredicate = { sql: `"region" = ?`, params: ["West"] };
 
 describe("histogramQuery", () => {
   describe("domain", () => {
@@ -26,7 +26,7 @@ describe("histogramQuery", () => {
     it("counts only the rows the predicate keeps", () => {
       const query = histogramQuery(block, predicate, { value: "amount" });
 
-      expect(query.sql).toContain("(select * from base where region = ?)");
+      expect(query.sql).toContain('(select * from base where "region" = ?)');
     });
 
     it("casts and quotes the value column", () => {

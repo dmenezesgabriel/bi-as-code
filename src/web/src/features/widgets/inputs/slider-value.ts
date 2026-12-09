@@ -135,11 +135,29 @@ export function resolveSliderBounds(
   },
 ): { readonly min: number; readonly max: number; readonly step: number } {
   const step = props.step;
+  // A finite authored bound is passed through as written: the component
+  // reports `min > max` as an authoring error, so the resolver must not hide
+  // the inversion by reordering it. A non-finite bound is no bound, and the
+  // next source (derived, then the authored-world default) applies.
   return {
-    min: props.min ?? derived.min ?? 0,
-    max: props.max ?? derived.max ?? 100,
+    min: normalizeZero(
+      finiteOrAbsent(props.min) ?? finiteOrAbsent(derived.min) ?? 0,
+    ),
+    max: normalizeZero(
+      finiteOrAbsent(props.max) ?? finiteOrAbsent(derived.max) ?? 100,
+    ),
     step: step !== undefined && Number.isFinite(step) && step > 0 ? step : 1,
   };
+}
+
+/** A bound the input can use; `NaN` and an infinity are treated as absent. */
+function finiteOrAbsent(value: number | undefined): number | undefined {
+  return value !== undefined && Number.isFinite(value) ? value : undefined;
+}
+
+/** `-0` and `0` are one slider position; the URL and the DOM spell both `0`. */
+function normalizeZero(value: number): number {
+  return value === 0 ? 0 : value;
 }
 
 /**
@@ -158,8 +176,14 @@ export function sliderPageStep(bounds: {
   readonly max: number;
   readonly step: number;
 }): number {
-  const steps = Math.round((bounds.max - bounds.min) / 10 / bounds.step);
-  return Number((Math.max(steps, 1) * bounds.step).toPrecision(12));
+  const range = bounds.max - bounds.min;
+  const steps = Math.round(range / 10 / bounds.step);
+  const page = Math.max(steps, 1) * bounds.step;
+  // A range so wide its step count overflows the double still gets a finite
+  // jump: the whole range, which is the largest move the input can make.
+  return Number.isFinite(page)
+    ? Number(page.toPrecision(12))
+    : Number(range.toPrecision(12));
 }
 
 /**

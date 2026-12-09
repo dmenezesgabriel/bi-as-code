@@ -5,9 +5,9 @@ const SOURCE = {};
 
 describe("searchClause — predicate", () => {
   it.each([
-    ["contains", "contains(lower(region), lower(?))"],
-    ["prefix", "prefix(lower(region), lower(?))"],
-    ["suffix", "suffix(lower(region), lower(?))"],
+    ["contains", 'contains(lower("region"), lower(?))'],
+    ["prefix", 'prefix(lower("region"), lower(?))'],
+    ["suffix", 'suffix(lower("region"), lower(?))'],
   ] as const)("matches the %s method case-insensitively", (method, sql) => {
     const clause = searchClause(method)("region", "We", { source: SOURCE });
 

@@ -23,7 +23,9 @@ const ALL_ORDERS: Row[] = [
 /** Serves only the `West` row once a `contains` clause on `region` applies. */
 function regionDb(): FakeDuckDb {
   return FakeDuckDb.withRowsWhen(ALL_ORDERS, (sql) =>
-    sql.includes("contains(lower(region), lower(?))") ? [ALL_ORDERS[0]!] : null,
+    sql.includes('contains(lower("region"), lower(?))')
+      ? [ALL_ORDERS[0]!]
+      : null,
   );
 }
 
@@ -203,7 +205,7 @@ export const PrefixMethod: Story = {
     withQueryData(
       [ORDERS],
       FakeDuckDb.withRowsWhen(ALL_ORDERS, (sql) =>
-        sql.includes("prefix(lower(region), lower(?))")
+        sql.includes('prefix(lower("region"), lower(?))')
           ? [ALL_ORDERS[0]!]
           : null,
       ),

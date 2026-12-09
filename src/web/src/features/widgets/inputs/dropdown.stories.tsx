@@ -123,7 +123,7 @@ export const NarrowsATable: Story = {
         const db = new FakeDuckDb();
         db.rows = REGION_ORDERS;
         db.rowsWhen = (sql, params) =>
-          sql.includes("where region = ?")
+          sql.includes('where "region" = ?')
             ? REGION_ORDERS.filter((row) => row.region === params[0])
             : null;
         return db;
@@ -205,7 +205,7 @@ export const CascadedOptions: Story = {
       (() => {
         const db = new FakeDuckDb();
         db.rowsWhen = (sql) =>
-          sql.includes("where channel = ?")
+          sql.includes('where "channel" = ?')
             ? [{ region: "West" }]
             : [{ region: "West" }, { region: "North" }];
         return db;

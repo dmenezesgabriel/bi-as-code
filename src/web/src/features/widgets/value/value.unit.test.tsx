@@ -16,7 +16,7 @@ describe("Value", () => {
   it("wraps the fence with the declared filter's bound predicate", async () => {
     const db = new FakeDuckDb();
     db.rowsWhen = (sql) =>
-      sql.includes("where region = ?")
+      sql.includes('where "region" = ?')
         ? [{ revenue: 500 }]
         : [{ revenue: 1500 }];
     renderValue({ filters: "region" }, { db, url: "?region=West" });
@@ -24,7 +24,7 @@ describe("Value", () => {
     expect(await screen.findByText("500")).toBeInTheDocument();
     expect(screen.queryByText("1,500")).toBeNull();
     expect(db.queries).toContainEqual({
-      sql: "select * from (select revenue, wow_pct from orders) where region = ?",
+      sql: `select * from (select revenue, wow_pct from orders) where "region" = ?`,
       params: ["West"],
     });
   });

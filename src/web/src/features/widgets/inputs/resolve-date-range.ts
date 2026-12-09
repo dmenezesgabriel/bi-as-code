@@ -1,3 +1,4 @@
+import { identifier } from "../../data/sql-identifier";
 import type {
   ClauseOptions,
   FilterPredicate,
@@ -63,9 +64,10 @@ function isValidIsoDate(value: string): boolean {
   return day <= maxDay!;
 }
 
-/** Local-date `YYYY-MM-DD` — the same form `type="date"` fields produce. */
+/** Local-date `YYYY-MM-DD` — the same form `type="date"` fields produce.
+ * The year is padded because years 0-999 are valid here but not four digits. */
 function toIsoDate(date: Date): string {
-  const y = date.getFullYear();
+  const y = String(date.getFullYear()).padStart(4, "0");
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
@@ -97,11 +99,25 @@ export function isRecognizedDateRange(range: string): boolean {
   if (LAST_DAYS_RE.test(trimmed)) return true;
   const literals = trimmed.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
   if (!literals.every(isValidIsoDate)) return false;
-  return (
-    CLOSED_RANGE_RE.test(trimmed) ||
-    FROM_RANGE_RE.test(trimmed) ||
-    UNTIL_RANGE_RE.test(trimmed)
-  );
+  if (CLOSED_RANGE_RE.test(trimmed)) {
+    return closedWindow(trimmed, new Date()) !== undefined;
+  }
+  return FROM_RANGE_RE.test(trimmed) || UNTIL_RANGE_RE.test(trimmed);
+}
+
+/**
+ * The closed range's window, or `undefined` when its ends are reversed — a
+ * window that matches nothing must never look like a working filter.
+ */
+function closedWindow(
+  trimmed: string,
+  today: Date,
+): { readonly start: string; readonly end: string } | undefined {
+  const closed = CLOSED_RANGE_RE.exec(trimmed);
+  if (!closed) return undefined;
+  const start = resolveBoundary(closed[1]!, today);
+  const end = resolveBoundary(closed[2]!, today);
+  return start <= end ? { start, end } : undefined;
 }
 
 /**
@@ -118,23 +134,18 @@ export function resolveDateRange(
   const lower = trimmed.toLowerCase();
   if (lower === "all time") return undefined;
 
-  const closed = CLOSED_RANGE_RE.exec(trimmed);
-  if (closed) {
-    return {
-      start: resolveBoundary(closed[1]!, today),
-      end: resolveBoundary(closed[2]!, today),
-    };
-  }
+  if (CLOSED_RANGE_RE.test(trimmed)) return closedWindow(trimmed, today);
   const from = FROM_RANGE_RE.exec(trimmed);
   if (from) return { start: resolveBoundary(from[1]!, today) };
   const until = UNTIL_RANGE_RE.exec(trimmed);
   if (until) return { end: resolveBoundary(until[1]!, today) };
 
   if (lower === "month to date") {
-    return {
-      start: toIsoDate(new Date(today.getFullYear(), today.getMonth(), 1)),
-      end: toIsoDate(today),
-    };
+    // Copy the anchor and move it to day 1: `new Date(year, month, 1)` maps
+    // a year below 100 to 1900-1999 — the two-digit-year constructor rule.
+    const firstOfMonth = new Date(today);
+    firstOfMonth.setDate(1);
+    return { start: toIsoDate(firstOfMonth), end: toIsoDate(today) };
   }
 
   // `last [N] days` — evidence's relative branch: the window ends today and
@@ -157,10 +168,10 @@ function intervalSql(
   range: ResolvedRange | undefined,
 ): string | null {
   if (range?.start !== undefined && range.end !== undefined) {
-    return `${column} BETWEEN ? AND ?`;
+    return `${identifier(column)} BETWEEN ? AND ?`;
   }
-  if (range?.start !== undefined) return `${column} >= ?`;
-  if (range?.end !== undefined) return `${column} <= ?`;
+  if (range?.start !== undefined) return `${identifier(column)} >= ?`;
+  if (range?.end !== undefined) return `${identifier(column)} <= ?`;
   return null;
 }
 
