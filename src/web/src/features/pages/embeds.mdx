@@ -157,7 +157,7 @@ On the notebook site, import the module and call its default export with the ele
 
 `mode` is `"light"` or `"dark"` and defaults to `"light"`. The widget draws inside a shadow root, so its styles and the notebook page's styles do not reach each other. An element hosts one widget at a time: call `stop()` before you mount into it again.
 
-The widget runs its own query in the visitor's browser. It reads the data files from `https://biac.example.com/data/`, not from the notebook site, so the notebook origin must be in `dataOrigins`. That list also governs the import of the module itself.
+The widget runs its own query in the visitor's browser. It reads the data files from `https://biac.example.com/data/`, not from the notebook site, so the notebook origin must be in `dataOrigins`. That list also governs the import of the module itself and the engine files it loads from `assets/`.
 
 ### What the build refuses
 
@@ -177,7 +177,9 @@ The build also refuses a widget tag other than `BarChart`, a `data` that names n
 
 ### The size of a module
 
-A module carries everything it needs, so the notebook page needs one `import` and nothing else. That includes the query engine, which makes it large: the module for the example project is about 102 MB, 25 MB compressed. Nearly all of it is the engine's WebAssembly. A project that exports several widgets shares that engine between them as extra files under `widgets/`.
+A module carries its own code and query, and the query engine beside it as ordinary files. The module for the example project is about 1.6 MB. The engine is four files under `assets/` — two WebAssembly bundles and their workers, about 75 MB together — and every exported widget on a site resolves to the same four, so a browser fetches and caches them once.
+
+A host serves the build's `assets/` tree beside its `widgets/` directory. `biac preview` and `biac serve` serve it for you; a static host copies both directories from `build/`. The module addresses the engine relative to its own URL, so it finds the files on the publishing origin wherever the module itself is served from.
 
 ## Serve the headers
 
@@ -190,5 +192,6 @@ A static host that serves `build/` yourself must send them too:
 | every page   | `Content-Security-Policy: frame-ancestors …` and `X-Frame-Options: DENY` |
 | `/data/*`    | the three CORS headers above, with `Content-Type` from the table above   |
 | `/widgets/*` | the same three CORS headers                                              |
+| `/assets/*`  | the same three CORS headers — the exported module's engine lives here    |
 
 Send `Vary: Origin` on every response that depends on the caller's origin, or a shared cache will answer one site with another site's headers. When you serve under a path prefix, the paths above sit beneath it; see the Serve under a path prefix page.

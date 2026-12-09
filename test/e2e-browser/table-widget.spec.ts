@@ -85,10 +85,10 @@ test.beforeEach(async ({ page }) => {
 
 test("weekly-review's <Table> sorts client-side through the 3-state cycle", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   // The weekly_trend widget in Quarter detail — the last region paging 39
   // rows; the west_orders fence's result follows it in document order.
@@ -149,10 +149,10 @@ test("weekly-review's <Table> sorts client-side through the 3-state cycle", asyn
 
 test("weekly-review's <Column> children order, title and format the table", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const table = weeklyTrendRegion(page).locator("table");
   await expect(table.getByRole("row")).toHaveCount(11);
@@ -172,11 +172,11 @@ test("weekly-review's <Column> children order, title and format the table", asyn
 
 test("allocation's <Table> sits numeric headers flush over their figures", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`${biacDev.url}nested/allocation`);
+  await page.goto(`${biacDevMutable.url}nested/allocation`);
 
   const table = tableRegions(page).last().locator("table");
   await expect(table.getByRole("button", { name: "Share" })).toBeVisible();
@@ -190,14 +190,14 @@ test("allocation's <Table> sits numeric headers flush over their figures", async
 
 test("widget and GFM tables set their figures in tabular numerals", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}nested/allocation`);
+  await page.goto(`${biacDevMutable.url}nested/allocation`);
   const widgetCell = tableRegions(page).last().locator("tbody td").first();
   await expect(widgetCell).toHaveCSS("font-variant-numeric", "tabular-nums");
 
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
   const regionalSplit = page.getByRole("table").filter({
     has: page.getByRole("columnheader", { name: "WoW change" }),
   });
@@ -208,10 +208,10 @@ test("widget and GFM tables set their figures in tabular numerals", async ({
 
 test("a sorted numeric header keeps its edge over the figures", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const table = await weeklyReviewWidget(page, biacDev.url, 1280);
+  const table = await weeklyReviewWidget(page, biacDevMutable.url, 1280);
   expect(Math.abs(await headerOffset(table, "Orders"))).toBeLessThanOrEqual(1);
 
   await table.getByRole("button", { name: "Orders" }).click();
@@ -224,10 +224,10 @@ test("a sorted numeric header keeps its edge over the figures", async ({
 
 test("a numeric header that wraps at 375 px still ends flush over its figures", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const table = await weeklyReviewWidget(page, biacDev.url, 375);
+  const table = await weeklyReviewWidget(page, biacDevMutable.url, 375);
   // A <button> centres its own lines, so a wrapped label drifts off the
   // column's edge unless the button carries the column's alignment too.
   const label = table.getByRole("button", { name: "Share of week" });
@@ -240,10 +240,10 @@ test("a numeric header that wraps at 375 px still ends flush over its figures", 
 
 test("the widget pager walks the 39 rows in pages of 10", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const widget = weeklyTrendRegion(page);
   const table = widget.locator("table");
@@ -275,10 +275,10 @@ test("the widget pager walks the 39 rows in pages of 10", async ({
 
 test("the order-grain pager's buttons are at least 24×24", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const pager = tableRegions(page).filter({ hasText: "Page 1 of 36" });
   await expect(pager).toHaveCount(1);
@@ -294,10 +294,10 @@ test("the order-grain pager's buttons are at least 24×24", async ({
 
 test("?region=Atlantis empties the index page's <Table> with its fence", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}?region=Atlantis`);
+  await page.goto(`${biacDevMutable.url}?region=Atlantis`);
 
   // The param re-runs `orders` to zero rows: the `<Table data="orders" />`
   // and the `<BarChart>`'s empty face each render the shared empty state —
@@ -310,10 +310,10 @@ test("?region=Atlantis empties the index page's <Table> with its fence", async (
 
 test("a data name no sql fence declares renders an inline error", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const indexFile = join(biacDev.projectDir, "pages/index.md");
+  const indexFile = join(biacDevMutable.projectDir, "pages/index.md");
   writeFileSync(
     indexFile,
     readFileSync(indexFile, "utf8").replace(
@@ -321,7 +321,7 @@ test("a data name no sql fence declares renders an inline error", async ({
       'data="no_such_query"',
     ),
   );
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
 
   const alert = page.getByRole("alert");
   await expect(alert).toBeVisible();
@@ -340,10 +340,10 @@ test("a data name no sql fence declares renders an inline error", async ({
 
 test("weekly-review's weekly_trend table downloads all 39 rows, in the order shown", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
   const widget = weeklyTrendRegion(page);
   await expect(widget.locator("table").getByRole("row")).toHaveCount(11);
   await expectMinTargetSize(
@@ -372,10 +372,10 @@ test("weekly-review's weekly_trend table downloads all 39 rows, in the order sho
 
 test("a region filter narrows the order_detail download, not weekly_trend's", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review?region=West`);
+  await page.goto(`${biacDevMutable.url}weekly-review?region=West`);
   const orderDetail = page
     .locator("div.overflow-x-auto", {
       has: page.getByRole("columnheader", { name: "Order ID" }),

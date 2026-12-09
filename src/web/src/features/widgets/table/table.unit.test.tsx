@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { Effect } from "effect";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FilterIds } from "../../filters/filter-ids";
@@ -118,7 +117,7 @@ describe("Table", () => {
 
   it("shows a loading skeleton while the query is in flight", async () => {
     const db = new FakeDuckDb();
-    db.queryRows = () => Effect.promise(() => new Promise<Row[]>(() => {}));
+    db.queryRows = () => new Promise<Row[]>(() => {});
     renderTable({ db });
 
     expect(await screen.findByRole("status")).toBeInTheDocument();

@@ -43,6 +43,25 @@ describe("parsePreviewArgs", () => {
   });
 });
 
+/**
+ * Runs `preview` on a built project, mounts plugin `index` and hands back
+ * its name and the middleware calls it made — the arrange every
+ * middleware test shares.
+ */
+async function mountPlugin(
+  index: number,
+): Promise<{ name: string; use: ReturnType<typeof vi.fn> }> {
+  vitePreview.mockResolvedValue(fakePreviewServer());
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
+  vi.spyOn(process, "once").mockImplementation(() => process);
+  const use = vi.fn();
+
+  await preview([builtProject("biac-preview-")]);
+  const plugin = vitePreview.mock.calls[0]![0].plugins[index];
+  plugin.configurePreviewServer({ middlewares: { use } });
+  return { name: plugin.name, use };
+}
+
 describe("preview", () => {
   it("serves <project>/build with the web config on the given port", async () => {
     const root = builtProject("biac-preview-");
@@ -71,46 +90,35 @@ describe("preview", () => {
   });
 
   it("serves the framing policy from a middleware ahead of vite's, so a 304 carries it too", async () => {
-    vitePreview.mockResolvedValue(fakePreviewServer());
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-    vi.spyOn(process, "once").mockImplementation(() => process);
-    const use = vi.fn();
+    const { name, use } = await mountPlugin(0);
 
-    await preview([builtProject("biac-preview-")]);
-    const [plugin] = vitePreview.mock.calls[0]![0].plugins;
-    plugin.configurePreviewServer({ middlewares: { use } });
-
-    expect(plugin.name).toBe("biac:preview-framing-policy");
+    expect(name).toBe("biac:preview-framing-policy");
     expect(use).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
   });
 
   it("answers the listed data origins on /data from a middleware ahead of vite's", async () => {
-    vitePreview.mockResolvedValue(fakePreviewServer());
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-    vi.spyOn(process, "once").mockImplementation(() => process);
-    const use = vi.fn();
+    const { name, use } = await mountPlugin(1);
 
-    await preview([builtProject("biac-preview-")]);
-    const plugin = vitePreview.mock.calls[0]![0].plugins[1];
-    plugin.configurePreviewServer({ middlewares: { use } });
-
-    expect(plugin.name).toBe("biac:preview-data-cors");
+    expect(name).toBe("biac:preview-data-cors");
     expect(use).toHaveBeenCalledExactlyOnceWith("/data", expect.any(Function));
   });
 
   it("answers the listed data origins on /widgets from a middleware ahead of vite's", async () => {
-    vitePreview.mockResolvedValue(fakePreviewServer());
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-    vi.spyOn(process, "once").mockImplementation(() => process);
-    const use = vi.fn();
+    const { name, use } = await mountPlugin(2);
 
-    await preview([builtProject("biac-preview-")]);
-    const plugin = vitePreview.mock.calls[0]![0].plugins[2];
-    plugin.configurePreviewServer({ middlewares: { use } });
-
-    expect(plugin.name).toBe("biac:preview-module-cors");
+    expect(name).toBe("biac:preview-module-cors");
     expect(use).toHaveBeenCalledExactlyOnceWith(
       "/widgets",
+      expect.any(Function),
+    );
+  });
+
+  it("answers the listed data origins on /assets from a middleware ahead of vite's", async () => {
+    const { name, use } = await mountPlugin(3);
+
+    expect(name).toBe("biac:preview-engine-cors");
+    expect(use).toHaveBeenCalledExactlyOnceWith(
+      "/assets",
       expect.any(Function),
     );
   });

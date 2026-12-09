@@ -147,7 +147,10 @@ describe("page transform", () => {
     );
 
     expect(result?.code).toContain("_jsx(Table, {");
-    expect(result?.code).toContain('"<Table data=\\"/queries/totals\\" />\\n"');
+    // The fence beside it is tokenized by the compile step now, so it is
+    // its language and its highlighted surface that prove it survived.
+    expect(result?.code).toContain("language-mdx");
+    expect(result?.code).toContain("shiki biac-tokens");
     expect(result?.code).toContain(
       'export const sqlBlocks = [{"name":"/queries/totals","sql":"select 1 as x\\n"}];',
     );

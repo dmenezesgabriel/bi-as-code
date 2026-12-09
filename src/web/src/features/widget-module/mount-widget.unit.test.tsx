@@ -1,10 +1,9 @@
 import { waitFor } from "@testing-library/react";
-import type { Layer } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DuckDb } from "../data/data-service";
 import { mountWidget } from "./mount-widget";
 import type { WidgetSpec } from "./types";
-import { REVENUE_BY_REGION, specLayer } from "./widget-module.fixture";
+import { FakeDuckDb } from "../data/fake-duckdb";
+import { REVENUE_BY_REGION, specDb } from "./widget-module.fixture";
 
 /** The fixture's spec, on the svg seam jsdom renders charts through. */
 const SPEC: WidgetSpec = {
@@ -60,11 +59,11 @@ function stubShadowTokens(): void {
 
 function mountedContainer(
   spec: WidgetSpec = SPEC,
-  layer: Layer.Layer<DuckDb, unknown> = specLayer(),
+  db: FakeDuckDb = specDb(),
 ): { container: HTMLDivElement; teardown: () => void } {
   const container = document.createElement("div");
   document.body.append(container);
-  return { container, teardown: mountWidget(container, spec, { layer }) };
+  return { container, teardown: mountWidget(container, spec, { db }) };
 }
 
 describe("mountWidget", () => {
@@ -93,7 +92,7 @@ describe("mountWidget", () => {
     document.body.append(container);
 
     const teardown = mountWidget(container, SPEC, {
-      layer: specLayer(),
+      db: specDb(),
     });
 
     const shadow = container.shadowRoot;
@@ -113,7 +112,7 @@ describe("mountWidget", () => {
     teardown();
 
     const second = mountWidget(container, SPEC, {
-      layer: specLayer(),
+      db: specDb(),
       mode: "dark",
     });
     expect(container.shadowRoot?.querySelector("div.dark")).not.toBeNull();
@@ -124,7 +123,7 @@ describe("mountWidget", () => {
   it("refuses a second mount while one is live on the container", () => {
     const { container, teardown } = mountedContainer();
 
-    expect(() => mountWidget(container, SPEC, { layer: specLayer() })).toThrow(
+    expect(() => mountWidget(container, SPEC, { db: specDb() })).toThrow(
       "mountWidget: the container already hosts a mounted widget — call the previous mount's teardown first",
     );
 
@@ -143,7 +142,7 @@ describe("mountWidget", () => {
 
     expect(container.shadowRoot?.childElementCount).toBe(0);
     const second = mountWidget(container, SPEC, {
-      layer: specLayer(),
+      db: specDb(),
     });
     second();
     container.remove();
@@ -154,7 +153,7 @@ describe("mountWidget", () => {
     document.body.append(container);
     const bad = { ...SPEC, widget: "Table" } as unknown as WidgetSpec;
 
-    expect(() => mountWidget(container, bad, { layer: specLayer([]) })).toThrow(
+    expect(() => mountWidget(container, bad, { db: specDb([]) })).toThrow(
       "unknown exportable widget: Table — expected one of: BarChart",
     );
 

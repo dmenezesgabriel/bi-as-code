@@ -1,5 +1,3 @@
-import { Layer } from "effect";
-import { DuckDb } from "../data/data-service";
 import { FakeDuckDb } from "../data/fake-duckdb";
 import type { Row } from "../data/types";
 import { REGIONAL_ROWS } from "../widgets/charts/series-chart.fixture";
@@ -26,14 +24,12 @@ export const REVENUE_BY_REGION: WidgetSpec = {
 };
 
 /**
- * A fake `DuckDb` layer whose queries return `rows` — the mount's injected
- * port for tests and stories, one fake per caller so rows never leak.
+ * A fake data port whose queries return `rows` — the mount's injected port
+ * for tests and stories, one fake per caller so rows never leak.
  *
  * @example
- * mountWidget(container, REVENUE_BY_REGION, { layer: specLayer() });
+ * mountWidget(container, REVENUE_BY_REGION, { db: specDb() });
  */
-export function specLayer(
-  rows: Row[] = REGIONAL_ROWS,
-): Layer.Layer<DuckDb, unknown> {
-  return Layer.succeed(DuckDb, FakeDuckDb.withRows(rows));
+export function specDb(rows: Row[] = REGIONAL_ROWS): FakeDuckDb {
+  return FakeDuckDb.withRows(rows);
 }

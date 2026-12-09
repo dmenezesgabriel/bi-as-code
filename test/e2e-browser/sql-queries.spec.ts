@@ -15,7 +15,7 @@ import { openWeeklyReviewCharts, optionAt } from "./echart-hosts.js";
 
 test("index page runs the named sql block and renders its live result", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   // The wasm module downloads inside the worker — out of reach of the
@@ -30,7 +30,7 @@ test("index page runs the named sql block and renders its live result", async ({
     }
   });
   const start = Date.now();
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
 
   // The `echo` fence shows its highlighted source; the `<Table>` reading
   // `orders` is the page's only live table.
@@ -71,10 +71,10 @@ test("index page runs the named sql block and renders its live result", async ({
 
 test("{{params.region}} binds the URL search param through a prepared arg", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}?region=West`);
+  await page.goto(`${biacDevMutable.url}?region=West`);
 
   const result = resultTables(page).first();
   await expect(result.getByRole("row")).toHaveCount(2);
@@ -85,17 +85,17 @@ test("{{params.region}} binds the URL search param through a prepared arg", asyn
   ]);
 
   // Param absent → NULL → the authored `is null or …` baseline returns all rows.
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
   await expect(result.getByRole("row")).toHaveCount(4);
   expect(errors).toEqual([]);
 });
 
 test("weekly-review's region_share builds on {{/queries/region_orders}} and runs the 39-row trend", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const results = resultTables(page);
   // Live tables in document order: region_share (a fence opting into
@@ -142,7 +142,7 @@ test("weekly-review's region_share builds on {{/queries/region_orders}} and runs
   // The fences stay raw under the param — the widgets that declare
   // filters=["region"] are the filters spec's subject: region_share still
   // reads all three regions out of queries/region_orders.sql.
-  await page.goto(`${biacDev.url}weekly-review?region=West`);
+  await page.goto(`${biacDevMutable.url}weekly-review?region=West`);
   await expect(results.nth(0).getByRole("row")).toHaveCount(4);
   expect(
     await results
@@ -157,10 +157,10 @@ test("weekly-review's region_share builds on {{/queries/region_orders}} and runs
 
 test("allocation page queries the config-declared channels table", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}nested/allocation`);
+  await page.goto(`${biacDevMutable.url}nested/allocation`);
 
   const result = resultTables(page).first();
   await expect(result.getByRole("row")).toHaveCount(4);
@@ -180,10 +180,10 @@ test("allocation page queries the config-declared channels table", async ({
 
 test("a missing sql: source shows an inline error, not a page crash", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const indexFile = join(biacDev.projectDir, "pages/index.md");
+  const indexFile = join(biacDevMutable.projectDir, "pages/index.md");
   writeFileSync(
     indexFile,
     readFileSync(indexFile, "utf8").replace(
@@ -191,7 +191,7 @@ test("a missing sql: source shows an inline error, not a page crash", async ({
       "data/missing.parquet",
     ),
   );
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
 
   // The failed registration lands inline in every call site that renders
   // the `orders` result — the fence's own table, the `<Table>` widget, the
@@ -215,10 +215,13 @@ test("a missing sql: source shows an inline error, not a page crash", async ({
 
 test("weekly-review's region chart and region_share read queries/region_orders.sql", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const queryFile = join(biacDev.projectDir, "queries/region_orders.sql");
+  const queryFile = join(
+    biacDevMutable.projectDir,
+    "queries/region_orders.sql",
+  );
   writeFileSync(
     queryFile,
     readFileSync(queryFile, "utf8").replace(
@@ -226,7 +229,7 @@ test("weekly-review's region chart and region_share read queries/region_orders.s
       "where region <> 'West'\ngroup by region",
     ),
   );
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
 
   // Chart 0 is "Revenue by region" and result table 0 is region_share:
   // both follow the file's edit.
@@ -244,14 +247,17 @@ test("weekly-review's region chart and region_share read queries/region_orders.s
  * by `edit`, until vite logs the page swap it causes.
  */
 async function saveRegionOrders(
-  biacDev: { projectDir: string; log(): readonly string[] },
+  biacDevMutable: { projectDir: string; log(): readonly string[] },
   edit: (sql: string) => string,
 ): Promise<void> {
-  const queryFile = join(biacDev.projectDir, "queries/region_orders.sql");
+  const queryFile = join(
+    biacDevMutable.projectDir,
+    "queries/region_orders.sql",
+  );
   const sql = edit(readFileSync(queryFile, "utf8"));
   await rewriteUntilServerLogs({
     rewrite: () => writeFileSync(queryFile, sql),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: PAGE_SWAP_LOGGED_PATH,
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -273,14 +279,14 @@ function windowMark(page: Page): Promise<string | undefined> {
 
 test("saving queries/region_orders.sql updates weekly-review in place", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
   await markWindow(page);
 
-  await saveRegionOrders(biacDev, (sql) =>
+  await saveRegionOrders(biacDevMutable, (sql) =>
     sql.replace("group by region", "where region <> 'West'\ngroup by region"),
   );
 
@@ -297,17 +303,17 @@ test("saving queries/region_orders.sql updates weekly-review in place", async ({
 
 test("a broken query file shows the error state of the chart that reads it, named by the file", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
   const original = readFileSync(
-    join(biacDev.projectDir, "queries/region_orders.sql"),
+    join(biacDevMutable.projectDir, "queries/region_orders.sql"),
     "utf8",
   );
 
-  await saveRegionOrders(biacDev, (sql) =>
+  await saveRegionOrders(biacDevMutable, (sql) =>
     sql.replace("select region", "selec region"),
   );
 
@@ -319,7 +325,7 @@ test("a broken query file shows the error state of the chart that reads it, name
   );
   await expect(alert).toContainText("syntax error at or near");
 
-  await saveRegionOrders(biacDev, () => original);
+  await saveRegionOrders(biacDevMutable, () => original);
 
   await expect(alert).toHaveCount(0);
   await expect
@@ -334,9 +340,9 @@ test("a broken query file shows the error state of the chart that reads it, name
 
 test("a misspelled query file reference fails the page at its line", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const pageFile = join(biacDev.projectDir, "pages/weekly-review.md");
+  const pageFile = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   writeFileSync(
     pageFile,
     readFileSync(pageFile, "utf8").replace(
@@ -344,7 +350,7 @@ test("a misspelled query file reference fails the page at its line", async ({
       'data="/queries/region_order"',
     ),
   );
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");
@@ -356,9 +362,9 @@ test("a misspelled query file reference fails the page at its line", async ({
 
 test("a misspelled query file token fails the page at its fence", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const pageFile = join(biacDev.projectDir, "pages/weekly-review.md");
+  const pageFile = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   writeFileSync(
     pageFile,
     readFileSync(pageFile, "utf8").replace(
@@ -366,7 +372,7 @@ test("a misspelled query file token fails the page at its fence", async ({
       "from {{/queries/region_order}}",
     ),
   );
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");

@@ -66,9 +66,9 @@ import { useDocumentTitle } from "./use-document-title";
 /**
  * MDX element overrides. `h1`–`h6` and `p` give markdown text the page type
  * scale; `ul`, `ol` and `blockquote` stop at the same reading measure; `table`, `th` and `td` pad and rule GFM tables; `a` styles links
- * and routes absolute-path ones through the client router so page-to-page navigation never reloads the SPA; `pre` hands
- * fenced code blocks to shiki and pairs named sql fences with their query
- * results; the widgets (`Table` with its `Column` carrier, `BigValue`, `Value`, `Delta`, `Sparkline`,
+ * and routes absolute-path ones through the client router so page-to-page navigation never reloads the SPA; `pre` sets a fence on its page surface and
+ * pairs named sql fences with their query results, the tokens having been
+ * emitted by the compile step; the widgets (`Table` with its `Column` carrier, `BigValue`, `Value`, `Delta`, `Sparkline`,
  * `BarChart`, `LineChart`, `AreaChart`, `ScatterChart`, `Histogram`,
  * `Heatmap`) resolve `data` against that same registry; the input widgets
  * (`Dropdown`, `MultiSelect`, `Slider`, `ButtonGroup`, `TextInput`,

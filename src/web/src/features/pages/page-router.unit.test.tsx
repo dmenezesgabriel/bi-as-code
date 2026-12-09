@@ -9,12 +9,11 @@ import {
   within,
 } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { Layer } from "effect";
 import type { NavTree } from "virtual:biac-pages";
 import type { BiacConfig } from "virtual:biac-config";
-import { DuckDb, type DuckDbService } from "../data/data-service";
+import type { DuckDbService } from "../data/data-service";
 import { FakeDuckDb } from "../data/fake-duckdb";
-import { DataRuntimeProvider } from "../data/runtime";
+import { DuckDbProvider } from "../data/runtime";
 import { mountedView } from "../editor/editor-test-view";
 import { FakePageSourcePort } from "../editor/fake-page-source-port";
 import { fixedLanguages } from "../chrome/declared-languages";
@@ -148,15 +147,7 @@ function renderRouter(
     languages,
   );
   const app = <RouterProvider router={router} />;
-  render(
-    db ? (
-      <DataRuntimeProvider layer={Layer.succeed(DuckDb, db)}>
-        {app}
-      </DataRuntimeProvider>
-    ) : (
-      app
-    ),
-  );
+  render(db ? <DuckDbProvider db={db}>{app}</DuckDbProvider> : app);
   return router;
 }
 
@@ -389,7 +380,8 @@ describe("buildPageRouter", () => {
 
     // Assert
     await waitFor(() => expect(db.queries).toHaveLength(2));
-    expect(db.registered).toHaveLength(2);
+    expect(db.registered).toHaveLength(1);
+    expect(db.refreshed).toHaveLength(1);
   });
 
   it("renders an in-page error when a page module fails to load", async () => {

@@ -25,10 +25,10 @@ async function openSiteNav(page: Page, url: string): Promise<Locator> {
 
 test("sidebar lists the nav tree in config order and highlights the active route", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const nav = await openSiteNav(page, biacDev.url);
+  const nav = await openSiteNav(page, biacDevMutable.url);
   await expect(
     nav.getByRole("link", { name: "Orders overview" }),
   ).toHaveAttribute("aria-current", "page");
@@ -57,17 +57,17 @@ test("sidebar lists the nav tree in config order and highlights the active route
 
 test("breadcrumbs follow the nav tree from the current route", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
 
   const crumbs = page.getByRole("navigation", { name: "breadcrumb" });
   await expect(crumbs.getByRole("listitem")).toHaveCount(1);
   await expect(crumbs).toHaveText("Orders overview");
   await expect(crumbs.getByRole("link")).toHaveCount(0);
 
-  await page.goto(`${biacDev.url}nested/page`);
+  await page.goto(`${biacDevMutable.url}nested/page`);
   await expect(crumbs.getByRole("listitem")).toHaveCount(3);
   await expect(crumbs).toHaveText(
     /Orders overview\s*\/\s*Breakdowns\s*\/\s*Region detail/,
@@ -84,10 +84,10 @@ test("breadcrumbs follow the nav tree from the current route", async ({
 
 test("table of contents lists h2/h3 and tracks scroll position", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc).toBeVisible();
@@ -121,10 +121,10 @@ test("table of contents lists h2/h3 and tracks scroll position", async ({
 
 test("theme toggle persists across reloads and falls back to the OS", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
   expect(await isDark(page)).toBe(false);
 
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
@@ -149,22 +149,22 @@ test("theme toggle persists across reloads and falls back to the OS", async ({
 
 test("editing biac.config.ts reloads the site title", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const nav = await openSiteNav(page, biacDev.url);
+  const nav = await openSiteNav(page, biacDevMutable.url);
 
   // A config edit is a full reload. Under load one reload outlasts any short
   // retry, so the file is written only until the server logs it — a later
   // write would restart the reload — and the title is then awaited once.
-  const configFile = join(biacDev.projectDir, "biac.config.ts");
+  const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
   await rewriteUntilServerLogs({
     rewrite: () =>
       writeFileSync(
         configFile,
         'export default { title: "ACME", theme: "system", nav: { sidebar: true } };\n',
       ),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: "biac.config.ts",
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -175,11 +175,11 @@ test("editing biac.config.ts reloads the site title", async ({
 
 test("a biac.config.ts typo shows the located error and fixing it brings the page back", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await openSiteNav(page, biacDev.url);
-  const configFile = join(biacDev.projectDir, "biac.config.ts");
+  await openSiteNav(page, biacDevMutable.url);
+  const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
   const validConfig = readFileSync(configFile, "utf8");
   // A config edit reloads the open tab by itself; a reload issued before that
   // one lands is aborted by it, so reload again only after it has.
@@ -190,7 +190,7 @@ test("a biac.config.ts typo shows the located error and fixing it brings the pag
         configFile,
         validConfig.replace("{\n", '{\n  pagewidth: "full",\n'),
       ),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: "biac.config.ts",
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -220,14 +220,14 @@ test("a biac.config.ts typo shows the located error and fixing it brings the pag
 
 test("nav.sidebar:false removes the chrome and the article spans the viewport", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   writeFileSync(
-    join(biacDev.projectDir, "biac.config.ts"),
+    join(biacDevMutable.projectDir, "biac.config.ts"),
     "export default { nav: { sidebar: false } };\n",
   );
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
 
   await expect(
     page.getByRole("heading", { name: "Orders overview" }),
@@ -246,15 +246,15 @@ test("nav.sidebar:false removes the chrome and the article spans the viewport", 
 
 test("front-matter sidebar: false and header: false drop a page's chrome, an edit brings the header back, and a bad value shows its error", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}embed-weekly-revenue`);
+  await page.goto(`${biacDevMutable.url}embed-weekly-revenue`);
   await expect(readyCharts(page)).toHaveCount(1);
   await expect(page.locator("aside, header")).toHaveCount(0);
   await expect(page.getByRole("navigation")).toHaveCount(0);
 
-  const file = join(biacDev.projectDir, "pages/embed-weekly-revenue.md");
+  const file = join(biacDevMutable.projectDir, "pages/embed-weekly-revenue.md");
   const original = readFileSync(file, "utf8");
   const withHeader = (value: string) =>
     original.replace("header: false\n", `header: ${value}\n`);
@@ -273,7 +273,7 @@ test("front-matter sidebar: false and header: false drop a page's chrome, an edi
   writeFileSync(file, original);
   await expect(readyCharts(page)).toHaveCount(1, { timeout: 20_000 });
   await expect(page.locator("aside, header")).toHaveCount(0);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
   await expect(page.locator("aside")).toHaveCount(2);
   await expect(page.locator("header")).toHaveCount(1);
   expect(errors).toEqual([]);
@@ -281,11 +281,11 @@ test("front-matter sidebar: false and header: false drop a page's chrome, an edi
 
 test("front-matter page_width: full widens the page in place, and a bad value shows its error", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`${biacDev.url}/weekly-review`);
+  await page.goto(`${biacDevMutable.url}/weekly-review`);
   const heading = page.getByRole("heading", {
     level: 1,
     name: "Weekly review",
@@ -301,13 +301,13 @@ test("front-matter page_width: full widens the page in place, and a bad value sh
     (window as unknown as { __probe: string }).__probe = "kept";
   });
 
-  const file = join(biacDev.projectDir, "pages/weekly-review.md");
+  const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   const original = readFileSync(file, "utf8");
   const withWidth = (value: string) =>
     original.replace("title: Weekly review\n", `$&page_width: ${value}\n`);
   await rewriteUntilServerLogs({
     rewrite: () => writeFileSync(file, withWidth("full")),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: PAGE_SWAP_LOGGED_PATH,
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -336,16 +336,16 @@ test("front-matter page_width: full widens the page in place, and a bad value sh
 
 test("biac.config.ts layout.page_width widens every page, a page's front-matter overrides it, and a bad value is located", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const configFile = join(biacDev.projectDir, "biac.config.ts");
+  const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
   const validConfig = readFileSync(configFile, "utf8");
   const withLayout = (width: string) =>
     validConfig.replace("{\n", `{\n  layout: { page_width: "${width}" },\n`);
   writeFileSync(configFile, withLayout("full"));
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`${biacDev.url}/weekly-review`);
+  await page.goto(`${biacDevMutable.url}/weekly-review`);
   const heading = page.getByRole("heading", {
     level: 1,
     name: "Weekly review",
@@ -356,7 +356,7 @@ test("biac.config.ts layout.page_width widens every page, a page's front-matter 
   // 848px is the article column beside the ToC rail at this viewport.
   expect(await mainWidth()).toBeGreaterThan(848);
 
-  const file = join(biacDev.projectDir, "pages/weekly-review.md");
+  const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   const original = readFileSync(file, "utf8");
   await rewriteUntilServerLogs({
     rewrite: () =>
@@ -364,7 +364,7 @@ test("biac.config.ts layout.page_width widens every page, a page's front-matter 
         file,
         original.replace("title: Weekly review\n", "$&page_width: article\n"),
       ),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: PAGE_SWAP_LOGGED_PATH,
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -373,7 +373,7 @@ test("biac.config.ts layout.page_width widens every page, a page's front-matter 
 
   await rewriteUntilServerLogs({
     rewrite: () => writeFileSync(configFile, withLayout("wide")),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: "biac.config.ts",
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -402,10 +402,10 @@ test("biac.config.ts layout.page_width widens every page, a page's front-matter 
 
 test("biac.config.ts layout.table_of_contents: false hides every rail, a page's front-matter brings its own back, and a bad value shows its error", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const configFile = join(biacDev.projectDir, "biac.config.ts");
+  const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
   writeFileSync(
     configFile,
     readFileSync(configFile, "utf8").replace(
@@ -414,7 +414,7 @@ test("biac.config.ts layout.table_of_contents: false hides every rail, a page's 
     ),
   );
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${biacDev.url}/weekly-review`);
+  await page.goto(`${biacDevMutable.url}/weekly-review`);
   const heading = page.getByRole("heading", {
     level: 1,
     name: "Weekly review",
@@ -423,7 +423,7 @@ test("biac.config.ts layout.table_of_contents: false hides every rail, a page's 
   const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc).toHaveCount(0);
 
-  const file = join(biacDev.projectDir, "pages/weekly-review.md");
+  const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   const original = readFileSync(file, "utf8");
   const withToc = (value: string) =>
     original.replace(
@@ -432,7 +432,7 @@ test("biac.config.ts layout.table_of_contents: false hides every rail, a page's 
     );
   await rewriteUntilServerLogs({
     rewrite: () => writeFileSync(file, withToc("true")),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: PAGE_SWAP_LOGGED_PATH,
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -452,10 +452,10 @@ test("biac.config.ts layout.table_of_contents: false hides every rail, a page's 
 
 test("biac.config.ts layout.table_of_contents_label names every rail, a page's front-matter names its own, and an empty label shows its error", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const configFile = join(biacDev.projectDir, "biac.config.ts");
+  const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
   writeFileSync(
     configFile,
     readFileSync(configFile, "utf8").replace(
@@ -464,13 +464,13 @@ test("biac.config.ts layout.table_of_contents_label names every rail, a page's f
     ),
   );
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${biacDev.url}/regional-orders`);
+  await page.goto(`${biacDevMutable.url}/regional-orders`);
   const contents = page.getByRole("navigation", { name: "Contents" });
   await expect(contents.getByText("Contents", { exact: true })).toBeVisible();
-  await page.goto(`${biacDev.url}/weekly-review`);
+  await page.goto(`${biacDevMutable.url}/weekly-review`);
   await expect(contents.getByRole("link")).toHaveCount(7);
 
-  const file = join(biacDev.projectDir, "pages/weekly-review.md");
+  const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   const original = readFileSync(file, "utf8");
   const withLabel = (value: string) =>
     original.replace(
@@ -479,7 +479,7 @@ test("biac.config.ts layout.table_of_contents_label names every rail, a page's f
     );
   await rewriteUntilServerLogs({
     rewrite: () => writeFileSync(file, withLabel("Summary")),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: PAGE_SWAP_LOGGED_PATH,
     attemptMs: 3_000,
     timeoutMs: 20_000,

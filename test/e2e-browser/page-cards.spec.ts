@@ -10,11 +10,11 @@ import { cardCount, mainWidth, readCards } from "./widget-cards.js";
 
 test("front-matter cards: true cards each chart, table and big value in place, and a bad value shows its error", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`${biacDev.url}/weekly-review`);
+  await page.goto(`${biacDevMutable.url}/weekly-review`);
   const heading = page.getByRole("heading", {
     level: 1,
     name: "Weekly review",
@@ -25,13 +25,13 @@ test("front-matter cards: true cards each chart, table and big value in place, a
     (window as unknown as { __probe: string }).__probe = "kept";
   });
 
-  const file = join(biacDev.projectDir, "pages/weekly-review.md");
+  const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   const original = readFileSync(file, "utf8");
   const withCards = (value: string) =>
     original.replace("title: Weekly review\n", `$&cards: ${value}\n`);
   await rewriteUntilServerLogs({
     rewrite: () => writeFileSync(file, withCards("true")),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: PAGE_SWAP_LOGGED_PATH,
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -65,9 +65,9 @@ test("front-matter cards: true cards each chart, table and big value in place, a
 
 test("the card-mode background keeps faded text at 4.5:1 and sits under the cards, light and dark", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const file = join(biacDev.projectDir, "pages/weekly-review.md");
+  const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   const original = readFileSync(file, "utf8");
   writeFileSync(
     file,
@@ -78,7 +78,7 @@ test("the card-mode background keeps faded text at 4.5:1 and sits under the card
     ["dark", "rgb(10, 10, 10)"],
   ] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.goto(`${biacDev.url}/weekly-review`);
+    await page.goto(`${biacDevMutable.url}/weekly-review`);
     await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(14);
     expect((await readCards(page)).tint).toBe(tint);
     const faded = await readRootToken(page, "--muted-foreground-faded");
@@ -94,12 +94,12 @@ test("the card-mode background keeps faded text at 4.5:1 and sits under the card
 
 test("biac.config.ts layout.cards cards every page, and a page's cards: false opts out", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  const configFile = join(biacDev.projectDir, "biac.config.ts");
+  const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
   const validConfig = readFileSync(configFile, "utf8");
-  const index = join(biacDev.projectDir, "pages/index.md");
+  const index = join(biacDevMutable.projectDir, "pages/index.md");
   const originalIndex = readFileSync(index, "utf8");
   writeFileSync(
     configFile,
@@ -110,7 +110,7 @@ test("biac.config.ts layout.cards cards every page, and a page's cards: false op
     originalIndex.replace("title: Orders overview\n", "$&cards: false\n"),
   );
 
-  await page.goto(`${biacDev.url}/weekly-review`);
+  await page.goto(`${biacDevMutable.url}/weekly-review`);
   await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(14);
   await page
     .getByRole("navigation", { name: "Site navigation" })
@@ -132,11 +132,11 @@ test("biac.config.ts layout.cards cards every page, and a page's cards: false op
 
 test("the shipped orders dashboard spans the full width on cards, and Orders overview stays in the article column without them", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`${biacDev.url}/orders-dashboard`);
+  await page.goto(`${biacDevMutable.url}/orders-dashboard`);
   await expect(
     page.getByRole("heading", { level: 1, name: "Orders dashboard" }),
   ).toBeVisible();

@@ -5,11 +5,11 @@ import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
 
 test("the shipped biac.config.ts titles pages/nested in the sidebar and breadcrumb, a config edit retitles it, and a stale key is located", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${biacDev.url}nested/page`);
+  await page.goto(`${biacDevMutable.url}nested/page`);
   const heading = page.getByRole("heading", {
     level: 1,
     name: "Region detail",
@@ -23,12 +23,12 @@ test("the shipped biac.config.ts titles pages/nested in the sidebar and breadcru
     /Orders overview\s*\/\s*Breakdowns\s*\/\s*Region detail/,
   );
 
-  const configFile = join(biacDev.projectDir, "biac.config.ts");
+  const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
   const shipped = readFileSync(configFile, "utf8");
   await rewriteUntilServerLogs({
     rewrite: () =>
       writeFileSync(configFile, shipped.replace('"Breakdowns"', '"Planning"')),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: "biac.config.ts",
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -45,7 +45,7 @@ test("the shipped biac.config.ts titles pages/nested in the sidebar and breadcru
         configFile,
         shipped.replace('"pages/nested"', '"pages/nestd"'),
       ),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: "biac.config.ts",
     attemptMs: 3_000,
     timeoutMs: 20_000,

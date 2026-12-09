@@ -4,11 +4,12 @@ import type { Page } from "@playwright/test";
  * Cross-filter load probe: records every duckdb-wasm worker request that
  * opens, reads, cancels or closes a query, every chart paint and every
  * filter URL write, so a spec can count publishes, queries per chart and
- * paints per drag without touching application code. Each query runs on its own connection
- * (`runQuery` in `src/web/src/features/data/run-query.ts`), so a query's
- * lifetime is its connection's: first SQL-bearing request → `DISCONNECT`.
- * A query read to its end got an empty `QUERY_RESULT_CHUNK` answer before
- * its disconnect; one abandoned mid-way did not.
+ * paints per drag without touching application code. Queries share pooled
+ * connections (`connection-pool.ts`), so a query's lifetime is its own
+ * requests: the first SQL-bearing request → the answer to its last fetch
+ * (an empty `QUERY_RESULT_CHUNK`). A query abandoned mid-way instead ends
+ * at its connection's `DISCONNECT` — `runQuery` discards a connection whose
+ * stream it stopped reading (`run-query.ts`).
  */
 
 /** One worker request the probe kept, timestamped with `performance.now()`. */
@@ -135,8 +136,7 @@ export async function installCrossfilterProbe(page: Page): Promise<void> {
         this.addEventListener("message", recordStreamEnd);
       }
       const request = args[0] as
-        | { type?: string; messageId: number; data?: unknown }
-        | undefined;
+        { type?: string; messageId: number; data?: unknown } | undefined;
       if (request?.type && kept.has(request.type))
         probe.__xfRequests.push({
           type: request.type,
@@ -190,19 +190,23 @@ export function readProbe(page: Page): Promise<{
 /** In-page: no query open and nothing requested or painted for `quiet` ms. */
 function isQuiet(quiet: number): boolean {
   const probe = window as unknown as ProbeWindow;
+  const streamEnds = new Set(probe.__xfStreamEnds);
   const opening = ["CREATE_PREPARED", "START_PENDING_QUERY"];
-  const open = new Set<unknown>();
+  // Pooled connections serve several queries in a row without closing, so a
+  // connection is busy from an opening request until the worker answers a
+  // fetch with the stream's end; an abandoned query ends at its discard.
+  let open = false;
   for (const r of probe.__xfRequests) {
-    const conn = Array.isArray(r.data) ? r.data[0] : r.data;
-    if (r.type === "DISCONNECT") open.delete(conn);
-    else if (opening.includes(r.type)) open.add(conn);
+    if (opening.includes(r.type)) open = true;
+    else if (r.type === "DISCONNECT" || streamEnds.has(r.messageId))
+      open = false;
   }
   const last = Math.max(
     0,
     ...probe.__xfRequests.map((r) => r.t),
     ...probe.__xfPaints.map((p) => p.t),
   );
-  return open.size === 0 && performance.now() - last > quiet;
+  return !open && performance.now() - last > quiet;
 }
 
 /** Requests plus paints recorded so far — any growth is fresh activity. */
@@ -257,10 +261,10 @@ function labelOf(record: WorkerRequestRecord): string | undefined {
 }
 
 /**
- * Pairs each labelled query's first SQL-bearing request with its
- * connection's `DISCONNECT`, noting whether a fetch in between was answered
- * with the stream's end. Unlabelled queries (the slider's bounds) are
- * skipped; connection ids are reused, so a pair closes on disconnect.
+ * Pairs each labelled query's first SQL-bearing request with the worker's
+ * answer to its last fetch — the stream's end — or, for a query abandoned
+ * mid-way, with its connection's `DISCONNECT`. Unlabelled queries (the
+ * slider's bounds) are skipped.
  */
 function queryLifetimes(
   requests: readonly WorkerRequestRecord[],
@@ -272,8 +276,10 @@ function queryLifetimes(
   for (const record of requests) {
     const conn = connectionOf(record);
     const query = open.get(conn);
-    if (query && ends.has(record.messageId)) query.readToEnd = true;
-    if (record.type === "DISCONNECT" && query) {
+    if (query && ends.has(record.messageId)) {
+      done.push({ ...query, end: record.t, readToEnd: true });
+      open.delete(conn);
+    } else if (record.type === "DISCONNECT" && query) {
       done.push({ ...query, end: record.t });
       open.delete(conn);
     }

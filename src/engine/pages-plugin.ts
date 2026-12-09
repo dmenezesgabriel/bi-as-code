@@ -280,10 +280,12 @@ export function pagesPlugin(projectRoot: string): Plugin {
         return searchModuleSource(projectSearchDocuments(root, translations));
       }
       if (id !== RESOLVED_MANIFEST_ID) return;
+      const { directories, sqlTables } = await getConfig();
       servedManifest = checkedManifestSource(
         root,
-        (await getConfig()).directories,
+        directories,
         configFile,
+        sqlTables,
       );
       return servedManifest;
     },

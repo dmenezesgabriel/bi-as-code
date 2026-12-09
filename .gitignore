@@ -9,3 +9,4 @@ storybook-static/
 .stryker-tmp/
 build/
 .biac/
+/.autopilot-run/

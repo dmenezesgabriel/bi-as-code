@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -35,8 +35,18 @@ afterEach(() => {
   cleanupProjects();
 });
 
+/** Every `../assets/<file>` a widget module points at, deduplicated. */
+function referencedAssets(source: string): string[] {
+  const files = new Set<string>();
+  for (const match of source.matchAll(/\.\.\/assets\/([^"'\s]+)/g)) {
+    const file = match[1];
+    if (file !== undefined) files.add(file);
+  }
+  return [...files];
+}
+
 describe("biac build — widget modules", () => {
-  it("emits an importable module beside the SPA with the spec baked and the runtime inlined", async () => {
+  it("emits an importable module beside the SPA with the spec baked and the engine as files", async () => {
     const root = makeTempProject();
     writeProjectFile(root, "pages/index.md", dashboardPage);
     writeProjectFile(root, "data/orders.csv", CSV);
@@ -52,11 +62,25 @@ describe("biac build — widget modules", () => {
     // No runtime URL may resolve against the host page: root-relative
     // asset paths would fetch the host's origin and 404 there.
     expect(source).not.toContain('"/assets/');
-    // The wasm and worker ride inside the module — vite's library build
-    // inlines every asset — so the module boots its runtime from itself,
-    // needing no grant beyond the module file and /data/.
-    expect(source).toContain("data:application/wasm;base64");
-    expect(source).toContain("data:text/javascript;base64");
+    // The engine rides beside the module as the SPA's own emitted files —
+    // never as a base64 payload, which is ~95 MB of wasm and worker the
+    // browser would parse before running a single instruction.
+    expect(source).not.toContain("data:application/wasm;base64");
+    expect(source).not.toContain("data:text/javascript;base64");
+    const engineFiles = referencedAssets(source);
+    expect(engineFiles.some((file) => /^duckdb-mvp-.+\.wasm$/.test(file))).toBe(
+      true,
+    );
+    expect(
+      engineFiles.some((file) =>
+        /^duckdb-browser-mvp\.worker-.+\.js$/.test(file),
+      ),
+    ).toBe(true);
+    for (const file of engineFiles)
+      expect(existsSync(join(root, "build", "assets", file))).toBe(true);
+    // A host fetches this file: a module carrying the runtime inline was
+    // 101.9 MB, 98% of it base64 payload.
+    expect(statSync(moduleFile).size).toBeLessThan(3_000_000);
     // The lib build bakes production semantics: react-dom's interop reads
     // process.env.NODE_ENV at module scope, and a browser has no process —
     // regression guard for the define the lib build must mirror.
@@ -81,7 +105,7 @@ describe("biac build — widget modules", () => {
     }
   }, 240_000);
 
-  it("emits no second copy of the wasm and worker — they ride inside the module", async () => {
+  it("emits the engine once — the SPA's files, referenced by the module", async () => {
     const root = makeTempProject();
     writeProjectFile(root, "pages/index.md", dashboardPage);
     writeProjectFile(root, "data/orders.csv", CSV);
@@ -89,15 +113,20 @@ describe("biac build — widget modules", () => {
 
     await build([root]);
 
-    const assets = readdirSync(join(root, "build", "assets")).filter((name) =>
-      name.startsWith("duckdb-"),
-    );
+    const assets = readdirSync(join(root, "build", "assets"));
     // The SPA build's own four: one wasm and one worker per bundle kind
-    // (mvp + eh). The lib build emitted none — its assets are inlined.
+    // (mvp + eh).
     expect(assets.filter((name) => name.endsWith(".wasm"))).toHaveLength(2);
     expect(
       assets.filter((name) => /\.worker-[^.]+\.js$/.test(name)),
     ).toHaveLength(2);
+    // The module resolves to those same hashed files: an unhashed second
+    // copy under assets/ would double the wasm on disk for nothing.
+    const source = readFileSync(
+      join(root, "build", "widgets", "revenue-by-region.js"),
+      "utf8",
+    );
+    for (const file of referencedAssets(source)) expect(assets).toContain(file);
   }, 240_000);
 
   it("emits no widgets directory when no page declares an export", async () => {

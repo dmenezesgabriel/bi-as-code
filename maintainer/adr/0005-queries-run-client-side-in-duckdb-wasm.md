@@ -32,7 +32,7 @@ The dev server and static build both serve the project's `data/` files over HTTP
 
 ## Consequences
 
-- The DuckDB connection is a scoped resource owned by an Effect `Layer` (`features/data/`): init, worker lifecycle and teardown are explicit.
+- The DuckDB connection is a lazily opened service owned by `DuckDbProvider` (`src/web/src/features/data/`): init, worker lifecycle and teardown are explicit. [ADR-0041](0041-the-browser-runs-on-promises-not-an-effect-runtime.md) replaced the Effect `Layer` this bullet originally named.
 - Query cancellation matters: re-filter churn must interrupt in-flight work; the data port exposes cancellation, the coordinator uses it.
 - Payload size (wasm ~10s of MB) is a real cost paid knowingly; measured in the data slice's demo.
 - No server code paths for SQL exist to drift from the client path — one engine, one dialect.

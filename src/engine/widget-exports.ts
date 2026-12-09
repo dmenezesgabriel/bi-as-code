@@ -44,10 +44,10 @@ export interface WidgetModuleRuntimePaths {
 
 /**
  * The entry source the library-mode build compiles for one widget module:
- * the spec baked as JSON, the module's own DuckDB layer (its URLs resolve
+ * the spec baked as JSON, the module's own data base (its URLs resolve
  * against the module's origin), and a default export the host page calls
- * with its container. The module's layer wins over any option the host
- * passes — the host has no `DuckDb` port to inject.
+ * with its container. The module's data base wins over any option the host
+ * passes — the host has no data port to inject.
  *
  * @example
  * widgetEntrySource(module, { mountWidget: "/web/…/mount-widget.tsx", moduleRuntime: "/web/…/module-runtime.ts" });
@@ -58,10 +58,9 @@ export function widgetEntrySource(
 ): string {
   return [
     `import { mountWidget } from ${JSON.stringify(runtime.mountWidget)};`,
-    `import { moduleDuckDbLive } from ${JSON.stringify(runtime.moduleRuntime)};`,
+    `import { moduleDataBase } from ${JSON.stringify(runtime.moduleRuntime)};`,
     `const spec = ${JSON.stringify(module.spec)};`,
-    `const layer = moduleDuckDbLive();`,
-    `export default (container, options = {}) => mountWidget(container, spec, { ...options, layer });`,
+    `export default (container, options = {}) => mountWidget(container, spec, { ...options, dataBase: moduleDataBase() });`,
     "",
   ].join("\n");
 }

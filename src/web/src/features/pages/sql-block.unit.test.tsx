@@ -1,9 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Effect, Layer } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DuckDb } from "../data/data-service";
 import { FakeDuckDb } from "../data/fake-duckdb";
-import { DataRuntimeProvider } from "../data/runtime";
+import { DuckDbProvider } from "../data/runtime";
 import type { Row } from "../data/types";
 import { QueryRegistryProvider } from "./query-registry";
 import { SqlBlockPre } from "./sql-block";
@@ -54,11 +52,11 @@ function renderFence({
   );
   render(
     provider ? (
-      <DataRuntimeProvider layer={Layer.succeed(DuckDb, db)}>
+      <DuckDbProvider db={db}>
         <QueryRegistryProvider sqlBlocks={blocks} sqlTables={{}} params={{}}>
           {element}
         </QueryRegistryProvider>
-      </DataRuntimeProvider>
+      </DuckDbProvider>
     ) : (
       element
     ),
@@ -71,7 +69,7 @@ describe("SqlBlockPre", () => {
     vi.mocked(saveCsv).mockClear();
   });
 
-  it("renders a named block's rows as a table under the highlighted code", async () => {
+  it("renders a named block's rows as a table under its code", async () => {
     const db = new FakeDuckDb();
     db.rows = [
       { region: "West", orders: 140 },
@@ -86,9 +84,10 @@ describe("SqlBlockPre", () => {
     expect(screen.getByRole("cell", { name: "West" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "140" })).toBeInTheDocument();
     expect(table).toHaveTextContent("North");
-    await waitFor(() =>
-      expect(document.querySelector("pre.shiki")).not.toBeNull(),
-    );
+    // `echo` shows the block's code above the result; the compile step
+    // owns its tokens, so what renders here is the fence surface.
+    expect(document.querySelector("pre")).toHaveClass("overflow-x-auto");
+    expect(document.querySelector("pre")).toHaveTextContent(ORDERS.sql);
   });
 
   it("paginates the fence result through the shared table core", async () => {
@@ -144,7 +143,7 @@ describe("SqlBlockPre", () => {
 
   it("shows a loading skeleton while the query is in flight", async () => {
     const db = new FakeDuckDb();
-    db.queryRows = () => Effect.promise(() => new Promise<Row[]>(() => {}));
+    db.queryRows = () => new Promise<Row[]>(() => {});
     renderFence({ db });
 
     expect(await screen.findByRole("status")).toBeInTheDocument();

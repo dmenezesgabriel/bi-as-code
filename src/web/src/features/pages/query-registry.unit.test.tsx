@@ -1,10 +1,8 @@
 import { StrictMode, useEffect } from "react";
 import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Layer } from "effect";
-import { DuckDb } from "../data/data-service";
 import { FakeDuckDb } from "../data/fake-duckdb";
-import { DataRuntimeProvider } from "../data/runtime";
+import { DuckDbProvider } from "../data/runtime";
 import { FakeDataUpdates } from "./fake-data-updates";
 import {
   QueryRegistryProvider,
@@ -48,9 +46,8 @@ function renderRegistry({
   dataUpdates = undefined as FakeDataUpdates | undefined,
 } = {}) {
   const resultsRef: { current: Results } = { current: {} };
-  const layer = Layer.succeed(DuckDb, db);
   const tree = (p: Record<string, unknown>, t = translations) => (
-    <DataRuntimeProvider layer={layer}>
+    <DuckDbProvider db={db}>
       <QueryRegistryProvider
         sqlBlocks={blocks}
         sqlTables={tables}
@@ -60,7 +57,7 @@ function renderRegistry({
       >
         <ResultsProbe onChange={(r) => (resultsRef.current = r)} />
       </QueryRegistryProvider>
-    </DataRuntimeProvider>
+    </DuckDbProvider>
   );
   const rendered = render(
     strict ? <StrictMode>{tree(params)}</StrictMode> : tree(params),
@@ -251,9 +248,9 @@ describe("QueryRegistryProvider", () => {
 
   it("keeps an unchanged block's interpolated query identity across a param change", async () => {
     const sources: QuerySource[] = [];
-    const layer = Layer.succeed(DuckDb, new FakeDuckDb());
+    const db = new FakeDuckDb();
     const tree = (region: string) => (
-      <DataRuntimeProvider layer={layer}>
+      <DuckDbProvider db={db}>
         <QueryRegistryProvider
           sqlBlocks={[
             { name: "total", sql: "select count(*) from orders" },
@@ -264,7 +261,7 @@ describe("QueryRegistryProvider", () => {
         >
           <SourceProbe sources={sources} />
         </QueryRegistryProvider>
-      </DataRuntimeProvider>
+      </DuckDbProvider>
     );
     const { rerender } = render(tree("West"));
     await waitFor(() =>
@@ -365,7 +362,7 @@ describe("QueryRegistryProvider", () => {
   it("exposes each block's interpolated sql and the registration gate", async () => {
     const sources: QuerySource[] = [];
     render(
-      <DataRuntimeProvider layer={Layer.succeed(DuckDb, new FakeDuckDb())}>
+      <DuckDbProvider db={new FakeDuckDb()}>
         <QueryRegistryProvider
           sqlBlocks={[
             { name: "q", sql: "select * from orders where r = {{params.r}}" },
@@ -375,7 +372,7 @@ describe("QueryRegistryProvider", () => {
         >
           <SourceProbe sources={sources} />
         </QueryRegistryProvider>
-      </DataRuntimeProvider>,
+      </DuckDbProvider>,
     );
 
     await waitFor(() =>
@@ -414,7 +411,8 @@ describe("QueryRegistryProvider data updates", () => {
         rows: [{ n: 2 }],
       }),
     );
-    expect(db.registered).toHaveLength(2);
+    expect(db.registered).toHaveLength(1);
+    expect(db.refreshed).toHaveLength(1);
     expect(db.queries).toHaveLength(2);
   });
 

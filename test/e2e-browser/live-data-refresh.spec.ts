@@ -31,11 +31,11 @@ function quarterOrders(page: Page) {
 
 test("rewriting a data file a page reads refreshes its figures in place, keeping filters", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   // Arrange
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
   const region = page.getByRole("combobox", { name: "Region" });
   await expect(region).toBeEnabled();
   await region.click();
@@ -46,7 +46,7 @@ test("rewriting a data file a page reads refreshes its figures in place, keeping
   // Act
   copyFileSync(
     FIRST_100_ORDERS,
-    join(biacDev.projectDir, "data/orders.parquet"),
+    join(biacDevMutable.projectDir, "data/orders.parquet"),
   );
 
   // Assert: the figure re-queries against the new rows with no reload.

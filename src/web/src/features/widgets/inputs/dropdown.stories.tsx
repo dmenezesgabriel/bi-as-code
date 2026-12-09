@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { Effect } from "effect";
 import type { Decorator } from "@storybook/react-vite";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
@@ -36,7 +35,7 @@ function fakeDb(rows: Row[] = REGIONS): FakeDuckDb {
 /** A db whose queries never resolve — the loading face. */
 function pendingDb(): FakeDuckDb {
   const db = new FakeDuckDb();
-  db.queryRows = () => Effect.promise(() => new Promise<Row[]>(() => {}));
+  db.queryRows = () => new Promise<Row[]>(() => {});
   return db;
 }
 

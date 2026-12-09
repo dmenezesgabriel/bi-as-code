@@ -6,6 +6,7 @@ import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import { NO_BRAND } from "./brand-config.js";
 import { brandCss } from "./brand-css.js";
+import { rehypeHighlightFences } from "./highlight-fence.js";
 import { pageBrand } from "./page-brand-frontmatter.js";
 import { assertPageChrome } from "./page-chrome-frontmatter.js";
 import { pageFrontmatter, positionedPageFile } from "./page-frontmatter.js";
@@ -100,6 +101,7 @@ export async function compilePage(
       remarkRejectUnknownSearchMethod,
       [remarkCheckTranslationKeys, loadTranslations, translationUse],
     ],
+    rehypePlugins: [rehypeHighlightFences],
     recmaPlugins: [[recmaBindTranslations, translationUse]],
   });
 

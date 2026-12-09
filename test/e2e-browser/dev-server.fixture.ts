@@ -30,6 +30,9 @@ export interface BiacDev {
   blankPageReport(): Promise<string>;
 }
 
+/** A dev server without page state — what a worker can share across tests. */
+export type BiacServer = Omit<BiacDev, "blankPageReport">;
+
 /**
  * A slider thumb's box — the `slider` role sits on a visually hidden range
  * input inside the thumb, whose own box is not where a pointer grabs.
@@ -133,17 +136,6 @@ export function workerPosts(page: Page): Promise<number> {
   );
 }
 
-/**
- * Test-scoped server: each test gets its own `biac dev` over a fresh copy of
- * the shipped `pages/` example, so the suite exercises what users clone and
- * hot-reload mutations never touch the repo (or leak between tests).
- */
-/**
- * vite's per-request timing, sends and per-module transform/load hooks: the
- * lines that name the last hook a hung module entered.
- */
-const VITE_REQUEST_DEBUG = "vite:time,vite:send,vite:transform,vite:load";
-
 /** The repo's projects a test server can serve a copy of. */
 export type BiacProject = "shipped" | "docs";
 
@@ -153,36 +145,134 @@ const PROJECT_COPIES: Record<BiacProject, (projectDir: string) => void> = {
 };
 
 /**
- * Test-scoped server: each test gets its own `biac dev` over a fresh copy of
- * the shipped `pages/` example — or, under `test.use({ biacProject: "docs" })`,
- * of the docs project — so the suite exercises what users clone and
- * hot-reload mutations never touch the repo (or leak between tests). A test
- * that fails on a page whose app never mounted gets `blank-page.txt`.
+ * vite's per-request timing, sends and per-module transform/load hooks: the
+ * lines that name the last hook a hung module entered. They cost a write and
+ * a format per module served, so they are off unless a run needs to explain a
+ * hang: a retry, or a spec whose subject is the report itself.
  */
-export const test = base.extend<{
-  biacProject: BiacProject;
-  biacDev: BiacDev;
-}>({
-  biacProject: ["shipped", { option: true }],
-  biacDev: async ({ page, biacProject }, use, testInfo) => {
-    const projectDir = mkdtempSync(join(tmpdir(), "biac-browser-"));
-    PROJECT_COPIES[biacProject](projectDir);
-    const server = await startDevServer(projectDir, {
-      DEBUG: VITE_REQUEST_DEBUG,
-    });
-    const requests = trackPageRequests(page);
-    const pageErrors = collectConsoleErrors(page);
-    const blankPageReport = () =>
-      describeBlankPage(requests, pageErrors, server.log());
-    await use({
+const VITE_REQUEST_DEBUG = "vite:time,vite:send,vite:transform,vite:load";
+
+interface TempDevServer extends BiacServer {
+  dispose(): void;
+}
+
+/**
+ * A `biac dev` over its own fresh copy of `project`, on an ephemeral port.
+ * The copy is what keeps a spec's file edits, hot reloads and config rewrites
+ * out of the repo and out of every other test.
+ *
+ * @example
+ * const server = await startTempDevServer("docs", {});
+ * await fetch(`${server.url}/components/table`);
+ * server.dispose();
+ */
+async function startTempDevServer(
+  project: BiacProject,
+  environment: NodeJS.ProcessEnv,
+): Promise<TempDevServer> {
+  const projectDir = mkdtempSync(join(tmpdir(), "biac-browser-"));
+  PROJECT_COPIES[project](projectDir);
+  const server = await startDevServer(projectDir, environment);
+  return {
+    url: server.url,
+    projectDir,
+    log: () => server.log(),
+    dispose: () => {
+      server.kill();
+      rmSync(projectDir, { recursive: true, force: true });
+    },
+  };
+}
+
+const debugEnvironment = (verbose: boolean): NodeJS.ProcessEnv =>
+  verbose ? { DEBUG: VITE_REQUEST_DEBUG } : {};
+
+/**
+ * The `biacDev` value plus the work that must happen before its server stops:
+ * a test whose app never mounted gets `blank-page.txt`, written while the
+ * re-requests still reach the server.
+ */
+function pageBoundDev(page: Page, server: BiacServer) {
+  const requests = trackPageRequests(page);
+  const pageErrors = collectConsoleErrors(page);
+  const blankPageReport = () =>
+    describeBlankPage(requests, pageErrors, server.log());
+  return {
+    dev: {
       url: server.url,
-      projectDir,
-      log: () => server.log(),
+      projectDir: server.projectDir,
+      log: server.log,
       blankPageReport,
-    });
-    await attachBlankPageReport(page, testInfo, blankPageReport);
-    server.kill();
-    rmSync(projectDir, { recursive: true, force: true });
+    } satisfies BiacDev,
+    finish: (testInfo: TestInfo) =>
+      attachBlankPageReport(page, testInfo, blankPageReport),
+  };
+}
+
+/**
+ * Servers: one per worker for read-only specs, one per test for the specs
+ * that edit their project on disk.
+ *
+ * `biacServer` is worker-scoped, so the whole read-only suite pays a single
+ * `biac dev` boot and a single project copy per worker instead of one per
+ * test. `biacDev` is the test-scoped handle onto it — the page-bound request
+ * tracking and the blank-page report cannot be worker-scoped, because a
+ * worker has no page. `biacDevMutable` keeps the old per-test semantics for a
+ * spec that rewrites, adds or removes a project file: its edits must never
+ * reach another test, nor a server that outlives it.
+ *
+ * `biacProject` and `biacVerbose` are worker-scoped options — they decide
+ * which server the worker holds. A spec may set them at file top level with
+ * `test.use({ … })`; a `describe` cannot, because they force a new worker.
+ *
+ * @example
+ * test.use({ biacProject: "docs" });
+ * test("a docs page", async ({ page, biacDev }) => {
+ *   await page.goto(biacDev.url);
+ * });
+ */
+export const test = base.extend<
+  { biacDev: BiacDev; biacDevMutable: BiacDev },
+  { biacProject: BiacProject; biacVerbose: boolean; biacServer: BiacServer }
+>({
+  biacProject: ["shipped", { option: true, scope: "worker" }],
+  biacVerbose: [false, { option: true, scope: "worker" }],
+  biacServer: [
+    async ({ biacProject, biacVerbose }, use) => {
+      const server = await startTempDevServer(
+        biacProject,
+        debugEnvironment(biacVerbose),
+      );
+      await use(server);
+      server.dispose();
+    },
+    { scope: "worker" },
+  ],
+  biacDev: async (
+    { page, biacProject, biacVerbose, biacServer },
+    use,
+    testInfo,
+  ) => {
+    // A retry gets its own verbose server: without one its failure report
+    // would name no vite hook, which is what the report exists to answer.
+    const needsOwnServer = testInfo.retry > 0 && !biacVerbose;
+    const server = needsOwnServer
+      ? await startTempDevServer(biacProject, debugEnvironment(true))
+      : biacServer;
+    const bound = pageBoundDev(page, server);
+    await use(bound.dev);
+    await bound.finish(testInfo);
+    if (server !== biacServer) (server as TempDevServer).dispose();
+  },
+  biacDevMutable: async ({ page, biacProject, biacVerbose }, use, testInfo) => {
+    const server = await startTempDevServer(
+      biacProject,
+      debugEnvironment(biacVerbose || testInfo.retry > 0),
+    );
+    const bound = pageBoundDev(page, server);
+    await use(bound.dev);
+    await bound.finish(testInfo);
+    server.dispose();
   },
 });
 
@@ -228,12 +318,12 @@ export function testBadRefs(
   for (const { name, from, to, want } of cases) {
     test(`${name} renders an inline alert without breaking the page`, async ({
       page,
-      biacDev,
+      biacDevMutable,
     }) => {
       const errors = collectConsoleErrors(page);
-      const file = join(biacDev.projectDir, pageFile);
+      const file = join(biacDevMutable.projectDir, pageFile);
       writeFileSync(file, readFileSync(file, "utf8").replace(from, to));
-      await page.goto(`${biacDev.url}${route}`);
+      await page.goto(`${biacDevMutable.url}${route}`);
 
       const alert = page.getByRole("alert");
       await expect(alert).toHaveCount(1);

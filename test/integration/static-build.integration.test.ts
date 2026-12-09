@@ -6,6 +6,7 @@ import {
   utimesSync,
 } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { build } from "@/cli/commands/build.js";
 import {
@@ -18,6 +19,18 @@ import {
 // proves the page compiled into the bundle, not just the SPA shell.
 const PAGE_MARKER = "static-build-marker-7f3a";
 const CSV = "id,region,amount\n1,West,10\n2,East,20\n";
+
+// The SPA entry's budget, checked after every build. Measured 2026-12-07
+// at 134 kB raw / 44 kB gzip with the vendor chunks below; the ceilings
+// leave room for feature work without letting a library land back in the
+// entry unnoticed.
+const ENTRY_RAW_BUDGET = 350_000;
+const ENTRY_GZIP_BUDGET = 120_000;
+// Entry plus every vendor chunk a page loads up front: the whole initial
+// JS graph. A static vendor split moves bytes out of the entry, so this is
+// what keeps the total honest until route-level loading owns it.
+const INITIAL_JS_BUDGET = 1_700_000;
+const VENDOR_CHUNKS = ["echarts", "duckdb", "react-vendor", "ui-vendor"];
 const PARQUET_STUB = Buffer.from([0x50, 0x41, 0x52, 0x31, 0xde, 0xad]);
 
 // The loader imports a helper beside it, and every run appends one line to
@@ -74,6 +87,101 @@ describe("biac build", () => {
     // The manifest's dev-only HMR accept list spells page ids out as
     // literals; their absence proves the `import.meta.hot` block was dropped.
     expect(assetsContaining(outDir, "virtual:biac-page/")).toEqual([]);
+  }, 120_000);
+
+  it("keeps the entry chunk within its budget and the heavy libraries in their own chunks", async () => {
+    const root = makeTempProject();
+    writeProjectFile(root, "pages/index.md", `# ${PAGE_MARKER}\n`);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await build([root]);
+
+    const outDir = join(root, "build");
+    const html = readFileSync(join(outDir, "index.html"), "utf8");
+    const entry = /src="\/assets\/(index-[^"]+\.js)"/.exec(html)?.[1];
+    expect(entry).toBeDefined();
+    const entryBytes = readFileSync(join(outDir, "assets", entry!));
+
+    expect(entryBytes.byteLength).toBeLessThanOrEqual(ENTRY_RAW_BUDGET);
+    expect(gzipSync(entryBytes).byteLength).toBeLessThanOrEqual(
+      ENTRY_GZIP_BUDGET,
+    );
+
+    const assets = readdirSync(join(outDir, "assets"));
+    for (const chunk of VENDOR_CHUNKS) {
+      expect(assets.some((name) => name.startsWith(`${chunk}-`))).toBe(true);
+    }
+
+    // The entry alone proves nothing if the bytes merely moved: the sum of
+    // everything the page loads up front is the number a reader waits on.
+    // The duckdb workers and per-page chunks are not in that graph.
+    const upfront = [
+      entry!,
+      ...VENDOR_CHUNKS.map((chunk) =>
+        assets.find(
+          (name) =>
+            name.startsWith(`${chunk}-`) &&
+            name.endsWith(".js") &&
+            // The duckdb workers share the prefix but are not in the
+            // initial graph: they start with the engine, after first query.
+            !name.includes(".worker-"),
+        ),
+      ),
+    ];
+    const initialJs = upfront
+      .filter((name): name is string => name !== undefined)
+      .map((name) => statSync(join(outDir, "assets", name)).size)
+      .reduce((total, size) => total + size, 0);
+    expect(initialJs).toBeLessThanOrEqual(INITIAL_JS_BUDGET);
+  }, 120_000);
+
+  it("ships no effect runtime — the browser's data port is promises", async () => {
+    const root = makeTempProject();
+    writeProjectFile(root, "pages/index.md", `# ${PAGE_MARKER}\n`);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await build([root]);
+
+    const outDir = join(root, "build");
+    // Effect's dist carries its module ids as strings; one in an emitted
+    // chunk means the runtime the SPA dropped is back in the browser.
+    expect(assetsContaining(outDir, "effect/Effect")).toEqual([]);
+    expect(
+      readdirSync(join(outDir, "assets")).filter((name) =>
+        name.startsWith("effect-"),
+      ),
+    ).toEqual([]);
+  }, 120_000);
+
+  it("ships no highlighter runtime and no grammar chunks — the fence is compiled", async () => {
+    const root = makeTempProject();
+    writeProjectFile(
+      root,
+      "pages/index.md",
+      "```sql\nselect 1 -- highlighted-at-compile\n```\n",
+    );
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await build([root]);
+
+    const outDir = join(root, "build");
+    const assets = readdirSync(join(outDir, "assets")).filter((name) =>
+      name.endsWith(".js"),
+    );
+    // Shiki in the client resolved every bundled grammar as its own lazy
+    // chunk — 300+ files in build/assets, most of them never requested.
+    expect(
+      assets.filter((name) =>
+        /^(cpp|emacs-lisp|wolfram|typescript|python)-/.test(name),
+      ),
+    ).toEqual([]);
+    // The fence ships tokenized: its spans carry the theme's css variables,
+    // and the code text reaches the page as token text.
+    const pageChunk = assetsContaining(outDir, "var(--shiki-token-");
+    expect(pageChunk.length).toBeGreaterThan(0);
+    expect(buildFilesContaining(outDir, "highlighted-at-compile")).toHaveLength(
+      1,
+    );
   }, 120_000);
 
   it("ships the search documents as their own chunk, not in the entry", async () => {

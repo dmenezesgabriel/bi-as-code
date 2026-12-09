@@ -28,10 +28,10 @@ test.beforeEach(async ({ page }) => {
 
 test("weekly-review renders every chart bound to their fences", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const hosts = chartHosts(page);
   await expect(readyCharts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT);
@@ -117,9 +117,9 @@ test("weekly-review renders every chart bound to their fences", async ({
 
 test("the Regional split's bar labels replace its value axis", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
 
   const { yAxis } = await optionAt(page, 0);
   const labels = await pointLabelTexts(page, 0);
@@ -131,8 +131,11 @@ test("the Regional split's bar labels replace its value axis", async ({
   expect(labels).toEqual(["6.1k", "4.8k", "3.7k"]);
 });
 
-test("whole-number axes tick on whole numbers", async ({ page, biacDev }) => {
-  await openWeeklyReviewCharts(page, biacDev.url);
+test("whole-number axes tick on whole numbers", async ({
+  page,
+  biacDevMutable,
+}) => {
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
 
   // Order counts and week numbers are whole: no `5.0`, no half-week tick.
   const wholeAxes = [
@@ -154,10 +157,10 @@ test("whole-number axes tick on whole numbers", async ({ page, biacDev }) => {
 
 test("the scatter, histogram and heatmap apply their own option shapes", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
 
   // Scatter: sparse [x,y] tuples on a value x-axis — one point per
   // region-week, one series per region, uniform 9px points (no `size`).
@@ -199,10 +202,10 @@ test("the scatter, histogram and heatmap apply their own option shapes", async (
 
 test("hovering the line chart shows an axis tooltip listing all regions", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
   const posts = await workerPosts(page);
 
   // The tooltip is an html div appended inside the chart host; an axis
@@ -220,10 +223,10 @@ test("hovering the line chart shows an axis tooltip listing all regions", async 
 
 test("the scatter, histogram and heatmap tooltips name their bound columns", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
   const posts = await workerPosts(page);
 
   // Scatter item tooltip: the series marker/name, then one row per bound
@@ -266,11 +269,11 @@ async function toggleTheme(page: Page, target: "dark" | "light") {
 
 test("a tooltip shown at 1280 px never widens the page at 375 px", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
 
   // The engine hides its tooltip with visibility/opacity only, so the box
   // it leaves behind must not count toward the document's scroll width —
@@ -294,10 +297,10 @@ test("a tooltip shown at 1280 px never widens the page at 375 px", async ({
 
 test("the area chart's tooltip is drawn whole inside its chart at 375 px", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
 
   // Mid-chart is where the engine's own edge flip pushes an unconfined tip
   // past the chart's left edge on a phone-width host.
@@ -318,10 +321,10 @@ test("the area chart's tooltip is drawn whole inside its chart at 375 px", async
 
 test("the theme toggle repaints every chart in the other palette", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
 
   // Mark the live instances: a mode flip re-inits the engine, so a probe
   // property set now must not survive on the post-toggle instances.
@@ -347,8 +350,7 @@ test("the theme toggle repaints every chart in the other palette", async ({
       (el) =>
         (
           (el as unknown as { echartsInstance?: unknown }).echartsInstance as
-            | Record<string, unknown>
-            | undefined
+            Record<string, unknown> | undefined
         )?.__probe,
     ),
   );
@@ -395,10 +397,10 @@ async function expectChartPaintsTokens(page: Page): Promise<void> {
 
 test("every chart colour follows the theme tokens through a light, dark, light round trip", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
   await expectChartPaintsTokens(page);
 
   await toggleTheme(page, "dark");
@@ -415,9 +417,9 @@ test("every chart colour follows the theme tokens through a light, dark, light r
 
 test("an edited token reaches the charts on the next theme flip", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
 
   // Edit the light token rule itself, as DevTools' Styles pane does.
   await page.evaluate(() => {
@@ -438,10 +440,10 @@ test("an edited token reaches the charts on the next theme flip", async ({
 
 test("?region=Atlantis is pruned by the Region dropdown so every chart stays live", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review?region=Atlantis`);
+  await page.goto(`${biacDevMutable.url}weekly-review?region=Atlantis`);
 
   // Atlantis is not a region option: the dropdown validates the URL value
   // against its loaded options, drops the stale param, and every chart
@@ -477,11 +479,11 @@ async function slowHeatmapFill(page: Page): Promise<void> {
 
 test("a theme flip mid-paint disposes the heatmap without its paint frame reading it", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await slowHeatmapFill(page);
-  await openWeeklyReviewCharts(page, biacDev.url);
+  await openWeeklyReviewCharts(page, biacDevMutable.url);
 
   // echarts marks every heatmap rect incremental, so zrender paints the
   // heatmap under a 15 ms budget and queues the rest for the next frame.
@@ -502,10 +504,10 @@ test("a theme flip mid-paint disposes the heatmap without its paint frame readin
 
 test("?region=West narrows the filter-declaring charts while the trend charts stay whole", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review?region=West`);
+  await page.goto(`${biacDevMutable.url}weekly-review?region=West`);
   await expect(readyCharts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT);
 
   // Bar: the wrapped `orders` read — one region, one bar.
@@ -529,10 +531,10 @@ test("?region=West narrows the filter-declaring charts while the trend charts st
 
 test("the index page renders a <BarChart> beside its <Table>", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
 
   const host = chartHosts(page);
   await expect(readyCharts(page)).toHaveCount(1);

@@ -32,6 +32,7 @@ Verify every path on disk in the session that writes the PRD. Symbol greps only 
 
 - Before writing code, read how the reference repos named in the PRD solve the task, and take the best of them. Aim for the highest fidelity the references allow. Act on what you measured and read, never on assumption.
 - Test-driven development on application source code, strictly: RED → GREEN → REFACTOR.
+- Every `fix:` commit on a pure or stateful module (once `fast-check` is installed in SL-074) adds or widens a `fast-check` property test covering the general invariant class of the bug, not only one failing example; every new pure domain module declares its invariants as property tests.
 - Every new or refactored piece of application code gets unit tests, integration tests, e2e tests and a `playwright-cli` check in the real running app before you move on. Browser e2e may seed data through fixture files, but never the capability under test; that must be driven through the UI.
 - Test the program's source code and its integrations with its production dependencies. Don't test devDependencies or conventions (e.g. whether `.gitignore` ignores `*.png`).
 - No workarounds, no band-aids, no over-engineering, no dead code. Refactor carefully when the code needs it.
@@ -49,6 +50,8 @@ Verify every path on disk in the session that writes the PRD. Symbol greps only 
 - Interact with the page, don't just look at it: `goto` every changed route, `snapshot` for element refs, `click`/`fill`/`resize` the states you touched, `eval` for attribute and state assertions (`href`, `aria-*`, element counts).
 - `screenshot` every step that changes the screen, and read the screenshots. Screenshots are for your analysis only; never commit them. The session writes a `.playwright-cli/` artifact directory — close the browser (`close`) and delete the directory when the pass ends.
 - Measure; don't eyeball. For any layout or interaction you touch, record numbers before and after: rows visible, target sizes, `aria-*` state, `console` output (must stay clean — a tracked Known-debt entry like the `/favicon.ico` 404 is named, not hidden), query latency for interactions (cross-filter re-query time).
+- Performance and bundle budgets (enforced from SL-072 onward): keep the SPA entry chunk `index-*.js` ≤ 350 kB raw (≤ 120 kB gzip), every exported widget module under `build/widgets/` ≤ 3 MB (never inline `.wasm`), and `build/assets/` free of unused grammar chunks.
+- Visual design rubric for every UI-visible change: record above-the-fold data visibility at 1440×900, macro-vs-micro spacing ratio (`sectionGap >= 1.6 × blockGap`), active filter recognition + 1-click reset, and verify zero raw Unicode chrome glyphs or un-animated flat loading slabs. Compare screenshots in light and dark modes (1440×900 and 375×812).
 
 ### Storybook — planning and validation for UI work
 

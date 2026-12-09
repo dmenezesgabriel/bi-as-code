@@ -17,6 +17,36 @@ export interface BuildOptions {
   projectRoot: string;
 }
 
+/**
+ * Vendor chunk groups for the SPA build. Each heavy library family ships as
+ * its own cacheable chunk instead of sitting in the entry: ECharts and
+ * zrender (the chart engine), DuckDB-WASM and Arrow (the query engine), and
+ * React with the router. Files are still requested up front — the order they
+ * load in belongs to the route work, not here — but a chart-free page
+ * transfers no chart engine and the entry stays small enough to parse
+ * quickly.
+ *
+ * These are passed to the SPA build alone, not the shared Vite config: the
+ * exported widget module is a library build that must stay one file plus the
+ * engine's assets (ADR-0039), and a config-level split would apply to it too.
+ */
+const SPA_VENDOR_CHUNKS = [
+  { name: "echarts", test: /node_modules[\\/](echarts|zrender)[\\/]/ },
+  {
+    name: "duckdb",
+    test: /node_modules[\\/](@duckdb|apache-arrow|flatbuffers)[\\/]/,
+  },
+  {
+    name: "react-vendor",
+    test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]/,
+  },
+  { name: "effect", test: /node_modules[\\/]effect[\\/]/ },
+  {
+    name: "ui-vendor",
+    test: /node_modules[\\/](@base-ui|lucide-react|clsx|tailwind-merge)[\\/]/,
+  },
+];
+
 export function parseBuildArgs(args: string[]): BuildOptions {
   const { positionals } = parseArgs({
     args,
@@ -52,18 +82,49 @@ export async function build(args: string[]): Promise<void> {
   // import.meta.env.BASE_URL. `biac dev` stays at "/" — the prefix only
   // exists on a static host.
   const { base } = await loadBiacConfig(projectRoot);
-  await viteBuild({
-    configFile: WEB_CONFIG,
-    base,
-    plugins: [pagesPlugin(projectRoot)],
-    build: { outDir, emptyOutDir: true },
+  await productionBuild(async () => {
+    await viteBuild({
+      configFile: WEB_CONFIG,
+      base,
+      plugins: [pagesPlugin(projectRoot)],
+      build: {
+        outDir,
+        emptyOutDir: true,
+        rollupOptions: {
+          output: { codeSplitting: { groups: SPA_VENDOR_CHUNKS } },
+        },
+      },
+    });
+    const modules = await widgetExports(projectRoot);
+    if (modules.length > 0) await buildWidgetModules(modules, outDir);
+    console.log(`biac build — wrote ${outDir}`);
+    for (const module of modules) {
+      const file = join(outDir, "widgets", `${module.name}.js`);
+      console.log(`Widget module: ${file}`);
+    }
   });
-  const modules = await widgetExports(projectRoot);
-  if (modules.length > 0) await buildWidgetModules(modules, outDir);
-  console.log(`biac build — wrote ${outDir}`);
-  for (const module of modules) {
-    const file = join(outDir, "widgets", `${module.name}.js`);
-    console.log(`Widget module: ${file}`);
+}
+
+/**
+ * Runs the build with `NODE_ENV=production`, whatever the caller's
+ * environment says. It is the variable vite resolves a package's
+ * `development`/`production` export conditions from
+ * (`isProduction = process.env.NODE_ENV === "production"`), so a build
+ * started under a test runner would otherwise ship react's development
+ * entry — 230 kB more of a slower, warning-laden React, and a different
+ * artifact from the one a release produces.
+ *
+ * @example
+ * await productionBuild(() => viteBuild({ configFile: WEB_CONFIG }));
+ */
+async function productionBuild(run: () => Promise<void>): Promise<void> {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    await run();
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
   }
 }
 
@@ -135,6 +196,13 @@ async function buildWidgetModules(
           output: {
             entryFileNames: "widgets/[name].js",
             chunkFileNames: "widgets/[name]-[hash].js",
+            // The engine's wasm and workers are the SPA build's own files
+            // (`?url&no-inline` in `src/web/src/features/data/bundles.ts`
+            // keeps them as files). Lib mode's default `[name][extname]`
+            // would emit a second, unhashed copy of each 35 MB bundle; this
+            // formula renders the SPA's fingerprinted names, so the module
+            // resolves to the files already on the host, byte for byte.
+            assetFileNames: "assets/[name]-[hash][extname]",
           },
         },
       },

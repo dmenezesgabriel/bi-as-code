@@ -49,6 +49,14 @@ export function assertRoutesBuildable(projectRoot: string): void {
  * shell's asset refs are root-absolute, so a copy one level deep resolves
  * them from the origin root; no per-copy rewriting.
  *
+ * The DuckDB boot is not hinted here. Measured in `biac preview`: the
+ * worker fetches its own script, wasm and data files, and a document-level
+ * `<link rel="preload">` for them is never reused across the worker
+ * boundary — Chromium warns "preloaded … but not used" and the boot starts
+ * later because four hints compete with the module graph. A SQL route
+ * starts the boot from its route loader instead (`warmTables` in
+ * `src/web/src/features/pages/page-router.tsx`).
+ *
  * @example
  * // in pagesPlugin's writeBundle, after the data/ copies
  * await copyShellToRoutes(dir, root);
@@ -57,16 +65,7 @@ export async function copyShellToRoutes(
   outDir: string,
   projectRoot: string,
 ): Promise<void> {
-  const shellPath = join(outDir, "index.html");
-  let shell: Buffer;
-  try {
-    shell = await readFile(shellPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    throw new Error(
-      `biac:pages wrote no index.html to ${outDir} — the route copies need the emitted shell`,
-    );
-  }
+  const shell = await readShell(outDir);
   await writeFile(join(outDir, "404.html"), shell);
   for (const entry of discoverPages(projectRoot)) {
     if (entry.route === "/") continue;
@@ -77,5 +76,16 @@ export async function copyShellToRoutes(
     );
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, shell);
+  }
+}
+
+async function readShell(outDir: string): Promise<string> {
+  try {
+    return await readFile(join(outDir, "index.html"), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    throw new Error(
+      `biac:pages wrote no index.html to ${outDir} — the route copies need the emitted shell`,
+    );
   }
 }

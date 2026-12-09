@@ -142,6 +142,9 @@ export const DisplayOnly: Story = {
   play: async ({ canvas, canvasElement }) => {
     await expect(await canvas.findByRole("table")).toBeVisible();
     await expect(canvasElement.querySelector("pre")).toBeNull();
+    await expect(
+      canvas.getByRole("button", { name: "Download CSV" }),
+    ).toBeVisible();
   },
 };
 

@@ -13,10 +13,10 @@ import {
 
 test("renders the index page: title, prose, gfm table, highlighted sql fence", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
 
   await expect(page).toHaveTitle("Orders overview");
   await expect(
@@ -42,10 +42,10 @@ test("renders the index page: title, prose, gfm table, highlighted sql fence", a
 
 test("navigates to a linked page client-side, with no reload", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
   await page.evaluate(() => Object.assign(window, { __navMarker: "kept" }));
 
   await page.getByRole("link", { name: "region detail page" }).click();
@@ -64,15 +64,15 @@ test("navigates to a linked page client-side, with no reload", async ({
 
 test("updates on page edit and serves a page added while running", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(biacDev.url);
+  await page.goto(biacDevMutable.url);
   await expect(
     page.getByRole("heading", { name: "Orders overview" }),
   ).toBeVisible();
 
-  const indexFile = join(biacDev.projectDir, "pages/index.md");
+  const indexFile = join(biacDevMutable.projectDir, "pages/index.md");
   const original = readFileSync(indexFile, "utf8");
   // Under load one update outlasts any short retry, so each file is written
   // only until the server logs it — a later write would restart the update
@@ -83,7 +83,7 @@ test("updates on page edit and serves a page added while running", async ({
         indexFile,
         original.replace("# Orders overview", "# Edited overview"),
       ),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: PAGE_SWAP_LOGGED_PATH,
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -97,10 +97,10 @@ test("updates on page edit and serves a page added while running", async ({
   await rewriteUntilServerLogs({
     rewrite: () =>
       writeFileSync(
-        join(biacDev.projectDir, "pages/new-page.md"),
+        join(biacDevMutable.projectDir, "pages/new-page.md"),
         "---\ntitle: Fresh page\n---\n# Fresh page\n",
       ),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: "pages/new-page.md",
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -110,7 +110,7 @@ test("updates on page edit and serves a page added while running", async ({
       .getByRole("navigation", { name: "Site navigation" })
       .getByRole("link", { name: "Fresh page" }),
   ).toBeVisible();
-  await page.goto(`${biacDev.url}new-page`);
+  await page.goto(`${biacDevMutable.url}new-page`);
   await expect(page.getByRole("heading", { name: "Fresh page" })).toBeVisible();
 
   expect(errors).toEqual([]);
@@ -118,11 +118,11 @@ test("updates on page edit and serves a page added while running", async ({
 
 test("a content edit swaps the page in place: no reload, filters kept", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review?region=West`);
+  await page.goto(`${biacDevMutable.url}weekly-review?region=West`);
   await expect(
     page.getByRole("heading", { level: 1, name: "Weekly review" }),
   ).toBeVisible();
@@ -141,7 +141,7 @@ test("a content edit swaps the page in place: no reload, filters kept", async ({
     (window as unknown as { __probe: string }).__probe = "kept";
   });
 
-  const file = join(biacDev.projectDir, "pages/weekly-review.md");
+  const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   const original = readFileSync(file, "utf8");
   await rewriteUntilServerLogs({
     rewrite: () =>
@@ -152,7 +152,7 @@ test("a content edit swaps the page in place: no reload, filters kept", async ({
           "# {$translations.weekly_review}, edited",
         ),
       ),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: PAGE_SWAP_LOGGED_PATH,
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -179,9 +179,12 @@ test("a content edit swaps the page in place: no reload, filters kept", async ({
   expect(errors).toEqual([]);
 });
 
-test("renders a styled 404 for an unknown route", async ({ page, biacDev }) => {
+test("renders a styled 404 for an unknown route", async ({
+  page,
+  biacDevMutable,
+}) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}no-such-page`);
+  await page.goto(`${biacDevMutable.url}no-such-page`);
 
   await expect(
     page.getByRole("heading", { name: "Page not found" }),

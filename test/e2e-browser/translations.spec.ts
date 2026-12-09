@@ -48,14 +48,14 @@ function frenchFirst(source: string): string {
 }
 
 async function saveTranslations(
-  biacDev: { projectDir: string; log(): readonly string[] },
+  biacDevMutable: { projectDir: string; log(): readonly string[] },
   edit: (source: string) => string,
 ): Promise<void> {
-  const file = join(biacDev.projectDir, "translations.yaml");
+  const file = join(biacDevMutable.projectDir, "translations.yaml");
   const source = edit(readFileSync(file, "utf8"));
   await rewriteUntilServerLogs({
     rewrite: () => writeFileSync(file, source),
-    log: biacDev.log,
+    log: biacDevMutable.log,
     loggedPath: PAGE_SWAP_LOGGED_PATH,
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -64,11 +64,11 @@ async function saveTranslations(
 
 test("weekly-review reads its headings and titles in the first declared language", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
 
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   await expect(headings(page)).toHaveText(EN_HEADINGS);
   await expect(page.getByText("Search regions", { exact: true })).toBeVisible();
@@ -78,16 +78,16 @@ test("weekly-review reads its headings and titles in the first declared language
 
 test("saving a French-first translations.yaml swaps the page to French in place", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
   await expect(headings(page)).toHaveText(EN_HEADINGS);
   await page.evaluate(() => {
     (window as unknown as { __probe: string }).__probe = "kept";
   });
 
-  await saveTranslations(biacDev, frenchFirst);
+  await saveTranslations(biacDevMutable, frenchFirst);
 
   await expect(headings(page)).toHaveText(FR_HEADINGS);
   // The shell heard of the new first language without a reload.
@@ -111,14 +111,14 @@ function westOrders(page: Page) {
 
 test("a sql fence binds its translation, apostrophe and all, in place", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
   await expect(westOrders(page).locator("tbody tr")).toHaveCount(1);
   expect(await firstRowCells(westOrders(page))).toEqual(["West", "140"]);
 
-  await saveTranslations(biacDev, frenchFirst);
+  await saveTranslations(biacDevMutable, frenchFirst);
 
   await expect(westOrders(page).locator("tbody td").first()).toHaveText(
     "l'Ouest",
@@ -129,10 +129,10 @@ test("a sql fence binds its translation, apostrophe and all, in place", async ({
 
 test("picking Français in the header menu translates the page in place and keeps the choice", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
   await expect(headings(page)).toHaveText(EN_HEADINGS);
   expect(await documentLanguage(page)).toBe("en");
 
@@ -158,7 +158,7 @@ test("picking Français in the header menu translates the page in place and keep
   await expect(headings(page)).toHaveText(FR_HEADINGS);
 
   // No ?lang= — the stored choice applies.
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
   await expect(headings(page)).toHaveText(FR_HEADINGS);
   expect(await documentLanguage(page)).toBe("fr");
   expect(errors).toEqual([]);
@@ -166,13 +166,13 @@ test("picking Français in the header menu translates the page in place and keep
 
 test("?lang= names the page language and outranks the stored choice", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
   await chooseLanguage(page, "Français");
   await expect(headings(page)).toHaveText(FR_HEADINGS);
 
-  await page.goto(`${biacDev.url}weekly-review?lang=en`);
+  await page.goto(`${biacDevMutable.url}weekly-review?lang=en`);
 
   await expect(headings(page)).toHaveText(EN_HEADINGS);
   expect(await documentLanguage(page)).toBe("en");
@@ -180,9 +180,9 @@ test("?lang= names the page language and outranks the stored choice", async ({
 
 test("a sql fence naming an unknown translation key shows the token", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const pageFile = join(biacDev.projectDir, "pages/weekly-review.md");
+  const pageFile = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   writeFileSync(
     pageFile,
     readFileSync(pageFile, "utf8").replace(
@@ -191,7 +191,7 @@ test("a sql fence naming an unknown translation key shows the token", async ({
     ),
   );
 
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   await expect(
     page.getByText(
@@ -202,9 +202,9 @@ test("a sql fence naming an unknown translation key shows the token", async ({
 
 test("a misspelled translation key fails the page at its line", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const pageFile = join(biacDev.projectDir, "pages/weekly-review.md");
+  const pageFile = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   writeFileSync(
     pageFile,
     readFileSync(pageFile, "utf8").replace(
@@ -213,7 +213,7 @@ test("a misspelled translation key fails the page at its line", async ({
     ),
   );
 
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");
@@ -225,15 +225,15 @@ test("a misspelled translation key fails the page at its line", async ({
 
 test("a malformed translations.yaml fails the page naming the file's line", async ({
   page,
-  biacDev,
+  biacDevMutable,
 }) => {
-  const file = join(biacDev.projectDir, "translations.yaml");
+  const file = join(biacDevMutable.projectDir, "translations.yaml");
   writeFileSync(
     file,
     readFileSync(file, "utf8").replace("  overview:", " overview:"),
   );
 
-  await page.goto(`${biacDev.url}weekly-review`);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");

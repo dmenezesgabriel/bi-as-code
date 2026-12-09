@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { useQueryResults, useQuerySource } from "../pages/query-registry";
 import { runBlock } from "../pages/run-block";
 import type { QueryResult } from "../pages/types";
-import { useDataRuntime } from "../data/runtime";
+import { useOptionalDuckDb } from "../data/runtime";
 import type { FilterIds } from "./filter-ids";
 import { toFilterIds } from "./filter-ids";
 import { composeAnd } from "../crossfilter/clause";
@@ -108,7 +108,7 @@ export function useFilteredQueryClient(
   const registryResult = useQueryResults()[name];
   const { interpolated, registered } = useQuerySource();
   const pageFilters = usePageFilters();
-  const runtime = useDataRuntime();
+  const db = useOptionalDuckDb();
   const block = interpolated[name];
   const idsKey = toFilterIds(filters).join(IDS_SEPARATOR);
   // A publish that skips this client or clears its last clause never reaches
@@ -151,7 +151,13 @@ export function useFilteredQueryClient(
     : [];
 
   useEffect(() => {
-    if (!pageFilters || !block || block.errors.length > 0 || !registered) {
+    if (
+      !pageFilters ||
+      !block ||
+      block.errors.length > 0 ||
+      !registered ||
+      !db
+    ) {
       return;
     }
     const selections = idsFromKey(idsKey).map((id) =>
@@ -164,7 +170,7 @@ export function useFilteredQueryClient(
       : undefined;
     const unsubscribeAll = subscribeAll(selections, forceRender);
     pageFilters.coordinator.connect(client, selections, (query, signal) =>
-      runBlock(runtime, registered, name, query, signal),
+      runBlock(db, registered, name, query, signal),
     );
     // registerClient mutates clauses' live skip sets without a publish, and
     // connect may early-return on a fully skipped predicate — no callback
@@ -175,7 +181,7 @@ export function useFilteredQueryClient(
       unregister?.();
       pageFilters.coordinator.disconnect(client);
     };
-  }, [pageFilters, idsKey, block, name, registered, runtime, owner, client]);
+  }, [pageFilters, idsKey, block, name, registered, db, owner, client]);
 
   const unfiltered = unfilteredRead(registryResult, client);
   if (!pageFilters || !block || block.errors.length > 0) return unfiltered;

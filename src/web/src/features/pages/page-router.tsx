@@ -22,6 +22,7 @@ import type {
   CompiledPageModule,
   DataUpdateSubscription,
   ManifestPageEntry,
+  SqlTableMap,
 } from "./types";
 import type { BiacConfig } from "virtual:biac-config";
 import type { NavTree } from "virtual:biac-pages";
@@ -40,7 +41,10 @@ import type { NavTree } from "virtual:biac-pages";
  * source editor; `dataUpdates` — likewise dev-only — re-runs a page's
  * queries when a data file it reads changes. `languages` — the ones
  * `translations.yaml` declares — feed the header's language menu, and
- * `loadSearchDocuments` the sidebar's search box.
+ * `loadSearchDocuments` the sidebar's search box. `warmTables` — wired by
+ * the app's composition root — starts the DuckDB worker and the route's
+ * table registration before the page module loads; a test omits it and the
+ * loader simply imports the page.
  *
  * @example
  * // src/web/src/router.tsx
@@ -57,6 +61,7 @@ export function buildPageRouter(
   dataUpdates?: DataUpdateSubscription,
   languages?: DeclaredLanguages,
   loadSearchDocuments?: LoadPageSearchDocuments,
+  warmTables?: (tables: SqlTableMap) => void,
 ) {
   const rootRoute = createRootRoute({
     component: () => (
@@ -73,7 +78,7 @@ export function buildPageRouter(
   });
   const routeTree = rootRoute.addChildren(
     pages.map((entry) =>
-      pageRoute(rootRoute, entry, site, pageSource, dataUpdates),
+      pageRoute(rootRoute, entry, site, pageSource, dataUpdates, warmTables),
     ),
   );
   // Filter inputs persist through `history.replaceState`, which the router's
@@ -109,11 +114,19 @@ function pageRoute(
   site: BiacConfig,
   pageSource: PageSourcePort | undefined,
   dataUpdates: DataUpdateSubscription | undefined,
+  warmTables: ((tables: SqlTableMap) => void) | undefined,
 ): AnyRoute {
   const route = createRoute({
     getParentRoute: () => rootRoute,
     path: entry.route,
-    loader: () => entry.load(),
+    loader: () => {
+      // A page with tables starts the wasm boot and its registrations now
+      // instead of after React mounts: both overlap the page module's own.
+      if (warmTables && Object.keys(entry.sqlTables ?? {}).length > 0) {
+        warmTables(entry.sqlTables ?? {});
+      }
+      return entry.load();
+    },
     component: function PageRoute() {
       const mod = route.useLoaderData();
       return (

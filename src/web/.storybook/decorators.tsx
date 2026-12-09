@@ -7,11 +7,9 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { Layer } from "effect";
-import { DuckDb } from "../src/features/data/data-service";
 import { FakeDuckDb } from "../src/features/data/fake-duckdb";
 import type { Row } from "../src/features/data/types";
-import { DataRuntimeProvider } from "../src/features/data/runtime";
+import { DuckDbProvider } from "../src/features/data/runtime";
 import { FakeFilterUrlPort } from "../src/features/filters/fake-url-port";
 import type { FilterUrlPort } from "../src/features/filters/filter-url-port";
 import { FiltersProvider } from "../src/features/filters/page-filters-context";
@@ -63,7 +61,7 @@ function buildStubRouter(
 
 /**
  * Mounts the story behind a `FakeDuckDb` data runtime — the storybook
- * analogue of the unit tests' `Layer.succeed(DuckDb, fake)` wiring. Each
+ * analogue of the unit tests' `renderWithRegistry({ db })` wiring. Each
  * story gets its own fake so `rows`/`failWhen` never leak between stories.
  * Components that mount their own `QueryRegistryProvider` (a page with
  * `sqlBlocks`) need only this.
@@ -73,9 +71,9 @@ function buildStubRouter(
  */
 export function withDataRuntime(fake: FakeDuckDb): Decorator {
   return (Story) => (
-    <DataRuntimeProvider layer={Layer.succeed(DuckDb, fake)}>
+    <DuckDbProvider db={fake}>
       <Story />
-    </DataRuntimeProvider>
+    </DuckDbProvider>
   );
 }
 
@@ -90,11 +88,11 @@ function queryDataProvider(
   story: ReactNode,
 ): ReactElement {
   return (
-    <DataRuntimeProvider layer={Layer.succeed(DuckDb, fake)}>
+    <DuckDbProvider db={fake}>
       <QueryRegistryProvider sqlBlocks={sqlBlocks} sqlTables={{}} params={{}}>
         {story}
       </QueryRegistryProvider>
-    </DataRuntimeProvider>
+    </DuckDbProvider>
   );
 }
 

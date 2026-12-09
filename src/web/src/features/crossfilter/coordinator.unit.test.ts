@@ -1,11 +1,8 @@
-import { Exit, Layer, ManagedRuntime } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { DuckDb } from "../data/data-service";
 import { FakeDuckDb } from "../data/fake-duckdb";
-import type { DataRuntime } from "../data/runtime";
 import type { Row } from "../data/types";
 import type { InterpolatedQuery } from "../pages/interpolate";
-import { runBlock } from "../pages/run-block";
+import { runBlock, type RegistrationOutcome } from "../pages/run-block";
 import type { QueryResult } from "../pages/types";
 import { clauseInterval, clauseList, clauseNone, clausePoint } from "./clause";
 import { Coordinator } from "./coordinator";
@@ -16,18 +13,6 @@ import type {
   QueryRunner,
   SelectionClause,
 } from "./types";
-
-/** A lazy ManagedRuntime over the fake, shaped as DataRuntime without React. */
-function makeRuntime(db: FakeDuckDb): DataRuntime {
-  let runtime: ManagedRuntime.ManagedRuntime<DuckDb, unknown> | null = null;
-  const get = () =>
-    (runtime ??= ManagedRuntime.make(Layer.succeed(DuckDb, db)));
-  return {
-    runPromise: (effect, options) => get().runPromise(effect, options),
-    runPromiseExit: (effect, options) => get().runPromiseExit(effect, options),
-    runFork: (effect, options) => get().runFork(effect, options),
-  };
-}
 
 /** Hand-rolled QueryClient double: records every lifecycle callback. */
 class FakeClient implements QueryClient {
@@ -78,15 +63,11 @@ function holdingDb(): {
 }
 
 function makeHarness(db: FakeDuckDb = new FakeDuckDb()) {
-  const runtime = makeRuntime(db);
-  const registered = Promise.resolve<Exit.Exit<void, unknown>>(
-    Exit.succeed(undefined),
-  );
+  const registered = Promise.resolve<RegistrationOutcome>({ ok: true });
   const run = (
     query: InterpolatedQuery,
     signal: AbortSignal,
-  ): Promise<QueryResult> =>
-    runBlock(runtime, registered, "orders", query, signal);
+  ): Promise<QueryResult> => runBlock(db, registered, "orders", query, signal);
   return { db, run, coordinator: new Coordinator() };
 }
 

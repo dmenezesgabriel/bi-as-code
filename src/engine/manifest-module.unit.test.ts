@@ -50,6 +50,24 @@ describe("manifest entries", () => {
     expect(source).not.toContain("icon: ");
   });
 
+  it("carries the page's tables merged with the project's, so a loader can boot the worker", () => {
+    const source = manifestModuleSource(
+      [{ ...report, sqlTables: { orders: "data/orders.parquet" } }],
+      {},
+      { flights: "data/flights.csv" },
+    );
+
+    expect(source).toContain(
+      'sqlTables: {"orders":"data/orders.parquet","flights":"data/flights.csv"},',
+    );
+  });
+
+  it("omits sqlTables on a route with no SQL at all", () => {
+    const source = manifestModuleSource([report], {}, {});
+
+    expect(source).not.toContain("sqlTables:");
+  });
+
   it("serves a page's chrome switches on its row, before its module loads", () => {
     const embed = { ...report, sidebar: false, header: true };
 

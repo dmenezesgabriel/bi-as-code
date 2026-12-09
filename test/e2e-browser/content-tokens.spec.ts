@@ -231,12 +231,18 @@ async function openWeeklyReview(page: Page, url: string): Promise<void> {
 // An added page changes the manifest, a full reload the server only logs to
 // a connected client; a `goto` while it runs is aborted, so the reloaded
 // sidebar listing the page comes first.
-async function openTonesPage(page: Page, biacDev: BiacDev): Promise<void> {
-  await page.goto(biacDev.url);
+async function openTonesPage(
+  page: Page,
+  biacDevMutable: BiacDev,
+): Promise<void> {
+  await page.goto(biacDevMutable.url);
   await rewriteUntilServerLogs({
     rewrite: () =>
-      writeFileSync(join(biacDev.projectDir, "pages/tones.md"), TONES_PAGE),
-    log: biacDev.log,
+      writeFileSync(
+        join(biacDevMutable.projectDir, "pages/tones.md"),
+        TONES_PAGE,
+      ),
+    log: biacDevMutable.log,
     loggedPath: "pages/tones.md",
     attemptMs: 3_000,
     timeoutMs: 20_000,
@@ -246,7 +252,7 @@ async function openTonesPage(page: Page, biacDev: BiacDev): Promise<void> {
       .getByRole("navigation", { name: "Site navigation" })
       .getByRole("link", { name: "Tones" }),
   ).toBeVisible();
-  await page.goto(`${biacDev.url}tones`);
+  await page.goto(`${biacDevMutable.url}tones`);
   await expect(page.getByRole("alert")).toHaveCount(5);
   await expect(page.locator('[data-status="negative"]')).toBeVisible();
 }
@@ -258,28 +264,28 @@ for (const colorScheme of ["light", "dark"] as const) {
 
     test("the content widgets paint from the tokens", async ({
       page,
-      biacDev,
+      biacDevMutable,
     }) => {
       const errors = collectConsoleErrors(page);
-      await openWeeklyReview(page, biacDev.url);
+      await openWeeklyReview(page, biacDevMutable.url);
       await expectProbes(page, REVIEW_PROBES, tokens);
       expect(errors).toEqual([]);
     });
 
     test("the content widgets follow a changed token", async ({
       page,
-      biacDev,
+      biacDevMutable,
     }) => {
-      await openWeeklyReview(page, biacDev.url);
+      await openWeeklyReview(page, biacDevMutable.url);
       await overrideTokens(page);
       await expectProbes(page, REVIEW_PROBES, { ...tokens, ...SENTINELS });
     });
 
     test("the error and negative tones paint from the tokens", async ({
       page,
-      biacDev,
+      biacDevMutable,
     }) => {
-      await openTonesPage(page, biacDev);
+      await openTonesPage(page, biacDevMutable);
       await expectProbes(page, TONES_PROBES, tokens);
       await overrideTokens(page);
       await expectProbes(page, TONES_PROBES, { ...tokens, ...SENTINELS });
