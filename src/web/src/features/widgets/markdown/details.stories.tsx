@@ -113,7 +113,7 @@ export const Dark: Story = {
   play: async ({ canvas }) => {
     const trigger = canvas.getByRole("button", { name: "Metric definitions" });
     await expect(getComputedStyle(trigger).getPropertyValue("--label")).toBe(
-      "#d4d4d4",
+      "#d6d3d1",
     );
   },
 };

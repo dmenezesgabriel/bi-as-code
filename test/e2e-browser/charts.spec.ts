@@ -339,7 +339,7 @@ test("the theme toggle repaints every chart in the other palette", async ({
     ?.color?.[0];
   // The Regional split's bar labels take each mode's muted text color from
   // the chart theme — `--muted-foreground` on white and on near-black.
-  expect((await optionAt(page, 0)).series[0]?.label?.color).toBe("#525252");
+  expect((await optionAt(page, 0)).series[0]?.label?.color).toBe("#57534e");
 
   await toggleTheme(page, "dark");
   const probes = await page.evaluate(() =>
@@ -365,7 +365,7 @@ test("the theme toggle repaints every chart in the other palette", async ({
   const darkRamp = (await optionAt(page, 5)).visualMap?.[0]?.inRange
     ?.color?.[0];
   expect(darkRamp).not.toBe(lightRamp);
-  expect((await optionAt(page, 0)).series[0]?.label?.color).toBe("#a1a1a1");
+  expect((await optionAt(page, 0)).series[0]?.label?.color).toBe("#a8a29e");
 
   await toggleTheme(page, "light");
 
@@ -402,13 +402,13 @@ test("every chart colour follows the theme tokens through a light, dark, light r
 
   await toggleTheme(page, "dark");
   await expectChartPaintsTokens(page);
-  expect((await chartPaintAt(page, 0)).splitLine).toBe("#262626");
+  expect((await chartPaintAt(page, 0)).splitLine).toBe("#292524");
 
   // Back to light: the charts re-init before `<html>` drops `.dark`, so
   // only a token read that names its own mode lands on the light values.
   await toggleTheme(page, "light");
   await expectChartPaintsTokens(page);
-  expect((await chartPaintAt(page, 0)).splitLine).toBe("#e5e5e5");
+  expect((await chartPaintAt(page, 0)).splitLine).toBe("#e7e5e4");
   expect(errors).toEqual([]);
 });
 

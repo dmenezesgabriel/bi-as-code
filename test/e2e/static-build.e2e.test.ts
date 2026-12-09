@@ -245,7 +245,7 @@ describe("biac build", () => {
       "a field surface",
       "biac-e2e-build-brand-field-",
       '  brand: { colors: { field: { light: "#f0f0f0", dark: "#171717" } } },',
-      "Invalid biac.config.ts:2:31 — brand.colors.field.light: #f0f0f0 against --muted-foreground-faded #737373 measures 4.16:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.field.light",
+      "Invalid biac.config.ts:2:31 — brand.colors.field.light: #f0f0f0 against --muted-foreground-faded #78716c measures 4.20:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.field.light",
     ],
   ])(
     "exits 1 naming %s under its contrast floor",

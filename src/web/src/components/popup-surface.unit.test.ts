@@ -9,7 +9,7 @@ const CHROME = [
   "bg-popover",
   "text-sm",
   "text-foreground",
-  "shadow-lg",
+  "shadow-elevation-3",
 ];
 
 function classesOf(value: string): string[] {

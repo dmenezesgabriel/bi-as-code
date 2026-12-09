@@ -18,13 +18,13 @@ const SPEC: WidgetSpec = {
  * reads and delegates everything else to jsdom's own resolution.
  */
 const FAKE_TOKENS: Record<string, string> = {
-  "--foreground": "#171717",
-  "--muted-foreground": "#525252",
+  "--foreground": "#1c1917",
+  "--muted-foreground": "#57534e",
   "--chart-axis": "#a1a1a1",
-  "--border": "#e5e5e5",
+  "--border": "#e7e5e4",
   "--background": "#ffffff",
   "--popover": "#ffffff",
-  "--popover-border": "#e5e5e5",
+  "--popover-border": "#e7e5e4",
   "--chart-label-inside": "#ffffff",
   "--chart-1": "#0072b2",
   "--chart-2": "#d55e00",

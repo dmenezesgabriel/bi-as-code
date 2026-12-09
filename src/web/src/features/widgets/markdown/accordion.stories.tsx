@@ -106,7 +106,7 @@ export const CardVariant: Story = {
   play: async ({ canvasElement }) => {
     const root = canvasElement.querySelector('[data-slot="accordion-root"]');
     await expect(root?.className).toContain("bg-card");
-    await expect(root?.className).toContain("shadow-xs");
+    await expect(root?.className).toContain("shadow-elevation-1");
   },
 };
 
@@ -175,6 +175,6 @@ export const Dark: Story = {
     await expect(root?.className).toContain("bg-accent");
     await expect(
       getComputedStyle(root as HTMLElement).getPropertyValue("--accent"),
-    ).toBe("#262626");
+    ).toBe("#292524");
   },
 };

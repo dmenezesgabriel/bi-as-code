@@ -201,7 +201,7 @@ test("the orders dashboard keeps its full width and cards off the static build",
   await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(6);
   expect(await readCards(page)).toMatchObject({
     nested: 0,
-    tint: "rgb(250, 250, 250)",
+    tint: "rgb(250, 250, 249)",
   });
   // 896px is the article cap on a page without a ToC rail.
   expect(await mainWidth(page)).toBeGreaterThan(896);

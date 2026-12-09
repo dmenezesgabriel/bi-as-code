@@ -34,7 +34,7 @@ const CARD_OVERRIDES: readonly (readonly [extra: string, replaced: string])[] =
     ["border-2", "border"],
     ["border-border", "border-card-border"],
     ["bg-background", "bg-card"],
-    ["shadow-sm", "shadow-xs"],
+    ["shadow-elevation-2", "shadow-elevation-1"],
   ];
 
 /** The well has no elevation, so its overrides cover only what it owns. */

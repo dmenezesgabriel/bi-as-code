@@ -11,6 +11,7 @@ const GHOST_CHROME = [
   "text-muted-foreground",
   "hover:bg-accent",
   "hover:text-accent-foreground",
+  "hover:shadow-elevation-2",
 ];
 
 describe("buttonSurface", () => {
@@ -33,8 +34,10 @@ describe("buttonSurface", () => {
         "text-muted-foreground",
         "hover:bg-accent",
         "hover:text-accent-foreground",
+        "hover:shadow-elevation-2",
         "disabled:opacity-40",
         "disabled:hover:bg-transparent",
+        "disabled:hover:shadow-none",
       ]),
     );
     expect(classes).not.toContain("p-1.5");

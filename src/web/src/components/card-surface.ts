@@ -11,7 +11,7 @@ export type CardSurfaceVariant = "card" | "well";
 const CARD_BOX = "rounded-lg border border-card-border";
 
 const CARD_FACE: Record<CardSurfaceVariant, string> = {
-  card: "bg-card shadow-xs",
+  card: "bg-card shadow-elevation-1",
   well: "bg-accent",
 };
 

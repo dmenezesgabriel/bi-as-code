@@ -50,7 +50,7 @@ test("front-matter cards: true cards each chart, table and big value in place, a
     perTabPanel: [1, 1],
     filterBarCarded: false,
     calloutCarded: false,
-    tint: "rgb(250, 250, 250)",
+    tint: "rgb(250, 250, 249)",
   });
   await expectProbeSurvived(page);
 
@@ -79,8 +79,8 @@ test("the card-mode background keeps faded text at 4.5:1 and sits under the card
     original.replace("title: Weekly review\n", "$&cards: true\n"),
   );
   for (const [scheme, tint] of [
-    ["light", "rgb(250, 250, 250)"],
-    ["dark", "rgb(10, 10, 10)"],
+    ["light", "rgb(250, 250, 249)"],
+    ["dark", "rgb(12, 10, 9)"],
   ] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto(`${biacDevMutable.url}/weekly-review`);
@@ -143,7 +143,7 @@ test("the shipped orders dashboard spans the full width on cards, and Orders ove
   expect(await readCards(page)).toMatchObject({
     nested: 0,
     filterBarCarded: false,
-    tint: "rgb(250, 250, 250)",
+    tint: "rgb(250, 250, 249)",
   });
   // 896px is the article cap on a page without a ToC rail.
   expect(await mainWidth(page)).toBeGreaterThan(896);

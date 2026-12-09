@@ -125,10 +125,10 @@ export const Dark: Story = {
       "[data-widget-card]",
     ) as HTMLElement;
     await expect(getComputedStyle(card).backgroundColor).toBe(
-      "rgb(23, 23, 23)",
+      "rgb(28, 25, 23)",
     );
     await expect(
       getComputedStyle(card.parentElement as HTMLElement).backgroundColor,
-    ).toBe("rgb(10, 10, 10)");
+    ).toBe("rgb(12, 10, 9)");
   },
 };

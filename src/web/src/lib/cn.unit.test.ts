@@ -14,4 +14,10 @@ describe("cn", () => {
   it("knows the theme's measure as a max-width step, last wins", () => {
     expect(cn("max-w-measure", "max-w-none")).toBe("max-w-none");
   });
+
+  it("knows the elevation steps as shadow sizes, last wins", () => {
+    expect(cn("shadow-elevation-1", "shadow-sm")).toBe("shadow-sm");
+    expect(cn("shadow-sm", "shadow-elevation-2")).toBe("shadow-elevation-2");
+    expect(cn("shadow-elevation-1", "shadow-none")).toBe("shadow-none");
+  });
 });

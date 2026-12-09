@@ -238,6 +238,6 @@ export const Cards: Story = {
       getComputedStyle(
         canvasElement.querySelector("[data-cards]") as HTMLElement,
       ).backgroundColor,
-    ).toBe("rgb(250, 250, 250)");
+    ).toBe("rgb(250, 250, 249)");
   },
 };

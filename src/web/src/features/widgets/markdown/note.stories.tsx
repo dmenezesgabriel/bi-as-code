@@ -54,6 +54,6 @@ export const Dark: Story = {
     );
     await expect(
       getComputedStyle(note).getPropertyValue("--muted-foreground-faded"),
-    ).toBe("#a1a1a1");
+    ).toBe("#a8a29e");
   },
 };

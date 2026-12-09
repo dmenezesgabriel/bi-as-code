@@ -14,7 +14,7 @@ import { cn } from "../lib/cn";
  * <Popover.Popup className={popupSurface("w-56 overflow-hidden")}>
  */
 const POPUP_BOX =
-  "rounded-md border border-input bg-popover text-sm text-foreground shadow-lg";
+  "rounded-md border border-input bg-popover text-sm text-foreground shadow-elevation-3";
 
 /** {@link POPUP_BOX} merged with a site's own utilities, through `cn` so a
  * site overrides a surface utility rather than emitting both. */

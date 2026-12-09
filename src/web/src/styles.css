@@ -7,51 +7,70 @@
 /* Theme tokens: every chrome colour, light on :root and dark on .dark, so a
    component names one utility (`bg-background`) and gets both modes. Values
    are hex, not Tailwind 4's oklch, because the ECharts theme reads these
-   back and zrender's colour parser has no oklch (ADR-0014). Each value is
-   the sRGB rendering of the Tailwind tone it replaced. `.light` selects
-   the light set on an element under a dark root — the chart theme's token
-   probe needs it. */
+   back and zrender's colour parser has no oklch (ADR-0014). The neutrals
+   are Tailwind's warm `stone` ramp, so every tinted surface, line and text
+   tone leans warm; the canvas stays white because the light series palette
+   is tuned for it — --chart-4 measures 3.06:1 on white and 2.96:1 on
+   stone-50, under ADR-0016's 3:1 floor. `.light` selects the light set on an
+   element under a dark root — the chart theme's token probe needs it. */
 :root,
 .light {
-  --background: #ffffff; /* white */
-  --foreground: #171717; /* neutral-900 */
-  --muted: #f5f5f5; /* neutral-100 */
-  --muted-foreground: #525252; /* neutral-600 */
-  --muted-foreground-faded: #737373; /* neutral-500 */
-  --accent: #f5f5f5; /* neutral-100 */
-  --accent-foreground: #171717; /* neutral-900 */
-  --border: #e5e5e5; /* neutral-200 */
-  --border-strong: #d4d4d4; /* neutral-300 */
-  --separator: #d4d4d4; /* neutral-300 */
-  --indicator: #404040; /* neutral-700 */
-  --sidebar: #fafafa; /* neutral-50 */
-  --sidebar-foreground: #404040; /* neutral-700 */
-  --sidebar-accent: #e5e5e5; /* neutral-200 */
+  --background: #ffffff; /* white — the series palette's measured floor */
+  --foreground: #1c1917; /* stone-900 */
+  --muted: #f5f5f4; /* stone-100 */
+  --muted-foreground: #57534e; /* stone-600 */
+  --muted-foreground-faded: #78716c; /* stone-500 */
+  --accent: #f5f5f4; /* stone-100 */
+  --accent-foreground: #1c1917; /* stone-900 */
+  --border: #e7e5e4; /* stone-200 */
+  --border-strong: #d6d3d1; /* stone-300 */
+  --separator: #d6d3d1; /* stone-300 */
+  --indicator: #44403c; /* stone-700 */
+  --sidebar: #fafaf9; /* stone-50 */
+  --sidebar-foreground: #44403c; /* stone-700 */
+  --sidebar-accent: #e7e5e4; /* stone-200 */
   --overlay: rgb(0 0 0 / 20%);
-  --ring: #737373; /* neutral-500 */
+  --ring: #78716c; /* stone-500 */
   --popover: #ffffff; /* white */
-  --popover-border: #e5e5e5; /* neutral-200 */
-  --input: #d4d4d4; /* neutral-300 — form control borders */
+  --popover-border: #e7e5e4; /* stone-200 */
+  --input: #d6d3d1; /* stone-300 — form control borders */
   --field: #ffffff; /* white — form control surface */
-  --label: #404040; /* neutral-700 */
-  --primary: #171717; /* neutral-900 — filled, selected, checked */
+  --label: #44403c; /* stone-700 */
+  --primary: #1c1917; /* stone-900 — filled, selected, checked */
   --primary-foreground: #ffffff; /* white */
-  --secondary: #e5e5e5; /* neutral-200 — unfilled slider/switch track */
+  --secondary: #e7e5e4; /* stone-200 — unfilled slider/switch track */
   --card: #ffffff; /* white — raised panels: accordion card, active well tab */
-  --card-border: #e5e5e5; /* neutral-200 */
+  --card-border: #e7e5e4; /* stone-200 */
 
   /* The page behind cards when a page sets `cards: true`, so a white card
-     reads against it. neutral-50, not neutral-100: the faded label text on
-     it stays 4.54:1 (WCAG 1.4.3), where #f5f5f5 drops it to 4.35. The card
-     border is under 3:1 here as everywhere --card-border is used; a card
-     groups content and is not a control, so WCAG 1.4.11 does not apply. */
-  --card-mode-background: #fafafa; /* neutral-50 */
-  --sparkline: #a1a1a1; /* neutral-400 */
+     reads against it. stone-50, not stone-100: the faded label text on it
+     stays 4.59:1 and the default positive delta on its own 10% chip 4.61:1
+     (WCAG 1.4.3; stone-100 drops both under 4.5). The card border is under
+     3:1 here as everywhere --card-border is used; a card groups content and
+     is not a control, so WCAG 1.4.11 does not apply. */
+  --card-mode-background: #fafaf9; /* stone-50 */
+  --sparkline: #a8a29e; /* stone-400 */
   --link: #155dfc; /* blue-600 */
+
+  /* The fixed accent the brand does not move: text selection, applied-filter
+     chips and the KPI's accent line. It clears 4.5:1 on the page, card,
+     sidebar and muted surfaces; its own text clears 4.5:1 on it. */
+  --brand: #154886; /* navy */
+  --brand-foreground: #ffffff; /* white */
+
+  /* Layered elevation, one per surface depth: a resting card, a control
+     lifted on hover, a floating popup. Tinted with the warm foreground so a
+     shadow belongs to this palette rather than neutral black on a warm
+     surface. */
+  --elevation-1: 0 1px 2px 0 rgb(28 25 23 / 6%);
+  --elevation-2:
+    0 1px 2px -1px rgb(28 25 23 / 8%), 0 6px 16px -8px rgb(28 25 23 / 10%);
+  --elevation-3:
+    0 2px 4px -2px rgb(28 25 23 / 8%), 0 12px 28px -12px rgb(28 25 23 / 18%);
 
   /* A shade darker than emerald-700 (#007a55), whose text measures 4.47:1
      on its own 10% chip over --card-mode-background, under WCAG 1.4.3's
-     4.5:1; this one measures 4.60. */
+     4.5:1; this one measures 4.61. */
   --positive: #00784f; /* a good delta */
   --negative: #c10007; /* red-700 — a bad delta, a red negative value */
   --info-surface: #eff6ff; /* blue-50 */
@@ -95,7 +114,7 @@
   /* Syntax colours for shiki's css-variables theme, one set per mode like
      every other colour token (ADR-0014). The hues are GitHub Primer's, taken
      in the variants that read at 4.5:1 (WCAG 1.4.3) on the `--muted` fence
-     surface they sit on; the lowest are the light function purple (4.63)
+     surface they sit on; the lowest are the light function purple (4.62)
      and keyword red (4.91). The `--shiki-ansi-*` set is left undefined:
      only an `ansi` fence emits it. */
   --shiki-background: var(--muted);
@@ -140,36 +159,36 @@
 }
 
 .dark {
-  --background: #0a0a0a; /* neutral-950 */
-  --foreground: #f5f5f5; /* neutral-100 */
-  --muted: #171717; /* neutral-900 */
-  --muted-foreground: #a1a1a1; /* neutral-400 */
-  --muted-foreground-faded: #a1a1a1; /* neutral-400 */
-  --accent: #262626; /* neutral-800 */
-  --accent-foreground: #f5f5f5; /* neutral-100 */
-  --border: #262626; /* neutral-800 */
-  --border-strong: #404040; /* neutral-700 */
-  --separator: #525252; /* neutral-600 */
-  --indicator: #a1a1a1; /* neutral-400 */
-  --sidebar: #171717; /* neutral-900 */
-  --sidebar-foreground: #d4d4d4; /* neutral-300 */
-  --sidebar-accent: #404040; /* neutral-700 */
+  --background: #0c0a09; /* stone-950 */
+  --foreground: #f5f5f4; /* stone-100 */
+  --muted: #1c1917; /* stone-900 */
+  --muted-foreground: #a8a29e; /* stone-400 */
+  --muted-foreground-faded: #a8a29e; /* stone-400 */
+  --accent: #292524; /* stone-800 */
+  --accent-foreground: #f5f5f4; /* stone-100 */
+  --border: #292524; /* stone-800 */
+  --border-strong: #44403c; /* stone-700 */
+  --separator: #57534e; /* stone-600 */
+  --indicator: #a8a29e; /* stone-400 */
+  --sidebar: #1c1917; /* stone-900 */
+  --sidebar-foreground: #d6d3d1; /* stone-300 */
+  --sidebar-accent: #44403c; /* stone-700 */
   --overlay: rgb(0 0 0 / 50%);
-  --ring: #a1a1a1; /* neutral-400 — neutral-500 drops to 2.8:1 on the active sidebar link, under the 3:1 a focus ring needs (WCAG 2.4.13) */
-  --popover: #171717; /* neutral-900 */
-  --popover-border: #404040; /* neutral-700 */
-  --input: #404040; /* neutral-700 — form control borders */
-  --field: #171717; /* neutral-900 — form control surface */
-  --label: #d4d4d4; /* neutral-300 */
-  --primary: #e5e5e5; /* neutral-200 — filled, selected, checked */
-  --primary-foreground: #171717; /* neutral-900 */
-  --secondary: #404040; /* neutral-700 — unfilled slider/switch track */
-  --card: #171717; /* neutral-900 */
-  --card-border: #404040; /* neutral-700 */
+  --ring: #a8a29e; /* stone-400 — a darker stone drops under the 3:1 a focus ring needs (WCAG 2.4.13) */
+  --popover: #1c1917; /* stone-900 */
+  --popover-border: #44403c; /* stone-700 */
+  --input: #44403c; /* stone-700 — form control borders */
+  --field: #1c1917; /* stone-900 — form control surface */
+  --label: #d6d3d1; /* stone-300 */
+  --primary: #e7e5e4; /* stone-200 — filled, selected, checked */
+  --primary-foreground: #1c1917; /* stone-900 */
+  --secondary: #44403c; /* stone-700 — unfilled slider/switch track */
+  --card: #1c1917; /* stone-900 */
+  --card-border: #44403c; /* stone-700 */
 
   /* Dark cards are already lighter than the page, so no tint is needed. */
-  --card-mode-background: #0a0a0a; /* neutral-950 */
-  --sparkline: #737373; /* neutral-500 */
+  --card-mode-background: #0c0a09; /* stone-950 */
+  --sparkline: #78716c; /* stone-500 */
   --link: #2b7fff; /* blue-500 — blue-400 drops under 3:1 against the dark body text, so a link stops reading apart from its paragraph (WCAG 1.4.1) */
   --positive: #00d492; /* emerald-400 */
   --negative: #ff6467; /* red-400 */
@@ -185,8 +204,20 @@
   --destructive-surface: #fb2c361a; /* red-500 at 10% */
   --destructive-border: #fb2c3633; /* red-500 at 20% */
   --destructive-foreground: #ffc9c9; /* red-200 */
-  --chart-axis: #525252; /* neutral-600 */
-  --chart-label-inside: #0a0a0a; /* neutral-950 — the dark-mode series fills are light */
+  --chart-axis: #525252; /* neutral-600 — chart ink stays as ADR-0015/0016 set it */
+  --chart-label-inside: #0c0a09; /* stone-950 — the dark-mode series fills are light */
+
+  /* The accent pair, the same roles as light mode. */
+  --brand: #60a5fa; /* blue-400 */
+  --brand-foreground: #1c1917; /* stone-900 */
+
+  /* On a dark page shade reads better than tint: plain black at a higher
+     alpha, the way the surface's own shadow does. */
+  --elevation-1: 0 1px 2px 0 rgb(0 0 0 / 50%);
+  --elevation-2:
+    0 1px 2px -1px rgb(0 0 0 / 50%), 0 6px 16px -8px rgb(0 0 0 / 55%);
+  --elevation-3:
+    0 2px 4px -2px rgb(0 0 0 / 55%), 0 12px 28px -12px rgb(0 0 0 / 65%);
 
   /* Okabe-Ito's seven hues as published, plus violet: on a dark page all
      of them clear 3:1, under the same floors as the light set. */
@@ -245,6 +276,8 @@
   --color-card-mode-background: var(--card-mode-background);
   --color-sparkline: var(--sparkline);
   --color-link: var(--link);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-info-surface: var(--info-surface);
@@ -263,6 +296,14 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  /* The three elevation steps as shadow utilities (`shadow-elevation-*`),
+     each reading the mode's token. `lib/cn.ts` teaches tailwind-merge these
+     names, so a site's own shadow utility replaces one instead of doubling
+     it. */
+  --shadow-elevation-1: var(--elevation-1);
+  --shadow-elevation-2: var(--elevation-2);
+  --shadow-elevation-3: var(--elevation-3);
 
   /* Preflight sets `html` in the default family and `code, kbd, samp, pre`
      in the default mono one, so pointing those at the font tokens restyles
@@ -297,5 +338,14 @@
   .focus-ring-within:has(:focus-visible) {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
+  }
+
+  /* Text selection carries the brand accent, so the reader's one selected
+     span reads as biac's rather than the browser's default blue. The pair is
+     fixed (foreground on brand), so it cannot land on a brand-overridden
+     surface and needs no per-project contrast check. */
+  ::selection {
+    background-color: var(--brand);
+    color: var(--brand-foreground);
   }
 }

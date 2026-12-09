@@ -232,6 +232,6 @@ export const Dark: Story = {
       getComputedStyle(canvas.getByRole("tablist")).getPropertyValue(
         "--accent",
       ),
-    ).toBe("#262626");
+    ).toBe("#292524");
   },
 };

@@ -47,8 +47,8 @@ const BRAND = {
 // The shipped config sets no brand; pages/crossfilter-scale.md's
 // front-matter sets primary and series 1 for that page only.
 const PROJECT_DEFAULT = {
-  light: { primary: "#171717", series1: "#0072b2" },
-  dark: { primary: "#e5e5e5", series1: "#0072b2" },
+  light: { primary: "#1c1917", series1: "#0072b2" },
+  dark: { primary: "#e7e5e4", series1: "#0072b2" },
 } as const;
 const SCALE_PAGE_BRAND = {
   light: { primary: "#7c3aed", series1: "#7c3aed" },
@@ -403,7 +403,7 @@ const OVERLAY_FAILURES = [
     brandLine:
       '  brand: { colors: { sidebar: { light: "#cccccc", dark: "#171717" } } },\n',
     message:
-      "brand.colors.sidebar.light: #cccccc against --ring #737373 measures 2.95:1, expected at least 3:1 (WCAG 2.2 SC 2.4.13) — change brand.colors.sidebar.light",
+      "brand.colors.sidebar.light: #cccccc against --ring #78716c measures 2.98:1, expected at least 3:1 (WCAG 2.2 SC 2.4.13) — change brand.colors.sidebar.light",
     location: /biac\.config\.ts:7:33$/,
   },
   {

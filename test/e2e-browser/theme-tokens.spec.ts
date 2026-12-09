@@ -128,8 +128,8 @@ const NESTED_PAGE_PROBES: ChromeProbe[] = [
 
 /** The active sidebar link paints `--sidebar-accent` at 60 % over `--sidebar`. */
 const ACTIVE_LINK_SURFACE: Record<ColorScheme, Rgb> = {
-  light: [237, 237, 237],
-  dark: [48, 48, 48],
+  light: [239, 237, 236],
+  dark: [51, 48, 45],
 };
 
 function sidebar(page: Page): Locator {
@@ -186,6 +186,26 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(breadcrumb(page)).toBeVisible();
       await expectProbes(page, NESTED_PAGE_PROBES, tokens);
       expect(errors).toEqual([]);
+    });
+
+    test("selected text paints the brand accent", async ({ page, biacDev }) => {
+      await page.goto(`${biacDev.url}weekly-review`);
+      await expect(page.locator("header")).toBeVisible();
+      const painted = await page.evaluate(() => {
+        const style = getComputedStyle(document.documentElement, "::selection");
+        return { background: style.backgroundColor, color: style.color };
+      });
+
+      expectSameColor(
+        await paintedRgb(page, painted.background),
+        await paintedRgb(page, tokens["--brand"]!),
+        "selection background",
+      );
+      expectSameColor(
+        await paintedRgb(page, painted.color),
+        await paintedRgb(page, tokens["--brand-foreground"]!),
+        "selection text",
+      );
     });
   });
 }

@@ -8,11 +8,11 @@ import { cn } from "../lib/cn";
 export type ButtonSurfaceVariant = "ghost" | "icon";
 
 const BUTTON_BOX =
-  "rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground";
+  "rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground hover:shadow-elevation-2";
 
 const BUTTON_FACE: Record<ButtonSurfaceVariant, string> = {
   ghost: "p-1.5",
-  icon: "inline-flex size-6 items-center justify-center disabled:opacity-40 disabled:hover:bg-transparent",
+  icon: "inline-flex size-6 items-center justify-center disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:shadow-none",
 };
 
 /**

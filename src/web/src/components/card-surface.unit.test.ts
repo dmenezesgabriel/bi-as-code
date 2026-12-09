@@ -10,7 +10,7 @@ describe("cardSurface", () => {
         "border",
         "border-card-border",
         "bg-card",
-        "shadow-xs",
+        "shadow-elevation-1",
       ]),
     );
   });
@@ -26,14 +26,14 @@ describe("cardSurface", () => {
         "bg-accent",
       ]),
     );
-    expect(classes).not.toContain("shadow-xs");
+    expect(classes).not.toContain("shadow-elevation-1");
   });
 
   it("keeps a site's own utilities and lets it override one surface utility", () => {
     const classes = classesOf(cardSurface("card", "rounded-md px-4 py-2"));
 
     expect(classes).toEqual(
-      expect.arrayContaining(["bg-card", "shadow-xs", "px-4", "py-2"]),
+      expect.arrayContaining(["bg-card", "shadow-elevation-1", "px-4", "py-2"]),
     );
     expect(classes).toContain("rounded-md");
     expect(classes).not.toContain("rounded-lg");

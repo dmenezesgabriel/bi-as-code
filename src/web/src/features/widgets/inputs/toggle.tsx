@@ -10,9 +10,9 @@ import { titleCase } from "./option-items";
 import type { ToggleProps } from "./types";
 
 // Its label sits inline in the box, so the box takes the label row's place;
-// `shadow-xs` is this row's own lift off the bar, not the box's.
+// `shadow-elevation-1` is this row's own lift off the bar, not the box's.
 const rowBase = fieldBox(
-  `flex ${FIELD_LABEL_ROW_OFFSET} ${FIELD_CONTROL_HEIGHT} w-fit items-center gap-3 px-3 py-2 shadow-xs`,
+  `flex ${FIELD_LABEL_ROW_OFFSET} ${FIELD_CONTROL_HEIGHT} w-fit items-center gap-3 px-3 py-2 shadow-elevation-1`,
 );
 
 const switchClass =

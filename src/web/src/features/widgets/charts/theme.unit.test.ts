@@ -33,13 +33,13 @@ class FakeTokenSheet {
 }
 
 const LIGHT_SHEET: Record<string, string> = {
-  "--foreground": "#171717",
-  "--muted-foreground": "#525252",
+  "--foreground": "#1c1917",
+  "--muted-foreground": "#57534e",
   "--chart-axis": "#a1a1a1",
-  "--border": "#e5e5e5",
+  "--border": "#e7e5e4",
   "--background": "#ffffff",
   "--popover": "#ffffff",
-  "--popover-border": "#e5e5e5",
+  "--popover-border": "#e7e5e4",
   "--chart-label-inside": "#ffffff",
   ...Object.fromEntries(
     LIGHT_CHART_TOKENS.series.map((color, i) => [`--chart-${i + 1}`, color]),
@@ -79,7 +79,7 @@ describe("readChartTokens", () => {
 
     const tokens = readChartTokens(sheet.read);
 
-    expect(tokens.border).toBe("#e5e5e5");
+    expect(tokens.border).toBe("#e7e5e4");
   });
 
   it("splits the scale token's comma-separated list into trimmed stops", () => {

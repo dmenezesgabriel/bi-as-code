@@ -439,7 +439,7 @@ describe("buildPageRouter", () => {
       ],
       "/",
     );
-    await screen.findByText("home primary #171717");
+    await screen.findByText("home primary #1c1917");
 
     router.history.push("/branded");
     expect(
@@ -447,7 +447,7 @@ describe("buildPageRouter", () => {
     ).toBeInTheDocument();
 
     router.history.push("/");
-    expect(await screen.findByText("home primary #171717")).toBeInTheDocument();
+    expect(await screen.findByText("home primary #1c1917")).toBeInTheDocument();
   });
 
   it("re-renders a hot-swapped page with its edited brand", async () => {
