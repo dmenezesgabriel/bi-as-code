@@ -6,6 +6,9 @@ import {
 } from "../../../../.storybook/decorators";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
+import { CardsProvider } from "../card/card-scope";
+import { withCard } from "../card/with-card";
+import { Row } from "../markdown/row";
 import { BigValue } from "./big-value";
 import {
   kpiDbWith,
@@ -38,8 +41,8 @@ const alertPlay =
     await expect(await canvas.findByRole("alert")).toHaveTextContent(want);
   };
 
-/** The authored KPI shape: title, `$1.2M` scalar, `▲ +5.2%` delta and a
- * 13-point sparkline bound to a second named query. */
+/** The authored KPI shape: caption title, `$1.2M` hero, `▲ +5.2%` delta and
+ * a 13-point sparkline bound to a second named query. */
 export const Full: Story = {
   args: {
     column: "revenue",
@@ -51,13 +54,53 @@ export const Full: Story = {
     sparkline: "weekly_revenue",
   },
   decorators: [withData()],
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     await expect(
       await canvas.findByText("Quarter revenue"),
     ).toBeInTheDocument();
     await expect(canvas.getByText("$1.2M")).toBeInTheDocument();
     await expect(canvas.getByText("+5.2%")).toBeInTheDocument();
     await expect(canvas.getByRole("img")).toBeInTheDocument();
+
+    const figure = canvasElement.querySelector("[data-kpi-value]");
+    const title = canvasElement.querySelector("[data-kpi-title]");
+    await expect(getComputedStyle(figure!).fontSize).toBe("34px");
+    await expect(getComputedStyle(title!).fontSize).toBe("13px");
+  },
+};
+
+const CardedKpi = withCard(BigValue);
+
+/** A page row of carded KPIs — the shape `/weekly-review` renders: three
+ * figures sharing one line, each on its own card. */
+export const KpiRow: Story = {
+  render: () => (
+    <CardsProvider cards>
+      <Row>
+        <CardedKpi
+          data="kpi"
+          column="revenue"
+          title="Quarter revenue"
+          fmt="usd"
+          delta="wow_pct"
+          deltaFmt="pct1"
+          sparkline="weekly_revenue"
+        />
+        <CardedKpi data="kpi" column="orders" title="Quarter orders" />
+        <CardedKpi data="kpi" column="wow_pct" title="Revenue WoW" fmt="pct1" />
+      </Row>
+    </CardsProvider>
+  ),
+  decorators: [withData()],
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await canvas.findAllByText("Quarter revenue")).toHaveLength(1);
+    await expect(canvasElement.querySelectorAll("[data-kpi]")).toHaveLength(3);
+    await expect(
+      canvasElement.querySelectorAll("[data-widget-card]"),
+    ).toHaveLength(3);
+    for (const figure of canvasElement.querySelectorAll("[data-kpi-value]")) {
+      await expect(getComputedStyle(figure).fontSize).toBe("34px");
+    }
   },
 };
 
@@ -269,11 +312,13 @@ export const Empty: Story = {
     sparkline: "weekly_revenue",
   },
   decorators: [withData(kpiDbWith([], []))],
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     await expect(
       await canvas.findByText("Quarter revenue"),
     ).toBeInTheDocument();
-    await expect(canvas.getByText("–")).toBeInTheDocument();
+    await expect(
+      canvasElement.querySelector("[data-kpi-value]"),
+    ).toHaveTextContent("–");
     await expect(canvas.queryByRole("img")).toBeNull();
     await expect(canvas.queryByRole("alert")).toBeNull();
   },

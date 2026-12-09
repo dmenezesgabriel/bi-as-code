@@ -81,6 +81,46 @@ describe("BigValue", () => {
     expect(screen.getByRole("img")).toBeInTheDocument();
   });
 
+  it("structures the block as a caption title, hero figure and meta row", async () => {
+    renderBigValue({
+      column: "revenue",
+      title: "Quarter revenue",
+      fmt: "usd",
+      delta: "wow_pct",
+      deltaFmt: "pct1",
+      sparkline: "weekly_revenue",
+    });
+
+    const title = await screen.findByText("Quarter revenue");
+    expect(title).toHaveAttribute("data-kpi-title");
+    expect(title.className).toContain("text-caption");
+
+    const figure = screen.getByText("$1.2M");
+    expect(figure).toHaveAttribute("data-kpi-value");
+    expect(figure.className).toContain("text-display");
+    expect(figure.closest(".tabular-nums")).not.toBeNull();
+
+    const delta = screen.getByText("+5.2%").closest("[data-kpi-delta]");
+    expect(delta).not.toBeNull();
+    expect(screen.getByRole("img").closest("[data-kpi-figure]")).toBe(
+      figure.parentElement,
+    );
+    expect(
+      figure.compareDocumentPosition(delta as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("marks the figure with one brand accent rule", async () => {
+    renderBigValue({ column: "revenue" });
+
+    await screen.findByText("1.2M");
+    const rules = document.querySelectorAll("[data-kpi-accent]");
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toHaveAttribute("aria-hidden");
+    expect(rules[0]?.className).toContain("bg-brand");
+  });
+
   it("sets the figure and its delta in tabular numerals", async () => {
     renderBigValue({
       column: "revenue",
@@ -99,6 +139,7 @@ describe("BigValue", () => {
 
     expect(await screen.findByText("$1.2M")).toBeInTheDocument();
     expect(screen.queryByRole("img")).toBeNull();
+    expect(document.querySelector("[data-kpi-delta]")).toBeNull();
   });
 
   it("defaults the title to the named column", async () => {
@@ -151,7 +192,9 @@ describe("BigValue", () => {
     );
 
     expect(await screen.findByText("Quarter revenue")).toBeInTheDocument();
-    expect(screen.getByText("–")).toBeInTheDocument();
+    const shown = screen.getByText("–");
+    expect(shown).toHaveAttribute("data-kpi-value");
+    expect(shown.className).toContain("text-display");
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });

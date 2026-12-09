@@ -11,14 +11,13 @@ import {
 } from "./dev-server.fixture.js";
 
 /**
- * The `<BigValue>` root — a `span.block` containing the `text-xl` value
- * span; the title and delta rows are sibling `span.block`s without one.
+ * The `<BigValue>` root — the `[data-kpi]` block around a `[data-kpi-title]`
+ * caption, a `[data-kpi-value]` hero and the `[data-kpi-delta]` meta row.
  * Scoped to the Revenue KPI: the Overview `<Row>` holds three BigValues.
  */
 function kpi(page: Page) {
   return page
-    .locator("span.block")
-    .filter({ has: page.locator("span.text-xl") })
+    .locator("[data-kpi]")
     .filter({ has: page.getByText("Quarter revenue", { exact: true }) });
 }
 
@@ -39,7 +38,7 @@ test("weekly-review's <BigValue> renders title, $15k scalar, green delta, 13-poi
   await expect(widget.getByText("Quarter revenue")).toBeVisible();
   // SQL truth: sum(amount) over data/orders is 14600 → `usd` auto-scales
   // to `usd0k`.
-  await expect(widget.locator("span.text-xl")).toHaveText("$15k");
+  await expect(widget.locator("[data-kpi-value]")).toHaveText("$15k");
 
   // wow_pct = 1430/1301 − 1 ≈ 0.099 → `pct1`; positive reads green with a
   // left-positioned arrow (aria-hidden — the signed text carries it).
@@ -69,17 +68,27 @@ test("weekly-review's <BigValue> renders title, $15k scalar, green delta, 13-poi
   expect(errors).toEqual([]);
 });
 
-test("every Overview <BigValue> figure is set in tabular numerals", async ({
+test("every Overview <BigValue> figure is set in tabular numerals at the hero step", async ({
   page,
   biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
   await page.goto(`${biacDevMutable.url}weekly-review`);
 
-  const figures = page.locator("span.block > span.flex > span.text-xl");
+  const figures = page.locator("[data-kpi-value]");
   await expect(figures).toHaveText(["$15k", "355", "9.9%"]);
   for (const figure of await figures.all()) {
     await expect(figure).toHaveCSS("font-variant-numeric", "tabular-nums");
+    await expect(figure).toHaveCSS("font-size", "34px");
+  }
+  const titles = page.locator("[data-kpi-title]");
+  await expect(titles).toHaveText([
+    "Quarter revenue",
+    "Quarter orders",
+    "Revenue WoW",
+  ]);
+  for (const title of await titles.all()) {
+    await expect(title).toHaveCSS("font-size", "13px");
   }
   expect(errors).toEqual([]);
 });
@@ -165,7 +174,7 @@ test("?region=Atlantis is pruned by the Region dropdown so the KPI renders unfil
   // once its options load, so the KPI renders the full-quarter read with
   // its delta and sparkline — not the empty face.
   const widget = kpi(page);
-  await expect(widget.locator("span.text-xl")).toHaveText("$15k");
+  await expect(widget.locator("[data-kpi-value]")).toHaveText("$15k");
   await expect(page).toHaveURL(/weekly-review\/$/);
   await expect(widget.getByText("Quarter revenue")).toBeVisible();
   await expect(widget.locator('[data-status="positive"]')).toContainText("+");
@@ -184,7 +193,7 @@ test("?region=West narrows the KPI through its fences' raw param surface", async
   // the West weeks is 6100, `usd` auto-scaling to `usd0k`, with the West
   // WoW delta and its sparkline intact.
   const widget = kpi(page);
-  await expect(widget.locator("span.text-xl")).toHaveText("$6k");
+  await expect(widget.locator("[data-kpi-value]")).toHaveText("$6k");
   await expect(widget.locator('[data-status="positive"]')).toContainText(
     "+15.7%",
   );

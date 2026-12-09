@@ -25,9 +25,9 @@ const WEST_IN_FIRST_100 = "20.0";
 /** The "Quarter orders" `<BigValue>` figure on /weekly-review. */
 function quarterOrders(page: Page) {
   return page
-    .locator("span.block")
+    .locator("[data-kpi]")
     .filter({ has: page.getByText("Quarter orders", { exact: true }) })
-    .locator("span.text-xl");
+    .locator("[data-kpi-value]");
 }
 
 test("rewriting a data file a page reads refreshes its figures in place, keeping filters", async ({
