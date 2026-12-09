@@ -479,3 +479,81 @@ function totalRows(text: string | null): number {
   if (!match) throw new Error(`no row total in "${text}"`);
   return Number(match[1]!.replaceAll(",", ""));
 }
+
+test("a reader's hidden, reordered and resized columns survive a reload", async ({
+  page,
+  biacDevMutable,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
+  const widget = tableRegions(page).filter({ hasText: "Order ID" }).last();
+  const table = widget.locator("table");
+  await expect(
+    table.getByRole("columnheader", { name: "Order ID" }),
+  ).toBeVisible();
+  expect(await table.locator("th").allTextContents()).toEqual([
+    "Order ID",
+    "Order Date",
+    "Region",
+    "Amount",
+  ]);
+
+  await widget.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Region" }).uncheck();
+  await page.getByRole("button", { name: "Move Amount up" }).click();
+  await page.getByRole("button", { name: "Move Amount up" }).click();
+  await page.keyboard.press("Escape");
+
+  const divider = table.getByRole("separator", {
+    name: "Resize Order Date column",
+  });
+  await divider.focus();
+  for (let step = 0; step < 3; step += 1) {
+    await page.keyboard.press("ArrowRight");
+  }
+
+  expect(await table.locator("th").allTextContents()).toEqual([
+    "Order ID",
+    "Amount",
+    "Order Date",
+  ]);
+  await expect(divider).toHaveAttribute("aria-valuenow", "108");
+  const orderDateWidth = Math.round(
+    (await table.locator("th").nth(2).boundingBox())?.width ?? 0,
+  );
+  expect(orderDateWidth).toBe(108);
+
+  await page.reload();
+  const reloaded = tableRegions(page)
+    .filter({ hasText: "Order ID" })
+    .last()
+    .locator("table");
+  await expect(
+    reloaded.getByRole("columnheader", { name: "Order ID" }),
+  ).toBeVisible();
+  expect(await reloaded.locator("th").allTextContents()).toEqual([
+    "Order ID",
+    "Amount",
+    "Order Date",
+  ]);
+  await expect(
+    reloaded.getByRole("columnheader", { name: "Region" }),
+  ).toHaveCount(0);
+  await expect(
+    reloaded.getByRole("separator", { name: "Resize Order Date column" }),
+  ).toHaveAttribute("aria-valuenow", "108");
+
+  await tableRegions(page)
+    .filter({ hasText: "Order ID" })
+    .last()
+    .getByRole("button", { name: "Columns" })
+    .click();
+  await page.getByRole("button", { name: "Reset" }).click();
+  expect(await reloaded.locator("th").allTextContents()).toEqual([
+    "Order ID",
+    "Order Date",
+    "Region",
+    "Amount",
+  ]);
+  expect(errors).toEqual([]);
+});

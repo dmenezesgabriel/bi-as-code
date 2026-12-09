@@ -323,7 +323,7 @@ function TableFooter({
 }) {
   const paged = pageCount > 1;
   return (
-    <div className="flex items-center justify-between py-1 text-xs text-muted-foreground-faded">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 py-1 text-xs text-muted-foreground-faded">
       {paged && (
         <span>
           Page {current + 1} of {pageCount} · {totalRows} rows

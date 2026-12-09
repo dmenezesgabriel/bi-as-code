@@ -49,6 +49,26 @@ A `DATE` or `TIMESTAMP` column takes a date code: `longdate` spells the month ou
 
 <Canvas of={TableStories.Dates} />
 
+### Column layout
+
+A reader hides, reorders and resizes columns without editing the page. The `Columns` button under the table opens a menu with a checkbox per column, a `Select all` box, and a `Reset` that brings back the authored columns, order and widths in one click. Drag a column row, or use its up and down buttons, to change the order. Hiding every column leaves a `No columns shown` row with `Show all columns` at the table itself.
+
+<Canvas of={TableStories.ColumnsMenuOpen} />
+
+<Canvas of={TableStories.HiddenColumn} />
+
+<Canvas of={TableStories.ReorderedColumns} />
+
+Each header's right edge is a resize divider. Drag it, or focus it and press `ArrowLeft` and `ArrowRight`; `Home`, or a double click, returns that column to automatic width. The other columns hold their widths when one changes.
+
+<Canvas of={TableStories.ResizedColumn} />
+
+<Canvas of={TableStories.AllColumnsHidden} />
+
+The layout belongs to this page and this query, in this browser: it survives a reload, and two queries on one page — or the same query name on another page — keep separate layouts. It never travels in the URL, so a shared link carries the page's filters and not its column layout.
+
+`Download CSV` follows the table on screen: it holds the shown columns, in the shown order.
+
 ### Narrow with a filter
 
 `filters` names the page filters whose selections narrow the table's query. A filter narrows on its `valueColumn`, so the query must return a column of that name.

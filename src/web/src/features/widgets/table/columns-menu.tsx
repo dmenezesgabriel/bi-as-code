@@ -70,7 +70,7 @@ export function ColumnsMenu({
         aria-label="Columns"
         className={cn(
           buttonSurface("ghost"),
-          "flex h-7 shrink-0 items-center gap-1.5 px-2 text-xs font-medium",
+          "flex h-6 shrink-0 items-center gap-1.5 px-2 text-xs font-medium",
         )}
       >
         <Columns3Icon />

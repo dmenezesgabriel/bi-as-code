@@ -111,11 +111,15 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
   {
     route: "/layout/details",
     file: "pages/layout/details.md",
-    // The disclosure trigger is the one expandable control a Details draws.
+    // The disclosure trigger is the one expandable control a Details draws;
+    // a table's Columns menu also reports `aria-expanded` and is not counted.
     drawn: [
       {
         tag: /<Details\b/g,
-        live: (page) => page.locator("main button[aria-expanded]"),
+        live: (page) =>
+          page.locator(
+            'main button[aria-expanded]:not([aria-label="Columns"])',
+          ),
       },
     ],
   },
@@ -191,11 +195,15 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
   {
     route: "/filters/date-range",
     file: "pages/filters/date-range.md",
-    // The popover trigger is the one control a DateRange draws.
+    // The popover trigger is the one control a DateRange draws; a table's
+    // Columns menu is the page's other popover trigger and is not counted.
     drawn: [
       {
         tag: /<DateRange\b/g,
-        live: (page) => page.locator("main button[aria-haspopup]"),
+        live: (page) =>
+          page.locator(
+            'main button[aria-haspopup]:not([aria-label="Columns"])',
+          ),
       },
     ],
   },

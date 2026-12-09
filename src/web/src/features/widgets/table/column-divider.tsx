@@ -99,7 +99,7 @@ export function ColumnDivider({
       className={cn(
         "absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize touch-none select-none",
         "before:absolute before:inset-y-1 before:right-0 before:w-px before:bg-transparent",
-        "hover:before:bg-border-strong focus-visible:outline-none focus-visible:before:bg-brand",
+        "hover:before:bg-border-strong focus-visible:-outline-offset-2",
       )}
     />
   );
