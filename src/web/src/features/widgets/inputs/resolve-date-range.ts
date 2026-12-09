@@ -64,9 +64,10 @@ function isValidIsoDate(value: string): boolean {
   return day <= maxDay!;
 }
 
-/** Local-date `YYYY-MM-DD` — the same form `type="date"` fields produce. */
+/** Local-date `YYYY-MM-DD` — the same form `type="date"` fields produce.
+ * The year is padded because years 0-999 are valid here but not four digits. */
 function toIsoDate(date: Date): string {
-  const y = date.getFullYear();
+  const y = String(date.getFullYear()).padStart(4, "0");
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
@@ -140,10 +141,11 @@ export function resolveDateRange(
   if (until) return { end: resolveBoundary(until[1]!, today) };
 
   if (lower === "month to date") {
-    return {
-      start: toIsoDate(new Date(today.getFullYear(), today.getMonth(), 1)),
-      end: toIsoDate(today),
-    };
+    // Copy the anchor and move it to day 1: `new Date(year, month, 1)` maps
+    // a year below 100 to 1900-1999 — the two-digit-year constructor rule.
+    const firstOfMonth = new Date(today);
+    firstOfMonth.setDate(1);
+    return { start: toIsoDate(firstOfMonth), end: toIsoDate(today) };
   }
 
   // `last [N] days` — evidence's relative branch: the window ends today and

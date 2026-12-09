@@ -37,6 +37,45 @@ const expression = fc.oneof(
 
 const today = new Date(2026, 11, 8);
 
+/** A `today` anchor of any year. Days stop at 28 so every month is safe;
+ * the year is set after construction because `new Date(99, …)` is 1999. */
+const yearAnchor = fc
+  .tuple(
+    fc.integer({ min: 1, max: 9999 }),
+    fc.integer({ min: 1, max: 12 }),
+    fc.integer({ min: 1, max: 28 }),
+  )
+  .map(([year, month, day]) => {
+    const anchor = new Date(2026, month - 1, day);
+    anchor.setFullYear(year);
+    return anchor;
+  });
+
+/** `YYYY-MM-DD` from local fields — the oracle form, four-digit years. */
+function localIso(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${String(date.getFullYear()).padStart(4, "0")}-${month}-${day}`;
+}
+
+/** Whether `value` names a real calendar day. The year is set after
+ * construction because `Date.UTC(99, …)` is 1999 — the two-digit-year rule. */
+function isRealDate(value: string): boolean {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!parts) return false;
+  const year = Number(parts[1]);
+  const month = Number(parts[2]);
+  const day = Number(parts[3]);
+  if (month < 1 || month > 12 || day < 1) return false;
+  const date = new Date(Date.UTC(2000, month - 1, 1));
+  date.setUTCFullYear(year, month - 1, day);
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
 describe("resolveDateRange invariants", () => {
   it("only ever resolves an ordered window", () => {
     fc.assert(
@@ -49,24 +88,51 @@ describe("resolveDateRange invariants", () => {
     );
   });
 
-  it("resolves only real calendar dates", () => {
-    const isRealDate = (value: string) => {
-      const [year, month, day] = value.split("-").map(Number);
-      const date = new Date(Date.UTC(year!, month! - 1, day!));
-      return (
-        date.getUTCFullYear() === year &&
-        date.getUTCMonth() === month! - 1 &&
-        date.getUTCDate() === day
-      );
-    };
+  it("resolves a real four-digit ISO date for any anchor year", () => {
     fc.assert(
-      fc.property(expression, (range) => {
-        const resolved = resolveDateRange(range, today);
+      fc.property(yearAnchor, expression, (anchor, range) => {
+        const resolved = resolveDateRange(range, anchor);
         for (const bound of [resolved?.start, resolved?.end]) {
-          if (bound !== undefined) expect(isRealDate(bound)).toBe(true);
+          if (bound === undefined) continue;
+          expect(bound).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+          expect(isRealDate(bound), bound).toBe(true);
         }
       }),
     );
+  });
+
+  it("anchors a relative window on the anchor's own calendar day", () => {
+    fc.assert(
+      fc.property(yearAnchor, (anchor) => {
+        const firstOfMonth = new Date(anchor);
+        firstOfMonth.setDate(1);
+        expect(resolveDateRange("month to date", anchor)).toEqual({
+          start: localIso(firstOfMonth),
+          end: localIso(anchor),
+        });
+        const weekBack = new Date(anchor);
+        weekBack.setDate(weekBack.getDate() - 6);
+        expect(resolveDateRange("last 7 days", anchor)).toEqual({
+          start: localIso(weekBack),
+          end: localIso(anchor),
+        });
+      }),
+    );
+  });
+
+  it("resolves boundary years past the two-digit-year rule", () => {
+    for (const [range, expected] of [
+      ["until 0099-12-31", { end: "0099-12-31" }],
+      ["from 0000-02-29", { start: "0000-02-29" }],
+      ["until 0100-12-31", { end: "0100-12-31" }],
+    ] as const) {
+      expect(resolveDateRange(range, today)).toEqual(expected);
+      for (const bound of Object.values(expected)) {
+        expect(isRealDate(bound), bound).toBe(true);
+      }
+    }
+    expect(isRecognizedDateRange("until 0100-02-29")).toBe(false);
+    expect(resolveDateRange("until 0100-02-29", today)).toBeUndefined();
   });
 
   it("reports an unrecognised range as unrecognised and unbounded", () => {

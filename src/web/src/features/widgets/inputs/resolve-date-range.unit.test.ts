@@ -9,6 +9,13 @@ import {
 /** A fixed anchor — Thursday, October 8, 2026 — so relative ranges are deterministic. */
 const TODAY = new Date(2026, 9, 8);
 
+/** A date in `year`, built with `setFullYear` — `new Date(99, …)` is 1999. */
+function dateInYear(year: number, month: number, day: number): Date {
+  const date = new Date(2026, month, day);
+  date.setFullYear(year);
+  return date;
+}
+
 /** A stand-in clause source — identity, not shape, is what resolution keys on. */
 const ctx = { source: {} };
 
@@ -120,6 +127,26 @@ describe("resolveDateRange — presets and dynamic windows", () => {
     expect(resolveDateRange("Month To Date", TODAY)).toEqual({
       start: "2026-10-01",
       end: "2026-10-08",
+    });
+  });
+});
+
+describe("resolveDateRange — early-year anchors", () => {
+  it("resolves 'month to date' without mapping the year to 1900-1999", () => {
+    expect(resolveDateRange("month to date", dateInYear(99, 5, 15))).toEqual({
+      start: "0099-06-01",
+      end: "0099-06-15",
+    });
+  });
+
+  it("formats relative-window bounds as four-digit ISO years", () => {
+    expect(resolveDateRange("last 1 day", dateInYear(99, 5, 15))).toEqual({
+      start: "0099-06-15",
+      end: "0099-06-15",
+    });
+    expect(resolveDateRange("last 7 days", dateInYear(100, 0, 3))).toEqual({
+      start: "0099-12-28",
+      end: "0100-01-03",
     });
   });
 });
