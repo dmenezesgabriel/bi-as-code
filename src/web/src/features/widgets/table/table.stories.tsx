@@ -457,3 +457,23 @@ export const AllColumnsHidden: Story = {
     await expectHeaders(canvas, ["Region", "Orders"]);
   },
 };
+
+/** A column resizes from the keyboard: the divider is focusable, an arrow
+ * widens it, and the table switches to fixed layout so its neighbours hold. */
+export const ResizedColumn: Story = {
+  decorators: [withQueryData([ORDERS], columnDb())],
+  play: async ({ canvas }) => {
+    const divider = await canvas.findByRole("separator", {
+      name: "Resize Orders column",
+    });
+    divider.focus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    const table = canvas.getByRole("table");
+    await expect(table).toHaveClass("table-fixed");
+    await expect(table.querySelectorAll("col")[1]).toHaveStyle({
+      width: "76px",
+    });
+    await expect(divider).toHaveAttribute("aria-valuenow", "76");
+  },
+};

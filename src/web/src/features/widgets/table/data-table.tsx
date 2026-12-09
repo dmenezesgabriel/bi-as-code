@@ -13,11 +13,15 @@ import { Button } from "../../../components/button";
 import { cn } from "../../../lib/cn";
 import type { Row } from "../../data/types";
 import {
+  clearColumnWidth,
   moveColumn,
+  seedColumnWidths,
+  setColumnWidth,
   toggleColumnHidden,
   visibleColumnIds,
 } from "./column-layout";
 import { ColumnsMenu, type ColumnsMenuProps } from "./columns-menu";
+import { ColumnDivider } from "./column-divider";
 import { saveCsv } from "./save-csv";
 import { nextSort, sortRows } from "./sort-rows";
 import { TableEmpty } from "./states";
@@ -34,16 +38,19 @@ const ALIGN_CLASS: Record<ColumnAlign, string> = {
 /**
  * The table's presentational core: renders already-materialized `rows`
  * with header-click sorting (none → desc → asc → none, tracked by
- * `aria-sort` on the `th`) and page-size pagination. Everything is
- * component-local — sort and page reset on reload, and a sort change
- * returns to the first page. Consumers with a `QueryResult` union handle
- * loading/error themselves through `./states`; `rows` empty renders the
- * shared empty state here. `columns` picks, orders, titles and formats
- * what shows; without it every column shows under its humanized name with
- * numbers as `num0`. Sort always compares the raw values, never the
- * formatted text. A download button under the table saves every row, in
- * the current sort order and under the shown column titles, as
- * `<downloadName>.csv`.
+ * `aria-sort` on the `th`) and page-size pagination. Sort and page are
+ * component-local and reset on reload, and a sort change returns to the
+ * first page. The reader also owns the columns: the footer's `Columns`
+ * menu hides, shows and reorders them, each header's right edge resizes
+ * one, and that layout persists per page and block through
+ * `useColumnLayout` — only the layout survives a reload, never the sort.
+ * Consumers with a `QueryResult` union handle loading/error themselves
+ * through `./states`; `rows` empty renders the shared empty state here.
+ * `columns` picks, orders, titles and formats what shows; without it every
+ * column shows under its humanized name with numbers as `num0`. Sort
+ * always compares the raw values, never the formatted text. A download
+ * button under the table saves every row, in the current sort and column
+ * order and under the shown column titles, as `<downloadName>.csv`.
  *
  * @example
  * <DataTable rows={result.rows} downloadName="orders" pageSize={25} />
@@ -111,6 +118,13 @@ export function DataTable({
     setPage(0);
   };
 
+  const ids = shown.map((column) => column.id);
+  const hasWidths = Object.keys(layout.widths).length > 0;
+  const frozenWidth = ids.reduce(
+    (sum, id) => sum + (layout.widths[id] ?? 0),
+    0,
+  );
+
   const footer = (
     <TableFooter
       current={current}
@@ -140,7 +154,25 @@ export function DataTable({
   return (
     <div className="py-2">
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm tabular-nums">
+        <table
+          className={cn(
+            "w-full border-collapse text-sm tabular-nums",
+            hasWidths && "table-fixed",
+          )}
+          style={hasWidths ? { minWidth: `${frozenWidth}px` } : undefined}
+        >
+          <colgroup>
+            {shown.map((column) => (
+              <col
+                key={column.id}
+                style={
+                  layout.widths[column.id] === undefined
+                    ? undefined
+                    : { width: `${layout.widths[column.id]}px` }
+                }
+              />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               {shown.map((column) => (
@@ -149,6 +181,21 @@ export function DataTable({
                   column={column}
                   sort={sort}
                   onSort={onSort}
+                  width={layout.widths[column.id]}
+                  ids={ids}
+                  onSeed={(measured) =>
+                    control.update((current) =>
+                      seedColumnWidths(current, measured),
+                    )
+                  }
+                  onResize={(id, width) =>
+                    control.update((current) =>
+                      setColumnWidth(current, id, width),
+                    )
+                  }
+                  onResetWidth={(id) =>
+                    control.update((current) => clearColumnWidth(current, id))
+                  }
                 />
               ))}
             </tr>
@@ -185,17 +232,28 @@ function SortableHeader({
   column,
   sort,
   onSort,
+  width,
+  ids,
+  onSeed,
+  onResize,
+  onResetWidth,
 }: {
   column: TableColumn;
   sort: Sort | null;
   onSort: (column: string) => void;
+  width: number | undefined;
+  ids: readonly string[];
+  onSeed: (measured: Readonly<Record<string, number>>) => void;
+  onResize: (id: string, width: number) => void;
+  onResetWidth: (id: string) => void;
 }) {
   const active = sort?.column === column.id ? sort.direction : null;
   return (
     <th
       aria-sort={ariaSortValue(active)}
+      aria-label={column.title}
       className={cn(
-        "border-b border-border-strong py-1 pr-4 font-medium",
+        "relative border-b border-border-strong py-1 pr-4 font-medium",
         ALIGN_CLASS[column.align],
       )}
     >
@@ -215,6 +273,14 @@ function SortableHeader({
         {column.title}
         <SortGlyph direction={active} />
       </button>
+      <ColumnDivider
+        title={column.title}
+        width={width}
+        ids={ids}
+        onSeed={onSeed}
+        onResize={(next) => onResize(column.id, next)}
+        onReset={() => onResetWidth(column.id)}
+      />
     </th>
   );
 }

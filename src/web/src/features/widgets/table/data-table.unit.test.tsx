@@ -419,5 +419,47 @@ describe("DataTable download", () => {
 
       expect(headers()).toEqual(["Week", "Orders", "Region"]);
     });
+
+    const colWidths = () =>
+      Array.from(document.querySelectorAll("table col")).map(
+        (col) => (col as HTMLElement).style.width,
+      );
+
+    const divider = (title: string) =>
+      screen.getByRole("separator", { name: `Resize ${title} column` });
+
+    it("resizes a column by dragging its divider and freezes its neighbours", () => {
+      render(<DataTable downloadName="orders" rows={THREE} />);
+
+      fireEvent.pointerDown(divider("Orders"), { clientX: 100, pointerId: 1 });
+      fireEvent.pointerMove(divider("Orders"), { clientX: 180, pointerId: 1 });
+      fireEvent.pointerUp(divider("Orders"), { clientX: 180, pointerId: 1 });
+
+      expect(colWidths()).toEqual(["60px", "140px", "60px"]);
+      expect(screen.getByRole("table")).toHaveClass("table-fixed");
+    });
+
+    it("resizes from the keyboard and restores auto width on Home", () => {
+      render(<DataTable downloadName="orders" rows={THREE} />);
+
+      fireEvent.keyDown(divider("Orders"), { key: "ArrowRight" });
+
+      expect(colWidths()).toEqual(["", "76px", ""]);
+
+      fireEvent.keyDown(divider("Orders"), { key: "Home" });
+
+      expect(colWidths()).toEqual(["", "", ""]);
+      expect(screen.getByRole("table")).not.toHaveClass("table-fixed");
+    });
+
+    it("remembers a resized width after a remount", () => {
+      const first = render(<DataTable downloadName="orders" rows={THREE} />);
+      fireEvent.keyDown(divider("Orders"), { key: "ArrowRight" });
+      first.unmount();
+
+      render(<DataTable downloadName="orders" rows={THREE} />);
+
+      expect(colWidths()).toEqual(["", "76px", ""]);
+    });
   });
 });
