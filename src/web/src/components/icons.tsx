@@ -10,6 +10,7 @@ import ChevronsLeft from "lucide-react/icons/chevrons-left";
 import ChevronsRight from "lucide-react/icons/chevrons-right";
 import Download from "lucide-react/icons/download";
 import Languages from "lucide-react/icons/languages";
+import ListFilter from "lucide-react/icons/list-filter";
 import LoaderCircle from "lucide-react/icons/loader-circle";
 import Moon from "lucide-react/icons/moon";
 import PanelLeft from "lucide-react/icons/panel-left";
@@ -111,6 +112,11 @@ export function CalendarIcon(props: LucideProps) {
 /** Cross — removes one chip inside a multi-select field. */
 export function XIcon(props: LucideProps) {
   return <X aria-hidden size={12} {...props} />;
+}
+
+/** Funnel over lines — the table filter's trigger. */
+export function ListFilterIcon(props: LucideProps) {
+  return <ListFilter aria-hidden size={14} {...props} />;
 }
 
 /** Spinning ring — a select trigger's option query is in flight. */

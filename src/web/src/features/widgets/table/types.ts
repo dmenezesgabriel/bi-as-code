@@ -19,6 +19,19 @@ export interface TableProps {
 }
 
 /**
+ * Props of the `<TableFilter>` input: `id` is the page filter the table (or
+ * any other widget) declares in its `filters`; `data` names the ```sql
+ * fence whose loaded result supplies the columns and values; `columns`
+ * limits which of them can be picked; `title` is the trigger's text.
+ */
+export interface TableFilterProps {
+  readonly id: string;
+  readonly data: string;
+  readonly columns?: readonly string[];
+  readonly title?: string;
+}
+
+/**
  * Props of the `<Column>` data carrier `<Table>` reads: `id` names a result
  * column, `fmt` a format code (`num`/`usd`/`pct` scale against the column's
  * range), `title` the header text.

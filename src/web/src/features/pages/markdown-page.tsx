@@ -10,6 +10,7 @@ import { CardsProvider } from "../widgets/card/card-scope";
 import { withCard } from "../widgets/card/with-card";
 import { Column } from "../widgets/table/column";
 import { Table } from "../widgets/table/table";
+import { TableFilter } from "../widgets/table/table-filter";
 import { AreaChart } from "../widgets/charts/area-chart";
 import { BarChart } from "../widgets/charts/bar-chart";
 import { LineChart } from "../widgets/charts/line-chart";
@@ -100,6 +101,7 @@ const mdxComponents: MdxComponentMap = {
   img: ProseImage,
   pre: SqlBlockPre,
   Table: withCard(Table),
+  TableFilter,
   Column,
   BigValue: withCard(BigValue),
   Value,
