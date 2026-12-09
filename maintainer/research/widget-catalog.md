@@ -60,7 +60,7 @@ Status vocabulary: `SL-NNN` backlog row · `later` deferred milestone · `—` n
 | `<DateGrainSelector>`    | evidence `date_grain_selector`                                                                      | later                       |
 | `<ComparisonSelector>`   | evidence `comparison_selector`                                                                      | later                       |
 | `<FilterBar>`            | evidence `filter_bar`                                                                               | SL-012                      |
-| `<TableFilter>`          | evidence `table_filter`                                                                             | later                       |
+| `<TableFilter>`          | evidence `table_filter`                                                                             | SL-077                      |
 | search input             | framework `Inputs.search` · mosaic `Search`                                                         | SL-010 (inside MultiSelect) |
 
 ## Cross-filter interactions (from mosaic `interactors.js`)

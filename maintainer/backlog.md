@@ -229,8 +229,8 @@ Phase 10 gave a table its download; a reader also narrows, shapes and pivots it.
 
 | Id     | Slice                                                                                                                                                                           | State           |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| SL-077 | A column filter on a table narrows its rows without leaving the page, and the filtered download keeps the same rows — demo entry: `bin/biac dev` → `/weekly-review` order table | **open ← next** |
-| SL-078 | A table's columns can be hidden, reordered and resized by the reader, and the choice survives a reload — demo entry: `bin/biac dev` → `/weekly-review` order table              | open            |
+| SL-077 | A column filter on a table narrows its rows without leaving the page, and the filtered download keeps the same rows — demo entry: `bin/biac dev` → `/weekly-review` order table | shipped         |
+| SL-078 | A table's columns can be hidden, reordered and resized by the reader, and the choice survives a reload — demo entry: `bin/biac dev` → `/weekly-review` order table              | **open ← next** |
 | SL-079 | A `pivot` on a table turns one column's values into columns with a measure in the cells — demo entry: `bin/biac dev` → `/weekly-review`                                         | open            |
 
 ## Phase 13 — Chart parity, remainder
