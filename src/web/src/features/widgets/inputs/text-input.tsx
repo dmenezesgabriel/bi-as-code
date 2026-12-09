@@ -21,14 +21,19 @@ export function TextInput({
   placeholder,
   initialValue,
 }: TextInputProps): ReactElement {
-  const filter = usePageFilter<string>(id, {
-    column: false,
-    initialValue: initialValue || undefined,
-  });
+  const label = title ?? titleCase(id);
+  const filter = usePageFilter<string>(
+    id,
+    {
+      column: false,
+      initialValue: initialValue || undefined,
+    },
+    { title: label },
+  );
   return (
     <DraftTextField
       id={id}
-      label={title ?? titleCase(id)}
+      label={label}
       placeholder={placeholder ?? "Enter text..."}
       type="text"
       filter={filter}

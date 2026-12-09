@@ -86,7 +86,7 @@ export async function build(args: string[]): Promise<void> {
     await viteBuild({
       configFile: WEB_CONFIG,
       base,
-      plugins: [pagesPlugin(projectRoot)],
+      plugins: [...pagesPlugin(projectRoot)],
       build: {
         outDir,
         emptyOutDir: true,

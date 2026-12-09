@@ -19,6 +19,8 @@ import {
 } from "./series-chart-doc-stories.fixture";
 import {
   expectAreaFilled,
+  expectLegendSeries,
+  expectSeriesNames,
   expectSharesAxis,
   expectTotalStack,
 } from "./series-chart-plays.fixture";
@@ -42,12 +44,7 @@ export const MultiSeries: Story = {
   decorators: TREND_DATA,
   play: async ({ canvasElement }) => {
     await expectAreaFilled(canvasElement);
-    const option = await appliedOption<{
-      series?: { name?: string }[];
-      legend?: unknown[];
-    }>(canvasElement);
-    expect(option.series?.map((s) => s.name)).toEqual(["North", "South"]);
-    expect(option.legend?.length).toBeGreaterThan(0);
+    await expectLegendSeries(canvasElement, ["North", "South"]);
   },
 };
 
@@ -106,10 +103,7 @@ export const Filtered: Story = {
   args: { ...SPLIT_ARGS, filters: "region" },
   decorators: [withFilteredData([WEEKLY_TREND], TREND_ROWS, "region", "South")],
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{ series?: { name?: string }[] }>(
-      canvasElement,
-    );
-    expect(option.series?.map((s) => s.name)).toEqual(["South"]);
+    await expectSeriesNames(canvasElement, ["South"]);
     await expectAreaFilled(canvasElement);
   },
 };

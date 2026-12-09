@@ -7,8 +7,8 @@ import { buildCli } from "../lib/dev-server.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Measured 2026-11-09 at 330,381 B packed; the budget leaves room for a widget, not for a re-added `dist/web` (102 MB). */
-const MAX_PACKED_BYTES = 500_000;
+/** Measured 2026-12-08 at 516,127 B packed; 140,700 B of that is the two self-hosted Geist variable faces the SPA build serves. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB). */
+const MAX_PACKED_BYTES = 620_000;
 const MAX_UNPACKED_BYTES = 1_650_000;
 
 /** Packages the CLI, the page pipeline and the SPA's Vite config import at run time. */

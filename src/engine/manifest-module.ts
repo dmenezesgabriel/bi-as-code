@@ -4,9 +4,9 @@ import { checkDirectoryTitles } from "./directory-titles.js";
 import { discoverPages } from "./discover-pages.js";
 import { buildNavTree } from "./nav-tree.js";
 import type {
-  BiacConfig,
+  ProjectConfig,
   DirectoryTitles,
-  PageManifestEntry,
+  DiscoveredPageEntry,
   SqlTableMap,
 } from "./types.js";
 
@@ -29,7 +29,7 @@ export const VIRTUAL_PAGE_PREFIX = "virtual:biac-page/";
  * // → "const hotPageModules = new Map();\n…export const pages = [\n  { route: \"/\", …"
  */
 export function manifestModuleSource(
-  entries: PageManifestEntry[],
+  entries: DiscoveredPageEntry[],
   directories: DirectoryTitles,
   projectTables: SqlTableMap = {},
 ): string {
@@ -52,7 +52,7 @@ export function manifestModuleSource(
  * tables before its module has even loaded.
  */
 function entryRow(
-  entry: PageManifestEntry,
+  entry: DiscoveredPageEntry,
   projectTables: SqlTableMap,
 ): string {
   const file = jsLiteral(entry.file);
@@ -78,7 +78,7 @@ function entryRow(
  * id is spelled out. A manifest without pages accepts nothing — adding the
  * first page changes the manifest, which reloads anyway.
  */
-function hotAcceptBlock(entries: PageManifestEntry[]): string[] {
+function hotAcceptBlock(entries: DiscoveredPageEntry[]): string[] {
   if (entries.length === 0) return [];
   return [
     "if (import.meta.hot) {",
@@ -92,7 +92,7 @@ function hotAcceptBlock(entries: PageManifestEntry[]): string[] {
   ];
 }
 
-function pageId(entry: PageManifestEntry): string {
+function pageId(entry: DiscoveredPageEntry): string {
   return jsLiteral(VIRTUAL_PAGE_PREFIX + entry.file);
 }
 
@@ -134,7 +134,7 @@ export function checkedManifestSource(
  */
 export async function manifestChanged(
   root: string,
-  getConfig: () => Promise<BiacConfig>,
+  getConfig: () => Promise<ProjectConfig>,
   servedManifest: string | undefined,
 ): Promise<boolean> {
   try {

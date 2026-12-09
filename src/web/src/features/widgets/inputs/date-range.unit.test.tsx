@@ -6,7 +6,10 @@ import { useFilteredQueryRows } from "../../filters/use-filtered-query-rows";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import type { SqlBlock } from "../../pages/types";
 import { renderWithRegistry } from "../value/registry-harness";
-import { FIELD_CONTROL_HEIGHT, FIELD_LABEL_ROW } from "./field-line";
+import {
+  FIELD_CONTROL_HEIGHT,
+  FIELD_LABEL_ROW,
+} from "../../../components/field-surface";
 import { ParamsBridge } from "./params-bridge";
 import { lastWrittenParam } from "./select-harness";
 import { DateRange } from "./date-range";
@@ -64,6 +67,20 @@ function trigger(open = false): HTMLElement {
 async function openPopup(): Promise<void> {
   fireEvent.click(trigger());
   await screen.findByLabelText("Start date");
+}
+
+/** Asserts the consumer ran only the unfiltered query — nothing mentions `column`. */
+async function expectOnlyUnfilteredQuery(
+  db: FakeDuckDb,
+  column: string,
+): Promise<void> {
+  await waitFor(() =>
+    expect(db.queries).toContainEqual({
+      sql: "select * from orders",
+      params: [],
+    }),
+  );
+  expect(db.queries.filter(({ sql }) => sql.includes(column))).toHaveLength(0);
 }
 
 describe("DateRange — rendering", () => {
@@ -234,15 +251,7 @@ describe("DateRange — predicate", () => {
       { valueColumn: "order_date" },
       { port: new FakeFilterUrlPort("?ordered=all%20time"), consumer: true },
     );
-    await waitFor(() =>
-      expect(db.queries).toContainEqual({
-        sql: "select * from orders",
-        params: [],
-      }),
-    );
-    expect(
-      db.queries.filter(({ sql }) => sql.includes('"order_date"')),
-    ).toHaveLength(0);
+    await expectOnlyUnfilteredQuery(db, '"order_date"');
   });
 
   it("contributes nothing without a valueColumn — the value is params-only", async () => {
@@ -253,15 +262,7 @@ describe("DateRange — predicate", () => {
         consumer: true,
       },
     );
-    await waitFor(() =>
-      expect(db.queries).toContainEqual({
-        sql: "select * from orders",
-        params: [],
-      }),
-    );
-    expect(
-      db.queries.filter(({ sql }) => sql.includes("where ordered")),
-    ).toHaveLength(0);
+    await expectOnlyUnfilteredQuery(db, "where ordered");
   });
 });
 

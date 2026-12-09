@@ -23,7 +23,7 @@ import { FakeDataUpdates } from "./fake-data-updates";
 import { buildPageRouter } from "./page-router";
 import type {
   CompiledPageModule,
-  ManifestPageEntry,
+  LoadablePageEntry,
   PageLayout,
   PageModule,
 } from "./types";
@@ -31,7 +31,7 @@ import type {
 function pageEntry(
   route: string,
   load: () => Promise<PageModule>,
-): ManifestPageEntry {
+): LoadablePageEntry {
   return {
     route,
     file: `pages${route === "/" ? "/index" : route}.md`,
@@ -97,7 +97,7 @@ const homePage: CompiledPageModule = {
   brandCss: "",
 };
 
-const pages: ManifestPageEntry[] = [
+const pages: LoadablePageEntry[] = [
   pageEntry("/", async () => homePage),
   pageEntry("/nested", async () => textPage("nested body", "Nested")),
 ];
@@ -128,7 +128,7 @@ const navTree: NavTree = {
 };
 
 function renderRouter(
-  entries: ManifestPageEntry[],
+  entries: LoadablePageEntry[],
   initialPath: string,
   tree: NavTree = navTree,
   siteConfig: BiacConfig = site,
@@ -208,7 +208,7 @@ describe("buildPageRouter", () => {
 
   it("drops the chrome a page's manifest entry turns off when that page shows, not while it loads", async () => {
     let loadEmbed: (mod: PageModule) => void = () => {};
-    const embed: ManifestPageEntry = {
+    const embed: LoadablePageEntry = {
       ...pageEntry("/embed", () => new Promise((done) => (loadEmbed = done))),
       sidebar: false,
       header: false,
@@ -439,7 +439,7 @@ describe("buildPageRouter", () => {
       ],
       "/",
     );
-    await screen.findByText("home primary #171717");
+    await screen.findByText("home primary #1c1917");
 
     router.history.push("/branded");
     expect(
@@ -447,7 +447,7 @@ describe("buildPageRouter", () => {
     ).toBeInTheDocument();
 
     router.history.push("/");
-    expect(await screen.findByText("home primary #171717")).toBeInTheDocument();
+    expect(await screen.findByText("home primary #1c1917")).toBeInTheDocument();
   });
 
   it("re-renders a hot-swapped page with its edited brand", async () => {

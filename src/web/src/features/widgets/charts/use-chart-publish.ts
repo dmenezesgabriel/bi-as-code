@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   ClauseOptions,
   QueryClient,
@@ -23,16 +23,32 @@ import { usePageFilters } from "../../filters/page-filters-context";
  * degrades to a no-op, the same way consumption degrades to unfiltered
  * reads.
  *
+ * `onReset` lets the interactor undo its own visual emphasis when the
+ * clause is cleared from outside the gesture (a page-level `Reset all` or
+ * a cross-filter chip): `Selection.reset` invokes the source's `reset`
+ * hook, which the interactor supplies to undim, clear its brush overlay or
+ * re-enable its legend. The hook is read from a ref, so the source identity
+ * stays stable across renders.
+ *
  * @example
  * const { clauseOptions, publish } = useChartPublish(client);
  * publish(clausePoint("region", "West", clauseOptions));
  */
-export function useChartPublish(client: QueryClient): {
+export function useChartPublish(
+  client: QueryClient,
+  onReset?: () => void,
+): {
   clauseOptions: ClauseOptions;
   publish: (clause: SelectionClause) => void;
 } {
   const pageFilters = usePageFilters();
-  const [source] = useState<object>(() => ({}));
+  const resetRef = useRef(onReset);
+  useEffect(() => {
+    resetRef.current = onReset;
+  });
+  const [source] = useState(() => ({
+    reset: () => resetRef.current?.(),
+  }));
   const clients = useMemo<ReadonlySet<QueryClient>>(
     () => new Set([client]),
     [client],

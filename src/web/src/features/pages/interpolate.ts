@@ -15,6 +15,8 @@
  * unrecognized token is an error, and a query with errors is never run.
  */
 
+import { translationText } from "@contract/translations";
+
 import type { TranslationMap } from "./types";
 
 export interface InterpolationContext {
@@ -125,8 +127,8 @@ function bindTranslation(
   errors: string[],
 ): string {
   const text = translationText(
-    token.slice(TRANSLATIONS_PREFIX.length),
     translations,
+    token.slice(TRANSLATIONS_PREFIX.length),
   );
   if (text === undefined) {
     errors.push(
@@ -136,19 +138,4 @@ function bindTranslation(
   }
   params.push(text);
   return "?";
-}
-
-/** The text at dotted `key`; undefined when absent or a map of keys. */
-function translationText(
-  key: string,
-  translations: TranslationMap | undefined,
-): string | undefined {
-  let value: string | TranslationMap | undefined = translations;
-  for (const part of key.split(".")) {
-    // `hasOwn`: a key spelled `constructor` must not reach the prototype.
-    if (typeof value !== "object" || !Object.hasOwn(value, part))
-      return undefined;
-    value = value[part];
-  }
-  return typeof value === "string" ? value : undefined;
 }

@@ -6,22 +6,22 @@ import {
   searchModuleSource,
 } from "./search-module.js";
 import type {
-  PageManifestEntry,
-  SearchDocument,
+  DiscoveredPageEntry,
+  PageSearchDocument,
   SearchDocumentSets,
 } from "./types.js";
 
-const ENTRY: PageManifestEntry = {
+const ENTRY: DiscoveredPageEntry = {
   route: "/nested/allocation",
   file: "pages/nested/allocation.md",
   isIndex: false,
 };
 
 function searchDocument(
-  entry: PageManifestEntry,
+  entry: DiscoveredPageEntry,
   markdown: string,
   translations: Record<string, string>,
-): SearchDocument | undefined {
+): PageSearchDocument | undefined {
   const page = searchablePage(entry, markdown);
   return page && searchDocumentIn(page, translations);
 }
@@ -91,7 +91,7 @@ describe("searchDocumentSets", () => {
 });
 
 interface SearchModule {
-  searchDocumentsFor(language: string | undefined): SearchDocument[];
+  searchDocumentsFor(language: string | undefined): PageSearchDocument[];
   subscribeSearchDocuments(listener: () => void): () => void;
 }
 
@@ -100,7 +100,7 @@ async function importModule(sets: SearchDocumentSets): Promise<SearchModule> {
   return import(`data:text/javascript,${encodeURIComponent(source)}`);
 }
 
-function titled(title: string): SearchDocument {
+function titled(title: string): PageSearchDocument {
   return { id: "/", title, text: "", keywords: "" };
 }
 

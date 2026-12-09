@@ -6,7 +6,10 @@ import { chartSourceFixes } from "./src/web/vite-plugins/chart-source-fixes.ts";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const webAlias = {
-  alias: { "@": path.resolve(__dirname, "./src/web/src") },
+  alias: {
+    "@": path.resolve(__dirname, "./src/web/src"),
+    "@contract": path.resolve(__dirname, "./src/contract"),
+  },
 };
 
 // The web unit tests whose `.ts` name hides a browser dependency: they read
@@ -22,6 +25,7 @@ const WEB_UNIT_DOM_TESTS = [
   "src/web/src/features/chrome/theme.unit.test.ts",
   "src/web/src/features/chrome/toc-headings.unit.test.ts",
   "src/web/src/features/chrome/use-media-query.unit.test.ts",
+  "src/web/src/features/chrome/use-sidebar-visibility.unit.test.ts",
   "src/web/src/features/data/duckdb-live.unit.test.ts",
   "src/web/src/features/data/register-source.unit.test.ts",
   "src/web/src/features/editor/page-source-language.unit.test.ts",
@@ -141,6 +145,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@contract": path.resolve(__dirname, "./src/contract"),
     },
   },
 });

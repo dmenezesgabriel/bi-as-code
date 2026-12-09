@@ -1,4 +1,5 @@
-import type { BiacConfig } from "./types.js";
+import type { BiacConfig } from "../contract/config.js";
+import type { ProjectConfig } from "./types.js";
 
 /** The module the SPA reads the project's browser-safe config from. */
 export const VIRTUAL_CONFIG_ID = "virtual:biac-config";
@@ -6,12 +7,14 @@ export const VIRTUAL_CONFIG_ID = "virtual:biac-config";
 /**
  * The browser's `virtual:biac-config`. Interpreters stay behind: they
  * hold host paths (`process.execPath`) and the module ships in the build.
+ * The literal is typed as the wire shape, so a field added to
+ * `BiacConfig` is a compile error here until it is served.
  *
  * @example
  * configModuleSource(await loadBiacConfig(root));
  * // → 'export const config = {"title":"biac","theme":"system",…};\n'
  */
-export function configModuleSource(config: BiacConfig): string {
+export function configModuleSource(config: ProjectConfig): string {
   // `directories` reaches the browser already applied, in the manifest's
   // `navTree`; `brand` as the index.html style `brandStyleTags` injects.
   // `embed.origins` ships as well: the `frame-ancestors` header already
@@ -20,10 +23,7 @@ export function configModuleSource(config: BiacConfig): string {
   // origin is told only its own match (ADR-0025), not the whole list.
   // `base` stays behind: vite bakes it as `import.meta.env.BASE_URL` at
   // build, which is the value the SPA reads.
-  const browserConfig: Omit<
-    BiacConfig,
-    "interpreters" | "directories" | "brand" | "embed" | "base"
-  > & { embed: Pick<BiacConfig["embed"], "origins"> } = {
+  const browserConfig: BiacConfig = {
     title: config.title,
     theme: config.theme,
     nav: config.nav,

@@ -23,7 +23,7 @@ keywords:
 
 Every biac site has a search box in its sidebar. A reader types a word and the box lists the pages that contain it, best match first. There is nothing to configure: the box is built from the pages under `pages/`, and a page can opt out or add words with two front-matter keys.
 
-The box in this site's sidebar is the one this page describes, and the examples below are queries to type into it. Under 1024 px the sidebar is a drawer: open it with the ☰ button.
+The box in this site's sidebar is the one this page describes, and the examples below are queries to type into it. Under 1024 px the sidebar is a drawer: open it with the sidebar button, named Toggle sidebar.
 
 ## Using the box
 
@@ -37,6 +37,8 @@ The box sits under the site name, above the page links. Typing replaces the page
 | Presses ⌘K or Ctrl-K           | Focuses the box from anywhere, even from another field, text selected |
 | Presses Escape with a query    | Clears the box and keeps the focus                                    |
 | Presses Escape in an empty box | Leaves the box                                                        |
+
+The box names the shortcut it listens for at its right edge: `⌘K` on a Mac, `Ctrl K` elsewhere. A narrow screen hides the hint; the keys still work.
 
 Under 1024 px the sidebar is a drawer, and `/` or ⌘K opens it on the box. Escape clears the box first and closes the drawer on the second press. The [sidebar page](/pages/sidebar-contents-breadcrumbs) describes the drawer.
 

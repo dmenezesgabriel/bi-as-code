@@ -80,7 +80,7 @@ describe("toHeatmapOption", () => {
       .visualMap as {
       inRange?: { color?: unknown };
     };
-    expect(visualMap.inRange?.color).toEqual(["#0a0a0a", "#0072b2"]);
+    expect(visualMap.inRange?.color).toEqual(["#0c0a09", "#0072b2"]);
   });
 
   it("expands a lone colorScale color to [surface, color] per mode", () => {
@@ -93,7 +93,7 @@ describe("toHeatmapOption", () => {
       DARK_CHART_TOKENS,
     ).visualMap as { inRange?: { color?: unknown } };
     expect(light.inRange?.color).toEqual(["#ffffff", "#f59e0b"]);
-    expect(dark.inRange?.color).toEqual(["#0a0a0a", "#f59e0b"]);
+    expect(dark.inRange?.color).toEqual(["#0c0a09", "#f59e0b"]);
   });
 
   it("passes a multi-color colorScale through verbatim", () => {
@@ -111,7 +111,7 @@ describe("toHeatmapOption", () => {
       inRange?: { color?: unknown };
     };
 
-    expect(visualMap.inRange?.color).toEqual(["#0a0a0a", "#60a5fa"]);
+    expect(visualMap.inRange?.color).toEqual(["#0c0a09", "#60a5fa"]);
   });
 
   it("draws a multi-colour theme scale as written when colorScale is empty", () => {

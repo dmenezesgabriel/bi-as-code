@@ -5,11 +5,14 @@ import type { Row } from "../../data/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import type { SqlBlock } from "../../pages/types";
 import {
+  failingData,
+  pendingData,
   withPageFilters,
   withQueryData,
 } from "../../../../.storybook/decorators";
 import { Table } from "../table/table";
 import { expectAlert, type StoryCanvas } from "./input-stories.fixture";
+import { expectErrorAlert } from "../state-plays.fixture";
 import { Search } from "./search";
 import type { SearchProps } from "./types";
 
@@ -116,10 +119,7 @@ function countDb(matches: number): FakeDuckDb {
 /** While the fence is still loading the count line stays empty. */
 export const CountLoading: Story = {
   args: { data: "orders" },
-  decorators: [
-    withQueryData([ORDERS], FakeDuckDb.pending()),
-    withPageFilters(new FakeFilterUrlPort("")),
-  ],
+  decorators: pendingData([ORDERS]),
   play: async ({ canvas }) => {
     const count = await canvas.findByRole("status");
     await expect(count).toHaveTextContent("");
@@ -176,16 +176,11 @@ export const UnknownSource: Story = {
 /** The counted fence's own failure surfaces inline, naming the block. */
 export const CountQueryError: Story = {
   args: { data: "orders" },
-  decorators: [
-    withQueryData(
-      [ORDERS],
-      FakeDuckDb.failing("Catalog Error: Table orders does not exist"),
-    ),
-    withPageFilters(new FakeFilterUrlPort("")),
-  ],
-  play: async ({ canvas }) => {
-    await expectAlert(canvas, "orders", "does not exist");
-  },
+  decorators: failingData(
+    [ORDERS],
+    "Catalog Error: Table orders does not exist",
+  ),
+  play: expectErrorAlert("orders", "does not exist"),
 };
 
 /** `placeholder` replaces the default hint the empty box shows. */

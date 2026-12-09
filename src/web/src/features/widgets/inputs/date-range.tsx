@@ -1,11 +1,16 @@
 import { useState, type ReactElement } from "react";
 import { CalendarIcon } from "../../../components/icons";
-import { Input } from "../../../components/input";
+import {
+  fieldBox,
+  FIELD_CONTROL_HEIGHT,
+  FIELD_LABEL_ROW,
+} from "../../../components/field-surface";
+import { Input } from "../../../components/field";
+import { popupSurface } from "../../../components/popup-surface";
 import { Popover } from "../../../components/popover";
 import type { Filter } from "../../filters/filter";
 import { usePageFilter } from "../../filters/use-page-filter";
 import { WidgetError } from "../markdown/states";
-import { FIELD_CONTROL_HEIGHT, FIELD_LABEL_ROW } from "./field-line";
 import { titleCase } from "./option-items";
 import {
   DATE_RANGE_PRESETS,
@@ -15,10 +20,13 @@ import {
 } from "./resolve-date-range";
 import type { DateRangeProps } from "./types";
 
-const triggerClass = `flex ${FIELD_CONTROL_HEIGHT} w-full cursor-default items-center gap-2 rounded-md border border-input bg-field px-2 text-sm text-foreground select-none hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60`;
+const triggerClass = fieldBox(
+  `flex ${FIELD_CONTROL_HEIGHT} w-full cursor-default items-center gap-2 px-2 select-none hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60`,
+);
 
-const fieldClass =
-  "h-7 w-full rounded-md border border-input bg-field px-1.5 text-sm text-foreground";
+// The popup's own pair sits a size below the bar, so only its height departs
+// from the box.
+const fieldClass = "h-7 w-full px-1.5";
 
 /** Evidence's `getDisplayText`: a held preset shows its label, a held
  * expression renders verbatim, and nothing held reads "All Time". */
@@ -100,12 +108,16 @@ export function DateRange({
   const [open, setOpen] = useState(false);
   const badInitial =
     initialValue !== undefined && !isRecognizedDateRange(initialValue);
-  const filter = usePageFilter<string | undefined>(id, {
-    column: valueColumn ?? false,
-    clause: dateRangeClause,
-    deserialize: (raw) => raw.trim() || undefined,
-    initialValue: badInitial ? undefined : initialValue,
-  });
+  const filter = usePageFilter<string | undefined>(
+    id,
+    {
+      column: valueColumn ?? false,
+      clause: dateRangeClause,
+      deserialize: (raw) => raw.trim() || undefined,
+      initialValue: badInitial ? undefined : initialValue,
+    },
+    { title: title ?? titleCase(id), format: displayText },
+  );
 
   if (badInitial) {
     return (
@@ -137,7 +149,7 @@ export function DateRange({
           >
             <Popover.Popup
               aria-label={`${title ?? titleCase(id)} range`}
-              className="w-56 overflow-hidden rounded-md border border-input bg-popover text-sm text-foreground shadow-lg"
+              className={popupSurface("w-56 overflow-hidden")}
             >
               <div className="flex flex-col py-1">
                 {DATE_RANGE_PRESETS.map((preset) => {

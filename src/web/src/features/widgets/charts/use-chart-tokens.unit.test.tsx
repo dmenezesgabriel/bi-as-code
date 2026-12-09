@@ -11,7 +11,7 @@ import { useChartTokens } from "./use-chart-tokens";
 // substitutes a custom property's `var()` into the computed value as a browser
 // does (https://www.w3.org/TR/css-variables-1/#defining-variables); the stack a
 // browser reads is asserted in test/e2e-browser/brand-theme.spec.ts.
-const BODY_FONT = tailwindFontStacks().get("--font-sans");
+const BODY_FONT = `"Geist", ${tailwindFontStacks().get("--font-sans")}`;
 
 /** A `ThemeModeProvider` whose mode a test can flip between renders. */
 class FakeThemeToggle {

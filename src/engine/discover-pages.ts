@@ -5,10 +5,10 @@ import { pageChrome } from "./page-chrome-frontmatter.js";
 import { sqlTableMap } from "./sql-frontmatter.js";
 import { readPageFrontmatter } from "./page-frontmatter.js";
 import { isPageIconName } from "./page-icon-frontmatter.js";
-import type { PageFrontmatter, PageManifestEntry } from "./types.js";
+import type { PageFrontmatter, DiscoveredPageEntry } from "./types.js";
 
 type NavFields = Pick<
-  PageManifestEntry,
+  DiscoveredPageEntry,
   "title" | "sidebarPosition" | "icon" | "sidebar" | "header"
 >;
 
@@ -22,7 +22,7 @@ type NavFields = Pick<
  * discoverPages("/site");
  * // → [{ route: "/", file: "pages/index.md", isIndex: true }]
  */
-export function discoverPages(projectRoot: string): PageManifestEntry[] {
+export function discoverPages(projectRoot: string): DiscoveredPageEntry[] {
   const pagesDir = join(projectRoot, "pages");
   if (!existsSync(pagesDir)) return [];
 
@@ -31,7 +31,7 @@ export function discoverPages(projectRoot: string): PageManifestEntry[] {
     exclude: (path) => path.split("/").includes("node_modules"),
   });
 
-  const byRoute = new Map<string, PageManifestEntry>();
+  const byRoute = new Map<string, DiscoveredPageEntry>();
   for (const file of files) {
     const relativeFile = file.split(sep).join("/");
     // A page deleted between the glob and the read (common mid-edit) is
@@ -58,7 +58,7 @@ export function discoverPages(projectRoot: string): PageManifestEntry[] {
   return [...byRoute.values()].sort(compareRoutes);
 }
 
-function compareRoutes(a: PageManifestEntry, b: PageManifestEntry): number {
+function compareRoutes(a: DiscoveredPageEntry, b: DiscoveredPageEntry): number {
   if (a.route === b.route) return 0;
   return a.route < b.route ? -1 : 1;
 }
@@ -66,7 +66,7 @@ function compareRoutes(a: PageManifestEntry, b: PageManifestEntry): number {
 function toEntry(
   relativeFile: string,
   frontmatter: PageFrontmatter,
-): PageManifestEntry {
+): DiscoveredPageEntry {
   const stem = relativeFile.replace(/\.(md|mdx)$/, "");
   const file = `pages/${relativeFile}`;
   const sqlTables = pageSqlTables(relativeFile, frontmatter);
@@ -94,7 +94,7 @@ function toEntry(
 function pageSqlTables(
   relativeFile: string,
   frontmatter: PageFrontmatter,
-): Pick<PageManifestEntry, "sqlTables"> {
+): Pick<DiscoveredPageEntry, "sqlTables"> {
   const tables = sqlTableMap(
     frontmatter.sql,
     `front-matter in pages/${relativeFile}`,

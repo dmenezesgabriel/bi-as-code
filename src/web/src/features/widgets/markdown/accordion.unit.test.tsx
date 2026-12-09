@@ -144,7 +144,7 @@ describe("Accordion", () => {
 
     const root = container.firstElementChild;
     expect(root?.className).toContain("bg-card");
-    expect(root?.className).toContain("shadow-xs");
+    expect(root?.className).toContain("shadow-elevation-1");
   });
 
   it("renders an inline alert for an unknown variant", () => {

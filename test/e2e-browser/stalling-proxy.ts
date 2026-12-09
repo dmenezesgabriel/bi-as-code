@@ -1,10 +1,5 @@
-import {
-  createServer,
-  request as forward,
-  type Server,
-  type ServerResponse,
-} from "node:http";
-import type { AddressInfo } from "node:net";
+import { request as forward } from "node:http";
+import { HeldResponseServer } from "../lib/held-response-server.js";
 
 /**
  * `target` with only the path and query of the request line's target. A
@@ -36,14 +31,11 @@ function upstreamUrlFor(target: string, requestTarget: string): URL | null {
  * await page.goto(`${await proxy.listen()}weekly-review`);
  * await proxy.close();
  */
-export class StallingProxy {
-  private readonly server: Server;
-  private readonly held: ServerResponse[] = [];
-
+export class StallingProxy extends HeldResponseServer {
   constructor(target: string, stalledPath: string) {
-    this.server = createServer((incoming, response) => {
+    super((incoming, response) => {
       if (incoming.url?.split("?")[0] === stalledPath) {
-        return void this.held.push(response);
+        return this.hold(response);
       }
       const upstreamUrl = upstreamUrlFor(target, incoming.url ?? "/");
       if (!upstreamUrl) return void response.writeHead(400).end();
@@ -63,15 +55,8 @@ export class StallingProxy {
     });
   }
 
-  /** Binds an ephemeral port; resolves with its base URL, trailing slash. */
+  /** The proxy's origin, with the trailing slash a relative goto needs. */
   async listen(): Promise<string> {
-    await new Promise<void>((done) => this.server.listen(0, done));
-    return `http://localhost:${(this.server.address() as AddressInfo).port}/`;
-  }
-
-  async close(): Promise<void> {
-    for (const response of this.held) response.destroy();
-    this.server.closeAllConnections();
-    await new Promise((done) => this.server.close(done));
+    return `${await super.listen()}/`;
   }
 }

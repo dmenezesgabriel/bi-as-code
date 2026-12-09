@@ -16,6 +16,17 @@ import {
 const CSV = "id,region,amount\n1,West,10\n2,East,20\n";
 const PARQUET_STUB = Buffer.from([0x50, 0x41, 0x52, 0x31, 0xde, 0xad]);
 
+/** Asserts `url` answers 200 as parquet with exactly `bytes`. */
+async function expectParquet(url: string, bytes: Buffer): Promise<void> {
+  const res = await fetch(url);
+
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-type")).toBe(
+    "application/vnd.apache.parquet",
+  );
+  expect(Buffer.from(await res.arrayBuffer())).toEqual(bytes);
+}
+
 let projectRoot: string | undefined;
 let server: ViteDevServer | undefined;
 let closeHttp: (() => Promise<void>) | undefined;
@@ -61,13 +72,7 @@ describe("/data/ serving", () => {
     await serve();
     writeFile("data/sub/nested.parquet", PARQUET_STUB);
 
-    const res = await fetch(`${baseUrl}/data/sub/nested.parquet`);
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe(
-      "application/vnd.apache.parquet",
-    );
-    expect(Buffer.from(await res.arrayBuffer())).toEqual(PARQUET_STUB);
+    await expectParquet(`${baseUrl}/data/sub/nested.parquet`, PARQUET_STUB);
   });
 
   it.each([
@@ -200,13 +205,7 @@ describe("/data/ loader output", () => {
       `process.stdout.write(Buffer.from(${JSON.stringify([...PARQUET_STUB])}));\n`,
     );
 
-    const res = await fetch(`${baseUrl}/data/gen.parquet`);
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe(
-      "application/vnd.apache.parquet",
-    );
-    expect(Buffer.from(await res.arrayBuffer())).toEqual(PARQUET_STUB);
+    await expectParquet(`${baseUrl}/data/gen.parquet`, PARQUET_STUB);
   });
 
   it("answers HEAD on the output with its length and no body", async () => {

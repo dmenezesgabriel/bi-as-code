@@ -45,14 +45,19 @@ function referencedAssets(source: string): string[] {
   return [...files];
 }
 
+/** The dashboard page and its orders data, built quietly; returns the root. */
+async function builtDashboard(): Promise<string> {
+  const root = makeTempProject();
+  writeProjectFile(root, "pages/index.md", dashboardPage);
+  writeProjectFile(root, "data/orders.csv", CSV);
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
+  await build([root]);
+  return root;
+}
+
 describe("biac build — widget modules", () => {
   it("emits an importable module beside the SPA with the spec baked and the engine as files", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", dashboardPage);
-    writeProjectFile(root, "data/orders.csv", CSV);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await build([root]);
+    const root = await builtDashboard();
 
     const moduleFile = join(root, "build", "widgets", "revenue-by-region.js");
     expect(existsSync(moduleFile)).toBe(true);
@@ -106,12 +111,7 @@ describe("biac build — widget modules", () => {
   }, 240_000);
 
   it("emits the engine once — the SPA's files, referenced by the module", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", dashboardPage);
-    writeProjectFile(root, "data/orders.csv", CSV);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await build([root]);
+    const root = await builtDashboard();
 
     const assets = readdirSync(join(root, "build", "assets"));
     // The SPA build's own four: one wasm and one worker per bundle kind

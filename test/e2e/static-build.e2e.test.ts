@@ -40,6 +40,13 @@ afterAll(() => {
   cleanupProjects();
 });
 
+/** Runs `biac build` over a repaired project and asserts the shell landed. */
+function expectBuildSucceeds(root: string): void {
+  // execFileSync throws on a non-zero exit, so returning is the exit-0 check.
+  execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
+  expect(existsSync(join(root, "build", "index.html"))).toBe(true);
+}
+
 describe("biac build", () => {
   it("builds the shipped project into <project>/build and names it", () => {
     const root = makeTempProject("biac-e2e-build-");
@@ -108,8 +115,7 @@ describe("biac build", () => {
     );
     expect(existsSync(join(root, "build"))).toBe(false);
     writeProjectFile(root, "pages/index.md", shipped);
-    execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
-    expect(existsSync(join(root, "build", "index.html"))).toBe(true);
+    expectBuildSucceeds(root);
   }, 240_000);
 
   it("exits 1 naming a broken image's page line and path, then builds once its file exists", () => {
@@ -137,8 +143,7 @@ describe("biac build", () => {
     );
     expect(existsSync(join(root, "build"))).toBe(false);
     writeProjectFile(root, "data/gone.png", PNG_SIGNATURE);
-    execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
-    expect(existsSync(join(root, "build", "index.html"))).toBe(true);
+    expectBuildSucceeds(root);
   }, 240_000);
 
   it("writes the brand colours, palette, scale and fonts into build/index.html", () => {
@@ -176,6 +181,47 @@ describe("biac build", () => {
     }
   }, 120_000);
 
+  it("ships the two self-hosted Geist faces as files the stylesheet names", () => {
+    const root = makeTempProject("biac-e2e-build-fonts-");
+    writeProjectFile(root, "pages/index.md", "# Plain\n");
+
+    execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
+
+    const assets = join(root, "build", "assets");
+    const names = readdirSync(assets);
+    const built = (prefix: string): string => {
+      const name = names.find(
+        (candidate) =>
+          candidate.startsWith(prefix) && candidate.endsWith(".woff2"),
+      );
+      if (!name)
+        throw new Error(
+          `expected ${prefix}*.woff2 in build/assets, got: ${names.join(", ")}`,
+        );
+      return name;
+    };
+    const geist = built("Geist-Variable-");
+    const mono = built("GeistMono-Variable-");
+    const vendored = (name: string): Buffer =>
+      readFileSync(
+        new URL(`../../src/web/src/assets/fonts/${name}`, import.meta.url),
+      );
+    // The built file is the vendored one, byte for byte — never a re-encode.
+    expect(readFileSync(join(assets, geist))).toEqual(
+      vendored("Geist-Variable.woff2"),
+    );
+    expect(readFileSync(join(assets, mono))).toEqual(
+      vendored("GeistMono-Variable.woff2"),
+    );
+
+    const css = names
+      .filter((name) => name.endsWith(".css"))
+      .map((name) => readFileSync(join(assets, name), "utf8"))
+      .join("");
+    expect(css).toContain(geist);
+    expect(css).toContain(mono);
+  }, 120_000);
+
   it.each([
     [
       "a brand colour",
@@ -199,7 +245,7 @@ describe("biac build", () => {
       "a field surface",
       "biac-e2e-build-brand-field-",
       '  brand: { colors: { field: { light: "#f0f0f0", dark: "#171717" } } },',
-      "Invalid biac.config.ts:2:31 — brand.colors.field.light: #f0f0f0 against --muted-foreground-faded #737373 measures 4.16:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.field.light",
+      "Invalid biac.config.ts:2:31 — brand.colors.field.light: #f0f0f0 against --muted-foreground-faded #78716c measures 4.20:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.field.light",
     ],
   ])(
     "exits 1 naming %s under its contrast floor",
@@ -501,6 +547,19 @@ describe("biac preview", () => {
       return `assets/${asset}`;
     }
 
+    /** Fetches `path` once, then revalidates by ETag: a 304 keeps the origin. */
+    async function expectRevalidatedByEtag(path: string): Promise<void> {
+      const url = `${server!.url}${path}`;
+      const first = await fetch(url, { headers: { Origin: LISTED } });
+      await first.arrayBuffer();
+
+      const revalidated = await corsPolicy(url, LISTED, {
+        headers: { "If-None-Match": first.headers.get("etag") ?? "" },
+      });
+
+      expect(revalidated).toMatchObject({ status: 304, allowOrigin: LISTED });
+    }
+
     beforeAll(() => {
       const config = readFileSync(join(root, "biac.config.ts"), "utf8");
       writeProjectFile(
@@ -564,29 +623,13 @@ describe("biac preview", () => {
 
     it("keeps the allowed origin on a 304", async () => {
       server = await startBiacServer("preview", root);
-      const url = `${server.url}data/channels.csv`;
-      const first = await fetch(url, { headers: { Origin: LISTED } });
-      await first.arrayBuffer();
-
-      const revalidated = await corsPolicy(url, LISTED, {
-        headers: { "If-None-Match": first.headers.get("etag") ?? "" },
-      });
-
-      expect(revalidated).toMatchObject({ status: 304, allowOrigin: LISTED });
+      await expectRevalidatedByEtag("data/channels.csv");
       expect(await server.stop()).toBe(0);
     }, 60_000);
 
     it("keeps the allowed origin on the widget module's 304", async () => {
       server = await startBiacServer("preview", root);
-      const url = `${server.url}widgets/revenue-by-region.js`;
-      const first = await fetch(url, { headers: { Origin: LISTED } });
-      await first.arrayBuffer();
-
-      const revalidated = await corsPolicy(url, LISTED, {
-        headers: { "If-None-Match": first.headers.get("etag") ?? "" },
-      });
-
-      expect(revalidated).toMatchObject({ status: 304, allowOrigin: LISTED });
+      await expectRevalidatedByEtag("widgets/revenue-by-region.js");
       expect(await server.stop()).toBe(0);
     }, 60_000);
   });
@@ -707,6 +750,35 @@ describe("biac preview under a configured base", () => {
     expect(widget.allowOrigin).toBe(LISTED);
     expect(unlisted.allowOrigin).toBeNull();
     expect(page.allowOrigin).toBeNull();
+    expect(await server.stop()).toBe(0);
+  }, 60_000);
+
+  it("serves the self-hosted Geist face under the base, with the host origin's CORS grant", async () => {
+    server = await startBiacServer("preview", root);
+    const assets = join(root, "build", "assets");
+    const css = readdirSync(assets)
+      .filter((name) => name.endsWith(".css"))
+      .map((name) => readFileSync(join(assets, name), "utf8"))
+      .join("");
+    // The base is baked into every asset URL in the built stylesheet.
+    const href = /(\/bi-as-code\/assets\/Geist-Variable-[^)"']+\.woff2)/.exec(
+      css,
+    )?.[1];
+    if (!href)
+      throw new Error(
+        `expected the built stylesheet to name the Geist face under /bi-as-code/, got: ${
+          css.match(/url\([^)]+\.woff2\)/g)?.join(", ") ?? "no woff2 url"
+        }`,
+      );
+
+    const face = await fetch(new URL(href, server.url), {
+      headers: { Origin: LISTED },
+    });
+
+    expect(face.status).toBe(200);
+    expect(face.headers.get("content-type")).toBe("font/woff2");
+    expect(face.headers.get("access-control-allow-origin")).toBe(LISTED);
+    expect((await face.arrayBuffer()).byteLength).toBe(69_488);
     expect(await server.stop()).toBe(0);
   }, 60_000);
 });

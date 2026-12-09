@@ -131,6 +131,20 @@ module.exports = {
       },
     },
     {
+      name: "contract-imports-nothing",
+      comment:
+        "src/contract is the wire contract both src/engine and src/web " +
+        "import (ADR-0042). It must stay dependency-free — its own tests " +
+        "aside — so neither side's internals or node builtins leak across " +
+        "the boundary it defines.",
+      severity: "error",
+      from: {
+        path: "^src/contract/",
+        pathNot: "\\.(unit|property)\\.test\\.ts$",
+      },
+      to: { pathNot: "^src/contract/" },
+    },
+    {
       name: "engine-must-not-import-web",
       comment:
         "src/engine is the node-side page pipeline (MDX compile, manifest); " +

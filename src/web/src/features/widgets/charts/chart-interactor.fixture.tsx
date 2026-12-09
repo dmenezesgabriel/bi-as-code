@@ -1,6 +1,11 @@
 import { renderHook, type RenderHookResult } from "@testing-library/react";
 import type { ReactNode } from "react";
-import type { ClauseOptions, QueryClient } from "../../crossfilter/types";
+import { expect } from "vitest";
+import type {
+  ClauseOptions,
+  FilterPredicate,
+  QueryClient,
+} from "../../crossfilter/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import type { Filters } from "../../filters/filters";
 import {
@@ -27,6 +32,40 @@ export const TEST_CLAUSE_OPTIONS: ClauseOptions = {
   source: {},
   clients: new Set(),
 };
+
+/**
+ * Asserts a cross-filter publisher's contract: one clause on its field
+ * carrying `predicate`, registered as the publisher's own client so that
+ * client is skipped while every other client is narrowed. Shared by the
+ * point, legend and brush interactors.
+ *
+ * @example
+ * expectPublishedToOthers(filters, {
+ *   field: "region",
+ *   client: CLIENT,
+ *   predicate: { sql: `"region" = ?`, params: ["West"] },
+ * });
+ */
+export function expectPublishedToOthers(
+  filters: Filters,
+  {
+    field,
+    client,
+    predicate,
+  }: {
+    field: string;
+    client: QueryClient;
+    predicate: FilterPredicate;
+  },
+): void {
+  const selection = filters.selection(field);
+  const [clause] = selection.clauses;
+  expect(selection.clauses).toHaveLength(1);
+  expect(clause?.predicate).toEqual(predicate);
+  expect(clause?.clients?.has(client)).toBe(true);
+  expect(selection.predicate(client)).toBeUndefined();
+  expect(selection.predicate(new IdleQueryClient())).toEqual(predicate);
+}
 
 function filtersWrapper({ children }: { children: ReactNode }) {
   return (

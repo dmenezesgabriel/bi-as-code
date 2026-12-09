@@ -12,6 +12,7 @@ import Download from "lucide-react/icons/download";
 import Languages from "lucide-react/icons/languages";
 import LoaderCircle from "lucide-react/icons/loader-circle";
 import Moon from "lucide-react/icons/moon";
+import PanelLeft from "lucide-react/icons/panel-left";
 import Search from "lucide-react/icons/search";
 import Sun from "lucide-react/icons/sun";
 import X from "lucide-react/icons/x";
@@ -90,6 +91,11 @@ export function ChevronDownIcon(props: LucideProps) {
 /** Check mark — the selected indicator inside a `Combobox.Item` or a checked `Menu.RadioItem`. */
 export function CheckIcon(props: LucideProps) {
   return <Check aria-hidden size={14} {...props} />;
+}
+
+/** Sidebar outline — the header's show/hide-sidebar button. */
+export function PanelLeftIcon(props: LucideProps) {
+  return <PanelLeft aria-hidden size={16} {...props} />;
 }
 
 /** Magnifier — decorates the search input inside a combobox popup. */

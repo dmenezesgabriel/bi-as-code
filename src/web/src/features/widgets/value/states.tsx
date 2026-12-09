@@ -1,4 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
+import {
+  LoadingCaption,
+  LoadingStatus,
+  Skeleton,
+} from "../../../components/skeleton";
 import type { Row } from "../../data/types";
 import type { QueryResult } from "../../pages/types";
 import { ColumnError, FormatError } from "./types";
@@ -10,14 +15,47 @@ import { ColumnError, FormatError } from "./types";
  * widget sitting inside prose keeps the MDX `<p>` wrapper valid HTML.
  */
 
-/** Skeleton pulse at text size while a query is in flight. */
+/** Shimmering text line while a query is in flight — inline, because the
+ * value widgets read inside a sentence and a visible status line there
+ * would sit mid-sentence. */
 export function ValueLoading(): ReactElement {
   return (
-    <span
-      role="status"
-      aria-label="Loading query result"
-      className="inline-block h-4 w-16 animate-pulse rounded-sm bg-secondary align-middle"
-    />
+    <LoadingStatus className="inline-block align-middle">
+      <Skeleton className="inline-block h-4 w-16 align-middle" />
+    </LoadingStatus>
+  );
+}
+
+/**
+ * The `<BigValue>` loading face: the same stacked block the loaded KPI
+ * shows — caption, brand rule, hero line and (when the widget declares one)
+ * the delta row — so the card's box holds its height on settle. The
+ * sparkline slot is reserved only when a second query is bound.
+ */
+export function KpiLoading({
+  delta,
+  sparkline,
+}: {
+  delta: boolean;
+  sparkline: boolean;
+}): ReactElement {
+  return (
+    <LoadingStatus>
+      <LoadingCaption />
+      <span
+        aria-hidden="true"
+        className="mt-2 block h-0.5 w-8 rounded-full bg-brand"
+      />
+      <span className="mt-2 flex items-center gap-2">
+        <Skeleton className="h-[37.4px] w-32" />
+        {sparkline && <Skeleton className="h-4 w-12" />}
+      </span>
+      {delta && (
+        <span data-kpi-loading-delta className="mt-1 block">
+          <Skeleton className="h-6 w-24" />
+        </span>
+      )}
+    </LoadingStatus>
   );
 }
 
@@ -52,10 +90,13 @@ export function ValueError({
 export function ValueResult({
   name,
   result,
+  loading,
   children,
 }: {
   name: string;
   result: QueryResult | undefined;
+  /** The face a widget draws while its query runs; text-sized by default. */
+  loading?: ReactNode;
   children: (rows: readonly Row[]) => ReactNode;
 }): ReactElement {
   if (result === undefined) {
@@ -66,7 +107,9 @@ export function ValueResult({
       />
     );
   }
-  if (result.status === "loading") return <ValueLoading />;
+  if (result.status === "loading") {
+    return <>{loading ?? <ValueLoading />}</>;
+  }
   if (result.status === "error") {
     return <ValueError name={name} message={result.message} />;
   }

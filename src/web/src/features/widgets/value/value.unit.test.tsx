@@ -4,6 +4,7 @@ import { FakeDuckDb } from "../../data/fake-duckdb";
 import { renderKpi, type KpiRenderOptions } from "./kpi-harness";
 import type { ValueProps } from "./types";
 import { Value } from "./value";
+import { expectValueEmpty, expectValuePending } from "./value-states.harness";
 
 function renderValue(
   props: Partial<ValueProps> = {},
@@ -87,16 +88,11 @@ describe("Value", () => {
   });
 
   it("pulses a placeholder while the query is in flight", async () => {
-    renderValue({}, { db: FakeDuckDb.pending() });
-
-    expect(await screen.findByRole("status")).toBeInTheDocument();
+    await expectValuePending((db) => renderValue({}, { db }));
   });
 
   it("renders an en dash when the query returns no rows", async () => {
-    renderValue({}, { db: FakeDuckDb.withRows([]) });
-
-    expect(await screen.findByText("–")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
+    await expectValueEmpty((db) => renderValue({}, { db }));
   });
 
   it("renders an en dash when row points past the result", async () => {

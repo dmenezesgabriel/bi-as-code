@@ -22,19 +22,19 @@ const DARK_SERIES = [
   "#8800ff",
 ] as const;
 
-// `--body-font`'s default: Tailwind's `--font-sans`, as a browser computes it.
-const SANS_STACK =
-  'ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"';
+// `--body-font`'s default: the self-hosted Geist face first, then Tailwind's
+// `--font-sans` stack as its fallbacks.
+const SANS_STACK = `"Geist", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"`;
 
 /** The light chart tokens, as `src/web/src/styles.css` defines them. */
 export const LIGHT_CHART_TOKENS: ChartTokens = {
-  foreground: "#171717",
-  mutedForeground: "#525252",
+  foreground: "#1c1917",
+  mutedForeground: "#57534e",
   axis: "#a1a1a1",
-  border: "#e5e5e5",
+  border: "#e7e5e4",
   background: "#ffffff",
   popover: "#ffffff",
-  popoverBorder: "#e5e5e5",
+  popoverBorder: "#e7e5e4",
   labelInside: "#ffffff",
   series: LIGHT_SERIES,
   scale: ["#0072b2"],
@@ -43,14 +43,14 @@ export const LIGHT_CHART_TOKENS: ChartTokens = {
 
 /** The dark chart tokens, as `src/web/src/styles.css` defines them. */
 export const DARK_CHART_TOKENS: ChartTokens = {
-  foreground: "#f5f5f5",
-  mutedForeground: "#a1a1a1",
+  foreground: "#f5f5f4",
+  mutedForeground: "#a8a29e",
   axis: "#525252",
-  border: "#262626",
-  background: "#0a0a0a",
-  popover: "#171717",
-  popoverBorder: "#404040",
-  labelInside: "#0a0a0a",
+  border: "#292524",
+  background: "#0c0a09",
+  popover: "#1c1917",
+  popoverBorder: "#44403c",
+  labelInside: "#0c0a09",
   series: DARK_SERIES,
   scale: ["#0072b2"],
   fontFamily: SANS_STACK,

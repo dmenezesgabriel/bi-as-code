@@ -120,7 +120,13 @@ function renderFiltered({
  * the publishing input's own client (`owner="region"`), `orders` as a plain
  * one — the arrangement the cross-filter tests compare.
  */
-function renderOwnerVsConsumer({ url, db }: { url?: string; db: FakeDuckDb }) {
+function renderOwnerVsConsumer({
+  url,
+  db = new FakeDuckDb(),
+}: {
+  url?: string;
+  db?: FakeDuckDb;
+} = {}) {
   const emittedOpts: (QueryResult | undefined)[] = [];
   const emittedOrders: (QueryResult | undefined)[] = [];
   const filtersRef: { current: Filters | undefined } = { current: undefined };
@@ -159,6 +165,7 @@ function renderOwnerVsConsumer({ url, db }: { url?: string; db: FakeDuckDb }) {
     </DuckDbProvider>,
   );
   return {
+    db,
     filtersRef,
     latestOpts: () => emittedOpts[emittedOpts.length - 1],
     latestOrders: () => emittedOrders[emittedOrders.length - 1],
@@ -169,6 +176,15 @@ const wrappedOptsQueries = (db: FakeDuckDb) =>
   db.queries.filter(
     (q) => q.sql !== "select * from opts" && q.sql.includes("opts"),
   );
+
+/** The owner's own rows hold while only the plain consumer narrows. */
+function expectOwnerRowsHold(
+  db: FakeDuckDb,
+  latestOpts: () => QueryResult | undefined,
+): void {
+  expect(wrappedOptsQueries(db)).toEqual([]);
+  expect(latestOpts()).toEqual({ status: "success", rows: [{ n: 1 }] });
+}
 
 describe("useFilteredQueryRows", () => {
   it("reuses the registry result and issues no second query when no filter contributes", async () => {
@@ -403,10 +419,8 @@ describe("useFilteredQueryRows", () => {
   });
 
   it("skips the owner client's own publish while another consumer narrows", async () => {
-    const db = new FakeDuckDb();
-    const { filtersRef, latestOpts, latestOrders } = renderOwnerVsConsumer({
-      db,
-    });
+    const { db, filtersRef, latestOpts, latestOrders } =
+      renderOwnerVsConsumer();
     await waitFor(() => expect(latestOrders()?.status).toBe("success"));
 
     act(() => filtersRef.current?.get("region")?.applySerialized("West"));
@@ -414,22 +428,18 @@ describe("useFilteredQueryRows", () => {
     await waitFor(() =>
       expect(db.queries).toContainEqual({ sql: WRAPPED, params: ["West"] }),
     );
-    expect(wrappedOptsQueries(db)).toEqual([]);
-    expect(latestOpts()).toEqual({ status: "success", rows: [{ n: 1 }] });
+    expectOwnerRowsHold(db, latestOpts);
   });
 
   it("never issues the owner client's wrapped query for a URL-seeded own pick", async () => {
-    const db = new FakeDuckDb();
-    const { latestOpts, latestOrders } = renderOwnerVsConsumer({
+    const { db, latestOpts, latestOrders } = renderOwnerVsConsumer({
       url: "?region=West",
-      db,
     });
 
     await waitFor(() =>
       expect(db.queries).toContainEqual({ sql: WRAPPED, params: ["West"] }),
     );
-    expect(wrappedOptsQueries(db)).toEqual([]);
-    expect(latestOpts()).toEqual({ status: "success", rows: [{ n: 1 }] });
+    expectOwnerRowsHold(db, latestOpts);
     expect(latestOrders()?.status).toBe("success");
   });
 });
@@ -442,16 +452,23 @@ describe("useFilteredQueryClient query shape", () => {
     errors: [],
   });
 
-  it("runs the widget's shape in place of the plain wrap", async () => {
-    const db = new FakeDuckDb();
-    const { latest, latestFiltered } = renderFiltered({
+  /** Mounts the counted-shape consumer and waits for its first success. */
+  async function renderCounted({
+    db = new FakeDuckDb(),
+    url,
+  }: { db?: FakeDuckDb; url?: string } = {}) {
+    const scene = renderFiltered({
       db,
-      url: "?region=West",
+      url,
       blocks: [ORDERS_BLOCK],
       shape: countShape,
     });
+    await waitFor(() => expect(scene.latest()?.status).toBe("success"));
+    return scene;
+  }
 
-    await waitFor(() => expect(latest()?.status).toBe("success"));
+  it("runs the widget's shape in place of the plain wrap", async () => {
+    const { db, latestFiltered } = await renderCounted({ url: "?region=West" });
 
     expect(db.queries).toContainEqual({ sql: COUNTED, params: ["West"] });
     expect(db.queries.map((q) => q.sql)).not.toContain(WRAPPED);
@@ -459,26 +476,13 @@ describe("useFilteredQueryClient query shape", () => {
   });
 
   it("flags the registry result as unfiltered", async () => {
-    const { latest, latestFiltered } = renderFiltered({
-      blocks: [ORDERS_BLOCK],
-      shape: countShape,
-    });
-
-    await waitFor(() => expect(latest()?.status).toBe("success"));
+    const { latestFiltered } = await renderCounted();
 
     expect(latestFiltered()).toBe(false);
   });
 
   it("issues the shaped query once although the shape closure is fresh each render", async () => {
-    const db = new FakeDuckDb();
-    const { latest } = renderFiltered({
-      db,
-      url: "?region=West",
-      blocks: [ORDERS_BLOCK],
-      shape: countShape,
-    });
-
-    await waitFor(() => expect(latest()?.status).toBe("success"));
+    const { db } = await renderCounted({ url: "?region=West" });
 
     expect(db.queries.filter((q) => q.sql === COUNTED)).toHaveLength(1);
   });

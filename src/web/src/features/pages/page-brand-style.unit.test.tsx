@@ -4,7 +4,7 @@ import { PageBrandStyle } from "./page-brand-style";
 
 const PAGE_PRIMARY = ":root,\n.light {\n  --primary: #154886;\n}\n";
 // `--primary` in light mode, from the theme stylesheet the test setup loads.
-const DEFAULT_PRIMARY = "#171717";
+const DEFAULT_PRIMARY = "#1c1917";
 
 function primaryNow(): string {
   return getComputedStyle(document.documentElement)

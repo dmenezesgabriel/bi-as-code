@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
 import { DuckDbProvider } from "./features/data/runtime";
 import { router } from "./router.js";
+import "./fonts.css";
 import "./styles.css";
 
 const rootElement = document.getElementById("root");

@@ -78,20 +78,27 @@ function consumerCategories(host: EChartHostElement): unknown[] | undefined {
   return option?.xAxis?.[0]?.data;
 }
 
+/**
+ * Toggles a legend entry and holds the consumer's re-query in flight, so the
+ * test starts from the busy, still-painted state both pending cases share.
+ */
+async function beginHeldCrossFilter() {
+  const db = renderPublisherAndConsumer();
+  const held = deferredRows();
+  db.holdWhen = (sql) => (sql.includes('"region" IN (') ? held.promise : null);
+  const [publisher, consumer] = await readyHosts();
+  const instance = consumer.echartsInstance;
+  act(() => legendToggle(publisher, "North"));
+  await waitFor(() =>
+    expect(consumer.parentElement).toHaveAttribute("aria-busy", "true"),
+  );
+  return { held, consumer, instance };
+}
+
 describe("<BoundChart> while a cross-filter re-query is pending", () => {
   it("keeps the painted chart, marked busy, instead of the loading face", async () => {
-    const db = renderPublisherAndConsumer();
-    const held = deferredRows();
-    db.holdWhen = (sql) =>
-      sql.includes('"region" IN (') ? held.promise : null;
-    const [publisher, consumer] = await readyHosts();
-    const instance = consumer.echartsInstance;
+    const { consumer, instance } = await beginHeldCrossFilter();
 
-    act(() => legendToggle(publisher, "North"));
-
-    await waitFor(() =>
-      expect(consumer.parentElement).toHaveAttribute("aria-busy", "true"),
-    );
     expect(screen.queryByRole("status")).toBeNull();
     expect(consumer.isConnected).toBe(true);
     expect(consumer.echartsInstance).toBe(instance);
@@ -99,16 +106,7 @@ describe("<BoundChart> while a cross-filter re-query is pending", () => {
   });
 
   it("repaints the same instance with the settled rows and clears busy", async () => {
-    const db = renderPublisherAndConsumer();
-    const held = deferredRows();
-    db.holdWhen = (sql) =>
-      sql.includes('"region" IN (') ? held.promise : null;
-    const [publisher, consumer] = await readyHosts();
-    const instance = consumer.echartsInstance;
-    act(() => legendToggle(publisher, "North"));
-    await waitFor(() =>
-      expect(consumer.parentElement).toHaveAttribute("aria-busy", "true"),
-    );
+    const { held, consumer, instance } = await beginHeldCrossFilter();
 
     await act(async () => held.resolve(OPTS_ROWS.slice(2)));
 

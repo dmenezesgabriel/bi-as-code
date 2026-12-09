@@ -31,7 +31,7 @@ export async function makePagesServer(root: string): Promise<ViteDevServer> {
     root: webRoot,
     configFile: false,
     logLevel: "error",
-    plugins: [pagesPlugin(root)],
+    plugins: [...pagesPlugin(root)],
     server: { middlewareMode: true },
     // `configFile: false` never hashes to `biac dev`'s deps configHash, so an
     // optimizer here would drop the shared `src/web/node_modules/.vite/deps`

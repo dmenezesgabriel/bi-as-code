@@ -1,65 +1,43 @@
-/**
- * One markdown page mapped to the route it serves. The manifest built from
- * these entries is the single source of truth for the router and, later, nav.
- */
-export interface PageManifestEntry {
-  /** URL path the page serves — "/" for pages/index.md, "/nested" for pages/nested/index.md. */
-  route: string;
-  /** Page file as a posix path relative to the project root, e.g. "pages/nested/page.md". */
-  file: string;
-  /** True when the route came from the index convention (file named index.md or index.mdx). */
-  isIndex: boolean;
-  /** Front-matter `title`; absent when the page declares none. */
-  title?: string;
-  /** Front-matter `sidebar_position`; absent when omitted or not a number. */
-  sidebarPosition?: number;
-  /** Front-matter `icon`; absent when omitted or outside the catalog. */
-  icon?: string;
-  /** Front-matter `sidebar`; absent when omitted or not a boolean. */
-  sidebar?: boolean;
-  /** Front-matter `header`; absent when omitted or not a boolean. */
-  header?: boolean;
-  /**
-   * The page's own `sql:` front-matter — table name → `data/` path. The
-   * manifest merges it with the project's tables, so a route loader knows
-   * its page has SQL before the page module loads.
-   */
-  sqlTables?: SqlTableMap;
-}
+// The wire shapes — the config, page manifest, search documents and
+// translations that cross between this node-side pipeline and the browser —
+// live in src/contract/, the one module both sides import (ADR-0042).
+// Re-exported here so the engine keeps reading the same names.
+export type {
+  BiacTheme,
+  LayoutSwitch,
+  PageLayout,
+  PageWidth,
+  SqlTableMap,
+} from "../contract/config.js";
+export type {
+  DiscoveredPageEntry,
+  NavDirectory,
+  NavPage,
+  NavTree,
+} from "../contract/manifest.js";
+export type {
+  PageSearchDocument,
+  SearchDocumentSets,
+} from "../contract/search.js";
+export type {
+  TranslationMap,
+  TranslationValue,
+} from "../contract/translations.js";
+
+import type {
+  BiacConfig,
+  BiacTheme,
+  PageLayout,
+  SqlTableMap,
+} from "../contract/config.js";
+import type { DiscoveredPageEntry } from "../contract/manifest.js";
+import type { TranslationMap } from "../contract/translations.js";
 
 /**
  * A page's own chrome switches. Each one the page sets wins over the
  * project's `nav.sidebar`; an absent one falls back to it.
  */
-export type PageChrome = Pick<PageManifestEntry, "sidebar" | "header">;
-
-/** One page link inside the sidebar nav tree. */
-export interface NavPage {
-  /** Display label: front-matter title, "Home", or the deslugified file name. */
-  name: string;
-  /** Route the link navigates to. */
-  href: string;
-  /** Catalog icon name shown before the label; absent when the page names none. */
-  icon?: string;
-}
-
-/** A collapsible sidebar group holding every page under one first path segment. */
-export interface NavDirectory {
-  /** The first path segment, e.g. "nested" for pages/nested/*. */
-  id: string;
-  /** The folder's `directories` title in `biac.config.ts`, else the deslugified segment, e.g. "Nested" / "User Guides". */
-  name: string;
-  pages: NavPage[];
-}
-
-/**
- * The two-level sidebar tree derived from the page manifest: root pages plus
- * one directory per first path segment. Rendered by the SPA's sidebar nav.
- */
-export interface NavTree {
-  rootPages: NavPage[];
-  directories: NavDirectory[];
-}
+export type PageChrome = Pick<DiscoveredPageEntry, "sidebar" | "header">;
 
 /**
  * A named ` ```sql ` fence lifted out of a page's markdown. The name is the
@@ -86,46 +64,10 @@ export interface QueryFiles {
   list(): Promise<string[]>;
 }
 
-/**
- * How wide a page's content runs: `article` keeps the reading column,
- * `full` fills the space beside the sidebar.
- */
-export type PageWidth = "article" | "full";
-
-/**
- * A page's validated layout front-matter. A key the author left out stays
- * absent, so a project-wide default can still fill it.
- */
-export interface PageLayout {
-  page_width?: PageWidth;
-  /** True puts each chart, table and big value on its own card. */
-  cards?: boolean;
-  /** False hides the right-rail table of contents. */
-  table_of_contents?: boolean;
-  /** The table of contents' heading and the name of its `nav` landmark. */
-  table_of_contents_label?: string;
-}
-
-/** The `PageLayout` keys that are strict on/off booleans. */
-export type LayoutSwitch = "cards" | "table_of_contents";
-
 /** Parsed YAML front-matter of a page — arbitrary author keys, title included. */
 export interface PageFrontmatter {
   [key: string]: unknown;
 }
-
-/**
- * The page's `sql:` front-matter after validation: table name → `data/`
- * path relative to the project root. The client registers each entry as a
- * duckdb table when the page mounts.
- */
-export type SqlTableMap = Record<string, string>;
-
-/**
- * The project-level theme default declared in `biac.config.ts`: a fixed mode
- * or `"system"` to follow `prefers-color-scheme` until the user toggles.
- */
-export type BiacTheme = "light" | "dark" | "system";
 
 /** A concrete colour mode — the class `useTheme` puts on `<html>`. */
 export type ColourMode = Exclude<BiacTheme, "system">;
@@ -212,12 +154,6 @@ export interface BrandTheme {
   radius?: string;
 }
 
-/** Chrome/navigation settings from `biac.config.ts`'s optional `nav` block. */
-export interface BiacNavConfig {
-  /** False removes the sidebar entirely — content spans the viewport. */
-  sidebar: boolean;
-}
-
 /** `biac.config.ts`'s optional `embed` block: who may frame the site's pages, and who may read its data files. */
 export interface EmbedConfig {
   /** Origins (`scheme://host[:port]`) allowed to show the pages in an iframe; empty denies every framer. */
@@ -228,19 +164,14 @@ export interface EmbedConfig {
 
 /**
  * Resolved `biac.config.ts`: every field is concrete after loading — the
- * loader substitutes defaults for anything the project omits.
+ * loader substitutes defaults for anything the project omits. Only the wire
+ * subset (`BiacConfig`, src/contract/config.ts) reaches the browser; the
+ * fields below that the contract does not carry stay on the node side and
+ * each reaches the browser by its own route.
  */
-export interface BiacConfig {
-  /** Site name: sidebar header and the document-title fallback. */
-  title: string;
-  theme: BiacTheme;
-  nav: BiacNavConfig;
-  /** Project-wide `sql:` tables — name → `data/` file path; merged with each page's own `sql:` map in the client registry. */
-  sqlTables: SqlTableMap;
+export interface ProjectConfig extends Omit<BiacConfig, "embed"> {
   /** Loader languages: the defaults with the project's `interpreters` merged over them. Engine-only — never sent to the browser. */
   interpreters: DataLoaderInterpreters;
-  /** Project-wide page layout; a page's own layout front-matter overrides it key by key. */
-  layout: Required<PageLayout>;
   /** Sidebar folder titles. Engine-only — they reach the browser inside the manifest's `navTree`. */
   directories: DirectoryTitles;
   /** Brand colours, palette, heatmap scale and fonts; colours and palette contrast-checked. Engine-only — they reach the browser as a `<style>` in index.html. */
@@ -323,14 +254,6 @@ export type DataLoaderInterpreters = Readonly<
   Record<string, readonly string[]>
 >;
 
-/** One translation as the page reads it: text, or a nested map of keys. */
-export type TranslationValue = string | TranslationMap;
-
-/** A language's translations, key → text or nested keys. */
-export interface TranslationMap {
-  [key: string]: TranslationValue;
-}
-
 /**
  * `translations.yaml` as authored: ISO 639-1 language code → its
  * translations, in file order. Every value is already a string.
@@ -358,24 +281,4 @@ export interface PageSearchFields {
   indexed: boolean;
   /** `keywords` joined with ", "; "" when absent. */
   keywords: string;
-}
-
-/** One page as `virtual:biac-search` hands it to the browser's index. */
-export interface SearchDocument {
-  /** The page's route — what a result links to. */
-  id: string;
-  title: string;
-  /** The page's prose, without code fences or widgets. */
-  text: string;
-  keywords: string;
-}
-
-/**
- * Every searchable page in each declared language, as `virtual:biac-search`
- * serves it. Without declared languages there is one set, under "".
- */
-export interface SearchDocumentSets {
-  /** Declared languages in file order; the first is the default. */
-  languages: string[];
-  byLanguage: Record<string, SearchDocument[]>;
 }

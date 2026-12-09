@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import { builtShippedProject } from "../lib/built-preview.js";
 import { startBiacServer } from "../lib/dev-server.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
+import { firstFontFamily, trackFontLoads } from "./font-probe.js";
 import { originOf, serveHostPage, WIDGET_HOST_PAGE } from "./host-page.js";
 
 const CORS_REFUSAL = "has been blocked by CORS policy";
@@ -23,6 +24,11 @@ test("a listed host imports and mounts the exported widget module; an unlisted h
     if (request.url().startsWith(`${preview.url}data/`))
       dataReads.push(request.url());
   });
+  // The shadow tree paints in Geist, so the module registers the face and
+  // fetches its file from the publishing origin — a font request addressed
+  // there, never the host's, and one the host page's CORS policy allows.
+  const fontLoads = trackFontLoads(page);
+  const publishOrigin = new URL(preview.url).origin;
   try {
     await page.goto(
       `${originOf(listed)}/host.html?biac=${encodeURIComponent(preview.url)}`,
@@ -51,6 +57,22 @@ test("a listed host imports and mounts the exported widget module; an unlisted h
       .evaluate((el) => getComputedStyle(el).marginBlockStart);
     expect(hostMargin).not.toBe("0px");
     expect(dataReads.length).toBeGreaterThan(0);
+    // The widget's own text paints in Geist, and the one face it matches was
+    // fetched from the publishing origin, not the host's.
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    expect(await page.evaluate(() => document.fonts.check("16px Geist"))).toBe(
+      true,
+    );
+    const shadowStack = await page.locator("#widget").evaluate((el) => {
+      const styled = el.shadowRoot?.querySelector("div");
+      return styled ? getComputedStyle(styled).fontFamily : "";
+    });
+    expect(firstFontFamily(shadowStack)).toBe("Geist");
+    const fetched = await Promise.all(fontLoads);
+    expect(fetched).toHaveLength(1);
+    expect(fetched[0]?.status).toBe(200);
+    expect(fetched[0]?.url).toContain("Geist-Variable");
+    expect(new URL(fetched[0]!.url).origin).toBe(publishOrigin);
     expect(errors).toEqual([]);
 
     await page.goto(

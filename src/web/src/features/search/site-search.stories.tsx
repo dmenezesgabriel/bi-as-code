@@ -44,13 +44,17 @@ export default meta;
 type Story = StoryObj<typeof SiteSearch>;
 type Canvas = Parameters<NonNullable<Story["play"]>>[0]["canvas"];
 
-/** The empty box: nothing listed until the reader types. */
+/** The empty box: nothing listed until the reader types, and the shortcut
+ * it listens for named at its right edge. */
 export const Idle: Story = {
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole("combobox", { name: "Search pages" }),
     ).toBeVisible();
     await expect(canvas.queryByRole("option")).not.toBeInTheDocument();
+    const hint = canvas.getByText(/^(⌘K|Ctrl K)$/);
+    await expect(hint).toBeVisible();
+    await expect(hint).toHaveAttribute("aria-hidden", "true");
   },
 };
 

@@ -14,13 +14,13 @@ describe("withTokenProbe", () => {
 
     const border = withTokenProbe("light", readBorder);
 
-    expect(border).toBe("#e5e5e5");
+    expect(border).toBe("#e7e5e4");
   });
 
   it("reads the dark tokens while the root is still light", () => {
     const border = withTokenProbe("dark", readBorder);
 
-    expect(border).toBe("#262626");
+    expect(border).toBe("#292524");
   });
 
   it("leaves no probe in the document", () => {

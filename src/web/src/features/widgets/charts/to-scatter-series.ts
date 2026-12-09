@@ -1,11 +1,11 @@
 import type { Row } from "../../data/types";
 import {
-  normalizeX,
-  resolveSeriesSpec,
-  seriesKey,
+  emptyCartesianModel,
+  pivotRows,
   seriesName,
   seriesValuesOf,
   toY,
+  walkPoints,
 } from "./to-series";
 import type {
   ScatterModel,
@@ -37,21 +37,13 @@ export function toScatterSeries(
   rows: readonly Row[],
   spec: ScatterSpec,
 ): ScatterModel {
-  const resolved = resolveSeriesSpec(rows, spec, "scatter");
-  if (resolved === undefined) {
-    return { xDomain: [], xType: "category", series: [] };
-  }
-  const { domain, groups } = collectPoints(
-    rows,
-    spec,
-    resolved.ys,
-    resolved.xType,
-  );
+  const pivot = pivotRows(rows, spec, "scatter", collectPoints);
+  if (pivot === undefined) return emptyCartesianModel();
   return {
-    xDomain: [...domain.values()],
-    xType: resolved.xType,
-    series: buildSeries(resolved.ys, spec, groups),
-    ...seriesValuesOf(rows, spec.series, resolved.ys),
+    xDomain: pivot.xDomain,
+    xType: pivot.xType,
+    series: buildSeries(pivot.ys, spec, pivot.groups),
+    ...seriesValuesOf(rows, spec.series, pivot.ys),
   };
 }
 
@@ -61,22 +53,15 @@ function collectPoints(
   ys: readonly string[],
   xType: ScatterModel["xType"],
 ): { domain: Map<unknown, unknown>; groups: ScatterGroups } {
-  const domain = new Map<unknown, unknown>();
   const groups: ScatterGroups = new Map();
-  for (const row of rows) {
-    const xValue = row[spec.x];
-    if (xValue === null || xValue === undefined) continue;
-    const x = normalizeX(xValue, xType);
-    const key = x instanceof Date ? x.getTime() : x;
-    if (!domain.has(key)) domain.set(key, x);
-    const sKey = seriesKey(row, spec.series);
+  const domain = walkPoints(rows, spec, xType, (row, x, _key, seriesBucket) => {
     const size = spec.size === undefined ? undefined : toY(row[spec.size]);
     for (const y of ys) {
       const point: ScatterPoint =
         spec.size === undefined ? [x, toY(row[y])] : [x, toY(row[y]), size];
-      pushPoint(groups, y, sKey, point);
+      pushPoint(groups, y, seriesBucket, point);
     }
-  }
+  });
   return { domain, groups };
 }
 

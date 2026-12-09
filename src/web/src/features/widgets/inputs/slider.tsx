@@ -5,13 +5,13 @@ import {
   useRef,
   type ReactElement,
 } from "react";
-import { Slider as SliderPrimitive } from "../../../components/slider";
+import { BaseSlider as SliderPrimitive } from "../../../components/slider";
 import type { Filter } from "../../filters/filter";
 import type { FilterIds } from "../../filters/filter-ids";
 import { useFilteredQueryRows } from "../../filters/use-filtered-query-rows";
 import { usePageFilter } from "../../filters/use-page-filter";
 import { WidgetError } from "../markdown/states";
-import { FIELD_LABEL_TEXT } from "./field-line";
+import { FIELD_LABEL_TEXT } from "../../../components/field-surface";
 import { titleCase } from "./option-items";
 import {
   clampSliderValue,
@@ -29,6 +29,13 @@ import type { SliderProps, SliderValue } from "./types";
 function sameSliderValue(a: SliderValue, b: SliderValue): boolean {
   if (typeof a === "number" || typeof b === "number") return a === b;
   return a[0] === b[0] && a[1] === b[1];
+}
+
+/** The chip's value: a pair as the window it is, a lone number as itself. */
+function sliderChipText(value: SliderValue | undefined): string {
+  if (Array.isArray(value)) return `${value[0]} – ${value[1]}`;
+  if (value === undefined) return "";
+  return String(value);
 }
 
 // Base UI focuses a visually hidden `input[type=range]` inside the thumb
@@ -300,12 +307,19 @@ export function Slider({
   initialValue,
 }: SliderProps): ReactElement {
   const source = useSliderSource(data, valueColumn, filters, id);
-  const filter = usePageFilter<SliderValue | undefined>(id, {
-    column: valueColumn ?? false,
-    ...sliderValueCodec,
-    clause: sliderClause(range),
-    initialValue: initialSliderValue(initialValue, range),
-  });
+  const filter = usePageFilter<SliderValue | undefined>(
+    id,
+    {
+      column: valueColumn ?? false,
+      ...sliderValueCodec,
+      clause: sliderClause(range),
+      initialValue: initialSliderValue(initialValue, range),
+    },
+    {
+      title: title ?? titleCase(id),
+      format: sliderChipText,
+    },
+  );
   const bounds = resolveSliderBounds(source.derived, { min, max, step });
   const authored = useSliderValueSync(
     filter,

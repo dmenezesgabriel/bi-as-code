@@ -17,6 +17,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // The wire shapes and helpers both src/engine and src/web read
+      // (ADR-0042) — never bundled from a copy inside the SPA.
+      "@contract": path.resolve(__dirname, "../../src/contract"),
     },
   },
   // The page editor and the site-search index are reached only through a
@@ -89,7 +92,11 @@ function emptyProjectFallback(): Plugin {
       if (id === "\0biac:empty-config") {
         return 'export const config = {"title":"biac","theme":"system","nav":{"sidebar":true},"sqlTables":{},"layout":{"page_width":"article","cards":false,"table_of_contents":true,"table_of_contents_label":"On this page"},"embed":{"origins":[]}};\n';
       }
-      if (id === "\0biac:empty-search") return "export const documents = [];\n";
+      // One array for every call, as the languages stub keeps: an external
+      // store read that returns a fresh `[]` each time re-renders forever.
+      if (id === "\0biac:empty-search") {
+        return "const documents = [];\nexport function searchDocumentsFor() {\n  return documents;\n}\nexport function subscribeSearchDocuments() {\n  return () => {};\n}\n";
+      }
       // One array for every call: the language menu reads it as an
       // external store, which re-renders forever on a fresh `[]` each time.
       if (id === "\0biac:empty-languages") {

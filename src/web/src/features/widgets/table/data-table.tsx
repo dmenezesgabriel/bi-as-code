@@ -9,6 +9,7 @@ import {
   ChevronsRightIcon,
   DownloadIcon,
 } from "../../../components/icons";
+import { Button } from "../../../components/button";
 import { cn } from "../../../lib/cn";
 import type { Row } from "../../data/types";
 import { saveCsv } from "./save-csv";
@@ -271,15 +272,14 @@ function PagerButton({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="icon"
       aria-label={label}
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent"
     >
       {children}
-    </button>
+    </Button>
   );
 }

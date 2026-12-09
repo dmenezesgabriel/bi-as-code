@@ -29,6 +29,18 @@ function weeklyTrendRegion(page: Page) {
   return tableRegions(page).filter({ hasText: "39 rows" }).last();
 }
 
+/** Opens weekly-review and returns the weekly_trend table once its first page paints. */
+async function openWeeklyTrendTable(
+  page: Page,
+  baseUrl: string,
+): Promise<{ widget: Locator; table: Locator }> {
+  await page.goto(`${baseUrl}weekly-review`);
+  const widget = weeklyTrendRegion(page);
+  const table = widget.locator("table");
+  await expect(table.getByRole("row")).toHaveCount(11);
+  return { widget, table };
+}
+
 /**
  * How far a header label's text ends from its first-row figure's text, in
  * px: 0 when the label sits flush over its column.
@@ -51,9 +63,7 @@ async function weeklyReviewWidget(
   width: number,
 ): Promise<Locator> {
   await page.setViewportSize({ width, height: 800 });
-  await page.goto(`${baseUrl}weekly-review`);
-  const table = weeklyTrendRegion(page).locator("table");
-  await expect(table.getByRole("row")).toHaveCount(11);
+  const { table } = await openWeeklyTrendTable(page, baseUrl);
   return table;
 }
 
@@ -88,13 +98,12 @@ test("weekly-review's <Table> sorts client-side through the 3-state cycle", asyn
   biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDevMutable.url}weekly-review`);
-
   // The weekly_trend widget in Quarter detail — the last region paging 39
   // rows; the west_orders fence's result follows it in document order.
-  const widget = weeklyTrendRegion(page);
-  const table = widget.locator("table");
-  await expect(table.getByRole("row")).toHaveCount(11);
+  const { widget, table } = await openWeeklyTrendTable(
+    page,
+    biacDevMutable.url,
+  );
 
   const ordersHeader = widget.locator("th", {
     has: page.getByRole("button", { name: "Orders" }),
@@ -243,11 +252,10 @@ test("the widget pager walks the 39 rows in pages of 10", async ({
   biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDevMutable.url}weekly-review`);
-
-  const widget = weeklyTrendRegion(page);
-  const table = widget.locator("table");
-  await expect(table.getByRole("row")).toHaveCount(11);
+  const { widget, table } = await openWeeklyTrendTable(
+    page,
+    biacDevMutable.url,
+  );
   await expect(widget).toContainText("Page 1 of 4 · 39 rows");
   await expect(
     widget.getByRole("button", { name: "First page" }),

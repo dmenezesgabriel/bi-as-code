@@ -10,6 +10,7 @@ import type { SeriesModel } from "./types";
 afterEach(() => {
   delete (window.HTMLElement.prototype as { checkVisibility?: unknown })
     .checkVisibility;
+  delete (document as { fonts?: unknown }).fonts;
   vi.unstubAllGlobals();
 });
 
@@ -62,8 +63,20 @@ function stubResizeObserver(): ResizeObserverCallback[] {
   return roCallbacks;
 }
 
-/** Gives `el` a `width` × 260 box (jsdom has no layout) and reports it. */
-function reportBox(
+/**
+ * jsdom reports no layout: stub the observer and have `checkVisibility`
+ * answer false at mount — the state of an inactive `keepMounted` tab panel —
+ * so a test can reveal the host by reporting a real box.
+ */
+function hideLayoutUntilRevealed(): ResizeObserverCallback[] {
+  const roCallbacks = stubResizeObserver();
+  (
+    window.HTMLElement.prototype as { checkVisibility?: () => boolean }
+  ).checkVisibility = () => false;
+  return roCallbacks;
+}
+
+/** Gives `el` a `width` × 260 box (jsdom has no layout) and reports it. */ function reportBox(
   el: HTMLElement,
   roCallbacks: readonly ResizeObserverCallback[],
   width: number,
@@ -81,6 +94,22 @@ function shownXLabels(chart: EChartsType): readonly number[] {
     xAxis?: { axisLabel?: { customValues?: readonly number[] } }[];
   };
   return option.xAxis?.[0]?.axisLabel?.customValues ?? [];
+}
+
+/**
+ * A `document.fonts` whose `ready` promise a test settles by hand: jsdom has
+ * no font loading API, and the chart's repaint hangs off that promise.
+ */
+function stubFontsReady(): { resolve: () => void; resolved: Promise<void> } {
+  let resolve!: () => void;
+  const resolved = new Promise<void>((done) => {
+    resolve = done;
+  });
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: { ready: resolved },
+  });
+  return { resolve, resolved };
 }
 
 function host(container: HTMLElement): HTMLElement {
@@ -137,6 +166,39 @@ describe("<EChart>", () => {
     });
   });
 
+  it("re-fits once the webfont arrives, so canvas labels leave the fallback face", async () => {
+    const fonts = stubFontsReady();
+    const { container, unmount } = render(
+      <EChart option={OPTION} renderer="svg" />,
+    );
+    const el = host(container);
+    const chart = await waitFor(() => instanceOf(el));
+    const resize = vi.spyOn(chart, "resize");
+
+    fonts.resolve();
+    await fonts.resolved;
+
+    await waitFor(() => expect(resize).toHaveBeenCalledTimes(1));
+    unmount();
+  });
+
+  it("leaves a disposed chart alone when the webfont arrives late", async () => {
+    const fonts = stubFontsReady();
+    const { container, unmount } = render(
+      <EChart option={OPTION} renderer="svg" />,
+    );
+    const el = host(container);
+    const chart = await waitFor(() => instanceOf(el));
+    const resize = vi.spyOn(chart, "resize");
+
+    unmount();
+    fonts.resolve();
+    await fonts.resolved;
+    await new Promise((done) => setTimeout(done, 0));
+
+    expect(resize).not.toHaveBeenCalled();
+  });
+
   it("exposes the instance on the host and disposes it on unmount", async () => {
     const { container, unmount } = render(
       <EChart option={OPTION} renderer="svg" />,
@@ -174,13 +236,7 @@ describe("<EChart>", () => {
   });
 
   it("defers init until a hidden host reports a real box", async () => {
-    // jsdom has no layout or checkVisibility: stub both — the element
-    // reports hidden at mount (like an inactive keepMounted tab panel),
-    // then the ResizeObserver callback announces a real box on reveal.
-    const roCallbacks = stubResizeObserver();
-    (
-      window.HTMLElement.prototype as { checkVisibility?: () => boolean }
-    ).checkVisibility = () => false;
+    const roCallbacks = hideLayoutUntilRevealed();
 
     const { container } = render(<EChart option={OPTION} renderer="svg" />);
     const el = host(container);
@@ -193,10 +249,7 @@ describe("<EChart>", () => {
   });
 
   it("fits pinned time-axis labels to the host's width on init and resize", async () => {
-    const roCallbacks = stubResizeObserver();
-    (
-      window.HTMLElement.prototype as { checkVisibility?: () => boolean }
-    ).checkVisibility = () => false;
+    const roCallbacks = hideLayoutUntilRevealed();
     const { container } = render(
       <EChart option={MONTHLY_OPTION} renderer="svg" />,
     );

@@ -8,11 +8,27 @@ import { cn } from "../src/lib/cn";
 // arrived late.
 configure({ asyncUtilTimeout: 4_000 });
 
-// Same entry main.tsx imports: without it the iframe has no Tailwind CSS at
-// all and utilities render with browser-default styles.
+// Same entries main.tsx imports: without styles.css the iframe has no
+// Tailwind CSS at all and utilities render with browser-default styles, and
+// without fonts.css stories paint in the fallback face.
+import "../src/fonts.css";
 import "../src/styles.css";
 
+// Load the self-hosted faces before a story renders. A face that swaps in
+// mid-play re-lays out whatever the story measures, so a play that reads a
+// box before the swap and again after it sees two different boxes.
+const loaders = [
+  async (): Promise<Record<string, never>> => {
+    await Promise.all([
+      document.fonts.load("16px Geist"),
+      document.fonts.load("16px Geist Mono"),
+    ]);
+    return {};
+  },
+];
+
 const preview: Preview = {
+  loaders,
   parameters: {
     layout: "fullscreen",
   },

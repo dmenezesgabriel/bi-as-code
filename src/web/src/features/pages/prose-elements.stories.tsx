@@ -30,8 +30,9 @@ function fontSizeOf(element: Element): number {
   return parseFloat(getComputedStyle(element).fontSize);
 }
 
-/** Every heading level above body text: sizes step down h1 → h4, and
- * each level is bolder than a paragraph. */
+/** The page title and section headings step down the Fibonacci scale
+ * (34/26/21/16 px for h1–h4); h4 shares body size but stays semibold, so
+ * weight carries the level where size alone no longer can. */
 export const HeadingScale: Story = {
   render: () => (
     <>
@@ -45,22 +46,22 @@ export const HeadingScale: Story = {
     </>
   ),
   play: async ({ canvas }) => {
-    const headings = canvas.getAllByRole("heading");
-    const sizes = headings.slice(0, 4).map(fontSizeOf);
-    const body = fontSizeOf(canvas.getByText("Body text for comparison."));
+    const headlines = canvas.getAllByRole("heading");
+    const sizes = headlines.slice(0, 4).map(fontSizeOf);
+    const body = canvas.getByText("Body text for comparison.");
+    const bodyWeight = Number(getComputedStyle(body).fontWeight);
 
-    await expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
-    await expect(new Set(sizes).size).toBe(4);
-    await expect(sizes[3]).toBeGreaterThan(body);
-    for (const heading of headings) {
+    await expect(sizes).toEqual([34, 26, 21, 16]);
+    await expect(fontSizeOf(body)).toBe(16);
+    for (const headline of headlines) {
       await expect(
-        Number(getComputedStyle(heading).fontWeight),
-      ).toBeGreaterThanOrEqual(600);
+        Number(getComputedStyle(headline).fontWeight),
+      ).toBeGreaterThan(bodyWeight);
     }
   },
 };
 
-/** Consecutive paragraphs sit one block gap (16px) apart, even outside the
+/** Consecutive paragraphs sit one block gap (13px) apart, even outside the
  * page column; the last one ends flush so a callout or details body closes
  * on the widget's own padding. */
 export const Paragraphs: Story = {
@@ -76,8 +77,38 @@ export const Paragraphs: Story = {
 
     await expect(
       last.getBoundingClientRect().top - first.getBoundingClientRect().bottom,
-    ).toBe(16);
+    ).toBe(13);
     await expect(getComputedStyle(last).marginBottom).toBe("0px");
+  },
+};
+
+/** The macro/micro rhythm: consecutive blocks sit one block gap (13px)
+ * apart, an h2 opens a section 55px above the block before it (at least
+ * 1.6x the block gap), and a heading stays 8px from its own content. */
+export const SectionRhythm: Story = {
+  render: () => (
+    <main className="max-w-measure space-y-block-gap">
+      <ProseParagraph>Order volume rose in the West.</ProseParagraph>
+      <div role="figure" aria-label="Chart" className="h-20 border" />
+      <ProseH2>Orders</ProseH2>
+      <ProseParagraph>Returns held steady.</ProseParagraph>
+    </main>
+  ),
+  play: async ({ canvas }) => {
+    const text = canvas.getByText("Order volume rose in the West.");
+    const chart = canvas.getByRole("figure", { name: "Chart" });
+    const section = canvas.getByRole("heading", { level: 2, name: "Orders" });
+    const content = canvas.getByText("Returns held steady.");
+    const gap = (above: HTMLElement, below: HTMLElement) =>
+      below.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
+
+    const blockGap = gap(text, chart);
+    const sectionGap = gap(chart, section);
+
+    await expect(blockGap).toBe(13);
+    await expect(sectionGap).toBe(55);
+    await expect(sectionGap).toBeGreaterThanOrEqual(1.6 * blockGap);
+    await expect(gap(section, content)).toBe(8);
   },
 };
 

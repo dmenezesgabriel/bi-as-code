@@ -1,14 +1,10 @@
 import { useMemo, type ReactElement } from "react";
 import { Combobox } from "../../../components/combobox";
-import { titleCase } from "./option-items";
-import {
-  MultiSelectField,
-  SelectPopup,
-  SingleSelectField,
-  type SelectFieldProps,
-} from "./select-fields";
+import { buildSelectFieldProps } from "./select-field-props";
+import { MultiSelectField, SingleSelectField } from "./select-fields";
+import { singleSelectValue, toSelectionArray } from "./select-value";
 import type { FilterSelectProps } from "./types";
-import { toSelectionArray, useSelectInput } from "./use-select-input";
+import { useSelectInput } from "./use-select-input";
 
 /**
  * The combobox core shared by `<Dropdown>` and `<MultiSelect>`
@@ -19,9 +15,11 @@ import { toSelectionArray, useSelectInput } from "./use-select-input";
  * carries the `valueColumn` predicate and the array-tolerant URL codec, so
  * `?id=West` and `?id=["a","b"]` both decode; a stale URL value clears only
  * once a loaded, non-empty option set proves it stale — pending or empty
- * sets keep it (evidence's four validation states). The field rendering
- * per mode lives in `select-fields.tsx`; the option-source + value
- * lifecycle this shares with `<ButtonGroup>` lives in `use-select-input.ts`.
+ * sets keep it (evidence's four validation states). The option-source + value
+ * lifecycle this shares with `<ButtonGroup>` lives in `use-select-input.ts`;
+ * the shared field props (placeholder, label lookup, popup) come from
+ * `buildSelectFieldProps`, and the per-mode rendering lives in
+ * `select-fields.tsx`.
  *
  * @example
  * <FilterSelect id="region" data="orders" valueColumn="region" title="Region" multiple={false} />
@@ -49,6 +47,7 @@ export function FilterSelect({
     labelColumn,
     options,
     filters,
+    title,
     initialValue,
     multiple,
     selectFirst,
@@ -63,45 +62,26 @@ export function FilterSelect({
     [items],
   );
 
-  const rawValue = filter?.value;
-  const singleValue = typeof rawValue === "string" ? rawValue : undefined;
-
   if (failure) return failure;
 
-  const resolvedPlaceholder =
-    placeholder ??
-    (valueColumn ? `Select ${titleCase(valueColumn)}` : "Select Option");
-  const labelFor = (value: string): string =>
-    items.find((item) => item.value === value)?.label ?? value;
-  const selectAll = (values: readonly string[]): void => {
-    if (!filter) return;
-    filter.value = [...new Set([...toSelectionArray(rawValue), ...values])];
-  };
-  const shared: SelectFieldProps = {
+  const rawValue = filter?.value;
+  const shared = buildSelectFieldProps({
     id,
     title,
     filter,
     collection,
     loading,
-    placeholder: resolvedPlaceholder,
-    labelFor,
-    popup: (
-      <SelectPopup
-        label={title ?? resolvedPlaceholder}
-        search={!multiple && search}
-        clear={clear}
-        onSelectAll={multiple ? selectAll : undefined}
-      />
-    ),
-  };
+    placeholder,
+    valueColumn,
+    items,
+    currentValue: rawValue,
+    multiple,
+    search,
+    clear,
+  });
+  const values = toSelectionArray(rawValue);
   if (multiple) {
-    return (
-      <MultiSelectField
-        {...shared}
-        search={search}
-        values={toSelectionArray(rawValue)}
-      />
-    );
+    return <MultiSelectField {...shared} search={search} values={values} />;
   }
-  return <SingleSelectField {...shared} value={singleValue || null} />;
+  return <SingleSelectField {...shared} value={singleSelectValue(rawValue)} />;
 }

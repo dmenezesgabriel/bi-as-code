@@ -7,6 +7,7 @@ import {
   test,
   urlParam,
 } from "./dev-server.fixture.js";
+import { openWeeklyReview, pickWeeklyReviewRegion } from "./weekly-review.js";
 
 /**
  * The shipped `data/orders.parquet`'s first 100 rows, 20 of them West —
@@ -24,9 +25,9 @@ const WEST_IN_FIRST_100 = "20.0";
 /** The "Quarter orders" `<BigValue>` figure on /weekly-review. */
 function quarterOrders(page: Page) {
   return page
-    .locator("span.block")
+    .locator("[data-kpi]")
     .filter({ has: page.getByText("Quarter orders", { exact: true }) })
-    .locator("span.text-xl");
+    .locator("[data-kpi-value]");
 }
 
 test("rewriting a data file a page reads refreshes its figures in place, keeping filters", async ({
@@ -35,11 +36,8 @@ test("rewriting a data file a page reads refreshes its figures in place, keeping
 }) => {
   // Arrange
   const errors = collectConsoleErrors(page);
-  await page.goto(`${biacDevMutable.url}weekly-review`);
-  const region = page.getByRole("combobox", { name: "Region" });
-  await expect(region).toBeEnabled();
-  await region.click();
-  await page.getByRole("option", { name: "West" }).click();
+  await openWeeklyReview(page, biacDevMutable.url);
+  const region = await pickWeeklyReviewRegion(page, "West");
   await expect(quarterOrders(page)).toHaveText("140");
   await page.evaluate(() => ((window as { __mark?: number }).__mark = 1));
 

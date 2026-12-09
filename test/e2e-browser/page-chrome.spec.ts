@@ -7,6 +7,13 @@ import {
 } from "../lib/write-until-logged.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
 import { readyCharts } from "./echart-hosts.js";
+import {
+  expectProbeSurvived,
+  markPageProbe,
+  rewriteProjectFile,
+} from "./in-place-edit.js";
+import { mainWidth } from "./widget-cards.js";
+import { openWeeklyReview } from "./weekly-review.js";
 
 /** Whether the document root currently carries the `dark` class. */
 function isDark(page: Page): Promise<boolean> {
@@ -21,6 +28,21 @@ async function openSiteNav(page: Page, url: string): Promise<Locator> {
   const nav = page.getByRole("navigation", { name: "Site navigation" });
   await expect(nav.getByRole("link", { name: "biac" })).toBeVisible();
   return nav;
+}
+
+/**
+ * Opens weekly-review at the width every page-layout test measures on
+ * (1920×1080) and returns its `<h1>` once the page rendered.
+ */
+async function openWeeklyReviewWide(page: Page, url: string): Promise<Locator> {
+  await openWeeklyReview(page, url, {
+    viewport: { width: 1920, height: 1080 },
+    heading: true,
+  });
+  return page.getByRole("heading", {
+    level: 1,
+    name: "Weekly review",
+  });
 }
 
 test("sidebar lists the nav tree in config order and highlights the active route", async ({
@@ -284,45 +306,26 @@ test("front-matter page_width: full widens the page in place, and a bad value sh
   biacDevMutable,
 }) => {
   const errors = collectConsoleErrors(page);
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`${biacDevMutable.url}/weekly-review`);
-  const heading = page.getByRole("heading", {
-    level: 1,
-    name: "Weekly review",
-  });
-  await expect(heading).toBeVisible();
-  const mainWidth = async () =>
-    (await page.locator("main").boundingBox())?.width ?? 0;
+  const heading = await openWeeklyReviewWide(page, biacDevMutable.url);
   // The article column: 1152px outer cap less padding and the ToC rail.
-  expect(await mainWidth()).toBe(848);
-  // A full reload discards every window property, so the marker surviving
-  // the edit proves the page widened in place.
-  await page.evaluate(() => {
-    (window as unknown as { __probe: string }).__probe = "kept";
-  });
+  expect(await mainWidth(page)).toBe(848);
+  await markPageProbe(page);
 
   const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
-  const original = readFileSync(file, "utf8");
-  const withWidth = (value: string) =>
+  const withWidth = (value: string) => (original: string) =>
     original.replace("title: Weekly review\n", `$&page_width: ${value}\n`);
-  await rewriteUntilServerLogs({
-    rewrite: () => writeFileSync(file, withWidth("full")),
+  const original = await rewriteProjectFile({
+    file,
     log: biacDevMutable.log,
-    loggedPath: PAGE_SWAP_LOGGED_PATH,
-    attemptMs: 3_000,
-    timeoutMs: 20_000,
+    edit: withWidth("full"),
   });
-  await expect.poll(mainWidth).toBeGreaterThan(848);
+  await expect.poll(() => mainWidth(page)).toBeGreaterThan(848);
   await expect(
     page.getByRole("navigation", { name: "On this page" }),
   ).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { __probe?: string }).__probe,
-    ),
-  ).toBe("kept");
+  await expectProbeSurvived(page);
 
-  writeFileSync(file, withWidth("wide"));
+  writeFileSync(file, withWidth("wide")(original));
   await expect(page.getByRole("alert")).toContainText(
     'page_width: expected "article" | "full", got "wide"',
     { timeout: 20_000 },
@@ -330,7 +333,7 @@ test("front-matter page_width: full widens the page in place, and a bad value sh
 
   writeFileSync(file, original);
   await expect(heading).toBeVisible({ timeout: 20_000 });
-  expect(await mainWidth()).toBe(848);
+  expect(await mainWidth(page)).toBe(848);
   expect(errors).toEqual([]);
 });
 
@@ -344,39 +347,24 @@ test("biac.config.ts layout.page_width widens every page, a page's front-matter 
   const withLayout = (width: string) =>
     validConfig.replace("{\n", `{\n  layout: { page_width: "${width}" },\n`);
   writeFileSync(configFile, withLayout("full"));
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`${biacDevMutable.url}/weekly-review`);
-  const heading = page.getByRole("heading", {
-    level: 1,
-    name: "Weekly review",
-  });
-  await expect(heading).toBeVisible();
-  const mainWidth = async () =>
-    (await page.locator("main").boundingBox())?.width ?? 0;
+  const heading = await openWeeklyReviewWide(page, biacDevMutable.url);
   // 848px is the article column beside the ToC rail at this viewport.
-  expect(await mainWidth()).toBeGreaterThan(848);
+  expect(await mainWidth(page)).toBeGreaterThan(848);
 
   const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
-  const original = readFileSync(file, "utf8");
-  await rewriteUntilServerLogs({
-    rewrite: () =>
-      writeFileSync(
-        file,
-        original.replace("title: Weekly review\n", "$&page_width: article\n"),
-      ),
+  await rewriteProjectFile({
+    file,
     log: biacDevMutable.log,
-    loggedPath: PAGE_SWAP_LOGGED_PATH,
-    attemptMs: 3_000,
-    timeoutMs: 20_000,
+    edit: (original) =>
+      original.replace("title: Weekly review\n", "$&page_width: article\n"),
   });
-  await expect.poll(mainWidth).toBe(848);
+  await expect.poll(() => mainWidth(page)).toBe(848);
 
-  await rewriteUntilServerLogs({
-    rewrite: () => writeFileSync(configFile, withLayout("wide")),
+  await rewriteProjectFile({
+    file: configFile,
     log: biacDevMutable.log,
+    edit: () => withLayout("wide"),
     loggedPath: "biac.config.ts",
-    attemptMs: 3_000,
-    timeoutMs: 20_000,
   });
   // The config edit reloads the tab by itself, onto vite's error page; a
   // second reload here would race that navigation and detach the frame.
@@ -396,7 +384,7 @@ test("biac.config.ts layout.page_width widens every page, a page's front-matter 
   // reload the tab, and a retry would hide an edit the server dropped.
   writeFileSync(configFile, withLayout("full"));
   await expect(heading).toBeVisible({ timeout: 20_000 });
-  expect(await mainWidth()).toBe(848);
+  expect(await mainWidth(page)).toBe(848);
   expect(errors.slice(errorsBeforeFix)).toEqual([]);
 });
 

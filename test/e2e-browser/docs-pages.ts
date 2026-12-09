@@ -34,10 +34,11 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
     route: "/components/big-value",
     file: "pages/components/big-value.md",
     drawn: [
-      // The value line's `text-xl` span is the one mark every BigValue draws.
+      // The hero figure's `[data-kpi-value]` span is the one mark every
+      // BigValue draws.
       {
         tag: /<BigValue\b/g,
-        live: (page) => page.locator("main span.text-xl"),
+        live: (page) => page.locator("main [data-kpi-value]"),
       },
     ],
   },

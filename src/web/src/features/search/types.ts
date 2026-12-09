@@ -1,14 +1,6 @@
-/** One page as the engine's `virtual:biac-search` module serves it. */
-export interface PageSearchDocument {
-  /** The page's route — what a result links to. */
-  readonly id: string;
-  /** The label the page's sidebar link shows. */
-  readonly title: string;
-  /** The page's prose, without code fences or widgets. */
-  readonly text: string;
-  /** Front-matter `keywords`, comma-joined; "" when absent. */
-  readonly keywords: string;
-}
+import type { PageSearchDocument } from "@contract/search";
+
+export type { PageSearchDocument } from "@contract/search";
 
 /** One ranked match: the page to link to and its label. */
 export interface PageSearchResult {

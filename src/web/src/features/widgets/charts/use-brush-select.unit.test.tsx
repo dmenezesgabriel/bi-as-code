@@ -17,6 +17,7 @@ import type {
 } from "./types";
 import { BRUSH_OPTION, brushClause, useBrushSelect } from "./use-brush-select";
 import {
+  expectPublishedToOthers,
   IdleQueryClient,
   renderInteractor,
   TEST_CLAUSE_OPTIONS as OPTIONS,
@@ -100,6 +101,14 @@ function renderBrushSelect() {
   return renderInteractor("brush", () => useBrushSelect(CLIENT));
 }
 
+/** Renders the brush interactor and applies a value-axis brush of `extent`. */
+function renderAndBrush(extent: readonly [number, number] = [10, 20]) {
+  const { result } = renderBrushSelect();
+  const { filters, brush } = result.current;
+  act(() => brush.ended(brushEnd(extent), VALUE_AXIS));
+  return { filters, brush };
+}
+
 describe("brushClause", () => {
   it("publishes a BETWEEN interval on a value axis", () => {
     const clause = brushClause(VALUE_AXIS, [10, 20], OPTIONS);
@@ -163,19 +172,10 @@ describe("useBrushSelect", () => {
 
     act(() => brush.ended(brushEnd([10, 20]), VALUE_AXIS));
 
-    const clauses = filters.selection("amount").clauses;
-    expect(clauses).toHaveLength(1);
-    expect(clauses[0]?.predicate).toEqual({
-      sql: `"amount" BETWEEN ? AND ?`,
-      params: [10, 20],
-    });
-    expect(clauses[0]?.clients?.has(CLIENT)).toBe(true);
-    expect(filters.selection("amount").predicate(CLIENT)).toBeUndefined();
-    expect(
-      filters.selection("amount").predicate(new IdleQueryClient()),
-    ).toEqual({
-      sql: `"amount" BETWEEN ? AND ?`,
-      params: [10, 20],
+    expectPublishedToOthers(filters, {
+      field: "amount",
+      client: CLIENT,
+      predicate: { sql: `"amount" BETWEEN ? AND ?`, params: [10, 20] },
     });
   });
 
@@ -197,10 +197,8 @@ describe("useBrushSelect", () => {
   });
 
   it("republishes once per source when the extent moves", () => {
-    const { result } = renderBrushSelect();
-    const { filters, brush } = result.current;
+    const { filters, brush } = renderAndBrush();
 
-    act(() => brush.ended(brushEnd([10, 20]), VALUE_AXIS));
     act(() => brush.ended(brushEnd([15, 30]), VALUE_AXIS));
 
     const clauses = filters.selection("amount").clauses;
@@ -209,10 +207,8 @@ describe("useBrushSelect", () => {
   });
 
   it("clears on a brush with no areas", () => {
-    const { result } = renderBrushSelect();
-    const { filters, brush } = result.current;
+    const { filters, brush } = renderAndBrush();
 
-    act(() => brush.ended(brushEnd([10, 20]), VALUE_AXIS));
     act(() => brush.ended(brushEnd(), VALUE_AXIS));
 
     expect(filters.selection("amount").clauses).toHaveLength(0);
@@ -230,9 +226,7 @@ describe("useBrushSelect", () => {
   });
 
   it("keeps the held area and clause when re-arming flushes the repaint's empty brushSelected", () => {
-    const { result } = renderBrushSelect();
-    const { filters, brush } = result.current;
-    act(() => brush.ended(brushEnd([10, 20]), VALUE_AXIS));
+    const { filters, brush } = renderAndBrush();
     const held = filters.selection("amount").clauses[0];
     const instance = new CursorFlushingChart(() =>
       brush.selected(brushSelected(), VALUE_AXIS),
@@ -252,6 +246,18 @@ describe("useBrushSelect", () => {
     act(() => brush.optionApplied(instance.asEChart()));
 
     expect(instance.dispatched).toEqual([ARM_CURSOR]);
+  });
+
+  it("clears the chart's area when its clause is reset externally", () => {
+    const { filters, brush } = renderAndBrush();
+    const instance = new CursorFlushingChart(() => {});
+    act(() => brush.optionApplied(instance.asEChart()));
+    instance.dispatched.length = 0;
+
+    act(() => filters.selection("amount").reset());
+
+    expect(instance.dispatched).toContainEqual({ type: "brush", areas: [] });
+    expect(filters.selection("amount").clauses).toHaveLength(0);
   });
 });
 

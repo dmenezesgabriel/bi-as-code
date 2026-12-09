@@ -1,0 +1,63 @@
+import type { Plugin } from "vite";
+import { createDataLoaderCache } from "./data-loader.js";
+import { dataCorsMiddleware } from "./data-cors.js";
+import { frameAncestorsMiddleware } from "./frame-ancestors.js";
+import { pageSourceEndpoint } from "./page-source-endpoint.js";
+import type { ProjectContext } from "./project-context.js";
+import { serveDataDir } from "./serve-data-dir.js";
+import { viteLoaderLog } from "./vite-loader-log.js";
+
+/**
+ * Mounts the dev server's routes in order: the framing policy over every
+ * response, `/data`'s CORS policy, the data directory itself, and the
+ * editor's write path into `pages/`. Also watches the four project files the
+ * pipeline reacts to.
+ *
+ * @example
+ * // in pagesPlugin: devServerPlugin(context)
+ */
+export function devServerPlugin(context: ProjectContext): Plugin {
+  const { paths, getConfig } = context;
+  return {
+    name: "biac:pages:dev-server",
+    configureServer(server) {
+      // First, so every response — shell, modules, /data, errors — carries
+      // the framing policy (ADR-0022), read fresh after a config edit.
+      server.middlewares.use(
+        frameAncestorsMiddleware(async () => (await getConfig()).embed.origins),
+      );
+      server.middlewares.use(
+        "/data",
+        dataCorsMiddleware(async () => (await getConfig()).embed.dataOrigins),
+      );
+      // sql: sources resolve to /data/<path> — served from the real
+      // directory so dev and the copied build/data/ stay identical.
+      server.middlewares.use(
+        "/data",
+        serveDataDir(
+          paths.dataDir,
+          createDataLoaderCache(
+            paths.root,
+            viteLoaderLog(server.config.logger),
+          ),
+          async () => (await getConfig()).interpreters,
+        ),
+      );
+      // The editor's write path into pages/. configureServer runs for the
+      // dev server only — `vite build` and `vite preview` never mount it.
+      server.middlewares.use(
+        "/__biac/page-source",
+        pageSourceEndpoint(paths.pagesDir),
+      );
+      // Watched even with no page reading it: the memo must drop on an edit
+      // so the next page to name a key checks it against the new file. Added
+      // ahead of pages/: measured on vite 8.2.2, once a sibling directory is
+      // watched, a root file that does not exist yet is never reported when
+      // it is created.
+      server.watcher.add(paths.translationsFile);
+      server.watcher.add(paths.pagesDir);
+      server.watcher.add(paths.configFile);
+      server.watcher.add(paths.dataDir);
+    },
+  };
+}

@@ -1,5 +1,7 @@
 import { CheckIcon, LanguagesIcon } from "../../components/icons";
+import { buttonSurface } from "../../components/button-surface";
 import { Menu } from "../../components/menu";
+import { popupSurface } from "../../components/popup-surface";
 import { languageDisplayName } from "./language";
 
 /**
@@ -30,7 +32,7 @@ export function LanguageMenu({
       <Menu.Trigger
         aria-label="Language"
         title="Language"
-        className="ml-2 rounded-sm p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground data-[popup-open]:bg-accent"
+        className={buttonSurface("ghost", "ml-2 data-[popup-open]:bg-accent")}
       >
         <LanguagesIcon />
       </Menu.Trigger>
@@ -40,7 +42,7 @@ export function LanguageMenu({
           sideOffset={4}
           className="z-50 outline-none"
         >
-          <Menu.Popup className="min-w-40 rounded-md border border-input bg-popover py-1 text-sm text-foreground shadow-lg outline-none">
+          <Menu.Popup className={popupSurface("min-w-40 py-1 outline-none")}>
             <Menu.RadioGroup
               value={language}
               onValueChange={(next: string) => onChoose(next)}

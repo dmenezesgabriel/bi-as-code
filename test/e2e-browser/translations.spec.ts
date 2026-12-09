@@ -12,6 +12,7 @@ import {
   resultTables,
   test,
 } from "./dev-server.fixture.js";
+import { expectProbeSurvived } from "./in-place-edit.js";
 import { chooseLanguage, documentLanguage } from "./language-menu.js";
 
 // The /weekly-review headings and titles the example project reads from
@@ -96,11 +97,7 @@ test("saving a French-first translations.yaml swaps the page to French in place"
   await expect(
     page.getByRole("button", { name: "Methodology", exact: true }),
   ).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { __probe?: string }).__probe,
-    ),
-  ).toBe("kept");
+  await expectProbeSurvived(page);
   expect(errors).toEqual([]);
 });
 
@@ -217,7 +214,7 @@ test("a misspelled translation key fails the page at its line", async ({
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");
-  await expect(alert).toContainText(/pages\/weekly-review\.md:25:5/);
+  await expect(alert).toContainText(/pages\/weekly-review\.md:32:5/);
   await expect(alert).toContainText(
     "Undefined translation key: $translations.overveiw (did you mean $translations.overview?)",
   );

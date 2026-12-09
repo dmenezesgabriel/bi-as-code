@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { manifestModuleSource } from "./manifest-module.js";
-import type { PageManifestEntry } from "./types.js";
+import type { DiscoveredPageEntry } from "./types.js";
 
-const index: PageManifestEntry = {
+const index: DiscoveredPageEntry = {
   route: "/",
   file: "pages/index.md",
   isIndex: true,
   title: "Home",
 };
-const report: PageManifestEntry = {
+const report: DiscoveredPageEntry = {
   route: "/report",
   file: "pages/report.md",
   isIndex: false,
@@ -79,7 +79,7 @@ describe("manifest entries", () => {
   });
 
   it("names a nav folder by its configured title", () => {
-    const nested: PageManifestEntry = {
+    const nested: DiscoveredPageEntry = {
       route: "/nested/page",
       file: "pages/nested/page.md",
       isIndex: false,
@@ -98,7 +98,7 @@ describe("values embedded in the generated module", () => {
   // not always safe JavaScript to embed: U+2028/U+2029 ended a string literal
   // before ES2019, and `</script` closes an inline script when the module is
   // ever inlined into HTML.
-  const hostile: PageManifestEntry = {
+  const hostile: DiscoveredPageEntry = {
     route: "/odd",
     file: "pages/a\u2028b\u2029c</script>.md",
     isIndex: false,

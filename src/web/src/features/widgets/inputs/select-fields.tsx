@@ -10,13 +10,14 @@ import {
   SearchIcon,
   XIcon,
 } from "../../../components/icons";
-import { cn } from "../../../lib/cn";
 import type { Filter } from "../../filters/filter";
 import {
+  fieldBox,
   FIELD_CONTROL_HEIGHT,
   FIELD_CONTROL_MIN_HEIGHT,
   FIELD_LABEL_ROW,
-} from "./field-line";
+} from "../../../components/field-surface";
+import { popupSurface } from "../../../components/popup-surface";
 import type { OptionItem, SelectValue } from "./types";
 
 /** Case-insensitive substring match over value and label — evidence's `filteredOptions`. */
@@ -87,9 +88,8 @@ export function MultiSelectField({
           </label>
         )}
         <Combobox.InputGroup
-          className={cn(
-            FIELD_CONTROL_MIN_HEIGHT,
-            "flex w-full cursor-text flex-wrap items-center gap-1 rounded-md border border-input bg-field px-2 py-1 text-sm text-foreground select-none hover:bg-accent focus-ring-within data-disabled:cursor-not-allowed data-disabled:opacity-60",
+          className={fieldBox(
+            `${FIELD_CONTROL_MIN_HEIGHT} flex w-full cursor-text flex-wrap items-center gap-1 px-2 py-1 select-none hover:bg-accent focus-ring-within data-disabled:cursor-not-allowed data-disabled:opacity-60`,
           )}
         >
           <Combobox.Value>
@@ -150,9 +150,8 @@ export function SingleSelectField({
         )}
         <Combobox.Trigger
           id={id}
-          className={cn(
-            FIELD_CONTROL_HEIGHT,
-            "flex w-full cursor-default items-center justify-between gap-2 rounded-md border border-input bg-field px-2 text-sm text-foreground select-none hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 data-placeholder:text-muted-foreground-faded",
+          className={fieldBox(
+            `${FIELD_CONTROL_HEIGHT} flex w-full cursor-default items-center justify-between gap-2 px-2 select-none hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 data-placeholder:text-muted-foreground-faded`,
           )}
         >
           <Combobox.Value>
@@ -268,7 +267,9 @@ export function SelectPopup({
       >
         <Combobox.Popup
           aria-label={label}
-          className="w-[var(--anchor-width)] min-w-40 overflow-hidden rounded-md border border-input bg-popover text-sm text-foreground shadow-lg"
+          className={popupSurface(
+            "w-[var(--anchor-width)] min-w-40 overflow-hidden",
+          )}
         >
           {search && (
             <div className="flex items-center gap-1 border-b border-popover-border pr-2">

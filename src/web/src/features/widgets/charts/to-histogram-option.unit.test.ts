@@ -55,6 +55,28 @@ function xTickLabels(option: ChartOption, ticks: readonly number[]): string[] {
   return ticks.map((tick) => formatter(tick));
 }
 
+/**
+ * The title segment of a fake two-series tooltip over the 6,043–6,300 mass
+ * fixture, formatted with `valueFmt` — the arrangement the formatting tests
+ * share, with the format as the only variable.
+ */
+function tooltipTitle(valueFmt?: string): string {
+  const rows = [{ mass: 6043 }, { mass: 6300 }];
+  const option = toHistogramOption(
+    toHistogram(rows, { value: "mass", binCount: 2 }),
+    {
+      data: "q",
+      value: "mass",
+      ...(valueFmt === undefined ? {} : { valueFmt }),
+    },
+    LIGHT_CHART_TOKENS,
+  );
+  const html = tooltipFormatter(option)([
+    { seriesName: "mass", marker: "", value: [6107, 1], dataIndex: 0 },
+  ]);
+  return html.split("<br/>")[0]!;
+}
+
 describe("toHistogramOption", () => {
   it("emits stacked gapless bars at each bin's midpoint on a value axis", () => {
     const option = toHistogramOption(
@@ -131,38 +153,11 @@ describe("toHistogramOption", () => {
 
   it("titles the tooltip with a bin range in full digits when valueFmt is unset", () => {
     // Arrange — binCount 2 over 6043–6300 → bins [6043, 6171.5) [6171.5, 6300]
-    const rows = [{ mass: 6043 }, { mass: 6300 }];
-    const option = toHistogramOption(
-      toHistogram(rows, { value: "mass", binCount: 2 }),
-      { data: "q", value: "mass" },
-      LIGHT_CHART_TOKENS,
-    );
-
-    // Act
-    const html = tooltipFormatter(option)([
-      { seriesName: "mass", marker: "", value: [6107, 1], dataIndex: 0 },
-    ]);
-
-    // Assert
-    expect(html.split("<br/>")[0]).toBe("6,043 – 6,172");
+    expect(tooltipTitle()).toBe("6,043 – 6,172");
   });
 
   it("titles the tooltip with the author's valueFmt as written", () => {
-    // Arrange
-    const rows = [{ mass: 6043 }, { mass: 6300 }];
-    const option = toHistogramOption(
-      toHistogram(rows, { value: "mass", binCount: 2 }),
-      { data: "q", value: "mass", valueFmt: "num1k" },
-      LIGHT_CHART_TOKENS,
-    );
-
-    // Act
-    const html = tooltipFormatter(option)([
-      { seriesName: "mass", marker: "", value: [6107, 1], dataIndex: 0 },
-    ]);
-
-    // Assert
-    expect(html.split("<br/>")[0]).toBe("6.0k – 6.2k");
+    expect(tooltipTitle("num1k")).toBe("6.0k – 6.2k");
   });
 
   it("escapes html in tooltip series names", () => {

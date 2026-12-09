@@ -1,0 +1,27 @@
+/* The two self-hosted faces, vendored from the geist 1.9.2 package with its
+   LICENSE.txt beside them. `swap` paints the fallback stack immediately and
+   swaps each face in as it lands, so text is readable before the font
+   arrives.
+
+   The rules live here, not in styles.css, because the exported widget module
+   imports styles.css as a string (`?inline`) for its shadow root: a library
+   build base64-inlines every `url()` in that string, so a face declared
+   there would ride inside every widget module (see
+   src/web/src/features/data/bundles.ts). The widget registers the same two
+   files as FontFace objects instead
+   (src/web/src/features/widget-module/register-widget-fonts.ts). */
+@font-face {
+  font-family: Geist;
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./assets/fonts/Geist-Variable.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./assets/fonts/GeistMono-Variable.woff2") format("woff2");
+}

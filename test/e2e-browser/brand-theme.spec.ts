@@ -47,8 +47,8 @@ const BRAND = {
 // The shipped config sets no brand; pages/crossfilter-scale.md's
 // front-matter sets primary and series 1 for that page only.
 const PROJECT_DEFAULT = {
-  light: { primary: "#171717", series1: "#0072b2" },
-  dark: { primary: "#e5e5e5", series1: "#0072b2" },
+  light: { primary: "#1c1917", series1: "#0072b2" },
+  dark: { primary: "#e7e5e4", series1: "#0072b2" },
 } as const;
 const SCALE_PAGE_BRAND = {
   light: { primary: "#7c3aed", series1: "#7c3aed" },
@@ -72,13 +72,14 @@ const BRAND_BLOCK = `  brand: {
   },
 `;
 
-// Tailwind's stacks by their first family and the generic family that ends
-// each: the brand names a stack, never a list. The sans stack is told by its
-// generic family alone, because Tailwind 4.3 moved its first family from
+// The stacks a brand can name, told apart by the families that build them:
+// the sans and mono stacks lead with the self-hosted Geist faces, the serif
+// one is the reader's system serif. The sans stack is told by its generic
+// family alone, because Tailwind 4.3 moved its first system family from
 // `ui-sans-serif` to `-apple-system`.
 const SERIF_STACK = /^ui-serif,.*\bserif$/;
 const SANS_STACK = /\bsans-serif,/;
-const MONO_STACK = /^ui-monospace,.*\bmonospace$/;
+const MONO_STACK = /^"?Geist Mono"?, ui-monospace,.*\bmonospace$/;
 
 // The shipped config with a brand block added ahead of its closing brace.
 function brandedConfig(shipped: string, block: string): string {
@@ -97,6 +98,25 @@ async function rewriteConfig(
     attemptMs: 3_000,
     timeoutMs: 20_000,
   });
+}
+
+/**
+ * Writes the brand block into the live `biac.config.ts`. A config edit
+ * reloads the tab in full, so the returned promise settles only after the
+ * new page load — read the restyled page after it lands.
+ */
+async function applyBrandConfig(
+  page: Page,
+  configFile: string,
+  log: () => readonly string[],
+): Promise<void> {
+  const reloaded = page.waitForEvent("load", { timeout: 20_000 });
+  await rewriteConfig(
+    configFile,
+    brandedConfig(readFileSync(configFile, "utf8"), BRAND_BLOCK),
+    log,
+  );
+  await reloaded;
 }
 
 // The weekly-review heatmap's ramp: it starts on the canvas surface the
@@ -160,13 +180,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
 
       // A config edit reloads the tab in full; read only after it lands.
-      const reloaded = page.waitForEvent("load", { timeout: 20_000 });
-      await rewriteConfig(
-        configFile,
-        brandedConfig(readFileSync(configFile, "utf8"), BRAND_BLOCK),
-        biacDevMutable.log,
-      );
-      await reloaded;
+      await applyBrandConfig(page, configFile, biacDevMutable.log);
       await expect(readyCharts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT);
 
       expect(await readRootToken(page, "--primary")).toBe(brand.primary);
@@ -301,13 +315,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(biacDevMutable.url);
       await expect(readyCharts(page)).toHaveCount(1);
       const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
-      const reloaded = page.waitForEvent("load", { timeout: 20_000 });
-      await rewriteConfig(
-        configFile,
-        brandedConfig(readFileSync(configFile, "utf8"), BRAND_BLOCK),
-        biacDevMutable.log,
-      );
-      await reloaded;
+      await applyBrandConfig(page, configFile, biacDevMutable.log);
       await expect(readyCharts(page)).toHaveCount(1);
       const sidebar = page.getByRole("navigation", { name: "Site navigation" });
       // BRAND_BLOCK's project type and shape, which the page does not set.
@@ -395,7 +403,7 @@ const OVERLAY_FAILURES = [
     brandLine:
       '  brand: { colors: { sidebar: { light: "#cccccc", dark: "#171717" } } },\n',
     message:
-      "brand.colors.sidebar.light: #cccccc against --ring #737373 measures 2.95:1, expected at least 3:1 (WCAG 2.2 SC 2.4.13) — change brand.colors.sidebar.light",
+      "brand.colors.sidebar.light: #cccccc against --ring #78716c measures 2.98:1, expected at least 3:1 (WCAG 2.2 SC 2.4.13) — change brand.colors.sidebar.light",
     location: /biac\.config\.ts:7:33$/,
   },
   {

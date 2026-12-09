@@ -6,9 +6,13 @@ import {
 } from "../../../../.storybook/decorators";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
+import { CardsProvider } from "../card/card-scope";
+import { withCard } from "../card/with-card";
+import { Row } from "../markdown/row";
 import { BigValue } from "./big-value";
+import { KpiLoading } from "./states";
 import {
-  dbWith,
+  kpiDbWith,
   filteredDbWith,
   KPI,
   KPI_ROWS,
@@ -27,7 +31,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const withData = (db: FakeDuckDb = dbWith(KPI_ROWS)) =>
+const withData = (db: FakeDuckDb = kpiDbWith(KPI_ROWS)) =>
   withQueryData([KPI, WEEKLY], db);
 
 /** Single-assertion play for the alert-state stories: the alert names the
@@ -38,8 +42,8 @@ const alertPlay =
     await expect(await canvas.findByRole("alert")).toHaveTextContent(want);
   };
 
-/** The authored KPI shape: title, `$1.2M` scalar, `▲ +5.2%` delta and a
- * 13-point sparkline bound to a second named query. */
+/** The authored KPI shape: caption title, `$1.2M` hero, `▲ +5.2%` delta and
+ * a 13-point sparkline bound to a second named query. */
 export const Full: Story = {
   args: {
     column: "revenue",
@@ -51,13 +55,53 @@ export const Full: Story = {
     sparkline: "weekly_revenue",
   },
   decorators: [withData()],
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     await expect(
       await canvas.findByText("Quarter revenue"),
     ).toBeInTheDocument();
     await expect(canvas.getByText("$1.2M")).toBeInTheDocument();
     await expect(canvas.getByText("+5.2%")).toBeInTheDocument();
     await expect(canvas.getByRole("img")).toBeInTheDocument();
+
+    const figure = canvasElement.querySelector("[data-kpi-value]");
+    const title = canvasElement.querySelector("[data-kpi-title]");
+    await expect(getComputedStyle(figure!).fontSize).toBe("34px");
+    await expect(getComputedStyle(title!).fontSize).toBe("13px");
+  },
+};
+
+const CardedKpi = withCard(BigValue);
+
+/** A page row of carded KPIs — the shape `/weekly-review` renders: three
+ * figures sharing one line, each on its own card. */
+export const KpiRow: Story = {
+  render: () => (
+    <CardsProvider cards>
+      <Row>
+        <CardedKpi
+          data="kpi"
+          column="revenue"
+          title="Quarter revenue"
+          fmt="usd"
+          delta="wow_pct"
+          deltaFmt="pct1"
+          sparkline="weekly_revenue"
+        />
+        <CardedKpi data="kpi" column="orders" title="Quarter orders" />
+        <CardedKpi data="kpi" column="wow_pct" title="Revenue WoW" fmt="pct1" />
+      </Row>
+    </CardsProvider>
+  ),
+  decorators: [withData()],
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await canvas.findAllByText("Quarter revenue")).toHaveLength(1);
+    await expect(canvasElement.querySelectorAll("[data-kpi]")).toHaveLength(3);
+    await expect(
+      canvasElement.querySelectorAll("[data-widget-card]"),
+    ).toHaveLength(3);
+    for (const figure of canvasElement.querySelectorAll("[data-kpi-value]")) {
+      await expect(getComputedStyle(figure).fontSize).toBe("34px");
+    }
   },
 };
 
@@ -96,7 +140,7 @@ export const PickRow: Story = {
   args: { column: "revenue", fmt: "usd", row: 1 },
   decorators: [
     withData(
-      dbWith([
+      kpiDbWith([
         { revenue: 1234567, wow_pct: 0.052, orders: 355 },
         { revenue: 500000, wow_pct: 0.01, orders: 120 },
       ]),
@@ -216,7 +260,7 @@ export const DownIsGood: Story = {
     downIsGood: true,
   },
   decorators: [
-    withData(dbWith([{ revenue: 900000, wow_pct: -0.041, orders: 300 }])),
+    withData(kpiDbWith([{ revenue: 900000, wow_pct: -0.041, orders: 300 }])),
   ],
   play: async ({ canvas }) => {
     const delta = await canvas.findByText("-4.1%");
@@ -268,12 +312,14 @@ export const Empty: Story = {
     delta: "wow_pct",
     sparkline: "weekly_revenue",
   },
-  decorators: [withData(dbWith([], []))],
-  play: async ({ canvas }) => {
+  decorators: [withData(kpiDbWith([], []))],
+  play: async ({ canvas, canvasElement }) => {
     await expect(
       await canvas.findByText("Quarter revenue"),
     ).toBeInTheDocument();
-    await expect(canvas.getByText("–")).toBeInTheDocument();
+    await expect(
+      canvasElement.querySelector("[data-kpi-value]"),
+    ).toHaveTextContent("–");
     await expect(canvas.queryByRole("img")).toBeNull();
     await expect(canvas.queryByRole("alert")).toBeNull();
   },
@@ -312,12 +358,52 @@ export const UnknownSparkline: Story = {
   },
 };
 
-/** While the query is in flight the pulse stands in for the KPI. */
+/** While the query is in flight the KPI's own stack stands in: a visible
+ * status line in the title slot, the brand rule and the hero line. */
 export const Loading: Story = {
-  args: { column: "revenue" },
+  args: { column: "revenue", title: "Quarter revenue" },
   decorators: [withData(FakeDuckDb.pending())],
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("status")).toBeVisible();
+    const status = await canvas.findByRole("status", {
+      name: "Loading query result",
+    });
+    await expect(status).toHaveAttribute("aria-busy", "true");
+    await expect(canvas.getByText("Loading…")).toBeVisible();
+  },
+};
+
+/** The loading stack and the loaded KPI occupy the same height — the KPI
+ * card does not grow or shrink when its rows land. */
+export const LoadingReservesTheCard: Story = {
+  render: () => (
+    <div className="flex items-start gap-6">
+      <div data-testid="loading">
+        <KpiLoading delta sparkline />
+      </div>
+      <div data-testid="loaded">
+        <BigValue
+          data="kpi"
+          column="revenue"
+          title="Quarter revenue"
+          fmt="usd"
+          delta="wow_pct"
+          deltaFmt="pct1"
+          sparkline="weekly_revenue"
+        />
+      </div>
+    </div>
+  ),
+  decorators: [withData()],
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await canvas.findByText("$1.2M")).toBeInTheDocument();
+    const [loading, loaded] = ["loading", "loaded"].map((id) =>
+      canvasElement.querySelector<HTMLElement>(`[data-testid=${id}]`)!,
+    );
+    const delta = Math.abs(
+      loading!.getBoundingClientRect().height -
+        loaded!.getBoundingClientRect().height,
+    );
+    await expect(delta).toBeLessThan(1.1);
   },
 };
 

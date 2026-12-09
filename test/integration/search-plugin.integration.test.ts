@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import type {
-  SearchDocument,
+  PageSearchDocument,
   SearchDocumentSets,
 } from "../../src/engine/types.js";
 import {
@@ -29,13 +29,27 @@ async function servedSets(dev: ViteDevServer): Promise<SearchDocumentSets> {
 /** The untranslated documents of a project without translations.yaml. */
 async function servedDocuments(
   files: Record<string, string>,
-): Promise<SearchDocument[]> {
+): Promise<PageSearchDocument[]> {
   const { dev } = await serveProjectFiles(files);
   return (await servedSets(dev)).byLanguage[""] ?? [];
 }
 
 function searchModule(dev: ViteDevServer) {
   return dev.environments.client.moduleGraph.getModuleById(RESOLVED_SEARCH_ID);
+}
+
+/**
+ * A served project with one page, its search module loaded and the page
+ * watched — the baseline both page-edit tests start from.
+ */
+async function serveSinglePage(): Promise<{
+  root: string;
+  dev: ViteDevServer;
+}> {
+  const { root, dev } = await serveProjectFiles({ "pages/a.md": "# A\n" });
+  await servedSets(dev);
+  await waitForWatch(dev, join(root, "pages"), "a.md");
+  return { root, dev };
 }
 
 describe("virtual:biac-search", () => {
@@ -97,9 +111,7 @@ describe("virtual:biac-search", () => {
 
 describe("editing a page", () => {
   it("hot-updates the search module with a page's new keywords", async () => {
-    const { root, dev } = await serveProjectFiles({ "pages/a.md": "# A\n" });
-    await servedSets(dev);
-    await waitForWatch(dev, join(root, "pages"), "a.md");
+    const { root, dev } = await serveSinglePage();
 
     await expectInvalidated(searchModule(dev), () =>
       writeProjectFile(root, "pages/a.md", "---\nkeywords: margin\n---\n# A\n"),
@@ -112,9 +124,7 @@ describe("editing a page", () => {
   });
 
   it("re-serves the search module with a page added", async () => {
-    const { root, dev } = await serveProjectFiles({ "pages/a.md": "# A\n" });
-    await servedSets(dev);
-    await waitForWatch(dev, join(root, "pages"), "a.md");
+    const { root, dev } = await serveSinglePage();
 
     await expectInvalidated(searchModule(dev), () =>
       writeProjectFile(root, "pages/b.md", "# B\n"),

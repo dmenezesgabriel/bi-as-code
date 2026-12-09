@@ -11,6 +11,7 @@ import {
   type FieldGeometry,
   type FilterField,
 } from "./field-geometry.js";
+import { openWeeklyReview } from "./weekly-review.js";
 
 /**
  * A `<FilterBar>` reads as two lines per wrapped row: every label on one,
@@ -127,23 +128,30 @@ async function openDockedFilters(page: Page): Promise<void> {
 }
 
 /** weekly-review with every input's options and bounds loaded, so widths — and the wrap — are final. */
-async function gotoWeeklyReview(page: Page, url: string): Promise<void> {
-  await page.goto(`${url}weekly-review`);
-  await expect(page.getByRole("combobox", { name: "Region" })).toBeEnabled();
-  await expect(page.getByRole("slider", { name: "Maximum" })).toBeVisible();
+async function expectFieldLines(
+  page: Page,
+  url: string,
+  viewport: { width: number; height: number },
+  openPanel = false,
+): Promise<void> {
+  test.slow();
+  const errors = collectConsoleErrors(page);
+  await openWeeklyReview(page, url, {
+    viewport,
+    combobox: "Region",
+    slider: "Maximum",
+  });
+  if (openPanel) await openDockedFilters(page);
+
+  expectLabelAndControlLines(await measureFields(weeklyReviewFields(page)));
+  expect(errors).toEqual([]);
 }
 
 test("the resting weekly-review bar puts its labels on one line and its controls on another, one height", async ({
   page,
   biacDev,
 }) => {
-  test.slow();
-  const errors = collectConsoleErrors(page);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await gotoWeeklyReview(page, biacDev.url);
-
-  expectLabelAndControlLines(await measureFields(weeklyReviewFields(page)));
-  expect(errors).toEqual([]);
+  await expectFieldLines(page, biacDev.url, { width: 1280, height: 800 });
 });
 
 // The opened panel wraps the toggle onto a row of its own, so no neighbour's
@@ -152,14 +160,7 @@ test("the opened docked weekly-review bar keeps one label line and one control l
   page,
   biacDev,
 }) => {
-  test.slow();
-  const errors = collectConsoleErrors(page);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await gotoWeeklyReview(page, biacDev.url);
-  await openDockedFilters(page);
-
-  expectLabelAndControlLines(await measureFields(weeklyReviewFields(page)));
-  expect(errors).toEqual([]);
+  await expectFieldLines(page, biacDev.url, { width: 1280, height: 800 }, true);
 });
 
 test("at 375px the opened docked bar stacks its inputs with one label gap and one control height", async ({
@@ -168,8 +169,11 @@ test("at 375px the opened docked bar stacks its inputs with one label gap and on
 }) => {
   test.slow();
   const errors = collectConsoleErrors(page);
-  await page.setViewportSize({ width: 375, height: 667 });
-  await gotoWeeklyReview(page, biacDev.url);
+  await openWeeklyReview(page, biacDev.url, {
+    viewport: { width: 375, height: 667 },
+    combobox: "Region",
+    slider: "Maximum",
+  });
   await openDockedFilters(page);
 
   const measured = await measureFields(weeklyReviewFields(page));

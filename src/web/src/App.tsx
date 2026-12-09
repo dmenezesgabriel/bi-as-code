@@ -1,7 +1,9 @@
 import { Outlet } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useRef, type ReactNode } from "react";
 import type { BiacConfig } from "virtual:biac-config";
 import type { NavTree } from "virtual:biac-pages";
+import { Button } from "./components/button";
+import { PanelLeftIcon } from "./components/icons";
 import { Breadcrumbs } from "./features/chrome/breadcrumbs";
 import { EditPageLink } from "./features/chrome/edit-page-link";
 import {
@@ -16,21 +18,20 @@ import { LanguageMenu } from "./features/chrome/language-menu";
 import { usePageChrome } from "./features/chrome/page-chrome";
 import { PageLanguageProvider } from "./features/chrome/page-language";
 import { SidebarNav } from "./features/chrome/sidebar-nav";
-import {
-  readDesktopOpen,
-  writeDesktopOpen,
-} from "./features/chrome/sidebar-storage";
+import type { ThemeMode } from "./features/chrome/theme";
 import { ThemeModeProvider } from "./features/chrome/theme-mode";
 import { ThemeToggle } from "./features/chrome/theme-toggle";
 import type { DeclaredLanguages, FrameWindow } from "./features/chrome/types";
 import type { PageChromeEntry } from "./features/pages/types";
 import type { LoadPageSearchDocuments } from "./features/search/types";
 import { useLanguage } from "./features/chrome/use-language";
-import { useMediaQuery } from "./features/chrome/use-media-query";
+import {
+  useSidebarVisibility,
+  type SidebarVisibility,
+} from "./features/chrome/use-sidebar-visibility";
 import { useTheme } from "./features/chrome/use-theme";
 import { cn } from "./lib/cn";
 
-const MOBILE_QUERY = "(max-width: 1023px)";
 const NO_LANGUAGES = fixedLanguages([]);
 const NO_PAGES: readonly PageChromeEntry[] = [];
 // Above the sidebar (z-40) so the button stays reachable while it is open.
@@ -39,10 +40,8 @@ const FLOATING_TOGGLE = "fixed top-2 left-2 z-50 bg-background shadow-sm";
 /**
  * The app chrome wrapping every route: a fixed sidebar nav, a slim header
  * carrying the toggle and breadcrumbs, and the routed page. Sidebar
- * visibility is breakpoint-aware — below `lg` the sidebar is an overlay
- * drawer whose open state is ephemeral (a link click, backdrop tap or
- * Escape dismisses it); at `lg` and above it sits beside the content, and
- * only an explicit toggle — persisted to sessionStorage — hides it there.
+ * visibility — the breakpoint, the ephemeral drawer, the persisted desktop
+ * choice — belongs to `useSidebarVisibility`; the shell only places it.
  * `nav.sidebar: false` in `biac.config.ts` removes the chrome entirely;
  * a page's front-matter `sidebar` and `header` (read off its manifest entry
  * in `pages`) override it piece by piece.
@@ -71,55 +70,21 @@ export function AppShell({
   editable?: boolean;
   frame?: FrameWindow;
 }) {
-  const isMobile = useMediaQuery(MOBILE_QUERY);
   const chrome = usePageChrome(pages, site.nav.sidebar);
   const theme = useTheme(site.theme);
   const languages = useDeclaredLanguages(declaredLanguages);
   const language = useLanguage(languages);
-  const [desktopOpen, setDesktopOpen] = useState<boolean | null>(
-    readDesktopOpen,
-  );
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const sidebar = useSidebarVisibility();
   const content = useRef<HTMLDivElement>(null);
   useFrameHeightReporter(content, site.embed.origins, frame);
   const framed = useFramed(frame);
 
-  const desktopVisible = desktopOpen !== false;
-  const visible = isMobile ? mobileOpen : desktopVisible;
-  const closeMobile = () => setMobileOpen(false);
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mobileOpen]);
-
-  function revealSidebar() {
-    if (isMobile) setMobileOpen(true);
-    else setDesktopOpen(true);
-  }
-
-  function toggleSidebar() {
-    if (isMobile) {
-      setMobileOpen((open) => !open);
-      return;
-    }
-    const open = !desktopVisible;
-    setDesktopOpen(open);
-    writeDesktopOpen(open);
-  }
-
   const toggle = chrome.sidebar && (
     <SidebarToggle
-      expanded={visible}
-      onToggle={toggleSidebar}
-      className={cn(
-        !chrome.header && FLOATING_TOGGLE,
-        !chrome.header && desktopVisible && "lg:left-74",
-      )}
+      expanded={sidebar.visible}
+      onToggle={sidebar.toggle}
+      floating={!chrome.header}
+      desktopVisible={sidebar.desktopVisible}
     />
   );
 
@@ -129,54 +94,135 @@ export function AppShell({
     <ThemeModeProvider mode={theme.mode}>
       <PageLanguageProvider language={language.language}>
         <div className="min-h-screen bg-background text-foreground">
-          {chrome.sidebar && mobileOpen && (
-            <div
-              data-testid="sidebar-backdrop"
-              aria-hidden
-              onClick={closeMobile}
-              className="fixed inset-0 z-30 bg-overlay lg:hidden"
-            />
-          )}
-          {chrome.sidebar && (
-            <aside className={sidebarClass(visible)}>
-              <SidebarNav
-                tree={tree}
-                siteTitle={site.title}
-                loadSearchDocuments={loadSearchDocuments}
-                onNavigate={closeMobile}
-                onRevealSearch={revealSidebar}
-              />
-            </aside>
-          )}
+          <AppSidebar
+            shown={chrome.sidebar}
+            visibility={sidebar}
+            tree={tree}
+            siteTitle={site.title}
+            loadSearchDocuments={loadSearchDocuments}
+          />
           {/* Framed, the viewport is the iframe the host sized from this
               element's height: a viewport-tall minimum would only let it grow. */}
           <div
             ref={content}
-            className={cn(
-              !framed && "min-h-screen",
-              chrome.sidebar && desktopVisible && "lg:pl-72",
+            className={contentClass(
+              framed,
+              chrome.sidebar,
+              sidebar.desktopVisible,
             )}
           >
-            {chrome.header ? (
-              <header className="sticky top-0 z-20 flex h-12 items-center border-b border-border bg-background px-4">
-                {toggle}
-                <Breadcrumbs tree={tree} />
-                {editable && <EditPageLink />}
-                <LanguageMenu
-                  languages={languages}
-                  language={language.language}
-                  onChoose={language.choose}
-                />
-                <ThemeToggle mode={theme.mode} onToggle={theme.toggle} />
-              </header>
-            ) : (
-              toggle
-            )}
+            <AppHeader
+              shown={chrome.header}
+              toggle={toggle}
+              tree={tree}
+              editable={editable}
+              languages={languages}
+              language={language.language}
+              onChooseLanguage={language.choose}
+              themeMode={theme.mode}
+              onToggleTheme={theme.toggle}
+            />
             <Outlet />
           </div>
         </div>
       </PageLanguageProvider>
     </ThemeModeProvider>
+  );
+}
+
+/** The sidebar's chrome: the mobile backdrop and the sliding panel. */
+function AppSidebar({
+  shown,
+  visibility,
+  tree,
+  siteTitle,
+  loadSearchDocuments,
+}: {
+  shown: boolean;
+  visibility: SidebarVisibility;
+  tree: NavTree;
+  siteTitle: string;
+  loadSearchDocuments?: LoadPageSearchDocuments;
+}) {
+  if (!shown) return null;
+  return (
+    <>
+      {visibility.drawerOpen && (
+        <div
+          data-testid="sidebar-backdrop"
+          aria-hidden
+          onClick={visibility.closeDrawer}
+          className="fixed inset-0 z-30 bg-overlay lg:hidden"
+        />
+      )}
+      <aside className={sidebarClass(visibility.visible)}>
+        <SidebarNav
+          tree={tree}
+          siteTitle={siteTitle}
+          loadSearchDocuments={loadSearchDocuments}
+          onNavigate={visibility.closeDrawer}
+          onRevealSearch={visibility.reveal}
+        />
+      </aside>
+    </>
+  );
+}
+
+/**
+ * The page header: breadcrumbs, the optional Edit link and language menu,
+ * the theme toggle, and the sidebar toggle. Without a header the shell keeps
+ * only the toggle, floating over the content so the drawer stays reachable.
+ */
+function AppHeader({
+  shown,
+  toggle,
+  tree,
+  editable,
+  languages,
+  language,
+  onChooseLanguage,
+  themeMode,
+  onToggleTheme,
+}: {
+  shown: boolean;
+  toggle: ReactNode;
+  tree: NavTree;
+  editable: boolean;
+  languages: readonly string[];
+  language: string | undefined;
+  onChooseLanguage: (language: string) => void;
+  themeMode: ThemeMode;
+  onToggleTheme: () => void;
+}) {
+  if (!shown) return <>{toggle}</>;
+  return (
+    <header className="sticky top-0 z-20 flex h-12 items-center border-b border-border bg-background px-4">
+      {toggle}
+      <Breadcrumbs tree={tree} />
+      {editable && <EditPageLink />}
+      <LanguageMenu
+        languages={languages}
+        language={language}
+        onChoose={onChooseLanguage}
+      />
+      <ThemeToggle mode={themeMode} onToggle={onToggleTheme} />
+    </header>
+  );
+}
+
+/**
+ * The content column's layout: viewport-tall in a tab of its own (framed,
+ * the iframe sizes it), padded past the sidebar only while the desktop
+ * panel shows.
+ */
+function contentClass(
+  framed: boolean,
+  hasSidebar: boolean,
+  desktopVisible: boolean,
+): string {
+  return cn(
+    !framed && "min-h-screen",
+    hasSidebar && desktopVisible && "lg:pl-72",
   );
 }
 
@@ -200,24 +246,25 @@ function sidebarClass(visible: boolean): string {
 function SidebarToggle({
   expanded,
   onToggle,
-  className,
+  floating,
+  desktopVisible,
 }: {
   expanded: boolean;
   onToggle: () => void;
-  className?: string;
+  floating: boolean;
+  desktopVisible: boolean;
 }) {
   return (
-    <button
-      type="button"
+    <Button
       aria-label="Toggle sidebar"
       aria-expanded={expanded}
       onClick={onToggle}
       className={cn(
-        "rounded-sm p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-        className,
+        floating && FLOATING_TOGGLE,
+        floating && desktopVisible && "lg:left-74",
       )}
     >
-      <span aria-hidden>☰</span>
-    </button>
+      <PanelLeftIcon />
+    </Button>
   );
 }

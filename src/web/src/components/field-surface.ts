@@ -1,3 +1,26 @@
+import { cn } from "../lib/cn";
+
+/**
+ * The bordered control box every filter input wears — radius, border, field
+ * background and text — decided here once. A site adds only what is its own:
+ * width, padding, height, hover and disabled faces.
+ *
+ * The focus ring is not part of it: `styles.css` draws one ring for every
+ * focusable element, and a wrapper whose inner input draws none opts into
+ * `.focus-ring-within` itself.
+ *
+ * @example
+ * <Combobox.Trigger className={fieldBox(`${FIELD_CONTROL_HEIGHT} w-full px-2`)} />
+ */
+const FIELD_BOX =
+  "rounded-md border border-input bg-field text-sm text-foreground";
+
+/** {@link FIELD_BOX} merged with a site's own utilities, through `cn` so a
+ * site overrides a box utility rather than emitting both. */
+export function fieldBox(className?: string): string {
+  return cn(FIELD_BOX, className);
+}
+
 /**
  * The type of every input's label. The slider sets it in a flex row that
  * also carries the live value; that row keeps `mb-1`, so it is as tall as

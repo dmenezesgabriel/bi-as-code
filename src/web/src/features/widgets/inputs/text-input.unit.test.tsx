@@ -8,8 +8,12 @@ import { usePageFilter } from "../../filters/use-page-filter";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import type { SqlBlock } from "../../pages/types";
 import { renderWithRegistry } from "../value/registry-harness";
-import { FIELD_CONTROL_HEIGHT, FIELD_LABEL_ROW } from "./field-line";
+import {
+  FIELD_CONTROL_HEIGHT,
+  FIELD_LABEL_ROW,
+} from "../../../components/field-surface";
 import { ParamsBridge } from "./params-bridge";
+import { expectNoOwnPredicate } from "./filter-binding.harness";
 import { expectParamCleared, lastWrittenParam } from "./select-harness";
 import { TextInput } from "./text-input";
 import type { TextInputProps } from "./types";
@@ -82,6 +86,22 @@ function field(name = "Search"): HTMLElement {
   return screen.getByRole("textbox", { name });
 }
 
+/**
+ * Mounts the field, types `value` and advances 100 ms with fake timers on —
+ * short of the debounce, leaving the timers on for the caller's `finally`.
+ */
+async function typeAndWaitOutDebounce(value = "abc") {
+  const port = mountWithPort();
+  const input = field();
+  vi.useFakeTimers();
+  fireEvent.change(input, { target: { value } });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  expect(port.written).toHaveLength(0);
+  return { port, input };
+}
+
 describe("TextInput — field", () => {
   it("renders a textbox named by title", () => {
     renderTextInput();
@@ -140,15 +160,8 @@ describe("TextInput — debounced commit", () => {
   });
 
   it("commits on blur without waiting out the debounce", async () => {
-    const port = mountWithPort();
-    const input = field();
-    vi.useFakeTimers();
     try {
-      fireEvent.change(input, { target: { value: "abc" } });
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(100);
-      });
-      expect(port.written).toHaveLength(0);
+      const { port, input } = await typeAndWaitOutDebounce();
 
       fireEvent.blur(input);
       expect(lastWrittenParam(port, "q")).toBe("abc");
@@ -158,15 +171,8 @@ describe("TextInput — debounced commit", () => {
   });
 
   it("commits on Enter without waiting out the debounce", async () => {
-    const port = mountWithPort();
-    const input = field();
-    vi.useFakeTimers();
     try {
-      fireEvent.change(input, { target: { value: "abc" } });
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(100);
-      });
-      expect(port.written).toHaveLength(0);
+      const { port, input } = await typeAndWaitOutDebounce();
 
       fireEvent.keyDown(input, { key: "Enter" });
       expect(lastWrittenParam(port, "q")).toBe("abc");
@@ -215,20 +221,18 @@ describe("TextInput — value lifecycle", () => {
 
 describe("TextInput — predicate", () => {
   it('contributes nothing to a filters=["q"] consumer even with a value', async () => {
-    const db = renderTextInput(
-      {},
-      {
-        port: new FakeFilterUrlPort("?q=abc"),
-        consumer: true,
-        blocks: [ORDERS],
-      },
+    await expectNoOwnPredicate(
+      () =>
+        renderTextInput(
+          {},
+          {
+            port: new FakeFilterUrlPort("?q=abc"),
+            consumer: true,
+            blocks: [ORDERS],
+          },
+        ),
+      "q",
     );
-
-    await waitFor(() => expect(db.queries.length).toBeGreaterThan(0));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(
-      db.queries.filter(({ sql }) => sql.includes("where q")),
-    ).toHaveLength(0);
   });
 });
 

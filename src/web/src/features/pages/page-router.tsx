@@ -21,7 +21,7 @@ import { PAGE_URL_TRAILING_SLASH } from "./route-of-pathname";
 import type {
   CompiledPageModule,
   DataUpdateSubscription,
-  ManifestPageEntry,
+  LoadablePageEntry,
   SqlTableMap,
 } from "./types";
 import type { BiacConfig } from "virtual:biac-config";
@@ -53,7 +53,7 @@ import type { NavTree } from "virtual:biac-pages";
  * export const router = buildPageRouter(pages, config, navTree);
  */
 export function buildPageRouter(
-  pages: ManifestPageEntry[],
+  pages: LoadablePageEntry[],
   site: BiacConfig,
   navTree: NavTree,
   history?: RouterHistory,
@@ -110,7 +110,7 @@ export function buildPageRouter(
 
 function pageRoute(
   rootRoute: AnyRootRoute,
-  entry: ManifestPageEntry,
+  entry: LoadablePageEntry,
   site: BiacConfig,
   pageSource: PageSourcePort | undefined,
   dataUpdates: DataUpdateSubscription | undefined,

@@ -3,17 +3,21 @@ import { expect, userEvent, waitFor } from "storybook/test";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import {
+  failingData,
+  pendingData,
   withPageFilters,
   withQueryData,
 } from "../../../../.storybook/decorators";
 import { ButtonGroup } from "./button-group";
 import {
   CHANNELS,
+  cascadedChannelDecorators,
   channelDecorators,
   expectAlert,
   labelledChannelDecorators,
   MIX,
 } from "./input-stories.fixture";
+import { expectErrorAlert } from "../state-plays.fixture";
 import type { ButtonGroupProps } from "./types";
 
 const meta = {
@@ -208,15 +212,7 @@ export const StalePruned: Story = {
  * `?region=West` param narrows the fence to its one matching channel. */
 export const CascadedOptions: Story = {
   args: { filters: "region" },
-  decorators: [
-    withQueryData(
-      [MIX],
-      FakeDuckDb.withRowsWhen(CHANNELS, (sql) =>
-        sql.includes('where "region" = ?') ? [CHANNELS[0]!] : null,
-      ),
-    ),
-    withPageFilters(new FakeFilterUrlPort("?region=West")),
-  ],
+  decorators: cascadedChannelDecorators(),
   play: async ({ canvas }) => {
     await waitFor(() => expect(canvas.getAllByRole("button")).toHaveLength(1));
     await expect(canvas.getByRole("button", { name: "Direct" })).toBeVisible();
@@ -225,10 +221,7 @@ export const CascadedOptions: Story = {
 
 /** While the options query is in flight the group renders disabled. */
 export const Loading: Story = {
-  decorators: [
-    withQueryData([MIX], FakeDuckDb.pending()),
-    withPageFilters(new FakeFilterUrlPort("")),
-  ],
+  decorators: pendingData([MIX]),
   play: async ({ canvas }) => {
     const group = await canvas.findByRole("group", { name: "Channel" });
     await expect(group).toHaveAttribute("data-disabled");
@@ -261,16 +254,8 @@ export const UnknownName: Story = {
 
 /** The query's own failure surfaces inline, naming the block. */
 export const QueryError: Story = {
-  decorators: [
-    withQueryData(
-      [MIX],
-      FakeDuckDb.failing("Catalog Error: Table mix does not exist"),
-    ),
-    withPageFilters(new FakeFilterUrlPort("")),
-  ],
-  play: async ({ canvas }) => {
-    await expectAlert(canvas, "mix", "does not exist");
-  },
+  decorators: failingData([MIX], "Catalog Error: Table mix does not exist"),
+  play: expectErrorAlert("mix", "does not exist"),
 };
 
 /** `data` without `valueColumn` is an authoring error, surfaced inline. */

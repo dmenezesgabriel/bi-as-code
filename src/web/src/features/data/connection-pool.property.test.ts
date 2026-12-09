@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { connectionPool } from "./connection-pool";
-import type { QueryConnection } from "./run-query";
+import { FakePoolConnection } from "./fake-pool-connection";
 
 /**
  * The pool is what keeps a page's charts inside duckdb-wasm's one-stream-per-
@@ -12,23 +12,6 @@ import type { QueryConnection } from "./run-query";
  * hanging on a waiter nothing will release.
  */
 
-class FakeConnection implements QueryConnection {
-  closed = false;
-  constructor(readonly id: number) {}
-  async send(): Promise<never> {
-    throw new Error("not queried here");
-  }
-  async prepare(): Promise<never> {
-    throw new Error("not queried here");
-  }
-  async close(): Promise<void> {
-    this.closed = true;
-  }
-  async discard(): Promise<void> {
-    this.closed = true;
-  }
-}
-
 /** A source that hands out numbered connections and measures concurrency. */
 function fakeSource() {
   const state = { opened: 0, live: 0, peak: 0 };
@@ -38,7 +21,7 @@ function fakeSource() {
       state.opened += 1;
       state.live += 1;
       state.peak = Math.max(state.peak, state.live);
-      return new FakeConnection(state.opened);
+      return new FakePoolConnection();
     },
   };
 }

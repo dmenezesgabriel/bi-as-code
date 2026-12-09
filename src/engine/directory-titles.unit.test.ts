@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ConfigFieldError } from "./biac-config-error.js";
 import { checkDirectoryTitles } from "./directory-titles.js";
-import type { PageManifestEntry } from "./types.js";
+import type { DiscoveredPageEntry } from "./types.js";
 
-function page(file: string): PageManifestEntry {
+function page(file: string): DiscoveredPageEntry {
   return { route: `/${file.slice("pages/".length, -3)}`, file, isIndex: false };
 }
 

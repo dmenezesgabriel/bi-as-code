@@ -7,17 +7,18 @@ import { DeltaDisplay } from "./delta-display";
 import { formatValue } from "./format";
 import { projectSparklinePoints, sparklineLabel } from "./sparkline-points";
 import { SparklineDisplay } from "./sparkline";
-import { ValueResult } from "./states";
+import { KpiLoading, ValueResult } from "./states";
 import type { BigValueProps, SparklineType } from "./types";
 
 /**
- * The `<BigValue>` MDX widget: a KPI headline — small title, formatted
- * scalar, signed delta below, sparkline inline-right — over an all-`<span>`
- * `display:block` tree so MDX `<p>` wrapping stays valid HTML. `data` names
- * a ```sql fence whose selected row holds the value and delta cells;
- * `sparkline` names a second fence for the series; `filters` names page
- * filters whose predicates wrap BOTH fences, so the KPI narrows as a unit.
- * A missing value cell renders `–` and hides the delta and sparkline.
+ * The `<BigValue>` MDX widget: a KPI block — a caption title, a `text-display`
+ * hero figure marked by one brand rule, the sparkline beside the figure and
+ * the signed delta on a meta row — over an all-`<span>` `display:block` tree
+ * so MDX `<p>` wrapping stays valid HTML. `data` names a ```sql fence whose
+ * selected row holds the value and delta cells; `sparkline` names a second
+ * fence for the series; `filters` names page filters whose predicates wrap
+ * BOTH fences, so the KPI narrows as a unit. A missing value cell renders `–`
+ * and hides the delta and sparkline.
  *
  * @example
  * <BigValue data="kpi" column="revenue" title="Quarter revenue" fmt="usd"
@@ -32,8 +33,17 @@ export function BigValue({
   // A cross-filter re-renders the figure in place; tabular digits keep its
   // width from jittering under the reader's eye as the value changes.
   return (
-    <span className="block tabular-nums">
-      <ValueResult name={data} result={result}>
+    <span data-kpi className="block tabular-nums">
+      <ValueResult
+        name={data}
+        result={result}
+        loading={
+          <KpiLoading
+            delta={props.delta !== undefined}
+            sparkline={props.sparkline !== undefined}
+          />
+        }
+      >
         {(rows) => (
           <BigValueSuccess
             resolved={resolveCells(rows, props)}
@@ -88,9 +98,9 @@ function resolveCells(
 }
 
 /**
- * The success face: title line, value + sparkline line, delta row. The
- * missing-cell case renders `–` and hides both dressing slots — a
- * param-driven empty result is not an author error.
+ * The success face: caption title, brand rule, hero figure line and delta
+ * meta row. The missing-cell case renders `–` at hero size and hides both
+ * dressing slots — a param-driven empty result is not an author error.
  */
 function BigValueSuccess({
   resolved,
@@ -108,12 +118,22 @@ function BigValueSuccess({
   return (
     <>
       {resolved.shownTitle !== undefined && (
-        <span className="block text-sm text-muted-foreground-faded">
+        <span
+          data-kpi-title
+          className="block text-caption text-muted-foreground-faded"
+        >
           {resolved.shownTitle}
         </span>
       )}
-      <span className="flex items-center gap-2">
-        <span className="text-xl font-semibold">{resolved.formatted}</span>
+      <span
+        data-kpi-accent
+        aria-hidden="true"
+        className="mt-2 block h-0.5 w-8 rounded-full bg-brand"
+      />
+      <span data-kpi-figure className="mt-2 flex items-center gap-2">
+        <span data-kpi-value className="text-display font-semibold">
+          {resolved.formatted}
+        </span>
         {!resolved.empty && props.sparkline !== undefined && (
           <SparklineSlot
             name={props.sparkline}
@@ -126,7 +146,7 @@ function BigValueSuccess({
         )}
       </span>
       {showDelta && (
-        <span className="block">
+        <span data-kpi-delta className="mt-1 block">
           <DeltaDisplay
             value={resolved.deltaCell}
             fmt={props.deltaFmt ?? props.fmt}

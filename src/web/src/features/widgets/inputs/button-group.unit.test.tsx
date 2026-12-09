@@ -4,7 +4,10 @@ import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import { ButtonGroup } from "./button-group";
-import { FIELD_CONTROL_HEIGHT, FIELD_LABEL_ROW } from "./field-line";
+import {
+  FIELD_CONTROL_HEIGHT,
+  FIELD_LABEL_ROW,
+} from "../../../components/field-surface";
 import {
   CHANNEL_MIX,
   CHANNEL_ROWS,

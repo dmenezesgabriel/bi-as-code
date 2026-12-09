@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
-import { FIELD_CONTROL_MIN_HEIGHT, FIELD_LABEL_ROW } from "./field-line";
+import {
+  FIELD_CONTROL_MIN_HEIGHT,
+  FIELD_LABEL_ROW,
+} from "../../../components/field-surface";
 import { MultiSelect } from "./multi-select";
 import {
   CHANNEL_MIX,
@@ -49,6 +52,18 @@ function removeButton(value: string) {
 /** The `channel` param of the port's last write. */
 function lastParam(port: FakeFilterUrlPort): string | null {
   return port.written.at(-1)?.searchParams.get("channel") ?? null;
+}
+
+/** Renders `<MultiSelect>` and picks `values` in the popup. */
+async function renderWithPicks(
+  values: readonly string[] = ["Direct", "Marketplace"],
+): Promise<FakeFilterUrlPort> {
+  const port = new FakeFilterUrlPort("");
+  renderMultiSelect({}, { port });
+  await openSelectPopup();
+  for (const value of values) await clickOption(value);
+  await waitFor(() => expect(lastParam(port)).toBe(JSON.stringify(values)));
+  return port;
 }
 
 describe("MultiSelect — field", () => {
@@ -119,29 +134,14 @@ describe("MultiSelect — option source", () => {
 
 describe("MultiSelect — selection lifecycle", () => {
   it('writes ?channel=["a","b"] and renders a chip per pick', async () => {
-    const port = new FakeFilterUrlPort("");
-    renderMultiSelect({}, { port });
-    await openSelectPopup();
+    await renderWithPicks();
 
-    await clickOption("Direct");
-    await clickOption("Marketplace");
-
-    await waitFor(() =>
-      expect(lastParam(port)).toBe('["Direct","Marketplace"]'),
-    );
     expect(removeButton("Direct")).not.toBeNull();
     expect(removeButton("Marketplace")).not.toBeNull();
   });
 
   it("deselects a picked option on a second click", async () => {
-    const port = new FakeFilterUrlPort("");
-    renderMultiSelect({}, { port });
-    await openSelectPopup();
-    await clickOption("Direct");
-    await clickOption("Marketplace");
-    await waitFor(() =>
-      expect(lastParam(port)).toBe('["Direct","Marketplace"]'),
-    );
+    const port = await renderWithPicks();
 
     await clickOption("Direct");
     await waitFor(() => expect(lastParam(port)).toBe('["Marketplace"]'));

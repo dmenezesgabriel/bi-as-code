@@ -21,12 +21,13 @@ type ProseTag =
   | "td";
 
 // Tailwind preflight zeroes heading sizes and paragraph margins, so markdown
-// would otherwise render as one run of body text. Weight, line-height and
-// balanced wrapping follow common document stylesheets; a heading that opens
-// its container (a page, a callout body) sits flush. `font-heading` is the
-// brand's heading font, which may differ from the body's.
+// would otherwise render as one run of body text. A heading's type step
+// carries its line-height; weight and balanced wrapping follow common
+// document stylesheets; a heading that opens its container (a page, a
+// callout body) sits flush. `font-heading` is the brand's heading font,
+// which may differ from the body's.
 const HEADING =
-  "max-w-measure font-heading font-semibold leading-tight text-balance first:mt-0";
+  "max-w-measure font-heading font-semibold text-balance first:mt-0";
 
 /**
  * A markdown element override for the MDX components map: renders `tag`
@@ -47,21 +48,39 @@ function proseElement(tag: ProseTag, scale: string) {
   return ProseElement;
 }
 
+// Each heading opens its section one Fibonacci step wider than the level
+// below it, then sits one group step from its own content, so the macro
+// break above a heading stays clearly larger than the block gap below it.
 export const ProseH1 = proseElement(
   "h1",
-  cn(HEADING, "mb-4 text-3xl font-bold"),
+  cn(HEADING, "mb-block-gap text-display font-bold"),
 );
-export const ProseH2 = proseElement("h2", cn(HEADING, "mt-10 mb-3 text-2xl"));
-export const ProseH3 = proseElement("h3", cn(HEADING, "mt-8 mb-2 text-xl"));
-export const ProseH4 = proseElement("h4", cn(HEADING, "mt-6 mb-2 text-lg"));
-export const ProseH5 = proseElement("h5", cn(HEADING, "mt-6 mb-2 text-base"));
-export const ProseH6 = proseElement("h6", cn(HEADING, "mt-6 mb-2 text-base"));
+export const ProseH2 = proseElement(
+  "h2",
+  cn(HEADING, "mt-major-section-gap mb-group-gap text-heading"),
+);
+export const ProseH3 = proseElement(
+  "h3",
+  cn(HEADING, "mt-section-gap mb-group-gap text-subheading"),
+);
+export const ProseH4 = proseElement(
+  "h4",
+  cn(HEADING, "mt-subsection-gap mb-group-gap text-body"),
+);
+export const ProseH5 = proseElement(
+  "h5",
+  cn(HEADING, "mt-subsection-gap mb-group-gap text-body"),
+);
+export const ProseH6 = proseElement(
+  "h6",
+  cn(HEADING, "mt-subsection-gap mb-group-gap text-body"),
+);
 // A paragraph carries the block gap itself, not only from the page column,
 // so paragraphs inside a callout, details or tab body keep the same rhythm.
 // The last one drops it so such a body ends flush with the widget's padding.
 export const ProseParagraph = proseElement(
   "p",
-  "mb-block-gap max-w-measure last:mb-0",
+  "mb-block-gap max-w-measure text-body last:mb-0",
 );
 // Lists and quotes are running text too, so they stop at the same measure.
 // Preflight strips list markers and their indent, which runs a list's items

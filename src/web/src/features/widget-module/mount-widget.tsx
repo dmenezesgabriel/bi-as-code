@@ -10,6 +10,7 @@ import type { SeriesChartProps } from "../widgets/charts/types";
 import { CardsProvider } from "../widgets/card/card-scope";
 import { withCard } from "../widgets/card/with-card";
 import spaStyles from "../../styles.css?inline";
+import { registerWidgetFonts } from "./register-widget-fonts";
 import type {
   ExportableWidget,
   MountMode,
@@ -81,6 +82,7 @@ export function mountWidget(
     );
   }
   const mode: MountMode = options.mode ?? "light";
+  registerWidgetFonts();
   const shadowRoot =
     container.shadowRoot ?? container.attachShadow({ mode: "open" });
   shadowRoot.replaceChildren();

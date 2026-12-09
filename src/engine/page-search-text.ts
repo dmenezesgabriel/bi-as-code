@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { SKIP, visit } from "unist-util-visit";
 import { expressionTranslationKey } from "./page-translations.js";
 import type { TranslationMap } from "./types.js";
+import { translationText } from "../contract/translations.js";
 
 /**
  * A page's prose, parsed once: literal text, or the key of a
@@ -55,7 +56,7 @@ export function proseText(
   const words = prose.map((segment) =>
     typeof segment === "string"
       ? segment
-      : translationText(translations, segment.key),
+      : (translationText(translations, segment.key) ?? ""),
   );
   return words.join(" ").replace(/\s+/g, " ").trim();
 }
@@ -75,13 +76,4 @@ function readsData(node: Nodes): boolean {
     (attribute) =>
       attribute.type === "mdxJsxAttribute" && attribute.name === "data",
   );
-}
-
-function translationText(translations: TranslationMap, key: string): string {
-  let value: TranslationMap[string] | undefined = translations;
-  for (const part of key.split(".")) {
-    if (typeof value !== "object" || !Object.hasOwn(value, part)) return "";
-    value = value[part];
-  }
-  return typeof value === "string" ? value : "";
 }

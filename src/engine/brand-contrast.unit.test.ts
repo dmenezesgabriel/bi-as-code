@@ -86,7 +86,7 @@ describe("checkBrandContrast — palette floors", () => {
 
     expect(error).toMatchObject({
       message:
-        "brand.palette.dark[0]: #5a5a5a against --chart-label-inside #0a0a0a measures 2.87:1, expected at least 3:1 (WCAG 2.2 SC 1.4.11) — change brand.palette.dark[0]",
+        "brand.palette.dark[0]: #5a5a5a against --chart-label-inside #0c0a09 measures 2.86:1, expected at least 3:1 (WCAG 2.2 SC 1.4.11) — change brand.palette.dark[0]",
     });
   });
 
@@ -124,27 +124,27 @@ describe("checkBrandContrast — each floor", () => {
     [
       "background against --primary",
       { background: { light: "#ffffff", dark: "#d4d4d4" } },
-      "brand.colors.background.dark: #d4d4d4 against --primary #e5e5e5 measures 1.17:1, expected at least 3:1 (WCAG 2.2 SC 1.4.11)",
+      "brand.colors.background.dark: #d4d4d4 against --primary #e7e5e4 measures 1.18:1, expected at least 3:1 (WCAG 2.2 SC 1.4.11)",
     ],
     [
       "primary against --secondary",
-      { primary: { light: "#171717", dark: "#808080" } },
-      "brand.colors.primary.dark: #808080 against --secondary #404040 measures 2.62:1, expected at least 3:1 (WCAG 2.2 SC 1.4.11)",
+      { primary: { light: "#171717", dark: "#8a8a8a" } },
+      "brand.colors.primary.dark: #8a8a8a against --secondary #44403c measures 2.97:1, expected at least 3:1 (WCAG 2.2 SC 1.4.11)",
     ],
     [
       "background against --foreground",
       { background: { light: "#666666", dark: "#0a0a0a" } },
-      "brand.colors.background.light: #666666 against --foreground #171717 measures 3.12:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3)",
+      "brand.colors.background.light: #666666 against --foreground #1c1917 measures 3.04:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3)",
     ],
     [
       "background against --muted-foreground",
       { background: { light: "#a0a0a0", dark: "#0a0a0a" } },
-      "brand.colors.background.light: #a0a0a0 against --muted-foreground #525252 measures 2.98:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3)",
+      "brand.colors.background.light: #a0a0a0 against --muted-foreground #57534e measures 2.91:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3)",
     ],
     [
       "background against --ring",
       { background: { light: "#c8c8c8", dark: "#0a0a0a" } },
-      "brand.colors.background.light: #c8c8c8 against --ring #737373 measures 2.83:1, expected at least 3:1 (WCAG 2.2 SC 2.4.13)",
+      "brand.colors.background.light: #c8c8c8 against --ring #78716c measures 2.86:1, expected at least 3:1 (WCAG 2.2 SC 2.4.13)",
     ],
     [
       "background against the default palette",
@@ -228,7 +228,7 @@ describe("checkBrandContrast — delta colours", () => {
 
     expect(error).toMatchObject({
       message:
-        "brand.colors.positive.light: #007a55 against its 10% chip over --card-mode-background #e1edea measures 4.47:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.positive.light",
+        "brand.colors.positive.light: #007a55 against its 10% chip over --card-mode-background #e1ede9 measures 4.46:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.positive.light",
     });
   });
 
@@ -275,8 +275,8 @@ describe("checkBrandContrast — delta colours", () => {
 describe("checkBrandContrast — field and sidebar", () => {
   it("accepts the default field and sidebar surfaces as brand colours", () => {
     const colours: BrandColours = {
-      field: { light: "#ffffff", dark: "#171717" },
-      sidebar: { light: "#fafafa", dark: "#171717" },
+      field: { light: "#ffffff", dark: "#1c1917" },
+      sidebar: { light: "#fafaf9", dark: "#1c1917" },
     };
 
     const check = () => checkBrandContrast(brandOf(colours));
@@ -290,7 +290,7 @@ describe("checkBrandContrast — field and sidebar", () => {
     expect(error).toMatchObject({
       keyPath: ["brand", "colors", "field", "light"],
       message:
-        "brand.colors.field.light: #f0f0f0 against --muted-foreground-faded #737373 measures 4.16:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.field.light",
+        "brand.colors.field.light: #f0f0f0 against --muted-foreground-faded #78716c measures 4.20:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.field.light",
     });
   });
 
@@ -299,7 +299,7 @@ describe("checkBrandContrast — field and sidebar", () => {
 
     expect(error).toMatchObject({
       message:
-        "brand.colors.sidebar.light: #cccccc against --ring #737373 measures 2.95:1, expected at least 3:1 (WCAG 2.2 SC 2.4.13) — change brand.colors.sidebar.light",
+        "brand.colors.sidebar.light: #cccccc against --ring #78716c measures 2.98:1, expected at least 3:1 (WCAG 2.2 SC 2.4.13) — change brand.colors.sidebar.light",
     });
   });
 
@@ -309,7 +309,7 @@ describe("checkBrandContrast — field and sidebar", () => {
     expect(error).toMatchObject({
       keyPath: ["brand", "colors", "sidebar", "dark"],
       message:
-        "brand.colors.sidebar.dark: #606060 against --sidebar-foreground #d4d4d4 measures 4.24:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.sidebar.dark",
+        "brand.colors.sidebar.dark: #606060 against --sidebar-foreground #d6d3d1 measures 4.22:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.sidebar.dark",
     });
   });
 });

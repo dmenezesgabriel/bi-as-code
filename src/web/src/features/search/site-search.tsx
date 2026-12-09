@@ -1,12 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
 import { Autocomplete } from "../../components/autocomplete";
+import { fieldBox } from "../../components/field-surface";
 import { usePageLanguage } from "../chrome/page-language";
 import type {
   LoadPageSearchDocuments,
   PageIndexState,
   PageSearchResult,
 } from "./types";
+import { searchShortcutLabel } from "./shortcut-label";
 import { usePageIndex } from "./use-page-index";
 import { useSearchShortcut } from "./use-search-shortcut";
 
@@ -36,6 +44,7 @@ export function SiteSearch({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   useSearchShortcut(inputRef, onReveal);
+  const shortcut = useShortcutLabel();
   const { query, searching, changeQuery } = useSearchQuery(onSearchingChange);
   const { state, prepare } = usePageIndex(loadDocuments, usePageLanguage());
   const results = useMemo(
@@ -61,25 +70,55 @@ export function SiteSearch({
         onValueChange={changeQuery}
         itemToStringValue={(result: PageSearchResult) => result.title}
       >
-        <Autocomplete.Input
-          ref={inputRef}
-          type="search"
-          placeholder="Search"
-          aria-label="Search pages"
-          aria-keyshortcuts="/ Control+K Meta+K"
-          onFocus={prepare}
-          onKeyDown={(event) => {
-            prepare();
-            if (event.key === "Escape") escape(event, query, changeQuery);
-          }}
-          className="h-8 w-full rounded-md border border-input bg-field px-2 text-sm text-foreground placeholder:text-muted-foreground-faded"
-        />
+        <div className="relative">
+          <Autocomplete.Input
+            ref={inputRef}
+            type="search"
+            placeholder="Search"
+            aria-label="Search pages"
+            aria-keyshortcuts="/ Control+K Meta+K"
+            onFocus={prepare}
+            onKeyDown={(event) => {
+              prepare();
+              if (event.key === "Escape") escape(event, query, changeQuery);
+            }}
+            className={fieldBox(
+              "h-8 w-full px-2 pr-16 placeholder:text-muted-foreground-faded",
+            )}
+          />
+          {/* The input's `aria-keyshortcuts` names the keys for assistive
+              tech, so the badge is visual only. It sits at the right edge
+              where the eye looks for the command it starts, and the narrow
+              drawer drops it below `sm` where space is scarcest. */}
+          <kbd
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 right-1.5 hidden h-5 -translate-y-1/2 items-center rounded-sm border border-border bg-muted px-1.5 font-mono text-caption text-muted-foreground-faded sm:inline-flex"
+          >
+            {shortcut}
+          </kbd>
+        </div>
         <Autocomplete.Status className="px-2 pt-1.5 text-xs text-muted-foreground empty:hidden">
           {searching ? searchStatusMessage(state, results.length) : ""}
         </Autocomplete.Status>
         {searching && <SearchResults onOpen={open} />}
       </Autocomplete.Root>
     </div>
+  );
+}
+
+const NO_NOTIFICATIONS = () => () => {};
+
+/**
+ * The badge's label. A page's platform cannot change under it, so the
+ * external store has no notification source; reading `navigator.platform`
+ * through `useSyncExternalStore` keeps the browser global out of render and
+ * gives the server snapshot the fallback chord.
+ */
+function useShortcutLabel(): string {
+  return useSyncExternalStore(
+    NO_NOTIFICATIONS,
+    () => searchShortcutLabel(navigator.platform),
+    () => searchShortcutLabel(""),
   );
 }
 

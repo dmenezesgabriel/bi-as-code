@@ -7,23 +7,7 @@ import {
   withMemoryRouter,
 } from "../../../.storybook/decorators";
 import { MarkdownPage } from "./markdown-page";
-import type { CompiledPageModule } from "./types";
-
-/** A page module shaped exactly like the compiled output — `default` is
- * the MDX component receiving `components`, `sqlBlocks` feeds the registry
- * mount decision. */
-function pageModule(partial: Partial<CompiledPageModule>): CompiledPageModule {
-  return {
-    default: () => null,
-    frontmatter: {},
-    title: null,
-    sqlBlocks: [],
-    sqlTables: {},
-    layout: {},
-    brandCss: "",
-    ...partial,
-  };
-}
+import { compiledPage } from "./page-module.fixture";
 
 const meta: Meta<typeof MarkdownPage> = {
   title: "Pages/MarkdownPage",
@@ -39,7 +23,7 @@ type Story = StoryObj<typeof MarkdownPage>;
  * right-rail "On this page" ToC once headings exist. */
 export const PlainPage: Story = {
   args: {
-    page: pageModule({
+    page: compiledPage({
       title: "Quarterly results",
       default: () => (
         <>
@@ -66,7 +50,7 @@ export const PlainPage: Story = {
  * inline under the highlighted code. */
 export const PageWithQuery: Story = {
   args: {
-    page: pageModule({
+    page: compiledPage({
       title: "With data",
       sqlBlocks: [{ name: "orders", sql: "select * from orders" }],
       default: ({ components }) => {
@@ -103,11 +87,11 @@ export const PageWithQuery: Story = {
   },
 };
 
-/** Consecutive blocks sit one block gap (16px) apart: widget roots carry
+/** Consecutive blocks sit one block gap (13px) apart: widget roots carry
  * no margin of their own, so the gap comes from the page column alone. */
 export const BlockRhythm: Story = {
   args: {
-    page: pageModule({
+    page: compiledPage({
       title: "Rhythm",
       default: () => (
         <>
@@ -129,7 +113,7 @@ export const BlockRhythm: Story = {
       below.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
     const gaps = [gap(kpis, chart), gap(chart, text), gap(text, table)];
 
-    await expect(gaps).toEqual([16, 16, 16]);
+    await expect(gaps).toEqual([13, 13, 13]);
   },
 };
 
@@ -137,7 +121,7 @@ export const BlockRhythm: Story = {
  * fills its container up to the container's 24px side padding. */
 export const FullWidth: Story = {
   args: {
-    page: pageModule({
+    page: compiledPage({
       title: "Dashboard",
       layout: { page_width: "full" },
       default: () => (
@@ -171,7 +155,7 @@ function OrdersAndRevenue() {
  * project's `layout` — drops the right rail even with headings to list. */
 export const WithoutTableOfContents: Story = {
   args: {
-    page: pageModule({
+    page: compiledPage({
       title: "Quarterly results",
       layout: { table_of_contents: false },
       default: OrdersAndRevenue,
@@ -193,7 +177,7 @@ export const WithoutTableOfContents: Story = {
  * rail is in the DOM at any width; it shows from a 59rem container up. */
 export const LabelledTableOfContents: Story = {
   args: {
-    page: pageModule({
+    page: compiledPage({
       title: "Quarterly results",
       layout: { table_of_contents_label: "Contents" },
       default: OrdersAndRevenue,
@@ -216,7 +200,7 @@ export const LabelledTableOfContents: Story = {
  * tinted page; the callout beside it stays prose chrome. */
 export const Cards: Story = {
   args: {
-    page: pageModule({
+    page: compiledPage({
       title: "Dashboard",
       layout: { cards: true },
       sqlBlocks: [{ name: "kpi", sql: "select 1280 as revenue" }],
@@ -254,6 +238,6 @@ export const Cards: Story = {
       getComputedStyle(
         canvasElement.querySelector("[data-cards]") as HTMLElement,
       ).backgroundColor,
-    ).toBe("rgb(250, 250, 250)");
+    ).toBe("rgb(250, 250, 249)");
   },
 };

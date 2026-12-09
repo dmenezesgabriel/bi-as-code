@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
 import { chartHosts, openWeeklyReviewCharts } from "./echart-hosts.js";
+import { openWeeklyReview } from "./weekly-review.js";
 
 /** `rounded-full` is `calc(infinity * 1px)`, which chromium paints as this. */
 const PILL = "3.35544e+07px";
@@ -57,12 +58,6 @@ async function expectCornersOnScale(
   }
 }
 
-async function openWeeklyReview(page: Page, url: string): Promise<void> {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(`${url}weekly-review`);
-  await expect(page.getByRole("combobox", { name: "Region" })).toBeVisible();
-}
-
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`${colorScheme} mode`, () => {
     test.use({ colorScheme });
@@ -72,7 +67,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       biacDev,
     }) => {
       const errors = collectConsoleErrors(page);
-      await openWeeklyReview(page, biacDev.url);
+      await openWeeklyReview(page, biacDev.url, {
+        viewport: { width: 1280, height: 720 },
+        combobox: "Region",
+      });
       await expectCornersOnScale(page, ["4px", "6px", "8px", PILL]);
       expect(errors).toEqual([]);
     });
@@ -81,7 +79,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       page,
       biacDev,
     }) => {
-      await openWeeklyReview(page, biacDev.url);
+      await openWeeklyReview(page, biacDev.url, {
+        viewport: { width: 1280, height: 720 },
+        combobox: "Region",
+      });
       await page.evaluate(() =>
         document.documentElement.style.setProperty("--radius", "0.75rem"),
       );

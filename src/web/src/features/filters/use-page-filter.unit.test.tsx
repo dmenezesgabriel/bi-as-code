@@ -19,9 +19,13 @@ function probe(
   id: string,
   opts: FilterOptions<string | string[]> | undefined,
   seen: (Filter<string | string[]> | undefined)[],
+  chip?: {
+    title?: string;
+    format?: (value: string | string[] | undefined) => string;
+  },
 ) {
   return function Probe() {
-    const filter = usePageFilter<string | string[]>(id, opts);
+    const filter = usePageFilter<string | string[]>(id, opts, chip);
     seen.push(filter);
     return null;
   };
@@ -96,8 +100,15 @@ describe("usePageFilter", () => {
   });
 
   describe("inside a FilterRosterProvider", () => {
-    function renderEnlisted(search: string, roster: FilterRoster) {
-      const Probe = probe("region", undefined, []);
+    function renderEnlisted(
+      search: string,
+      roster: FilterRoster,
+      chip?: {
+        title?: string;
+        format?: (value: string | string[] | undefined) => string;
+      },
+    ) {
+      const Probe = probe("region", undefined, [], chip);
       return render(
         <FiltersProvider port={new FakeFilterUrlPort(search)}>
           <FilterRosterProvider roster={roster}>
@@ -112,7 +123,22 @@ describe("usePageFilter", () => {
 
       renderEnlisted("?region=West", roster);
 
-      expect(roster.getSnapshot()).toBe(1);
+      expect(roster.getSnapshot().activeCount).toBe(1);
+    });
+
+    it("publishes the input's chip title and value formatter", () => {
+      const roster = new FilterRoster();
+
+      renderEnlisted("?region=West", roster, {
+        title: "Region",
+        format: (value) => `picked ${String(value)}`,
+      });
+
+      expect(roster.getSnapshot().chips[0]).toMatchObject({
+        id: "region",
+        title: "Region",
+        display: "picked West",
+      });
     });
 
     it("leaves the roster on unmount", () => {
@@ -121,7 +147,7 @@ describe("usePageFilter", () => {
 
       unmount();
 
-      expect(roster.getSnapshot()).toBe(0);
+      expect(roster.getSnapshot().activeCount).toBe(0);
     });
   });
 });

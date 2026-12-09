@@ -5,11 +5,14 @@ import type { Row } from "../../data/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import type { SqlBlock } from "../../pages/types";
 import {
+  failingData,
+  pendingData,
   withDataRuntime,
   withPageFilters,
   withQueryData,
 } from "../../../../.storybook/decorators";
 import { expectAlert, type StoryCanvas } from "./input-stories.fixture";
+import { expectErrorAlert } from "../state-plays.fixture";
 import { ParamsTable } from "./params-bridge";
 import { Slider } from "./slider";
 import type { SliderProps } from "./types";
@@ -189,10 +192,7 @@ export const PinnedByProps: Story = {
 
 /** While the bounds query is in flight the thumb is disabled. */
 export const Loading: Story = {
-  decorators: [
-    withQueryData([ORDERS], FakeDuckDb.pending()),
-    withPageFilters(new FakeFilterUrlPort("?amount=30")),
-  ],
+  decorators: pendingData([ORDERS], "?amount=30"),
   play: async ({ canvas }) => {
     const input = await canvas.findByRole("slider");
     await expect(input).toBeDisabled();
@@ -212,16 +212,11 @@ export const UnknownName: Story = {
 
 /** The query's own failure surfaces inline, naming the block. */
 export const QueryError: Story = {
-  decorators: [
-    withQueryData(
-      [ORDERS],
-      FakeDuckDb.failing("Catalog Error: Table orders does not exist"),
-    ),
-    withPageFilters(new FakeFilterUrlPort("")),
-  ],
-  play: async ({ canvas }) => {
-    await expectAlert(canvas, "orders", "does not exist");
-  },
+  decorators: failingData(
+    [ORDERS],
+    "Catalog Error: Table orders does not exist",
+  ),
+  play: expectErrorAlert("orders", "does not exist"),
 };
 
 /** `data` without `valueColumn` is an authoring error, surfaced inline. */

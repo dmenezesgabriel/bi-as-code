@@ -4,7 +4,7 @@ import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { SqlBlock } from "../../pages/types";
 import { BigValue } from "./big-value";
 import {
-  dbWith,
+  kpiDbWith,
   filteredDbWith,
   KPI,
   KPI_ROWS,
@@ -18,7 +18,7 @@ import type { BigValueProps } from "./types";
 function renderBigValue(
   props: Partial<BigValueProps> = {},
   {
-    db = dbWith(KPI_ROWS),
+    db = kpiDbWith(KPI_ROWS),
     blocks = [KPI, WEEKLY],
     provider = true,
     url,
@@ -81,6 +81,46 @@ describe("BigValue", () => {
     expect(screen.getByRole("img")).toBeInTheDocument();
   });
 
+  it("structures the block as a caption title, hero figure and meta row", async () => {
+    renderBigValue({
+      column: "revenue",
+      title: "Quarter revenue",
+      fmt: "usd",
+      delta: "wow_pct",
+      deltaFmt: "pct1",
+      sparkline: "weekly_revenue",
+    });
+
+    const title = await screen.findByText("Quarter revenue");
+    expect(title).toHaveAttribute("data-kpi-title");
+    expect(title.className).toContain("text-caption");
+
+    const figure = screen.getByText("$1.2M");
+    expect(figure).toHaveAttribute("data-kpi-value");
+    expect(figure.className).toContain("text-display");
+    expect(figure.closest(".tabular-nums")).not.toBeNull();
+
+    const delta = screen.getByText("+5.2%").closest("[data-kpi-delta]");
+    expect(delta).not.toBeNull();
+    expect(screen.getByRole("img").closest("[data-kpi-figure]")).toBe(
+      figure.parentElement,
+    );
+    expect(
+      figure.compareDocumentPosition(delta as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("marks the figure with one brand accent rule", async () => {
+    renderBigValue({ column: "revenue" });
+
+    await screen.findByText("1.2M");
+    const rules = document.querySelectorAll("[data-kpi-accent]");
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toHaveAttribute("aria-hidden");
+    expect(rules[0]?.className).toContain("bg-brand");
+  });
+
   it("sets the figure and its delta in tabular numerals", async () => {
     renderBigValue({
       column: "revenue",
@@ -99,6 +139,7 @@ describe("BigValue", () => {
 
     expect(await screen.findByText("$1.2M")).toBeInTheDocument();
     expect(screen.queryByRole("img")).toBeNull();
+    expect(document.querySelector("[data-kpi-delta]")).toBeNull();
   });
 
   it("defaults the title to the named column", async () => {
@@ -119,7 +160,7 @@ describe("BigValue", () => {
     renderBigValue(
       { column: "revenue", row: 1 },
       {
-        db: dbWith([
+        db: kpiDbWith([
           { revenue: 100, wow_pct: 0.01 },
           { revenue: 200, wow_pct: -0.02 },
         ]),
@@ -147,11 +188,13 @@ describe("BigValue", () => {
         deltaFmt: "pct1",
         sparkline: "weekly_revenue",
       },
-      { db: dbWith([], []) },
+      { db: kpiDbWith([], []) },
     );
 
     expect(await screen.findByText("Quarter revenue")).toBeInTheDocument();
-    expect(screen.getByText("–")).toBeInTheDocument();
+    const shown = screen.getByText("–");
+    expect(shown).toHaveAttribute("data-kpi-value");
+    expect(shown.className).toContain("text-display");
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -164,7 +207,7 @@ describe("BigValue", () => {
         deltaFmt: "pct1",
         sparkline: "weekly_revenue",
       },
-      { db: dbWith(KPI_ROWS, []) },
+      { db: kpiDbWith(KPI_ROWS, []) },
     );
 
     expect(await screen.findByText("1.2M")).toBeInTheDocument();
@@ -180,7 +223,7 @@ describe("BigValue", () => {
         deltaFmt: "pct1",
         sparkline: "weekly_revenue",
       },
-      { db: dbWith([{ revenue: 1234567, wow_pct: null }]) },
+      { db: kpiDbWith([{ revenue: 1234567, wow_pct: null }]) },
     );
 
     expect(await screen.findByText("1.2M")).toBeInTheDocument();
@@ -234,7 +277,7 @@ describe("BigValue", () => {
     },
   ])(
     "renders an inline alert on $case",
-    async ({ props, want, db = dbWith(KPI_ROWS) }) => {
+    async ({ props, want, db = kpiDbWith(KPI_ROWS) }) => {
       renderBigValue(props, { db });
 
       expect(await screen.findByRole("alert")).toHaveTextContent(want);
@@ -249,10 +292,33 @@ describe("BigValue", () => {
     );
   });
 
-  it("pulses a placeholder while the query is in flight", async () => {
-    renderBigValue({ column: "revenue" }, { db: FakeDuckDb.pending() });
+  it("reserves the KPI card while the query is in flight", async () => {
+    renderBigValue(
+      { column: "revenue", title: "Quarter revenue" },
+      { db: FakeDuckDb.pending() },
+    );
 
-    expect(await screen.findByRole("status")).toBeInTheDocument();
+    const status = await screen.findByRole("status", {
+      name: "Loading query result",
+    });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("Loading…")).toBeVisible();
+    expect(status.querySelector("[data-skeleton]")).not.toBeNull();
+  });
+
+  it("reserves the delta row only when the KPI declares a delta", async () => {
+    renderBigValue({ column: "revenue" }, { db: FakeDuckDb.pending() });
+    await screen.findByRole("status");
+    expect(document.querySelector("[data-kpi-loading-delta]")).toBeNull();
+  });
+
+  it("reserves a delta row when the KPI declares one", async () => {
+    renderBigValue(
+      { column: "revenue", delta: "wow_pct", deltaFmt: "pct1" },
+      { db: FakeDuckDb.pending() },
+    );
+    await screen.findByRole("status");
+    expect(document.querySelector("[data-kpi-loading-delta]")).not.toBeNull();
   });
 
   it("marks a negative delta good under downIsGood", async () => {
@@ -263,7 +329,7 @@ describe("BigValue", () => {
         deltaFmt: "pct1",
         downIsGood: true,
       },
-      { db: dbWith([{ revenue: 100, wow_pct: -0.041 }]) },
+      { db: kpiDbWith([{ revenue: 100, wow_pct: -0.041 }]) },
     );
 
     const delta = await screen.findByText("-4.1%");

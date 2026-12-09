@@ -65,21 +65,40 @@ function assetsContaining(outDir: string, needle: string): string[] {
   );
 }
 
+/**
+ * A temp project with one page at `pageSource` (the marker page by default),
+ * and `build`'s progress log silenced — every test here asserts on the
+ * output, never on the log.
+ */
+function markerProject(pageSource = `# ${PAGE_MARKER}\n`): string {
+  const root = makeTempProject();
+  writeProjectFile(root, "pages/index.md", pageSource);
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
+  return root;
+}
+
+/** Builds `root` and returns its output dir. */
+async function buildInto(root: string): Promise<string> {
+  await build([root]);
+  return join(root, "build");
+}
+
+/** The error a build rejects with; a build that resolves is itself a failure. */
+async function buildFailure(root: string): Promise<unknown> {
+  try {
+    await build([root]);
+  } catch (error) {
+    return error;
+  }
+  throw new Error(`build(${root}) resolved; expected it to reject`);
+}
+
 describe("biac build", () => {
   it("writes the SPA shell and compiled page chunks to <project>/build", async () => {
-    const root = makeTempProject();
     // Out of site search, whose chunk would carry the marker too: this
     // test counts the page's own chunk.
-    writeProjectFile(
-      root,
-      "pages/index.md",
-      `---\nindex: false\n---\n# ${PAGE_MARKER}\n`,
-    );
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await build([root]);
-
-    const outDir = join(root, "build");
+    const root = markerProject(`---\nindex: false\n---\n# ${PAGE_MARKER}\n`);
+    const outDir = await buildInto(root);
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     expect(html).toContain("__BIAC_THEME__");
     expect(html).toContain('id="root"');
@@ -90,13 +109,8 @@ describe("biac build", () => {
   }, 120_000);
 
   it("keeps the entry chunk within its budget and the heavy libraries in their own chunks", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", `# ${PAGE_MARKER}\n`);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await build([root]);
-
-    const outDir = join(root, "build");
+    const root = markerProject();
+    const outDir = await buildInto(root);
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     const entry = /src="\/assets\/(index-[^"]+\.js)"/.exec(html)?.[1];
     expect(entry).toBeDefined();
@@ -136,13 +150,8 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships no effect runtime — the browser's data port is promises", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", `# ${PAGE_MARKER}\n`);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await build([root]);
-
-    const outDir = join(root, "build");
+    const root = markerProject();
+    const outDir = await buildInto(root);
     // Effect's dist carries its module ids as strings; one in an emitted
     // chunk means the runtime the SPA dropped is back in the browser.
     expect(assetsContaining(outDir, "effect/Effect")).toEqual([]);
@@ -154,17 +163,10 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships no highlighter runtime and no grammar chunks — the fence is compiled", async () => {
-    const root = makeTempProject();
-    writeProjectFile(
-      root,
-      "pages/index.md",
+    const root = markerProject(
       "```sql\nselect 1 -- highlighted-at-compile\n```\n",
     );
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await build([root]);
-
-    const outDir = join(root, "build");
+    const outDir = await buildInto(root);
     const assets = readdirSync(join(outDir, "assets")).filter((name) =>
       name.endsWith(".js"),
     );
@@ -185,13 +187,8 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships the search documents as their own chunk, not in the entry", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", `# Home\n\n${PAGE_MARKER}\n`);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await build([root]);
-
-    const outDir = join(root, "build");
+    const root = markerProject(`# Home\n\n${PAGE_MARKER}\n`);
+    const outDir = await buildInto(root);
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     const entry = /src="\/assets\/([^"]+\.js)"/.exec(html)?.[1];
     const chunks = assetsContaining(outDir, PAGE_MARKER);
@@ -204,32 +201,23 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships no page editor and no page-source client", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", `# ${PAGE_MARKER}\n`);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await build([root]);
-
+    const root = markerProject();
     // The editor and its write path exist only under `biac dev`: a static
     // host has no endpoint to save to, so neither CodeMirror's bytes nor
     // the endpoint's URL may reach the output. vitest runs with
     // NODE_ENV=test, so this build has `import.meta.env.DEV` true — the
     // exclusion must not depend on it.
-    const outDir = join(root, "build");
+    const outDir = await buildInto(root);
     expect(buildFilesContaining(outDir, "codemirror")).toEqual([]);
     expect(buildFilesContaining(outDir, "/__biac/page-source/")).toEqual([]);
   }, 120_000);
 
   it("copies data/ byte-identical into build/data, nested dirs included", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", "# Data\n");
+    const root = markerProject("# Data\n");
     writeProjectFile(root, "data/orders.csv", CSV);
     writeProjectFile(root, "data/nested/deep/stub.parquet", PARQUET_STUB);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
 
-    await build([root]);
-
-    const outData = join(root, "build", "data");
+    const outData = join(await buildInto(root), "data");
     expect(readFileSync(join(outData, "orders.csv"), "utf8")).toBe(CSV);
     expect(readFileSync(join(outData, "nested/deep/stub.parquet"))).toEqual(
       PARQUET_STUB,
@@ -238,10 +226,7 @@ describe("biac build", () => {
 
   it("emits asset URLs under the configured base and copies data/ unchanged", async () => {
     const root = projectWithBase('"/bi-as-code"');
-
-    await build([root]);
-
-    const outDir = join(root, "build");
+    const outDir = await buildInto(root);
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     expect(html).toMatch(/src="\/bi-as-code\/assets\/[^"]+\.js"/);
     expect(html).toContain('href="/bi-as-code/favicon.svg"');
@@ -249,15 +234,11 @@ describe("biac build", () => {
   }, 120_000);
 
   it("answers every route with its own index.html, byte-identical to the shell", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", "# Home\n");
+    const root = markerProject("# Home\n");
     writeProjectFile(root, "pages/weekly-review.md", "# Weekly\n");
     writeProjectFile(root, "pages/nested/allocation.md", "# Allocated\n");
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
 
-    await build([root]);
-
-    const outDir = join(root, "build");
+    const outDir = await buildInto(root);
     const shell = readFileSync(join(outDir, "index.html"));
     expect(readFileSync(join(outDir, "weekly-review", "index.html"))).toEqual(
       shell,
@@ -269,12 +250,10 @@ describe("biac build", () => {
   }, 120_000);
 
   it("fails on a page under a reserved first segment, naming the page and the segment", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", "# Home\n");
+    const root = markerProject("# Home\n");
     writeProjectFile(root, "pages/data/notes.md", "# Notes\n");
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
 
-    const failure = await build([root]).catch((error: unknown) => error);
+    const failure = await buildFailure(root);
 
     expect(String(failure)).toMatch(
       /Reserved route "\/data\/notes" from "pages\/data\/notes\.md" — the build output owns the first segment "data"/,
@@ -283,56 +262,45 @@ describe("biac build", () => {
   }, 120_000);
 
   it("fails on a link to a route no page serves, naming the page line and the target", async () => {
-    const root = makeTempProject();
-    writeProjectFile(
-      root,
-      "pages/index.md",
-      "# Home\n\n[gone](/no-such-page)\n",
-    );
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const root = markerProject("# Home\n\n[gone](/no-such-page)\n");
 
-    const failure = await build([root]).catch((error: unknown) => error);
+    const failure = await buildFailure(root);
 
     expect(String(failure)).toMatch(/pages\/index\.md:3 → \/no-such-page/);
     expect(existsSync(join(root, "build"))).toBe(false);
   }, 120_000);
 
   it("keeps the copies' asset refs root-absolute under the configured base", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", "# Home\n");
+    const root = markerProject("# Home\n");
     writeProjectFile(root, "pages/weekly-review.md", "# Weekly\n");
     writeProjectFile(
       root,
       "biac.config.ts",
       'export default { base: "/bi-as-code/" };\n',
     );
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await build([root]);
 
     const copy = readFileSync(
-      join(root, "build", "weekly-review", "index.html"),
+      join(await buildInto(root), "weekly-review", "index.html"),
       "utf8",
     );
     expect(copy).toMatch(/src="\/bi-as-code\/assets\/[^"]+\.js"/);
   }, 120_000);
 
   it("fails on a page that does not compile, naming the page", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", "# Hi\n\n<Callout\n");
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const root = markerProject("# Hi\n\n<Callout\n");
 
-    await expect(build([root])).rejects.toThrow(/pages\/index\.md/);
+    const failure = await buildFailure(root);
+
+    expect(String(failure)).toMatch(/pages\/index\.md/);
     expect(existsSync(join(root, "build", "index.html"))).toBe(false);
   }, 120_000);
 
   it("fails on a page naming a filter with the editor's URL key, at the attribute", async () => {
-    const root = makeTempProject();
-    const page = '# Hi\n\n<Table data="orders" filters="edit" />\n';
-    writeProjectFile(root, "pages/index.md", page);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const root = markerProject(
+      '# Hi\n\n<Table data="orders" filters="edit" />\n',
+    );
 
-    const failure = await build([root]).catch((error: unknown) => error);
+    const failure = await buildFailure(root);
 
     expect(String(failure)).toMatch(
       /pages\/index\.md:3:22[^]*Reserved filter id "edit" on <Table filters>/,
@@ -341,15 +309,9 @@ describe("biac build", () => {
   }, 120_000);
 
   it("fails on a page whose icon is not in the catalog, naming the page and the closest name", async () => {
-    const root = makeTempProject();
-    writeProjectFile(
-      root,
-      "pages/index.md",
-      "---\nicon: calender\n---\n# Hi\n",
-    );
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const root = markerProject("---\nicon: calender\n---\n# Hi\n");
 
-    const failure = await build([root]).catch((error: unknown) => error);
+    const failure = await buildFailure(root);
 
     expect(String(failure)).toMatch(
       /Invalid front-matter in pages\/index\.md — icon: expected one of .*, got "calender" \(did you mean calendar\?\)/,
@@ -358,14 +320,12 @@ describe("biac build", () => {
   }, 120_000);
 
   it("fails on an unknown biac.config.ts key, naming it and the accepted ones", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", "# Hi\n");
+    const root = markerProject("# Hi\n");
     writeProjectFile(
       root,
       "biac.config.ts",
       'export default { pagewidth: "full" };\n',
     );
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
 
     await expect(build([root])).rejects.toThrow(
       "Invalid biac.config.ts:1:18 — pagewidth: unknown key, expected one of title, theme, nav, sql, interpreters",
@@ -374,14 +334,11 @@ describe("biac build", () => {
   }, 120_000);
 
   it("builds without a data/ directory and emits no build/data", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", "# No data\n");
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const root = markerProject("# No data\n");
+    const outDir = await buildInto(root);
 
-    await build([root]);
-
-    expect(existsSync(join(root, "build", "index.html"))).toBe(true);
-    expect(existsSync(join(root, "build", "data"))).toBe(false);
+    expect(existsSync(join(outDir, "index.html"))).toBe(true);
+    expect(existsSync(join(outDir, "data"))).toBe(false);
   }, 120_000);
 });
 
@@ -455,8 +412,7 @@ describe("biac build — data loaders", () => {
   }, 120_000);
 
   it("runs and keeps private the languages biac.config.ts adds, and ships the ones it disables", async () => {
-    const root = makeTempProject();
-    writeProjectFile(root, "pages/index.md", "# Loaders\n");
+    const root = markerProject("# Loaders\n");
     writeProjectFile(
       root,
       "biac.config.ts",
@@ -464,17 +420,15 @@ describe("biac build — data loaders", () => {
     );
     writeProjectFile(root, "data/gen.csv.pl", 'print "id\\n7\\n";\n');
     writeProjectFile(root, "data/py.csv.py", 'print("id")\n');
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
 
-    await build([root]);
+    const outDir = await buildInto(root);
 
-    const outData = join(root, "build", "data");
+    const outData = join(outDir, "data");
     expect(readFileSync(join(outData, "gen.csv"), "utf8")).toBe("id\n7\n");
     expect(buildFilesContaining(outData, "").sort()).toEqual([
       "gen.csv",
       "py.csv.py",
     ]);
-    const outDir = join(root, "build");
     expect(assetsContaining(outDir, process.execPath)).toEqual([]);
   }, 120_000);
 });

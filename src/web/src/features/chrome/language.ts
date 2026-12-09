@@ -3,9 +3,10 @@
  * chosen in the browser because `biac build` is a static folder with no
  * server to read a request (ADR-0008): a `?lang=` URL wins, then the
  * reader's last menu pick in `localStorage`, then the first language
- * `translations.yaml` declares. Every storage access is guarded like the
- * theme's: storage can throw in private modes.
+ * `translations.yaml` declares. Reads and writes go through the same
+ * guarded store the theme uses.
  */
+import { browserLocal } from "../../lib/safe-storage";
 
 /**
  * The URL search key that names the page language. The engine reserves the
@@ -39,20 +40,13 @@ export function resolveLanguage(
 
 /** The reader's last menu pick, or null. Unvalidated: `resolveLanguage` checks it. */
 export function readStoredLanguage(): string | null {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return browserLocal.read(STORAGE_KEY);
 }
 
 export function writeStoredLanguage(language: string): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, language);
-  } catch {
-    // Storage unavailable (private mode, quota) — the URL still carries
-    // the choice; it just doesn't follow the reader to a new tab.
-  }
+  // A refused write leaves the URL carrying the choice; it just doesn't
+  // follow the reader to a new tab.
+  browserLocal.write(STORAGE_KEY, language);
 }
 
 /**

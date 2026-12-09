@@ -112,6 +112,7 @@ Every session ends with a `playwright-cli` pass over the real running app (`bin/
 
 - `src/engine/` — node-side page pipeline (MDX compile, page manifest, vite plugin). No DOM, no web imports.
 - `src/cli/` — `biac dev|build|preview`; `src/cli/main.ts` is the composition root.
+- `src/contract/` — the wire shapes and the one `translationText` that cross between `src/engine` and `src/web`; it imports nothing outside itself ([ADR-0042](maintainer/adr/0042-the-wire-contract-lives-in-src-contract.md)).
 - `src/web/` — the SPA (browser only): `components/` (wrapped primitives), `features/` (pages, widgets, filters, crossfilter, data, editor), `lib/`.
 - `pages/` — the example project served to users (`.md` pages + `data/` files).
 - `test/` — `integration/` (+ `features/` cucumber), `e2e/`, `e2e-browser/`, `lib/` shared helpers.

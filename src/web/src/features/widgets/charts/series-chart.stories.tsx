@@ -4,8 +4,9 @@ import {
   withFilteredData,
   withQueryData,
   withThemeMode,
+  failingData,
+  pendingData,
 } from "../../../../.storybook/decorators";
-import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
 import type { SqlBlock } from "../../pages/types";
 import { SeriesChart } from "./series-chart";
@@ -18,6 +19,12 @@ import {
   dbWith,
   readyHost,
 } from "./series-chart.fixture";
+import {
+  expectCanvasLabel,
+  expectLegendSeries,
+  expectSeriesNames,
+} from "./series-chart-plays.fixture";
+import { expectErrorAlert, expectLoadingStatus } from "../state-plays.fixture";
 import type { SeriesChartWidgetProps } from "./types";
 
 const meta = {
@@ -34,12 +41,7 @@ type Story = StoryObj<typeof meta>;
 export const Success: Story = {
   decorators: [withQueryData([ORDERS_REGIONAL], dbWith(REGIONAL_ROWS))],
   play: async ({ canvasElement }) => {
-    const host = await readyHost(canvasElement);
-    expect(host.querySelector("canvas")).not.toBeNull();
-    expect(host).toHaveAttribute(
-      "aria-label",
-      "bar chart of revenue by region",
-    );
+    await expectCanvasLabel(canvasElement, "bar chart of revenue by region");
   },
 };
 
@@ -54,12 +56,7 @@ export const MultiSeries: Story = {
   },
   decorators: [withQueryData([WEEKLY_TREND], dbWith(TREND_ROWS))],
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{
-      series?: { name?: string }[];
-      legend?: unknown[];
-    }>(canvasElement);
-    expect(option.series?.map((s) => s.name)).toEqual(["North", "South"]);
-    expect(option.legend?.length).toBeGreaterThan(0);
+    await expectLegendSeries(canvasElement, ["North", "South"]);
   },
 };
 
@@ -120,10 +117,7 @@ export const MultiY: Story = {
   args: { data: "orders", x: "region", y: ["revenue", "orders"] },
   decorators: [withQueryData([ORDERS_REGIONAL], dbWith(REGIONAL_ROWS))],
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{ series?: { name?: string }[] }>(
-      canvasElement,
-    );
-    expect(option.series?.map((s) => s.name)).toEqual(["revenue", "orders"]);
+    await expectSeriesNames(canvasElement, ["revenue", "orders"]);
   },
 };
 
@@ -193,25 +187,17 @@ export const Dark: Story = {
 
 /** While the query is in flight the pulse reserves the chart's pixels. */
 export const Loading: Story = {
-  decorators: [withQueryData([ORDERS_REGIONAL], FakeDuckDb.pending())],
-  play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("status")).toBeVisible();
-  },
+  decorators: pendingData([ORDERS_REGIONAL]),
+  play: expectLoadingStatus,
 };
 
 /** The query's own failure surfaces inline, naming the block. */
 export const QueryError: Story = {
-  decorators: [
-    withQueryData(
-      [ORDERS_REGIONAL],
-      FakeDuckDb.failing("Catalog Error: Table orders does not exist"),
-    ),
-  ],
-  play: async ({ canvas }) => {
-    const alert = await canvas.findByRole("alert");
-    await expect(alert).toHaveTextContent("orders");
-    await expect(alert).toHaveTextContent("does not exist");
-  },
+  decorators: failingData(
+    [ORDERS_REGIONAL],
+    "Catalog Error: Table orders does not exist",
+  ),
+  play: expectErrorAlert("orders", "does not exist"),
 };
 
 /** `title` and `subtitle` render as text above the plot, and the title
@@ -230,7 +216,7 @@ export const Titled: Story = {
 /** The title stays over the loading pulse. */
 export const TitledLoading: Story = {
   args: { title: "Revenue by region", subtitle: "US dollars" },
-  decorators: [withQueryData([ORDERS_REGIONAL], FakeDuckDb.pending())],
+  decorators: pendingData([ORDERS_REGIONAL]),
   play: async ({ canvas }) => {
     const figure = canvas.getByRole("figure", { name: "Revenue by region" });
     await expect(figure).toContainElement(await canvas.findByRole("status"));
@@ -240,12 +226,10 @@ export const TitledLoading: Story = {
 /** The title stays over a failed query's alert. */
 export const TitledQueryError: Story = {
   args: { title: "Revenue by region", subtitle: "US dollars" },
-  decorators: [
-    withQueryData(
-      [ORDERS_REGIONAL],
-      FakeDuckDb.failing("Catalog Error: Table orders does not exist"),
-    ),
-  ],
+  decorators: failingData(
+    [ORDERS_REGIONAL],
+    "Catalog Error: Table orders does not exist",
+  ),
   play: async ({ canvas }) => {
     const figure = canvas.getByRole("figure", { name: "Revenue by region" });
     await expect(figure).toContainElement(await canvas.findByRole("alert"));

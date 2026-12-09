@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { Filter } from "../../filters/filter";
 import { usePageFilter } from "../../filters/use-page-filter";
 import { DraftTextField } from "./draft-text-field";
-import { FIELD_CONTROL_HEIGHT } from "./field-line";
+import { FIELD_CONTROL_HEIGHT } from "../../../components/field-surface";
 import { titleCase } from "./option-items";
 import { searchClause } from "./search-clause";
 import { formatMatchCount, useSearchMatchCount } from "./search-count";
@@ -25,12 +25,16 @@ import type { SearchProps } from "./types";
  * <Search id="q" column="region" title="Search regions" data="order_detail" filters={["region"]} />
  */
 export function Search(props: SearchProps): ReactElement {
-  const { id, column, method, initialValue, data, filters } = props;
-  const filter = usePageFilter<string>(id, {
-    column,
-    clause: searchClause(method ?? "contains"),
-    initialValue: initialValue || undefined,
-  });
+  const { id, column, method, initialValue, data, filters, title } = props;
+  const filter = usePageFilter<string>(
+    id,
+    {
+      column,
+      clause: searchClause(method ?? "contains"),
+      initialValue: initialValue || undefined,
+    },
+    { title: title ?? titleCase(id) },
+  );
   const match = useSearchMatchCount(data ?? "", filters, id);
   const failure = sourceError({
     data,

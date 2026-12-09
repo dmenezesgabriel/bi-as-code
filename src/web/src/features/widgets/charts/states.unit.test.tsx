@@ -7,10 +7,13 @@ import { ChartEmpty, ChartError, ChartLoading, ChartResult } from "./states";
 const SUCCESS: QueryResult = { status: "success", rows: [{ a: 1 }] };
 
 describe("chart states", () => {
-  it("sizes the loading pulse to the chart height", () => {
+  it("sizes the loading region to the chart height and fills it with the shimmer", () => {
     render(<ChartLoading height={260} />);
     const status = screen.getByRole("status", { name: "Loading query result" });
     expect(status).toHaveStyle({ height: "260px" });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("Loading…")).toBeVisible();
+    expect(status.querySelector("[data-skeleton]")).not.toBeNull();
   });
 
   it("names the query in the error alert", () => {

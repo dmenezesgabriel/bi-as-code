@@ -10,6 +10,11 @@ import {
   openOrderMixRow,
   test,
 } from "./dev-server.fixture.js";
+import {
+  expectProbeSurvived,
+  markPageProbe,
+  rewriteProjectFile,
+} from "./in-place-edit.js";
 
 test("renders the index page: title, prose, gfm table, highlighted sql fence", async ({
   page,
@@ -137,35 +142,23 @@ test("a content edit swaps the page in place: no reload, filters kept", async ({
   ]);
   // A full reload discards every window property, so the marker surviving
   // the edit proves the page updated in place.
-  await page.evaluate(() => {
-    (window as unknown as { __probe: string }).__probe = "kept";
-  });
+  await markPageProbe(page);
 
   const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
-  const original = readFileSync(file, "utf8");
-  await rewriteUntilServerLogs({
-    rewrite: () =>
-      writeFileSync(
-        file,
-        original.replace(
-          "# {$translations.weekly_review}",
-          "# {$translations.weekly_review}, edited",
-        ),
-      ),
+  await rewriteProjectFile({
+    file,
     log: biacDevMutable.log,
-    loggedPath: PAGE_SWAP_LOGGED_PATH,
-    attemptMs: 3_000,
-    timeoutMs: 20_000,
+    edit: (original) =>
+      original.replace(
+        "# {$translations.weekly_review}",
+        "# {$translations.weekly_review}, edited",
+      ),
   });
   await expect(
     page.getByRole("heading", { level: 1, name: "Weekly review, edited" }),
   ).toBeVisible();
 
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { __probe?: string }).__probe,
-    ),
-  ).toBe("kept");
+  await expectProbeSurvived(page);
   expect(new URL(page.url()).searchParams.get("region")).toBe("West");
   await expect(page.getByRole("combobox", { name: "Region" })).toContainText(
     "West",

@@ -3,11 +3,16 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FilterIds } from "../../filters/filter-ids";
 import { FakeDuckDb } from "../../data/fake-duckdb";
-import type { Row } from "../../data/types";
 import type { SqlBlock } from "../../pages/types";
 import { renderWithRegistry } from "../value/registry-harness";
 import { Column } from "./column";
 import { saveCsv } from "./save-csv";
+import {
+  expectEmptyTable,
+  expectFailedTable,
+  expectOrdersRows,
+  expectPendingTable,
+} from "./table-result.harness";
 import { Table } from "./table";
 
 vi.mock("./save-csv", () => ({ saveCsv: vi.fn() }));
@@ -52,6 +57,14 @@ describe("Table", () => {
     vi.mocked(saveCsv).mockClear();
   });
 
+  /** Renders the table over twelve numbered rows — the two-page fixture. */
+  function renderTwelveRows(): FakeDuckDb {
+    const db = new FakeDuckDb();
+    db.rows = Array.from({ length: 12 }, (_, i) => ({ n: i + 1 }));
+    renderTable({ db });
+    return db;
+  }
+
   it("renders the named query's rows as a sortable, paginated table", async () => {
     const db = new FakeDuckDb();
     db.rows = [
@@ -60,11 +73,7 @@ describe("Table", () => {
     ];
     renderTable({ db });
 
-    expect(await screen.findByRole("table")).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("columnheader").map((th) => th.textContent),
-    ).toEqual(["Region", "Orders"]);
-    expect(screen.getByRole("cell", { name: "West" })).toBeInTheDocument();
+    await expectOrdersRows();
   });
 
   it("downloads the named query's rows as <data>.csv", async () => {
@@ -98,9 +107,7 @@ describe("Table", () => {
   });
 
   it("pages at 10 rows by default", async () => {
-    const db = new FakeDuckDb();
-    db.rows = Array.from({ length: 12 }, (_, i) => ({ n: i + 1 }));
-    renderTable({ db });
+    renderTwelveRows();
 
     expect(await screen.findByText("Page 1 of 2 · 12 rows")).toBeVisible();
     expect(screen.getAllByRole("row")).toHaveLength(11);
@@ -116,32 +123,15 @@ describe("Table", () => {
   });
 
   it("shows a loading skeleton while the query is in flight", async () => {
-    const db = new FakeDuckDb();
-    db.queryRows = () => new Promise<Row[]>(() => {});
-    renderTable({ db });
-
-    expect(await screen.findByRole("status")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).toBeNull();
+    await expectPendingTable((db) => renderTable({ db }));
   });
 
   it("shows an inline error naming the query when the query fails", async () => {
-    const db = new FakeDuckDb();
-    db.failWhen = () => "Catalog Error: Table orders does not exist";
-    renderTable({ db });
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("orders");
-    expect(alert).toHaveTextContent("Table orders does not exist");
-    expect(screen.queryByRole("table")).toBeNull();
+    await expectFailedTable((db) => renderTable({ db }));
   });
 
   it("shows the empty state when the named query returns no rows", async () => {
-    const db = new FakeDuckDb();
-    db.rows = [];
-    renderTable({ db });
-
-    expect(await screen.findByText("0 rows")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).toBeNull();
+    await expectEmptyTable((db) => renderTable({ db }));
   });
 
   it("shows an inline alert naming a data value no sql block declares", async () => {
@@ -180,9 +170,7 @@ describe("Table", () => {
   });
 
   it("sorts and pages without re-querying the registry", async () => {
-    const db = new FakeDuckDb();
-    db.rows = Array.from({ length: 12 }, (_, i) => ({ n: i + 1 }));
-    renderTable({ db });
+    const db = renderTwelveRows();
 
     await screen.findByText("Page 1 of 2 · 12 rows");
     fireEvent.click(screen.getByRole("button", { name: "N" }));

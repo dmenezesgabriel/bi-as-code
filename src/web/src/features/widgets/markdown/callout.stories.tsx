@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 import { withQueryData } from "../../../../.storybook/decorators";
-import { dbWith, KPI, KPI_ROWS } from "../value/big-value.fixture";
+import { kpiDbWith, KPI, KPI_ROWS } from "../value/big-value.fixture";
 import { Value } from "../value/value";
 import { Callout } from "./callout";
 import type { CalloutProps, CalloutType } from "./types";
@@ -81,7 +81,7 @@ export const WithWidgets: Story = {
       </>
     ),
   },
-  decorators: [withQueryData([KPI], dbWith(KPI_ROWS))],
+  decorators: [withQueryData([KPI], kpiDbWith(KPI_ROWS))],
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("355")).toBeInTheDocument();
     await expect(await canvas.findByText("$1.2M")).toBeInTheDocument();

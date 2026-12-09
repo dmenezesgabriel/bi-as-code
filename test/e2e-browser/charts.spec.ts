@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   collectConsoleErrors,
   expect,
+  expectNoNewWorkerPosts,
   instrumentWorkerPosts,
   test,
   testBadRefs,
@@ -110,8 +111,6 @@ test("weekly-review renders every chart bound to their fences", async ({
   ]);
   expect(weekdays.xAxis[0]?.data).toEqual(["North", "South", "West"]);
 
-  const posts = await workerPosts(page);
-  expect(await workerPosts(page)).toBe(posts);
   expect(errors).toEqual([]);
 });
 
@@ -195,8 +194,6 @@ test("the scatter, histogram and heatmap apply their own option shapes", async (
   expect(heatmap.visualMap?.[0]?.min).toBe(4);
   expect(heatmap.visualMap?.[0]?.max).toBe(22);
 
-  const posts = await workerPosts(page);
-  expect(await workerPosts(page)).toBe(posts);
   expect(errors).toEqual([]);
 });
 
@@ -217,7 +214,7 @@ test("hovering the line chart shows an axis tooltip listing all regions", async 
   await expect(tip).toContainText("South:");
   await expect(tip).toContainText("West:");
 
-  expect(await workerPosts(page)).toBe(posts);
+  await expectNoNewWorkerPosts(page, posts);
   expect(errors).toEqual([]);
 });
 
@@ -254,7 +251,7 @@ test("the scatter, histogram and heatmap tooltips name their bound columns", asy
   await expect(heatmapTip).toContainText("region:");
   await expect(heatmapTip).toContainText("orders:");
 
-  expect(await workerPosts(page)).toBe(posts);
+  await expectNoNewWorkerPosts(page, posts);
   expect(errors).toEqual([]);
 });
 
@@ -342,7 +339,7 @@ test("the theme toggle repaints every chart in the other palette", async ({
     ?.color?.[0];
   // The Regional split's bar labels take each mode's muted text color from
   // the chart theme — `--muted-foreground` on white and on near-black.
-  expect((await optionAt(page, 0)).series[0]?.label?.color).toBe("#525252");
+  expect((await optionAt(page, 0)).series[0]?.label?.color).toBe("#57534e");
 
   await toggleTheme(page, "dark");
   const probes = await page.evaluate(() =>
@@ -368,12 +365,12 @@ test("the theme toggle repaints every chart in the other palette", async ({
   const darkRamp = (await optionAt(page, 5)).visualMap?.[0]?.inRange
     ?.color?.[0];
   expect(darkRamp).not.toBe(lightRamp);
-  expect((await optionAt(page, 0)).series[0]?.label?.color).toBe("#a1a1a1");
+  expect((await optionAt(page, 0)).series[0]?.label?.color).toBe("#a8a29e");
 
   await toggleTheme(page, "light");
 
   // A repaint is client-side theme work — no re-query reaches the worker.
-  expect(await workerPosts(page)).toBe(posts);
+  await expectNoNewWorkerPosts(page, posts);
   expect(errors).toEqual([]);
 });
 
@@ -405,13 +402,13 @@ test("every chart colour follows the theme tokens through a light, dark, light r
 
   await toggleTheme(page, "dark");
   await expectChartPaintsTokens(page);
-  expect((await chartPaintAt(page, 0)).splitLine).toBe("#262626");
+  expect((await chartPaintAt(page, 0)).splitLine).toBe("#292524");
 
   // Back to light: the charts re-init before `<html>` drops `.dark`, so
   // only a token read that names its own mode lands on the light values.
   await toggleTheme(page, "light");
   await expectChartPaintsTokens(page);
-  expect((await chartPaintAt(page, 0)).splitLine).toBe("#e5e5e5");
+  expect((await chartPaintAt(page, 0)).splitLine).toBe("#e7e5e4");
   expect(errors).toEqual([]);
 });
 
@@ -524,8 +521,6 @@ test("?region=West narrows the filter-declaring charts while the trend charts st
   const line = await optionAt(page, 3);
   expect(line.series.map((s) => s.name)).toEqual(["North", "South", "West"]);
 
-  const posts = await workerPosts(page);
-  expect(await workerPosts(page)).toBe(posts);
   expect(errors).toEqual([]);
 });
 

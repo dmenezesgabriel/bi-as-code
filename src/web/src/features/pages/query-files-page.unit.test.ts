@@ -1,20 +1,15 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readDocsFile } from "./docs-page.fixture";
 import { interpolateQuery } from "./interpolate";
 
-const DOCS_ROOT = path.join(import.meta.dirname, "../../../../../docs");
-const PAGE = readFileSync(
-  path.join(DOCS_ROOT, "pages/sql/query-files.md"),
-  "utf-8",
-);
+const PAGE = readDocsFile("pages/sql/query-files.md");
 const QUERY_FILES = ["island_counts.sql", "penguins/island_search.sql"];
 
 describe("the Query files reference", () => {
   it.each(QUERY_FILES)("shows queries/%s exactly as it is on disk", (name) => {
     // Arrange
-    const sql = readFileSync(path.join(DOCS_ROOT, "queries", name), "utf-8");
+    const sql = readDocsFile(`queries/${name}`);
 
     // Act
     const shown = PAGE.includes(sql.trimEnd());

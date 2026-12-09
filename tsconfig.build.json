@@ -10,6 +10,6 @@
     "sourceMap": true,
     "declaration": false
   },
-  "include": ["src/cli/**/*", "src/engine/**/*"],
+  "include": ["src/cli/**/*", "src/engine/**/*", "src/contract/**/*"],
   "exclude": ["**/*.test.ts", "src/web/**/*"]
 }

@@ -15,7 +15,7 @@ import type { ExportedWidgetTag, SqlBlock } from "./types.js";
  * (`src/web/src/features/widget-module/mount-widget.tsx`) renders exactly
  * these. Grows as more widgets become exportable.
  */
-export const EXPORTABLE_WIDGETS = ["BarChart"] as const;
+const EXPORTABLE_WIDGETS = ["BarChart"] as const;
 
 // One filename segment under build/widgets/: no dots, slashes or "..", so an
 // export name can never escape the directory or collide with an extension.

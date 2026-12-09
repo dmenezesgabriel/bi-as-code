@@ -7,23 +7,6 @@ sql:
 
 # {$translations.weekly_review}
 
-A standing read on the trading week: what moved, where it moved, and what
-to watch next. Figures below come from the `orders` data set shared with
-the [orders overview](/).
-
-<Callout type="info" title="Reading guide">
-Every figure on this page re-runs live against the `orders` table — the
-`?region=`, `?amount=`, `?ordered=`, `?q=`, `?order=` and `?large_orders=` URL
-parameters scope the widgets that declare `filters` and the queries that
-interpolate them. Charts cross-filter in session state, with no URL
-parameter: a regional-split bar click or an order-mix legend toggle
-narrows the `region`-filtered widgets, a drag across the order-size
-histogram the `amount`-filtered ones; repeat the gesture (or click
-the histogram once) to clear.
-</Callout>
-
-## {$translations.overview}
-
 <FilterBar>
   <Dropdown id="region" data="order_amounts" valueColumn="region" title="Region" filters={["region", "amount"]} />
   <Slider id="amount" data="order_amounts" valueColumn="amount" range title="Amount" filters={["region"]} />
@@ -39,10 +22,29 @@ the histogram once) to clear.
   <BigValue data="kpi" column="wow_pct" title="Revenue WoW" fmt="pct1" />
 </Row>
 
+<BarChart data="/queries/region_orders" x="region" y="revenue" title="Revenue by region" subtitle="Sum of order amounts, US dollars" labels filters={["region"]} select="crossfilter" />
+
 <Note>Figures cover the 13-week trading quarter; the delta compares the
 final week with the one before it.</Note>
 
 <LineBreak lines={2} />
+
+## {$translations.overview}
+
+A standing read on the trading week: what moved, where it moved, and what
+to watch next. Figures come from the `orders` data set shared with
+the [orders overview](/).
+
+<Callout type="info" title="Reading guide">
+Every figure on this page re-runs live against the `orders` table — the
+`?region=`, `?amount=`, `?ordered=`, `?q=`, `?order=` and `?large_orders=` URL
+parameters scope the widgets that declare `filters` and the queries that
+interpolate them. Charts cross-filter in session state, with no URL
+parameter: a regional-split bar click or an order-mix legend toggle
+narrows the `region`-filtered widgets, a drag across the order-size
+histogram the `amount`-filtered ones; repeat the gesture (or click
+the histogram once) to clear.
+</Callout>
 
 Quarter revenue closed at <Value data="kpi" column="revenue" fmt="usd" />,
 up <Delta data="kpi" column="wow_pct" fmt="pct1" text="WoW" /> on the prior
@@ -100,8 +102,6 @@ with the other two regions.
 | West   |    140 |  $6,100 |       +16% |
 | North  |    120 |  $4,800 |         0% |
 | South  |     95 |  $3,700 |         0% |
-
-<BarChart data="/queries/region_orders" x="region" y="revenue" title="Revenue by region" subtitle="Sum of order amounts, US dollars" labels filters={["region"]} select="crossfilter" />
 
 ```sql region_share echo display
 -- builds on queries/region_orders.sql: each region's share of all orders

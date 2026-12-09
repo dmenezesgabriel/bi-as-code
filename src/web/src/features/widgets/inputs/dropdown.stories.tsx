@@ -6,6 +6,8 @@ import type { Row } from "../../data/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import type { SqlBlock } from "../../pages/types";
 import {
+  failingData,
+  pendingData,
   withDataRuntime,
   withPageFilters,
   withQueryData,
@@ -13,6 +15,7 @@ import {
 import { Table } from "../table/table";
 import { Dropdown } from "./dropdown";
 import { expectAlert } from "./input-stories.fixture";
+import { expectErrorAlert } from "../state-plays.fixture";
 import { ParamsTable } from "./params-bridge";
 import type { DropdownProps } from "./types";
 
@@ -29,20 +32,6 @@ const REGIONS: Row[] = [
 function fakeDb(rows: Row[] = REGIONS): FakeDuckDb {
   const db = new FakeDuckDb();
   db.rows = rows;
-  return db;
-}
-
-/** A db whose queries never resolve — the loading face. */
-function pendingDb(): FakeDuckDb {
-  const db = new FakeDuckDb();
-  db.queryRows = () => new Promise<Row[]>(() => {});
-  return db;
-}
-
-/** A db whose queries all fail with `message`. */
-function failingDb(message: string): FakeDuckDb {
-  const db = new FakeDuckDb();
-  db.failWhen = () => message;
   return db;
 }
 
@@ -293,10 +282,7 @@ export const WithoutSearchOrClear: Story = {
 /** While the option query is in flight the trigger is disabled and shows
  * the spinner — a URL-seeded value still displays. */
 export const Loading: Story = {
-  decorators: [
-    withQueryData([ORDERS], pendingDb()),
-    withPageFilters(new FakeFilterUrlPort("?region=West")),
-  ],
+  decorators: pendingData([ORDERS], "?region=West"),
   play: async ({ canvas }) => {
     const trigger = canvas.getByRole("combobox");
     await expect(trigger).toBeDisabled();
@@ -317,16 +303,11 @@ export const UnknownName: Story = {
 
 /** The query's own failure surfaces inline, naming the block. */
 export const QueryError: Story = {
-  decorators: [
-    withQueryData(
-      [ORDERS],
-      failingDb("Catalog Error: Table orders does not exist"),
-    ),
-    withPageFilters(new FakeFilterUrlPort("")),
-  ],
-  play: async ({ canvas }) => {
-    await expectAlert(canvas, "orders", "does not exist");
-  },
+  decorators: failingData(
+    [ORDERS],
+    "Catalog Error: Table orders does not exist",
+  ),
+  play: expectErrorAlert("orders", "does not exist"),
 };
 
 /** `data` without `valueColumn` is an authoring error, surfaced inline. */

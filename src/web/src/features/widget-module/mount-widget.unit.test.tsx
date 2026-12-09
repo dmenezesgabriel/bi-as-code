@@ -18,13 +18,13 @@ const SPEC: WidgetSpec = {
  * reads and delegates everything else to jsdom's own resolution.
  */
 const FAKE_TOKENS: Record<string, string> = {
-  "--foreground": "#171717",
-  "--muted-foreground": "#525252",
+  "--foreground": "#1c1917",
+  "--muted-foreground": "#57534e",
   "--chart-axis": "#a1a1a1",
-  "--border": "#e5e5e5",
+  "--border": "#e7e5e4",
   "--background": "#ffffff",
   "--popover": "#ffffff",
-  "--popover-border": "#e5e5e5",
+  "--popover-border": "#e7e5e4",
   "--chart-label-inside": "#ffffff",
   "--chart-1": "#0072b2",
   "--chart-2": "#d55e00",
@@ -66,9 +66,63 @@ function mountedContainer(
   return { container, teardown: mountWidget(container, spec, { db }) };
 }
 
+/** The faces a stubbed `FontFace` constructor received. */
+interface InstalledFace {
+  readonly family: string;
+  readonly source: string;
+  readonly descriptors: FontFaceDescriptors;
+}
+
+/**
+ * jsdom implements neither the font loading API nor `FontFace`: stub both so
+ * a test can read what `mountWidget` registers on the host document.
+ */
+function installFontFaces(added: InstalledFace[]): void {
+  vi.stubGlobal(
+    "FontFace",
+    class {
+      constructor(
+        public family: string,
+        public source: string,
+        public descriptors: FontFaceDescriptors,
+      ) {}
+    },
+  );
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: {
+      add: (face: InstalledFace) => added.push(face),
+      [Symbol.iterator]: () => added[Symbol.iterator](),
+    },
+  });
+}
+
 describe("mountWidget", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    delete (document as { fonts?: unknown }).fonts;
+  });
+
+  it("registers the two self-hosted faces on the host document once, so the shadow tree paints in Geist", () => {
+    const added: InstalledFace[] = [];
+    installFontFaces(added);
+    stubShadowTokens();
+
+    const first = mountedContainer();
+    const second = mountedContainer();
+
+    expect(added.map(({ family }) => family)).toEqual(["Geist", "Geist Mono"]);
+    expect(added.map(({ source }) => source)).toEqual([
+      expect.stringContaining("/assets/fonts/Geist-Variable.woff2"),
+      expect.stringContaining("/assets/fonts/GeistMono-Variable.woff2"),
+    ]);
+    expect(added.map(({ descriptors }) => descriptors)).toEqual([
+      { weight: "100 900", display: "swap" },
+      { weight: "100 900", display: "swap" },
+    ]);
+
+    first.teardown();
+    second.teardown();
   });
 
   it("mounts the named widget with its query's rows inside a shadow root", async () => {

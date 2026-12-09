@@ -1,3 +1,4 @@
+// fallow-ignore-file unused-file -- cucumber loads this support file through its step-definition glob, never by import
 import { setDefaultTimeout } from "@cucumber/cucumber";
 import { EVENTUALLY_TIMEOUT_MS } from "../../../lib/http.ts";
 

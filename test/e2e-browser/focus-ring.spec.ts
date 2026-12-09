@@ -1,16 +1,12 @@
 import type { Page } from "@playwright/test";
-import {
-  collectConsoleErrors,
-  expect,
-  resultTables,
-  test,
-} from "./dev-server.fixture.js";
+import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
 import {
   contrastRatio,
   effectiveBackground,
   paintedRgb,
   readRootToken,
 } from "./contrast.js";
+import { openWeeklyReview } from "./weekly-review.js";
 
 /** Enough `Tab` presses to visit every kind of control on `/weekly-review`. */
 const STOPS = 40;
@@ -191,14 +187,6 @@ async function tourFocusRings(page: Page): Promise<FocusStop[]> {
   return rings;
 }
 
-async function openWeeklyReview(page: Page, url: string): Promise<void> {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(`${url}weekly-review`);
-  await expect(page.getByRole("combobox", { name: "Region" })).toBeVisible();
-  // Each result table adds sort headers and a pager to the tour.
-  await expect(resultTables(page)).toHaveCount(RESULT_TABLES);
-}
-
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`${colorScheme} mode`, () => {
     test.use({ colorScheme });
@@ -208,7 +196,12 @@ for (const colorScheme of ["light", "dark"] as const) {
       biacDev,
     }) => {
       const errors = collectConsoleErrors(page);
-      await openWeeklyReview(page, biacDev.url);
+      await openWeeklyReview(page, biacDev.url, {
+        viewport: { width: 1280, height: 720 },
+        combobox: "Region",
+        // Each result table adds sort headers and a pager to the tour.
+        resultTables: RESULT_TABLES,
+      });
       const ringToken = await paintedRgb(
         page,
         await readRootToken(page, "--ring"),

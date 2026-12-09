@@ -1,10 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
 import { ChartEmpty, ChartError, ChartLoading } from "./states";
-import {
-  expectLoadingStatus,
-  expectErrorAlert,
-  expectZeroRows,
-} from "../state-plays.fixture";
+import { expectErrorAlert, expectZeroRows } from "../state-plays.fixture";
 
 const meta: Meta = {
   title: "Widgets/ChartStates",
@@ -14,11 +11,21 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A chart-sized pulse while a query is in flight — the box reserves the
- * pixels the canvas will claim, so the page doesn't jump when data lands. */
+/** A chart-sized status while a query is in flight — the caption takes the
+ * first line and the shimmer fills the rest of the box the canvas will claim,
+ * so the page doesn't jump when data lands. */
 export const Loading: Story = {
   render: () => <ChartLoading height={300} />,
-  play: expectLoadingStatus,
+  play: async ({ canvas, canvasElement }) => {
+    const status = await canvas.findByRole("status", {
+      name: "Loading query result",
+    });
+    await expect(status).toHaveAttribute("aria-busy", "true");
+    await expect(canvas.getByText("Loading…")).toBeVisible();
+    await expect(status.getBoundingClientRect().height).toBe(300);
+    const plot = canvasElement.querySelector<HTMLElement>("[data-skeleton]");
+    await expect(plot?.getBoundingClientRect().height).toBeGreaterThan(200);
+  },
 };
 
 /** A block failure naming the query — a bad `data`/`x`/`y`/`fmt` ref or a

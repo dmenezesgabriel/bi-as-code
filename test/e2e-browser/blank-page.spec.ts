@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./dev-server.fixture.js";
 import { rootIsEmpty } from "./pending-requests.js";
 import { StallingProxy } from "./stalling-proxy.js";
@@ -10,6 +11,17 @@ test.use({ biacVerbose: true });
 // graph never evaluates, so `#root` stays empty — the blank page the report
 // exists to explain.
 const STALLED_MODULE = "/src/features/data/run-query.ts";
+
+/**
+ * Answers the stalled module from the browser side and loads weekly-review
+ * to the point where the static graph awaits it.
+ */
+async function stallGraphInBrowser(page: Page, url: string): Promise<void> {
+  await page.route(`**${STALLED_MODULE}`, () => {});
+  const stalled = page.waitForRequest((r) => r.url().includes(STALLED_MODULE));
+  await page.goto(`${url}weekly-review`, { waitUntil: "commit" });
+  await stalled;
+}
 
 test("names a module the server never answers as a server-side hang", async ({
   page,
@@ -45,10 +57,7 @@ test("names a module the browser never received as a browser-side hang", async (
   page,
   biacDev,
 }) => {
-  await page.route(`**${STALLED_MODULE}`, () => {});
-  const stalled = page.waitForRequest((r) => r.url().includes(STALLED_MODULE));
-  await page.goto(`${biacDev.url}weekly-review`, { waitUntil: "commit" });
-  await stalled;
+  await stallGraphInBrowser(page, biacDev.url);
 
   const report = await biacDev.blankPageReport();
 
@@ -84,10 +93,7 @@ test("forgets a request whose document was navigated away", async ({
   page,
   biacDev,
 }) => {
-  await page.route(`**${STALLED_MODULE}`, () => {});
-  const stalled = page.waitForRequest((r) => r.url().includes(STALLED_MODULE));
-  await page.goto(`${biacDev.url}weekly-review`, { waitUntil: "commit" });
-  await stalled;
+  await stallGraphInBrowser(page, biacDev.url);
   await page.unrouteAll({ behavior: "ignoreErrors" });
 
   await page.reload();

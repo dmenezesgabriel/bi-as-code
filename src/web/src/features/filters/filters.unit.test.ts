@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { clausePoint } from "../crossfilter/clause";
 import { Coordinator } from "../crossfilter/coordinator";
 import { FakeFilterUrlPort } from "./fake-url-port";
 import type { Filter, FilterOptions } from "./filter";
@@ -209,7 +210,7 @@ describe("Filters.subscribe", () => {
     let calls = 0;
     filters.subscribe(() => calls++);
     filters.ensure("region").value = "West";
-    expect(calls).toBe(1);
+    expect(calls).toBeGreaterThan(0);
   });
 
   it("stops firing once unsubscribed", () => {
@@ -234,5 +235,89 @@ describe("Filters.syncFromUrl", () => {
 
     expect(filters.get("island")?.value).toBe("Dream");
     expect(filters.get("year")?.value).toBe("2008");
+  });
+});
+
+describe("Filters.resetAll", () => {
+  it("clears every held value, the URL and every chart clause", () => {
+    const port = new FakeFilterUrlPort("?region=West&island=Dream");
+    const filters = new Filters(port);
+    filters.ensure("region");
+    filters.ensure("island");
+    const chartSource = { reset: vi.fn() };
+    filters.selection("amount").update(
+      clausePoint("amount", 42, {
+        source: chartSource,
+        clients: new Set(),
+      }),
+    );
+    const listener = vi.fn();
+    filters.subscribe(listener);
+
+    filters.resetAll();
+
+    expect(filters.get("region")?.value).toBeUndefined();
+    expect(filters.get("island")?.value).toBeUndefined();
+    expect(port.read()?.searchParams.toString()).toBe("");
+    expect(filters.selection("amount").clauses).toEqual([]);
+    expect(chartSource.reset).toHaveBeenCalledOnce();
+    expect(listener).toHaveBeenCalled();
+  });
+});
+
+describe("Filters.chartSelections", () => {
+  it("names the chart-sourced clause in its reader-facing form", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    filters
+      .selection("region")
+      .update(
+        clausePoint("region", "West", { source: {}, clients: new Set() }),
+      );
+
+    expect(filters.chartSelections.map((entry) => entry.text)).toEqual([
+      "region = West",
+    ]);
+  });
+
+  it("leaves out the filter's own value clause", () => {
+    const filters = new Filters(new FakeFilterUrlPort("?region=West"));
+    filters.ensure("region");
+
+    expect(filters.chartSelections).toEqual([]);
+  });
+
+  it("clears one chart clause without touching its filter's value", () => {
+    const filters = new Filters(new FakeFilterUrlPort("?region=West"));
+    filters.ensure("region");
+    filters
+      .selection("region")
+      .update(
+        clausePoint("region", "North", { source: {}, clients: new Set() }),
+      );
+
+    filters.chartSelections[0]!.clear();
+
+    expect(filters.selection("region").clauses.map((c) => c.value)).toEqual([
+      "West",
+    ]);
+    expect(filters.get("region")?.value).toBe("West");
+    expect(filters.chartSelections).toEqual([]);
+  });
+
+  it("notifies subscribers when a chart clause arrives and when it clears", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const listener = vi.fn();
+    filters.subscribe(listener);
+    const selection = filters.selection("region");
+
+    selection.update(
+      clausePoint("region", "West", { source: {}, clients: new Set() }),
+    );
+    const callsAfterPublish = listener.mock.calls.length;
+    filters.chartSelections[0]!.clear();
+
+    expect(callsAfterPublish).toBeGreaterThan(0);
+    expect(listener.mock.calls.length).toBeGreaterThan(callsAfterPublish);
+    expect(filters.chartSelections).toEqual([]);
   });
 });

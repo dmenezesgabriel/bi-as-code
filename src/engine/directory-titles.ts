@@ -1,5 +1,5 @@
 import { unknownKey } from "./biac-config-error.js";
-import type { DirectoryTitles, PageManifestEntry } from "./types.js";
+import type { DirectoryTitles, DiscoveredPageEntry } from "./types.js";
 
 /**
  * The `directories` key that titles a first-level folder of `pages/`.
@@ -24,7 +24,7 @@ export function directoryKey(folder: string): string {
  */
 export function checkDirectoryTitles(
   directories: DirectoryTitles,
-  entries: PageManifestEntry[],
+  entries: DiscoveredPageEntry[],
 ): void {
   const folders = pageFolderKeys(entries);
   const stale = Object.keys(directories).find((key) => !folders.has(key));
@@ -33,7 +33,7 @@ export function checkDirectoryTitles(
 }
 
 /** Every first-level folder of `pages/` that holds a page, at any depth. */
-function pageFolderKeys(entries: PageManifestEntry[]): Set<string> {
+function pageFolderKeys(entries: DiscoveredPageEntry[]): Set<string> {
   const keys = entries
     .map((entry) => entry.file.split("/"))
     .filter((segments) => segments.length > 2)

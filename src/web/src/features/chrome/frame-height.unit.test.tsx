@@ -33,6 +33,21 @@ function renderReporter(frame: FrameWindow, element: HTMLElement) {
   );
 }
 
+/**
+ * Mounts the reporter over a 640 px content box and the listed-intranet
+ * frame the positive cases share, returning the observer to fire.
+ */
+function mountReporter({
+  ancestors = [INTRANET],
+  height = 640,
+}: { ancestors?: string[]; height?: number } = {}) {
+  const observer = stubResizeObserver();
+  const frame = new FakeFrameWindow({ ancestorOrigins: ancestors });
+  const content = contentOfHeight(height);
+  const view = renderReporter(frame, content.element);
+  return { observer, frame, content, unmount: view.unmount };
+}
+
 describe("isFramed", () => {
   it("is true when the window's parent is another window", () => {
     expect(isFramed(new FakeFrameWindow({}))).toBe(true);
@@ -84,10 +99,7 @@ describe("parentOrigin", () => {
 
 describe("useFrameHeightReporter", () => {
   it("posts the content height to a listed parent, addressed to its origin", () => {
-    const observer = stubResizeObserver();
-    const frame = new FakeFrameWindow({ ancestorOrigins: [INTRANET] });
-    const content = contentOfHeight(640);
-    renderReporter(frame, content.element);
+    const { observer, frame } = mountReporter();
 
     act(() => observer.fire());
 
@@ -97,10 +109,7 @@ describe("useFrameHeightReporter", () => {
   });
 
   it("posts again only when the height changes", () => {
-    const observer = stubResizeObserver();
-    const frame = new FakeFrameWindow({ ancestorOrigins: [INTRANET] });
-    const content = contentOfHeight(640);
-    renderReporter(frame, content.element);
+    const { observer, frame, content } = mountReporter();
 
     act(() => observer.fire());
     act(() => observer.fire());
@@ -113,11 +122,9 @@ describe("useFrameHeightReporter", () => {
   });
 
   it("observes nothing when the parent's origin is not listed", () => {
-    const observer = stubResizeObserver();
-    const frame = new FakeFrameWindow({
-      ancestorOrigins: ["https://elsewhere.example.com"],
+    const { observer, frame } = mountReporter({
+      ancestors: ["https://elsewhere.example.com"],
     });
-    renderReporter(frame, contentOfHeight(640).element);
 
     act(() => observer.fire());
 
@@ -126,10 +133,8 @@ describe("useFrameHeightReporter", () => {
   });
 
   it("observes nothing when the browser masks the parent's origin", () => {
-    const observer = stubResizeObserver();
     // Firefox reports "null" under the iframe's referrerpolicy="no-referrer".
-    const frame = new FakeFrameWindow({ ancestorOrigins: ["null"] });
-    renderReporter(frame, contentOfHeight(640).element);
+    const { observer } = mountReporter({ ancestors: ["null"] });
 
     expect(observer.liveCount()).toBe(0);
   });
@@ -142,9 +147,7 @@ describe("useFrameHeightReporter", () => {
   });
 
   it("stops observing on unmount", () => {
-    const observer = stubResizeObserver();
-    const frame = new FakeFrameWindow({ ancestorOrigins: [INTRANET] });
-    const { unmount } = renderReporter(frame, contentOfHeight(640).element);
+    const { observer, unmount } = mountReporter();
 
     unmount();
 

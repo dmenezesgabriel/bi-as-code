@@ -38,7 +38,7 @@ type PaletteOption = { color?: string[] };
 export const Unbranded: Story = {
   play: async ({ canvasElement }) => {
     const surface = await within(canvasElement).findByText("primary surface");
-    expect(getComputedStyle(surface).backgroundColor).toBe("rgb(23, 23, 23)");
+    expect(getComputedStyle(surface).backgroundColor).toBe("rgb(28, 25, 23)");
     const option = await appliedOption<PaletteOption>(canvasElement);
     expect(option.color?.[0]).toBe("#0072b2");
   },

@@ -50,6 +50,24 @@ export function labelledChannelDecorators(): Decorator[] {
   ];
 }
 
+/**
+ * The cascade case: a page filter narrows the option source, so a
+ * `where "region" = ?` query returns only the West channel.
+ */
+export function cascadedChannelDecorators(
+  search = "?region=West",
+): Decorator[] {
+  return [
+    withQueryData(
+      [MIX],
+      FakeDuckDb.withRowsWhen(CHANNELS, (sql) =>
+        sql.includes('where "region" = ?') ? [CHANNELS[0]!] : null,
+      ),
+    ),
+    withPageFilters(new FakeFilterUrlPort(search)),
+  ];
+}
+
 export type StoryCanvas = ReturnType<typeof within>;
 
 /** Asserts the inline `role=alert` carries every fragment. */

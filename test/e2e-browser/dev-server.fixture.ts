@@ -136,6 +136,22 @@ export function workerPosts(page: Page): Promise<number> {
   );
 }
 
+/**
+ * Asserts the worker received nothing new — a client-side transform (sort,
+ * pager, tab switch) must not leak a re-query.
+ *
+ * @example
+ * const posts = await workerPosts(page);
+ * await sortByHeader(table, "Orders");
+ * await expectNoNewWorkerPosts(page, posts);
+ */
+export async function expectNoNewWorkerPosts(
+  page: Page,
+  postsBefore: number,
+): Promise<void> {
+  expect(await workerPosts(page)).toBe(postsBefore);
+}
+
 /** The repo's projects a test server can serve a copy of. */
 export type BiacProject = "shipped" | "docs";
 

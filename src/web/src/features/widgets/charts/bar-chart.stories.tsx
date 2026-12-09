@@ -33,6 +33,7 @@ import {
 import {
   REGIONAL_CROSSFILTER_DECORATORS,
   expectAlertNaming,
+  expectCanvasLabel,
   expectLabelFormatter,
   expectMeasureSeries,
   expectNoRowsFace,
@@ -65,12 +66,7 @@ export const Labeled: Story = {
   args: { labels: true },
   decorators: [withQueryData([ORDERS_REGIONAL], dbWith(REGIONAL_ROWS))],
   play: async ({ canvasElement }) => {
-    const host = await readyHost(canvasElement);
-    expect(host.querySelector("canvas")).not.toBeNull();
-    expect(host).toHaveAttribute(
-      "aria-label",
-      "bar chart of revenue by region",
-    );
+    await expectCanvasLabel(canvasElement, "bar chart of revenue by region");
     const option = await appliedOption<{
       series?: { type?: string }[];
       yAxis?: ValueAxisProbe[];
@@ -211,7 +207,7 @@ export const LabeledDark: Story = {
     const option = await appliedOption<{
       series?: { label?: { color?: string; textBorderWidth?: number } }[];
     }>(canvasElement);
-    expect(option.series?.[0]?.label?.color).toBe("#a1a1a1");
+    expect(option.series?.[0]?.label?.color).toBe("#a8a29e");
     expect(option.series?.[0]?.label?.textBorderWidth).toBeUndefined();
   },
 };

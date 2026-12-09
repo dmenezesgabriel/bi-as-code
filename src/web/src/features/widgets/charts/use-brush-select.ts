@@ -160,13 +160,27 @@ export function useBrushSelect(client: QueryClient): {
   ended: (params: ChartBrushEndParams, axis: BrushAxis) => void;
   optionApplied: (instance: EChartsType) => void;
 } {
-  const { clauseOptions, publish } = useChartPublish(client);
   const extentRef = useRef<unknown>(undefined);
   const areaRef = useRef<ChartBrushArea | undefined>(undefined);
+  const instanceRef = useRef<EChartsType | undefined>(undefined);
   const restoringRef = useRef(false);
+  const resettingRef = useRef(false);
+  const reset = useCallback(() => {
+    extentRef.current = undefined;
+    areaRef.current = undefined;
+    const instance = instanceRef.current;
+    if (!instance) return;
+    resettingRef.current = true;
+    try {
+      instance.dispatchAction({ type: "brush", areas: [] });
+    } finally {
+      resettingRef.current = false;
+    }
+  }, []);
+  const { clauseOptions, publish } = useChartPublish(client, reset);
   const publishAreas = useCallback(
     (areas: readonly ChartBrushArea[] | undefined, axis: BrushAxis) => {
-      if (restoringRef.current) return;
+      if (restoringRef.current || resettingRef.current) return;
       const area = areas?.find(
         (candidate) => candidate.brushType === "lineX" && candidate.coordRange,
       );
@@ -189,6 +203,7 @@ export function useBrushSelect(client: QueryClient): {
     [publishAreas],
   );
   const optionApplied = useCallback((instance: EChartsType) => {
+    instanceRef.current = instance;
     restoringRef.current = true;
     try {
       instance.dispatchAction({

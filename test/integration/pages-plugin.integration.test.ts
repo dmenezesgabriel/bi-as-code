@@ -59,6 +59,42 @@ function pageModule(dev: ViteDevServer, file: string) {
   return dev.environments.client.moduleGraph.getModuleById(file);
 }
 
+/** Serves a page whose front-matter is `frontmatter`; returns the module code. */
+async function serveFrontmatterPage(frontmatter: string): Promise<string> {
+  const root = makeProject();
+  writeFile("pages/index.md", `---\n${frontmatter}\n---\n# Hi\n`);
+  const dev = await makeServer(root);
+  const result = await dev.transformRequest(
+    `/@fs${join(root, "pages/index.md")}`,
+  );
+  return result?.code ?? "";
+}
+
+interface ServedPage {
+  readonly dev: ViteDevServer;
+  readonly pagePath: string;
+  readonly manifestTimestamp: number | undefined;
+}
+
+/**
+ * A dev server serving one index page that has been transformed once, with
+ * its manifest loaded — the baseline a hot-update test then edits against.
+ */
+async function serveIndexPage(source: string): Promise<ServedPage> {
+  const root = makeProject();
+  const pagePath = join(root, "pages/index.md");
+  writeFile("pages/index.md", source);
+  const dev = await makeServer(root);
+  await waitForWatch(dev, join(root, "pages"), "index.md");
+  await loadManifest(dev);
+  await dev.transformRequest(`/@fs${pagePath}`);
+  return {
+    dev,
+    pagePath,
+    manifestTimestamp: manifestModule(dev)!.lastInvalidationTimestamp,
+  };
+}
+
 describe("page transform", () => {
   it("compiles a page under pages/ into a module on request", async () => {
     const root = makeProject();
@@ -309,15 +345,9 @@ describe("page transform", () => {
   ])(
     "serves a page's %s front-matter in its layout export",
     async (_key, frontmatter, layout) => {
-      const root = makeProject();
-      writeFile("pages/index.md", `---\n${frontmatter}\n---\n# Hi\n`);
-      const dev = await makeServer(root);
-
-      const result = await dev.transformRequest(
-        `/@fs${join(root, "pages/index.md")}`,
+      expect(await serveFrontmatterPage(frontmatter)).toContain(
+        `export const layout = ${layout};`,
       );
-
-      expect(result?.code).toContain(`export const layout = ${layout};`);
     },
   );
 
@@ -335,15 +365,7 @@ describe("page transform", () => {
   ])(
     "serves a page whose %s as a compile error",
     async (_case, frontmatter, message) => {
-      const root = makeProject();
-      writeFile("pages/index.md", `---\n${frontmatter}\n---\n# Hi\n`);
-      const dev = await makeServer(root);
-
-      const result = await dev.transformRequest(
-        `/@fs${join(root, "pages/index.md")}`,
-      );
-
-      expect(result?.code).toContain(message);
+      expect(await serveFrontmatterPage(frontmatter)).toContain(message);
     },
   );
 
@@ -532,14 +554,8 @@ describe("file watching", () => {
   });
 
   it("invalidates only the page module when a page's body is edited", async () => {
-    const root = makeProject();
-    const pagePath = join(root, "pages/index.md");
-    writeFile("pages/index.md", "# Old heading\n");
-    const dev = await makeServer(root);
-    await waitForWatch(dev, join(root, "pages"), "index.md");
-    await loadManifest(dev);
-    await dev.transformRequest(`/@fs${pagePath}`);
-    const manifestTimestamp = manifestModule(dev)!.lastInvalidationTimestamp;
+    const { dev, pagePath, manifestTimestamp } =
+      await serveIndexPage("# Old heading\n");
 
     await expectInvalidated(pageModule(dev, pagePath), () =>
       writeFile("pages/index.md", "# New heading\n"),
@@ -582,14 +598,9 @@ describe("file watching", () => {
   });
 
   it("keeps the manifest when a non-nav front-matter field is edited", async () => {
-    const root = makeProject();
-    const pagePath = join(root, "pages/index.md");
-    writeFile("pages/index.md", "---\ntitle: Same\n---\n# Hi\n");
-    const dev = await makeServer(root);
-    await waitForWatch(dev, join(root, "pages"), "index.md");
-    await loadManifest(dev);
-    await dev.transformRequest(`/@fs${pagePath}`);
-    const manifestTimestamp = manifestModule(dev)!.lastInvalidationTimestamp;
+    const { dev, pagePath, manifestTimestamp } = await serveIndexPage(
+      "---\ntitle: Same\n---\n# Hi\n",
+    );
 
     await expectInvalidated(pageModule(dev, pagePath), () =>
       writeFile(
@@ -604,14 +615,9 @@ describe("file watching", () => {
   });
 
   it("keeps the manifest when an edit breaks a page's front-matter, so the page reports it", async () => {
-    const root = makeProject();
-    const pagePath = join(root, "pages/index.md");
-    writeFile("pages/index.md", "---\ntitle: Ok\n---\n# Hi\n");
-    const dev = await makeServer(root);
-    await waitForWatch(dev, join(root, "pages"), "index.md");
-    await loadManifest(dev);
-    await dev.transformRequest(`/@fs${pagePath}`);
-    const manifestTimestamp = manifestModule(dev)!.lastInvalidationTimestamp;
+    const { dev, pagePath, manifestTimestamp } = await serveIndexPage(
+      "---\ntitle: Ok\n---\n# Hi\n",
+    );
 
     await expectInvalidated(pageModule(dev, pagePath), () =>
       writeFile("pages/index.md", "---\ntitle: [unclosed\n---\n# Hi\n"),

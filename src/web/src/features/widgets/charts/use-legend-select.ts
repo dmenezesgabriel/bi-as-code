@@ -64,12 +64,26 @@ export function useLegendSelect(client: QueryClient): {
   changed: (params: ChartLegendSelectParams, target: LegendTarget) => void;
   optionApplied: (instance: EChartsType) => void;
 } {
-  const { clauseOptions, publish } = useChartPublish(client);
   const selectedRef = useRef<Readonly<Record<string, boolean>> | undefined>(
     undefined,
   );
+  const instanceRef = useRef<EChartsType | undefined>(undefined);
+  const resettingRef = useRef(false);
+  const reset = useCallback(() => {
+    selectedRef.current = undefined;
+    const instance = instanceRef.current;
+    if (!instance) return;
+    resettingRef.current = true;
+    try {
+      instance.dispatchAction({ type: "legendAllSelect" });
+    } finally {
+      resettingRef.current = false;
+    }
+  }, []);
+  const { clauseOptions, publish } = useChartPublish(client, reset);
   const changed = useCallback(
     (params: ChartLegendSelectParams, target: LegendTarget) => {
+      if (resettingRef.current) return;
       const selected = params.selected;
       if (!selected) return;
       selectedRef.current = selected;
@@ -82,6 +96,7 @@ export function useLegendSelect(client: QueryClient): {
     [clauseOptions, publish],
   );
   const optionApplied = useCallback((instance: EChartsType) => {
+    instanceRef.current = instance;
     const selected = selectedRef.current;
     if (selected) instance.setOption({ legend: { selected: { ...selected } } });
   }, []);

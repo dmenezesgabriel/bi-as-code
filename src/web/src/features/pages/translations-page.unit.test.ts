@@ -1,15 +1,10 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readDocsFile } from "./docs-page.fixture";
 import { interpolateQuery } from "./interpolate";
 
-const DOCS_ROOT = path.join(import.meta.dirname, "../../../../../docs");
-const PAGE = readFileSync(
-  path.join(DOCS_ROOT, "pages/sql/translations.md"),
-  "utf-8",
-);
-const FILE = readFileSync(path.join(DOCS_ROOT, "translations.yaml"), "utf-8");
+const PAGE = readDocsFile("pages/sql/translations.md");
+const FILE = readDocsFile("translations.yaml");
 
 /** The one key `fr` leaves out, so a French reader sees the `en` text. */
 const FALLBACK_KEY = "fallback_note";

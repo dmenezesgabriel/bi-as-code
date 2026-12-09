@@ -2,6 +2,18 @@ import { describe, expect, it } from "vitest";
 import { ColumnError } from "../value/types";
 import { binRule, fromHistogramBins, toHistogram } from "./to-histogram";
 
+/** The ten-bin `amount` model the bin-count tests compare. */
+function tenBins(rows: { amount: number }[]) {
+  return toHistogram(rows, { value: "amount", binCount: 10 });
+}
+
+/** Asserts the ten-bin, width-10 grid both bin-count rules must produce. */
+function expectTenBins(model: ReturnType<typeof toHistogram>): void {
+  expect(model.bins).toHaveLength(10);
+  expect(model.bins[0]).toEqual({ start: 0, end: 10 });
+  expect(model.bins[9]).toEqual({ start: 90, end: 100 });
+}
+
 describe("toHistogram", () => {
   it("returns an empty model for no rows", () => {
     expect(toHistogram([], { value: "amount" })).toEqual({
@@ -32,10 +44,8 @@ describe("toHistogram", () => {
 
   it("emits exactly binCount bins, clamping the max into the last", () => {
     const rows = Array.from({ length: 11 }, (_, i) => ({ amount: i * 10 }));
-    const model = toHistogram(rows, { value: "amount", binCount: 10 });
-    expect(model.bins).toHaveLength(10);
-    expect(model.bins[0]).toEqual({ start: 0, end: 10 });
-    expect(model.bins[9]).toEqual({ start: 90, end: 100 });
+    const model = tenBins(rows);
+    expectTenBins(model);
     // 100 lands in the last bin rather than an 11th overflow bin.
     expect(model.series[0]?.counts).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 2]);
   });
@@ -52,16 +62,14 @@ describe("toHistogram", () => {
       binCount: 99,
       binWidth: 10,
     });
-    expect(model.bins).toHaveLength(10);
-    expect(model.bins[0]).toEqual({ start: 0, end: 10 });
-    expect(model.bins[9]).toEqual({ start: 90, end: 100 });
+    expectTenBins(model);
     expect(model.series[0]?.counts).toEqual([1, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
   });
 
   it("keeps interior empty bins as zero-count slots", () => {
     const rows = [{ amount: 0 }, { amount: 100 }];
-    const model = toHistogram(rows, { value: "amount", binCount: 10 });
-    expect(model.bins).toHaveLength(10);
+    const model = tenBins(rows);
+    expectTenBins(model);
     expect(model.series[0]?.counts).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
   });
 

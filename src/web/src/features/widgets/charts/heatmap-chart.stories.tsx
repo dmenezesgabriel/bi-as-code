@@ -176,7 +176,7 @@ export const Dark: Story = {
       visualMap?: { inRange?: { color?: string[] } }[];
     }>(canvasElement);
     expect(option.visualMap?.[0]?.inRange?.color).toEqual([
-      "#0a0a0a",
+      "#0c0a09",
       "#0072b2",
     ]);
   },

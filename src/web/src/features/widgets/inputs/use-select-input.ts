@@ -53,17 +53,22 @@ export function useSelectInput({
   labelColumn,
   options,
   filters,
+  title,
   initialValue,
   multiple = false,
   selectFirst = false,
   defaultTopN,
 }: SelectInputProps): SelectInputState {
   const result = useFilteredQueryRows(data ?? "", filters, id);
-  const filter = usePageFilter<SelectValue>(id, {
-    column: valueColumn,
-    ...selectValueCodec,
-    initialValue,
-  });
+  const filter = usePageFilter<SelectValue>(
+    id,
+    {
+      column: valueColumn,
+      ...selectValueCodec,
+      initialValue,
+    },
+    { title },
+  );
 
   const dataMode = data !== undefined;
   const queryPending = dataMode && result?.status !== "success";
@@ -206,10 +211,4 @@ function reconcileSingleValue(
   }
   if (!selectFirst || items.length === 0 || rawValue !== undefined) return;
   filter.setDefault(items[0]!.value);
-}
-
-/** `SelectValue | undefined` → a pressed-value list ("" means none). */
-export function toSelectionArray(raw: SelectValue | undefined): string[] {
-  if (raw === undefined || typeof raw === "string") return raw ? [raw] : [];
-  return [...raw];
 }
