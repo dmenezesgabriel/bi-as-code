@@ -73,6 +73,40 @@ describe("prose headings", () => {
       .map((heading) => heading.className);
     expect(new Set(classes).size).toBe(3);
   });
+
+  it.each([
+    [1, ProseH1, "text-display"],
+    [2, ProseH2, "text-heading"],
+    [3, ProseH3, "text-subheading"],
+    [4, ProseH4, "text-body"],
+    [5, ProseH5, "text-body"],
+    [6, ProseH6, "text-body"],
+  ] as const)(
+    "sets a level-%i heading on its Fibonacci type step",
+    (level, Heading, step) => {
+      render(<Heading>Orders</Heading>);
+
+      expect(
+        screen.getByRole("heading", { level }).className.split(" "),
+      ).toContain(step);
+    },
+  );
+
+  it.each([
+    [ProseH1, ["mb-block-gap"]],
+    [ProseH2, ["mt-major-section-gap", "mb-group-gap"]],
+    [ProseH3, ["mt-section-gap", "mb-group-gap"]],
+    [ProseH4, ["mt-subsection-gap", "mb-group-gap"]],
+  ] as const)(
+    "spaces a heading by its level on the Fibonacci spacing scale",
+    (Heading, steps) => {
+      render(<Heading>Revenue</Heading>);
+
+      expect(screen.getByRole("heading").className.split(" ")).toEqual(
+        expect.arrayContaining([...steps]),
+      );
+    },
+  );
 });
 
 describe("prose paragraph", () => {
@@ -84,7 +118,17 @@ describe("prose paragraph", () => {
     const paragraph = container.querySelector("p");
     expect(paragraph).toHaveTextContent("Order volume.");
     expect(paragraph?.className.split(" ")).toContain("mb-0");
-    expect(paragraph?.className).not.toContain("mb-[1.2em]");
+    expect(paragraph?.className.split(" ")).not.toContain("mb-block-gap");
+  });
+
+  it("sets running text on the body step of the Fibonacci type scale", () => {
+    const { container } = render(
+      <ProseParagraph>Order volume.</ProseParagraph>,
+    );
+
+    expect(container.querySelector("p")?.className.split(" ")).toContain(
+      "text-body",
+    );
   });
 });
 

@@ -1,44 +1,54 @@
 import type { Page } from "@playwright/test";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
 
-// `--spacing-block-gap` in `src/web/src/styles.css`.
-const BLOCK_GAP_PX = 16;
+// The Fibonacci scale in `src/web/src/styles.css`: 13px between blocks and
+// 55px above an h2. The floor is the scale's own ratio, 21/13 = 1.615.
+const BLOCK_GAP_PX = 13;
+const SECTION_RATIO = 1.6;
 
 /**
  * Every visual gap between consecutive boxed children of `main` that breaks
- * the page rhythm, as `"prev → next: gap"` lines: a gap touching a heading
- * must sit on the 4 px grid, every other gap must be one block gap. The gap
- * is measured box to box, so collapsed margins count once. Zero-height and
- * `aria-hidden` children (the filter bar's sentinel and spacer) are layout
- * aids, not blocks; a gap beside a `<br>` is space the author asked for.
+ * the page rhythm, as `"prev → next: gap"` lines: blocks sit one block gap
+ * apart, a heading opens a section at least `SECTION_RATIO` block gaps above
+ * the block before it, and a heading stays within one block gap of its own
+ * content. The gap is measured box to box, so collapsed margins count once.
+ * Zero-height and `aria-hidden` children (the filter bar's sentinel and
+ * spacer) are layout aids, not blocks; a gap beside a `<br>` is space the
+ * author asked for.
  */
 function offRhythmGaps(page: Page): Promise<string[]> {
-  return page.evaluate((blockGap) => {
-    const blocks = [...document.querySelectorAll("main > *")].filter(
-      (el) =>
-        el.getAttribute("aria-hidden") !== "true" &&
-        el.getBoundingClientRect().height > 0,
-    );
-    const label = (el: Element) =>
-      el.tagName === "DIV" ? `div.${el.className.split(" ")[0]}` : el.tagName;
-    const isHeading = (el: Element) => /^H[1-6]$/.test(el.tagName);
-    const isBreak = (el: Element) => el.tagName === "BR";
-    const offGaps: string[] = [];
-    blocks.reduce((prev, next) => {
-      const gap =
-        next.getBoundingClientRect().top - prev.getBoundingClientRect().bottom;
-      const rounded = Math.round(gap * 100) / 100;
-      const ok =
-        isBreak(prev) ||
-        isBreak(next) ||
-        (isHeading(prev) || isHeading(next)
-          ? rounded > 0 && rounded % 4 === 0
-          : Math.abs(gap - blockGap) < 0.5);
-      if (!ok) offGaps.push(`${label(prev)} → ${label(next)}: ${rounded}`);
-      return next;
-    });
-    return offGaps;
-  }, BLOCK_GAP_PX);
+  return page.evaluate(
+    ({ blockGap, sectionRatio }) => {
+      const blocks = [...document.querySelectorAll("main > *")].filter(
+        (el) =>
+          el.getAttribute("aria-hidden") !== "true" &&
+          el.getBoundingClientRect().height > 0,
+      );
+      const label = (el: Element) =>
+        el.tagName === "DIV" ? `div.${el.className.split(" ")[0]}` : el.tagName;
+      const isHeading = (el: Element) => /^H[1-6]$/.test(el.tagName);
+      const isBreak = (el: Element) => el.tagName === "BR";
+      const breaksRhythm = (prev: Element, next: Element, gap: number) => {
+        if (isBreak(prev) || isBreak(next)) return false;
+        if (isHeading(next)) return gap < sectionRatio * blockGap;
+        if (isHeading(prev)) return gap < 0 || gap > blockGap + 0.5;
+        return Math.abs(gap - blockGap) >= 0.5;
+      };
+      const offGaps: string[] = [];
+      blocks.reduce((prev, next) => {
+        const gap =
+          next.getBoundingClientRect().top -
+          prev.getBoundingClientRect().bottom;
+        const rounded = Math.round(gap * 100) / 100;
+        if (breaksRhythm(prev, next, rounded)) {
+          offGaps.push(`${label(prev)} → ${label(next)}: ${rounded}`);
+        }
+        return next;
+      });
+      return offGaps;
+    },
+    { blockGap: BLOCK_GAP_PX, sectionRatio: SECTION_RATIO },
+  );
 }
 
 for (const route of ["weekly-review", "", "crossfilter-scale"]) {
@@ -56,6 +66,43 @@ for (const route of ["weekly-review", "", "crossfilter-scale"]) {
 
     // Assert — polled: widgets settle their height as their queries land.
     await expect.poll(() => offRhythmGaps(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+/** The box gap above each `main > h2`, measured from the block before it. */
+function sectionGaps(page: Page): Promise<number[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("main > h2")].flatMap((heading) => {
+      const before = heading.previousElementSibling;
+      if (!before || before.tagName === "BR") return [];
+      return [
+        heading.getBoundingClientRect().top -
+          before.getBoundingClientRect().bottom,
+      ];
+    }),
+  );
+}
+
+for (const route of ["weekly-review", "crossfilter-scale"]) {
+  test(`/${route} separates its h2 sections by at least 1.6 block gaps`, async ({
+    page,
+    biacDev,
+  }) => {
+    // Arrange
+    const errors = collectConsoleErrors(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Act
+    await page.goto(`${biacDev.url}${route}`);
+    await expect(page.locator("main > h1")).toBeVisible();
+
+    // Assert
+    const gaps = await sectionGaps(page);
+    expect(gaps.length).toBeGreaterThan(0);
+    for (const gap of gaps) {
+      expect(gap).toBeGreaterThanOrEqual(SECTION_RATIO * BLOCK_GAP_PX);
+    }
     expect(errors).toEqual([]);
   });
 }

@@ -87,7 +87,7 @@ export const PageWithQuery: Story = {
   },
 };
 
-/** Consecutive blocks sit one block gap (16px) apart: widget roots carry
+/** Consecutive blocks sit one block gap (13px) apart: widget roots carry
  * no margin of their own, so the gap comes from the page column alone. */
 export const BlockRhythm: Story = {
   args: {
@@ -113,7 +113,7 @@ export const BlockRhythm: Story = {
       below.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
     const gaps = [gap(kpis, chart), gap(chart, text), gap(text, table)];
 
-    await expect(gaps).toEqual([16, 16, 16]);
+    await expect(gaps).toEqual([13, 13, 13]);
   },
 };
 

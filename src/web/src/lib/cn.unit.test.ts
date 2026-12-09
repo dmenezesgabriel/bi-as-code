@@ -20,4 +20,20 @@ describe("cn", () => {
     expect(cn("shadow-sm", "shadow-elevation-2")).toBe("shadow-elevation-2");
     expect(cn("shadow-elevation-1", "shadow-none")).toBe("shadow-none");
   });
+
+  it("knows the Fibonacci text steps as font sizes, last wins", () => {
+    expect(cn("text-display", "text-lg")).toBe("text-lg");
+    expect(cn("text-lg", "text-heading")).toBe("text-heading");
+  });
+
+  it("keeps a Fibonacci font size and a text colour apart", () => {
+    expect(cn("text-display", "text-foreground")).toBe(
+      "text-display text-foreground",
+    );
+  });
+
+  it("knows the Fibonacci spacing steps as margins, last wins", () => {
+    expect(cn("mt-major-section-gap", "mt-4")).toBe("mt-4");
+    expect(cn("mb-block-gap", "mb-0")).toBe("mb-0");
+  });
 });

@@ -39,7 +39,7 @@ for (const route of [
     const h1 = await typeMetrics(title);
     const paragraph = await typeMetrics(page.locator("main > p").first());
     // A paragraph sits one block gap above the body block after it; a
-    // heading below keeps its own larger space, so it is not measured.
+    // heading below keeps its own section space, so it is not measured.
     const gaps = await page
       .locator("main > p:has(+ :not(h1, h2, h3, h4, h5, h6, br))")
       .evaluateAll((nodes) =>
@@ -50,9 +50,9 @@ for (const route of [
         ),
       );
 
-    expect(h1).toMatchObject({ fontSize: "30px", fontWeight: "700" });
+    expect(h1).toMatchObject({ fontSize: "34px", fontWeight: "700" });
     expect(paragraph.fontSize).toBe("16px");
-    expect(gaps).toEqual(gaps.map(() => 16));
+    expect(gaps).toEqual(gaps.map(() => 13));
     expect(errors).toEqual([]);
   });
 }
@@ -72,8 +72,8 @@ test("section headings step down the scale while widget text keeps its own", asy
     page.getByRole("heading", { name: "Reading guide" }),
   );
 
-  expect(h2).toMatchObject({ fontSize: "24px", fontWeight: "600" });
-  expect(h3).toMatchObject({ fontSize: "20px", fontWeight: "600" });
+  expect(h2).toMatchObject({ fontSize: "26px", fontWeight: "600" });
+  expect(h3).toMatchObject({ fontSize: "21px", fontWeight: "600" });
   expect(calloutTitle).toMatchObject({ fontSize: "16px", fontWeight: "700" });
 });
 
