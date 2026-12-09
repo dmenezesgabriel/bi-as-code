@@ -1,6 +1,20 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, resultTables } from "./dev-server.fixture.js";
 
+/**
+ * The Overview KPI `<Row>` — the only `flex-wrap` container holding the
+ * "Quarter revenue" BigValue (exact match: the Takeaways Note reads
+ * "quarter revenue, all regions").
+ *
+ * @example
+ * await kpiRow(page).locator("> *").count(); // 3
+ */
+export function kpiRow(page: Page): Locator {
+  return page
+    .locator("div.flex.flex-wrap")
+    .filter({ has: page.getByText("Quarter revenue", { exact: true }) });
+}
+
 export interface OpenWeeklyReviewOptions {
   /** Resize before navigating — a layout assertion measures this size. */
   readonly viewport?: { readonly width: number; readonly height: number };

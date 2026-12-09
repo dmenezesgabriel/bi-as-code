@@ -1,19 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
 import { expectMinTargetSize } from "./target-size.js";
-
-/**
- * The Overview KPI `<Row>` — the only `flex-wrap` container holding the
- * "Quarter revenue" BigValue (exact match: the Takeaways Note reads
- * "quarter revenue, all regions").
- */
-function kpiRow(page: Page) {
-  return page
-    .locator("div.flex.flex-wrap")
-    .filter({ has: page.getByText("Quarter revenue", { exact: true }) });
-}
+import { kpiRow } from "./weekly-review.js";
 
 interface Box {
   top: number;

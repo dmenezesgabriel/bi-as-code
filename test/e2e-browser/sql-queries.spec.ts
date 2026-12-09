@@ -354,7 +354,7 @@ test("a misspelled query file reference fails the page at its line", async ({
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");
-  await expect(alert).toContainText(/pages\/weekly-review\.md:104:\d+/);
+  await expect(alert).toContainText(/pages\/weekly-review\.md:25:\d+/);
   await expect(alert).toContainText(
     'Query file queries/region_order.sql not found for data="/queries/region_order" (did you mean /queries/region_orders?)',
   );

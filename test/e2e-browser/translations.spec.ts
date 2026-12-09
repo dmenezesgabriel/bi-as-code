@@ -214,7 +214,7 @@ test("a misspelled translation key fails the page at its line", async ({
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");
-  await expect(alert).toContainText(/pages\/weekly-review\.md:25:5/);
+  await expect(alert).toContainText(/pages\/weekly-review\.md:32:5/);
   await expect(alert).toContainText(
     "Undefined translation key: $translations.overveiw (did you mean $translations.overview?)",
   );
