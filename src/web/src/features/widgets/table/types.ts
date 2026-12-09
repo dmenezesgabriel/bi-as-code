@@ -46,6 +46,18 @@ export interface ColumnProps {
 export type ColumnAlign = "left" | "right";
 
 /**
+ * A reader's layout over a table's columns: `order` lists every column the
+ * result returned (hidden ones included, so showing one restores its place),
+ * `hidden` names the ones left out, and `widths` the ones the reader resized
+ * to a pixel width. `EMPTY_COLUMN_LAYOUT` means "as authored".
+ */
+export interface ColumnLayout {
+  readonly hidden: readonly string[];
+  readonly order: readonly string[];
+  readonly widths: Readonly<Record<string, number>>;
+}
+
+/**
  * One column as `DataTable` renders it: `id` keys the row value (and the
  * sort), `title` is the header, `format` turns a raw cell into its text,
  * `align` places the header and every cell — `right` for numbers.
