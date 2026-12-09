@@ -22,9 +22,9 @@ const DARK_SERIES = [
   "#8800ff",
 ] as const;
 
-// `--body-font`'s default: Tailwind's `--font-sans`, as a browser computes it.
-const SANS_STACK =
-  'ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"';
+// `--body-font`'s default: the self-hosted Geist face first, then Tailwind's
+// `--font-sans` stack as its fallbacks.
+const SANS_STACK = `"Geist", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"`;
 
 /** The light chart tokens, as `src/web/src/styles.css` defines them. */
 export const LIGHT_CHART_TOKENS: ChartTokens = {

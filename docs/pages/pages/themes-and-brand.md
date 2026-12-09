@@ -49,7 +49,7 @@ The brand replaces some of those values, and all of them can be replaced. Its si
 | `colors`   | the primary, background, positive, negative, field and sidebar colours |
 | `palette`  | the chart series colours                                               |
 | `scale`    | the heatmap ramp                                                       |
-| `fonts`    | the body, heading and code fonts, each a system stack                  |
+| `fonts`    | the body, heading and code fonts, each a stack                         |
 | `fontSize` | the root font size                                                     |
 | `radius`   | the corner radius of controls and cards                                |
 

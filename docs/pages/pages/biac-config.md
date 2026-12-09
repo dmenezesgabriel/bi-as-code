@@ -273,7 +273,7 @@ A colour is written `#rrggbb`, six hex digits and no other form. Every colour th
 | `fontSize` | `"<n>px"`, n a whole number from 12 to 24                                                   | the root font size, which every `rem` scales with                                                         |
 | `radius`   | `"0"`, or a `px` or `rem` length up to `24px` or `1.5rem`                                   | the corner radius of controls and cards, default `0.5rem`                                                 |
 
-`fonts` names a system stack, so no font file is loaded. `fontSize` is applied as a percentage of the reader's own browser setting, so a reader who enlarged their text still gets it larger.
+`fonts` names one of the three stacks biac ships. The `sans-serif` and `mono` stacks lead with the Geist faces biac serves from the site itself, so they load two font files from the publishing origin; `serif` is the reader's own system serif, which loads none. `fontSize` is applied as a percentage of the reader's own browser setting, so a reader who enlarged their text still gets it larger.
 
 biac measures contrast when it loads the file and refuses a colour that would be hard to read. The checks use the WCAG 2.2 floors: 4.5:1 for text, such as a delta against every surface it sits on, and 3:1 for the shapes of controls, the focus ring and every chart series against the chart surface. A failure names the colour, the neighbour it fails against, the measured ratio and the key to change:
 

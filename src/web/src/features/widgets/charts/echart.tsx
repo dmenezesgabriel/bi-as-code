@@ -115,6 +115,26 @@ function applyOption(
 }
 
 /**
+ * Re-lays the chart out at its host's current box and refits the time-axis
+ * labels to that width.
+ */
+function refitChart(chart: EChartsType): void {
+  chart.resize();
+  fitTimeAxisLabels(chart);
+}
+
+/**
+ * Runs `mark` once the document's font set settles: a canvas paints the face
+ * it has when it draws, so a chart that renders before the self-hosted font
+ * lands keeps the fallback glyphs until something re-lays it out. jsdom has
+ * no font loading API and passes no callback.
+ */
+function whenFontsSettle(mark: () => void): void {
+  const fonts = "fonts" in document ? document.fonts : undefined;
+  void fonts?.ready.then(mark);
+}
+
+/**
  * The echarts engine boundary: mounts an instance on a sized div, applies
  * `option` on every change (`notMerge` — the option is rebuilt wholesale so
  * a removed series never lingers), resizes with the container via
@@ -181,6 +201,11 @@ export function EChart({
     const hidden =
       typeof el.checkVisibility === "function" && !el.checkVisibility();
     if (!hidden) init();
+    whenFontsSettle(() => {
+      const chart = el.echartsInstance;
+      if (!chart || chart.isDisposed()) return;
+      refitChart(chart);
+    });
     const observer = new ResizeObserver(() => {
       const chart = el.echartsInstance;
       if (!chart) {
@@ -188,8 +213,7 @@ export function EChart({
         return;
       }
       if (chart.isDisposed()) return;
-      chart.resize();
-      fitTimeAxisLabels(chart);
+      refitChart(chart);
     });
     observer.observe(el);
     return () => {

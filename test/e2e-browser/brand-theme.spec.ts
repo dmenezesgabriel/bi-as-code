@@ -72,13 +72,14 @@ const BRAND_BLOCK = `  brand: {
   },
 `;
 
-// Tailwind's stacks by their first family and the generic family that ends
-// each: the brand names a stack, never a list. The sans stack is told by its
-// generic family alone, because Tailwind 4.3 moved its first family from
+// The stacks a brand can name, told apart by the families that build them:
+// the sans and mono stacks lead with the self-hosted Geist faces, the serif
+// one is the reader's system serif. The sans stack is told by its generic
+// family alone, because Tailwind 4.3 moved its first system family from
 // `ui-sans-serif` to `-apple-system`.
 const SERIF_STACK = /^ui-serif,.*\bserif$/;
 const SANS_STACK = /\bsans-serif,/;
-const MONO_STACK = /^ui-monospace,.*\bmonospace$/;
+const MONO_STACK = /^"?Geist Mono"?, ui-monospace,.*\bmonospace$/;
 
 // The shipped config with a brand block added ahead of its closing brace.
 function brandedConfig(shipped: string, block: string): string {

@@ -125,13 +125,15 @@
 :host {
   --radius: 0.5rem;
 
-  /* The three font stacks a brand names: Tailwind's system stacks, so a
-     page loads no font file and makes no font request. Naming each here
-     also makes Tailwind emit `--font-serif`, which no utility uses. Body,
-     heading and code each pick one; the defaults render as before. */
-  --font-stack-sans-serif: var(--font-sans);
+  /* The three font stacks a brand names. The sans and mono stacks lead with
+     the faces `fonts.css` self-hosts, so a page requests two font files and
+     nothing from another origin; the serif stack stays the reader's system
+     serif and loads no file. Naming each here also makes Tailwind emit
+     `--font-serif`, which no utility uses. Body, heading and code each pick
+     one. */
+  --font-stack-sans-serif: "Geist", var(--font-sans);
   --font-stack-serif: var(--font-serif);
-  --font-stack-mono: var(--font-mono);
+  --font-stack-mono: "Geist Mono", var(--font-mono);
   --body-font: var(--font-stack-sans-serif);
   --heading-font: var(--font-stack-sans-serif);
   --code-font: var(--font-stack-mono);

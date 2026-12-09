@@ -10,6 +10,7 @@ import type { SeriesModel } from "./types";
 afterEach(() => {
   delete (window.HTMLElement.prototype as { checkVisibility?: unknown })
     .checkVisibility;
+  delete (document as { fonts?: unknown }).fonts;
   vi.unstubAllGlobals();
 });
 
@@ -95,6 +96,22 @@ function shownXLabels(chart: EChartsType): readonly number[] {
   return option.xAxis?.[0]?.axisLabel?.customValues ?? [];
 }
 
+/**
+ * A `document.fonts` whose `ready` promise a test settles by hand: jsdom has
+ * no font loading API, and the chart's repaint hangs off that promise.
+ */
+function stubFontsReady(): { resolve: () => void; resolved: Promise<void> } {
+  let resolve!: () => void;
+  const resolved = new Promise<void>((done) => {
+    resolve = done;
+  });
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: { ready: resolved },
+  });
+  return { resolve, resolved };
+}
+
 function host(container: HTMLElement): HTMLElement {
   const el = container.querySelector<HTMLElement>("[data-echarts-theme]");
   if (!el) throw new Error("chart host not rendered");
@@ -147,6 +164,39 @@ describe("<EChart>", () => {
       };
       expect(applied.series[0]?.data).toEqual([9, 9, 9]);
     });
+  });
+
+  it("re-fits once the webfont arrives, so canvas labels leave the fallback face", async () => {
+    const fonts = stubFontsReady();
+    const { container, unmount } = render(
+      <EChart option={OPTION} renderer="svg" />,
+    );
+    const el = host(container);
+    const chart = await waitFor(() => instanceOf(el));
+    const resize = vi.spyOn(chart, "resize");
+
+    fonts.resolve();
+    await fonts.resolved;
+
+    await waitFor(() => expect(resize).toHaveBeenCalledTimes(1));
+    unmount();
+  });
+
+  it("leaves a disposed chart alone when the webfont arrives late", async () => {
+    const fonts = stubFontsReady();
+    const { container, unmount } = render(
+      <EChart option={OPTION} renderer="svg" />,
+    );
+    const el = host(container);
+    const chart = await waitFor(() => instanceOf(el));
+    const resize = vi.spyOn(chart, "resize");
+
+    unmount();
+    fonts.resolve();
+    await fonts.resolved;
+    await new Promise((done) => setTimeout(done, 0));
+
+    expect(resize).not.toHaveBeenCalled();
   });
 
   it("exposes the instance on the host and disposes it on unmount", async () => {
