@@ -20,22 +20,41 @@ overrides:
   # attestation, so no-downgrade refuses it. Types-only dep: route it to the
   # root's already-trusted 24.x tree instead of exempting the flagged one.
   "apache-arrow>@types/node": "24.0.10"
-  # GHSA-3g3m-2fjr-6pw4: glob 9-14.0.1 AbortSignal bypass; fixed in 14.0.2.
-  # Transitive and dev-only: @cucumber/cucumber and archiver-utils pin ^10,
-  # the Storybook docgen plugin ^13, so no parent release carries the fix.
-  # glob 7 (commitizen) is unaffected and stays.
-  "glob@>=9 <14": "^14.0.2"
-  # GHSA-g3hv-75wg-m249: minimatch 7-11.0.0 globparts DoS; fixed in 11.0.1.
-  # Transitive and dev-only: eslint and glob 10 pin ^10 and ^9.
-  "minimatch@>=7 <11": "^11.0.1"
+  # GHSA-3g3m-2fjr-6pw4 (glob 9-14.0.1 AbortSignal bypass),
+  # GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c (glob <14.0.6 `ignore` bypass
+  # and a missing brace-expand cap): fixed in 14.0.6. Transitive and dev-only:
+  # archiver-utils pins ^10 and the Storybook docgen plugin ^13, so no
+  # compatible parent release carries the fix.
+  "glob@>=9 <14": "^14.0.6"
+  # GHSA-g3hv-75wg-m249 (minimatch 7-11.0.0 globparts DoS),
+  # GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75
+  # (11.0.0-11.0.7): fixed in 11.0.8. Transitive and dev-only:
+  # @stryker-mutator/core pins ~10.2.4 and eslint's config-array ^10.2.4, so no
+  # parent release carries the fix.
+  "minimatch@>=7 <11": "^11.0.8"
+  # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f:
+  # cross-spawn <7.1.1 Windows command/argument injection. Parents (eslint,
+  # execa) declare ^7.0.6, so the range already carries the fix, but the
+  # lockfile predates it and pnpm does not re-resolve an existing transitive
+  # entry; this floor makes the next install resolve the fixed line.
+  "cross-spawn@>=7 <8": "^7.1.1"
+  # GHSA-37g9-w4hg-h9qr: ws <8.23.0 unbounded automatic pong responses.
+  # Storybook declares ^8.21.1; same locked-transitive reason as cross-spawn.
+  "ws@>=8 <9": "^8.23.0"
+  # cz-conventional-changelog 3.3.0 declares commitizen ^4.0.3 only to call
+  # configLoader.load, which commitizen 5 keeps. cz 4+ requires Node ^24.22.3
+  # (this repo's engines floor is 24.12.0) and commitizen 4 pins glob 7.2.3,
+  # vulnerable to GHSA-c6wh-w8c3-cv3g with no 7.x fix. Route the child to the
+  # root's commitizen 5 tree instead of installing a second, vulnerable one.
+  "cz-conventional-changelog>commitizen": "5.0.0"
 # msw's postinstall only re-runs `msw init` when package.json declares a
 # workerDirectory (verified against config/scripts/postinstall.js in the
 # tarball) — dev-only, and we invoke it explicitly. Everything else stays
 # blocked: install scripts are the primary supply-chain vector.
 # GHSA-vfj7-8cjw-p6xm (braces <=3.0.3 stack-exhaustion DoS via
-# commitizen>findup-sync>micromatch) is ACCEPTED, not fixed: no patched
-# release exists, the dep is dev-only, and commitizen never globs
-# attacker-controlled input. Remove when a fix ships.
+# stylelint>fast-glob>micromatch) is ACCEPTED, not fixed: no patched release
+# exists, the dep is dev-only, and stylelint globs this repo's own CSS files,
+# never attacker-controlled input. Remove when a fix ships.
 allowBuilds:
   "@tailwindcss/oxide": true
   esbuild: true
