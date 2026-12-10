@@ -11,7 +11,11 @@ import {
   resultTables,
   test,
 } from "./dev-server.fixture.js";
-import { openWeeklyReviewCharts, optionAt } from "./echart-hosts.js";
+import {
+  openWeeklyReviewCharts,
+  optionAt,
+  optionAtOrNull,
+} from "./echart-hosts.js";
 
 test("index page runs the named sql block and renders its live result", async ({
   page,
@@ -329,8 +333,10 @@ test("a broken query file shows the error state of the chart that reads it, name
   await saveRegionOrders(biacDevMutable, () => original);
 
   await expect(alert).toHaveCount(0);
+  // The chart remounts once the restored query answers; while it has no
+  // instance the poll must read "not ready" instead of throwing.
   await expect
-    .poll(async () => (await optionAt(page, 0)).series[0]?.data)
+    .poll(async () => (await optionAtOrNull(page, 0))?.series[0]?.data ?? null)
     .toEqual([
       ["West", 6100],
       ["North", 4800],

@@ -132,6 +132,30 @@ export function optionAt(page: Page, index: number): Promise<AppliedOption> {
 }
 
 /**
+ * The applied option of chart host `index`, or `null` while the host has no
+ * instance yet. A chart that unmounts for an error state and remounts when
+ * the query recovers spends a render between the two, so a poll waiting for
+ * the restored option must read "not ready" there instead of throwing.
+ *
+ * @example
+ * await expect.poll(() => optionAtOrNull(page, 0)).not.toBeNull();
+ */
+export function optionAtOrNull(
+  page: Page,
+  index: number,
+): Promise<AppliedOption | null> {
+  return page.evaluate((i) => {
+    const host = document.querySelectorAll<HTMLElement>("[data-echarts-theme]")[
+      i
+    ];
+    const chart = (
+      host as unknown as { echartsInstance?: { getOption(): unknown } }
+    ).echartsInstance;
+    return chart ? (chart.getOption() as AppliedOption) : null;
+  }, index);
+}
+
+/**
  * Pops the tooltip on datum `dataIndex` (the first by default) of a chart without hunting for its pixels —
  * `dispatchAction` runs the real formatter and renders the tooltip div,
  * where a blind `hover()` on an item-trigger chart lands between points.

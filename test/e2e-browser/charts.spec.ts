@@ -585,8 +585,10 @@ const BAD_CHART_REFS = [
   },
   {
     name: "an unknown heatmap value column",
-    from: 'value="orders"',
-    to: 'value="ordrs"',
+    // Anchor on the Heatmap's own pair: the region pivot's `value="orders"`
+    // sits earlier in the page and would take a bare `value=` mutation.
+    from: 'y="region" value="orders"',
+    to: 'y="region" value="ordrs"',
     want: ['column "ordrs" is not in the result', "week, region, orders"],
   },
 ] as const;
