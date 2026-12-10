@@ -493,3 +493,36 @@ export interface HeatmapChartProps extends Omit<
   readonly valueFmt?: string;
   readonly colorScale?: string | readonly string[];
 }
+
+/**
+ * One category's share of a whole — a pie slice or one funnel stage.
+ * `name` is the category's display key (`String(category)`, the legend
+ * name); `category` keeps the raw cell so a published clause predicates the
+ * real value — a `Date` or a number, not its string form.
+ */
+export interface CategoryShare {
+  readonly name: string;
+  readonly category: unknown;
+  readonly value: number;
+}
+
+/**
+ * The category → measure projection both the pie and the funnel draw:
+ * `shares` keeps the query's row order (its `order by` is the sort, and a
+ * funnel's stage sequence depends on it), `total` is what a pie's share
+ * reads against, and `categoryValues` maps each legend name back to its raw
+ * category cell so a legend toggle never re-derives the stringification.
+ * Duplicate categories pass through as separate shares — the fence's
+ * `group by` owns aggregation.
+ */
+export interface CategorySharesModel {
+  readonly shares: readonly CategoryShare[];
+  readonly total: number;
+  readonly categoryValues: ReadonlyMap<string, unknown>;
+}
+
+/** The column bindings a share chart resolves against result rows. */
+export interface CategorySharesSpec {
+  readonly category: string;
+  readonly value: string;
+}
