@@ -26,23 +26,23 @@ export function Treemap({
   ...props
 }: TreemapChartProps): ReactElement {
   const tokens = useChartTokens();
+  const spec = {
+    category: props.category,
+    value: props.value,
+    group: props.group,
+  };
   return (
     <BoundChart
       {...chartFrameProps(props)}
       renderer={renderer}
-      model={(rows) =>
-        toTreemap(rows, {
-          category: props.category,
-          value: props.value,
-          group: props.group,
-        })
-      }
+      model={(rows) => toTreemap(rows, spec)}
+      domainModel={(rows) => toTreemap(rows, spec)}
       isEmpty={(model) =>
         model.kind === "flat"
           ? model.leaves.length === 0
           : model.groups.length === 0
       }
-      option={(model) => toTreemapOption(model, props, tokens)}
+      option={(model, domain) => toTreemapOption(model, props, tokens, domain)}
     />
   );
 }

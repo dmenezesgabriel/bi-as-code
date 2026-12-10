@@ -14,6 +14,12 @@ const FLOW_ROWS: readonly Row[] = [
   { channel: "Marketplace", stage: "Visit", sessions: 380 },
 ];
 
+/** The same flow with a third channel, whose filter can drop it. */
+const FULL_FLOW_ROWS: readonly Row[] = [
+  ...FLOW_ROWS,
+  { channel: "Partner", stage: "Visit", sessions: 90 },
+];
+
 const PROPS = {
   data: "session_flow",
   source: "channel",
@@ -96,15 +102,18 @@ interface SankeyOptionProbe {
 function probe(
   props: SankeyChartProps = PROPS,
   rows: readonly Row[] = FLOW_ROWS,
+  domain?: readonly Row[],
 ): SankeyOptionProbe {
+  const spec = {
+    source: props.source,
+    target: props.target,
+    value: props.value,
+  };
   return toSankeyOption(
-    toSankey(rows, {
-      source: props.source,
-      target: props.target,
-      value: props.value,
-    }),
+    toSankey(rows, spec),
     props,
     LIGHT_CHART_TOKENS,
+    domain === undefined ? undefined : toSankey(domain, spec),
   ) as SankeyOptionProbe;
 }
 
@@ -139,17 +148,53 @@ describe("toSankeyOption", () => {
   it("draws one node per distinct endpoint and one link per retained row", () => {
     const series = sankeySeries(probe());
 
+    // Each name is painted the palette slot its own column gives it — the
+    // source column first, then the target column — never a slot derived
+    // from where the row happens to sit.
     expect(series.data).toEqual([
-      { name: "Direct" },
-      { name: "Visit" },
-      { name: "Purchase" },
-      { name: "Marketplace" },
+      {
+        name: "Direct",
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[0] },
+      },
+      {
+        name: "Visit",
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[0] },
+      },
+      {
+        name: "Purchase",
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[1] },
+      },
+      {
+        name: "Marketplace",
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[1] },
+      },
     ]);
     expect(series.links).toEqual([
       { source: "Direct", target: "Visit", value: 620 },
       { source: "Direct", target: "Purchase", value: 180 },
       { source: "Marketplace", target: "Visit", value: 380 },
     ]);
+  });
+
+  it("keeps a channel's colour when a filter drops the others", () => {
+    const withoutMarketplace: readonly Row[] = [
+      { channel: "Direct", stage: "Visit", sessions: 620 },
+      { channel: "Partner", stage: "Purchase", sessions: 90 },
+    ];
+    const series = sankeySeries(
+      probe(PROPS, withoutMarketplace, FULL_FLOW_ROWS),
+    );
+
+    // Direct is the first channel of the full flow and Partner the last;
+    // dropping Marketplace must not shift either of them.
+    expect(series.data?.[0]).toEqual({
+      name: "Direct",
+      itemStyle: { color: LIGHT_CHART_TOKENS.series[0] },
+    });
+    expect(series.data?.find((node) => node.name === "Partner")).toEqual({
+      name: "Partner",
+      itemStyle: { color: LIGHT_CHART_TOKENS.series[2] },
+    });
   });
 
   it("colours a link from its source and highlights a node's neighbourhood", () => {
@@ -180,7 +225,9 @@ describe("toSankeyOption", () => {
       "Direct",
     );
     expect(series.data?.[0]?.itemStyle).toEqual({ color: "#d55e00" });
-    expect(series.data?.[1]?.itemStyle).toBeUndefined();
+    expect(series.data?.[1]?.itemStyle).toEqual({
+      color: LIGHT_CHART_TOKENS.series[0],
+    });
   });
 
   it("labels every edge with its formatted flow", () => {

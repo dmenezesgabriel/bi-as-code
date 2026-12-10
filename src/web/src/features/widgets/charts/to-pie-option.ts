@@ -43,11 +43,12 @@ export function toPieOption(
   model: CategorySharesModel,
   props: PieChartProps,
   tokens: ChartTokens,
+  domain?: CategorySharesModel,
 ): ChartOption {
   assertShareFormats(model, props.valueFmt);
   const legend = props.legend ?? true;
   return {
-    series: [seriesOption(model, props, tokens, legend)],
+    series: [seriesOption(model, props, tokens, legend, domain)],
     // No single palette: a slice takes its `seriesColors` entry or the
     // theme's next colour, so a whole-chart repaint would erase the split.
     ...chartChromeOption(undefined, legend),
@@ -80,6 +81,7 @@ function seriesOption(
   props: PieChartProps,
   tokens: ChartTokens,
   legend: boolean,
+  domain?: CategorySharesModel,
 ): Record<string, unknown> {
   return {
     name: props.category,
@@ -102,7 +104,12 @@ function seriesOption(
         },
     labelLine: { show: !legend, length: 10, length2: 10 },
     labelLayout: { hideOverlap: true },
-    data: shareSeriesData(model, props.seriesColors),
+    data: shareSeriesData(
+      model,
+      props.seriesColors,
+      tokens,
+      domain?.shares.map((share) => share.name),
+    ),
   };
 }
 

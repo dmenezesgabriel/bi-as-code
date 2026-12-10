@@ -1,4 +1,4 @@
-import { namedDatum } from "./share-option";
+import { nameColours, paintedDatum } from "./name-colours";
 import {
   describeChart,
   escapeHtml,
@@ -79,10 +79,11 @@ export function toSankeyOption(
   model: SankeyModel,
   props: SankeyChartProps,
   tokens: ChartTokens,
+  domain?: SankeyModel,
 ): ChartOption {
   assertSankeyFormats(model, props.valueFmt);
   return {
-    series: [seriesOption(model, props, tokens)],
+    series: [seriesOption(model, props, tokens, domain)],
     tooltip: {
       trigger: "item",
       formatter: (param: TooltipParam) => flowTooltipHtml(param, props),
@@ -106,7 +107,9 @@ function seriesOption(
   model: SankeyModel,
   props: SankeyChartProps,
   tokens: ChartTokens,
+  domain?: SankeyModel,
 ): Record<string, unknown> {
+  const colours = nodeColours(domain ?? model, props.seriesColors, tokens);
   return {
     type: "sankey",
     left: NODE_COLUMN_INSET,
@@ -142,9 +145,52 @@ function seriesOption(
         safeFormat(linkValue(param), props.valueFmt),
     },
     lineStyle: { color: "source" },
-    data: model.nodes.map((name) => namedDatum(name, props.seriesColors)),
+    data: model.nodes.map((name) => paintedDatum(name, colours)),
     links: model.links,
   };
+}
+
+/**
+ * Every node's colour, keyed by name. Each column ranks its own names —
+ * the source column first, the target column second — so a channel keeps
+ * the slot the channel list gives it (the donut's) and a stage keeps the
+ * funnel's, whichever of them the current filter left in the graph.
+ * `model.nodes` interleaves the two columns by row, which would hand a
+ * channel its target column's slot. A name that is both a source and a
+ * target takes its source slot; `seriesColors` wins over either.
+ *
+ * @example
+ * nodeColours({ nodes: ["Direct", "Visit"], links: [{ source: "Direct", target: "Visit" }] }, undefined, tokens)
+ * // Map { "Direct" => "#0072b2", "Visit" => "#0072b2" }
+ */
+function nodeColours(
+  model: SankeyModel,
+  seriesColors: SankeyChartProps["seriesColors"],
+  tokens: ChartTokens,
+): ReadonlyMap<string, string> {
+  const sources = nameColours(
+    distinct(model.links.map((link) => link.source)),
+    seriesColors,
+    tokens,
+  );
+  const targets = nameColours(
+    distinct(model.links.map((link) => link.target)),
+    seriesColors,
+    tokens,
+  );
+  const colours = new Map<string, string>();
+  for (const name of model.nodes) {
+    colours.set(
+      name,
+      sources.get(name) ?? targets.get(name) ?? tokens.series[0]!,
+    );
+  }
+  return colours;
+}
+
+/** The names in first-appearance order, each once. */
+function distinct(names: readonly string[]): readonly string[] {
+  return [...new Set(names)];
 }
 
 /**

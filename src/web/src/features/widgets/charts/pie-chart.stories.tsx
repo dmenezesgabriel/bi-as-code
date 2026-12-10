@@ -113,7 +113,9 @@ export const SingleSlice: Story = {
   decorators: [withQueryData([CHANNEL_MIX], dbWith(CHANNEL_ROWS.slice(0, 1)))],
   play: async ({ canvasElement }) => {
     const option = await appliedOption<PieOptionProbe>(canvasElement);
-    expect(option.series?.[0]?.data).toEqual([{ name: "Direct", value: 163 }]);
+    expect(option.series?.[0]?.data).toMatchObject([
+      { name: "Direct", value: 163 },
+    ]);
   },
 };
 

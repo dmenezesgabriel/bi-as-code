@@ -27,19 +27,16 @@ export function FunnelChart({
   ...props
 }: FunnelChartProps): ReactElement {
   const tokens = useChartTokens();
+  const spec = { category: props.category, value: props.value };
   return (
     <BoundChart
       {...chartFrameProps(props)}
       select={props.select}
       renderer={renderer}
-      model={(rows) =>
-        toCategoryShares(rows, {
-          category: props.category,
-          value: props.value,
-        })
-      }
+      model={(rows) => toCategoryShares(rows, spec)}
+      domainModel={(rows) => toCategoryShares(rows, spec)}
       isEmpty={(model) => model.shares.length === 0}
-      option={(model) => toFunnelOption(model, props, tokens)}
+      option={(model, domain) => toFunnelOption(model, props, tokens, domain)}
       legendTarget={(model) =>
         categoryLegendTarget(props.category, model.categoryValues)
       }

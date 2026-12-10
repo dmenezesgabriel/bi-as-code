@@ -1,11 +1,12 @@
 import { formatValue } from "../value/format";
+import { nameColours, paintedDatum } from "./name-colours";
 import {
   escapeHtml,
   probeFormat,
   safeFormat,
   type TooltipParam,
 } from "./to-option";
-import type { CategoryShare, CategorySharesModel } from "./types";
+import type { CategorySharesModel, ChartTokens } from "./types";
 
 /** One named data item: the name echarts keys the datum by, plus the
  * author's colour when `seriesColors` names it. */
@@ -21,51 +22,26 @@ export interface ShareDatum extends NamedDatum {
 }
 
 /**
- * One named item as echarts reads it, with the author's colour when one is
- * named — the rule every series datum here shares: a `seriesColors` entry
- * becomes the item's own `itemStyle`, everything else falls through to the
- * theme's categorical palette by index. A sankey node carries no value of
- * its own (the engine sums its links), so the shape keeps it optional.
- *
- * @example
- * namedDatum("Marketplace", { Marketplace: "#d55e00" })
- * // { name: "Marketplace", itemStyle: { color: "#d55e00" } }
- */
-export function namedDatum(
-  name: string,
-  seriesColors: Readonly<Record<string, string>> | undefined,
-): NamedDatum {
-  const color = seriesColors?.[name];
-  return color === undefined ? { name } : { name, itemStyle: { color } };
-}
-
-/**
- * One category's measure as a drawn rectangle or slice.
- *
- * @example
- * shareDatum({ name: "Direct", category: "Direct", value: 163 }, undefined)
- * // { name: "Direct", value: 163 }
- */
-function shareDatum(
-  share: CategoryShare,
-  seriesColors: Readonly<Record<string, string>> | undefined,
-): ShareDatum {
-  return { ...namedDatum(share.name, seriesColors), value: share.value };
-}
-
-/**
  * The series data both share charts draw — one item per share, in the
- * query's order — and the leaf list a flat treemap reuses unchanged.
+ * query's order, each painted the colour its name owns. `names` is the
+ * chart's whole name list (the data it could draw, unfiltered), so
+ * narrowing the rows never repaints the names that remain.
  *
  * @example
- * shareSeriesData(model, { Marketplace: "#d55e00" })
- * // [{ name: "Direct", value: 163 }, { name: "Marketplace", value: 120, … }]
+ * shareSeriesData(model, undefined, tokens)
+ * // [{ name: "Direct", value: 163, itemStyle: { color: "#0072b2" } }, …]
  */
 export function shareSeriesData(
   model: CategorySharesModel,
   seriesColors: Readonly<Record<string, string>> | undefined,
+  tokens: ChartTokens,
+  names: readonly string[] = model.shares.map((share) => share.name),
 ): readonly ShareDatum[] {
-  return model.shares.map((share) => shareDatum(share, seriesColors));
+  const colours = nameColours(names, seriesColors, tokens);
+  return model.shares.map((share) => ({
+    ...paintedDatum(share.name, colours),
+    value: share.value,
+  }));
 }
 
 /** What a share tooltip reads off the widget's bindings. */

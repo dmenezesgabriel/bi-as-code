@@ -3,6 +3,7 @@ import { cn } from "../../../lib/cn";
 import { useThemeMode } from "../../chrome/theme-mode";
 import type { Row } from "../../data/types";
 import type { FilterIds } from "../../filters/filter-ids";
+import { useQueryResults } from "../../pages/query-registry";
 import { ChartFigure } from "./chart-heading";
 import { EChart } from "./echart";
 import { ChartEmpty, ChartResult } from "./states";
@@ -51,6 +52,15 @@ interface BoundChartProps<M> {
   legendTarget?: (model: M) => LegendTarget | undefined;
   model: (rows: readonly Row[]) => M;
   /**
+   * The same projection over the fence's own, unfiltered rows — the names
+   * the chart's palette is keyed by. A chart narrowed by `filters` draws
+   * fewer rows while the colours of the names it still draws must not
+   * move: the whole page reads one colour per category (a channel keeps
+   * the donut's colour in the sankey, a stage keeps the funnel's colour in
+   * the treemap). Omit it when the chart paints no name-dependent colour.
+   */
+  domainModel?: (rows: readonly Row[]) => M;
+  /**
    * Aggregate the cross-filtered re-query in SQL instead of re-fetching the
    * fence's raw rows — `aggregate.model` projects those rows; the
    * registry's unfiltered rows still go through `model`.
@@ -61,7 +71,7 @@ interface BoundChartProps<M> {
    * an all-non-numeric column — show the empty face rather than bare axes.
    */
   isEmpty?: (model: M) => boolean;
-  option: (model: M) => ChartOption;
+  option: (model: M, domain?: M) => ChartOption;
 }
 
 /**
@@ -96,7 +106,8 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
   const brush = useBrushSelect(client);
   const rows = result?.status === "success" ? result.rows : undefined;
   // The memo keys on rows identity (plus theme mode — the projection's
-  // only non-rows input: a mode flip must repaint): a cross-filter
+  // only non-rows input: a mode flip must repaint — and the name domain,
+  // whose unfiltered model decides the palette): a cross-filter
   // publish re-renders every consumer, but the publisher's own clause
   // skips it — the same `rows` must yield the same `option` reference or
   // EChart's notMerge setOption rebuilds the brush controller mid-drag
@@ -104,13 +115,28 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
   // sentinel so they rethrow inside ChartResult's own boundary, same face
   // as before.
   const mode = useThemeMode();
-  /* eslint-disable react-doctor/exhaustive-deps -- the deps stay
-     rows+mode on purpose: the projection props are pure closures over
-     static MDX bindings, fresh each render — every real input reaches
-     this memo through rows identity (a re-query) or a theme flip, and
-     depending on the closures themselves would re-run every render.
-     `filtered` never flips without the rows object changing with it:
-     registry rows and re-query rows are distinct results. */
+  // The fence's own rows: the registry runs every named block unfiltered,
+  // so the names a chart colours by are one read away, never a second
+  // query. A projection failure here is not the chart's to report — the
+  // drawn model's own names stand in.
+  const registryRows = useQueryResults()[props.data];
+  const unfiltered =
+    registryRows?.status === "success" ? registryRows.rows : undefined;
+  /* eslint-disable react-doctor/exhaustive-deps -- the deps stay rows-based
+     on purpose: each projection is a pure closure over static MDX bindings,
+     fresh each render, so the rows identity (a new query result) and the
+     theme mode are the only real inputs. The second memo also keys on the
+     unfiltered model the palette is read from. `filtered` never flips
+     without the rows object changing with it: registry rows and re-query
+     rows are distinct results. */
+  const domain = useMemo(() => {
+    if (!unfiltered || !props.domainModel) return undefined;
+    try {
+      return props.domainModel(unfiltered);
+    } catch {
+      return undefined;
+    }
+  }, [unfiltered]);
   const painted = useMemo(() => {
     if (!rows?.length) return undefined;
     try {
@@ -122,13 +148,13 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
       const axis = selecting ? props.brushAxis?.(model) : undefined;
       const legendTarget = selecting ? props.legendTarget?.(model) : undefined;
       const option = axis
-        ? { ...props.option(model), ...BRUSH_OPTION }
-        : props.option(model);
+        ? { ...props.option(model, domain), ...BRUSH_OPTION }
+        : props.option(model, domain);
       return { model, axis, legendTarget, option } as const;
     } catch (error) {
       return { error } as const;
     }
-  }, [rows, mode]);
+  }, [rows, mode, domain]);
   /* eslint-enable react-doctor/exhaustive-deps */
   return (
     <ChartFigure title={props.title} subtitle={props.subtitle}>

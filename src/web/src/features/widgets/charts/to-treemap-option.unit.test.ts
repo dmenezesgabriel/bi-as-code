@@ -76,15 +76,18 @@ interface TreemapOptionProbe {
 function probe(
   props: TreemapChartProps = PROPS,
   rows: readonly Row[] = FLAT_ROWS,
+  domain?: readonly Row[],
 ): TreemapOptionProbe {
+  const spec = {
+    category: props.category,
+    value: props.value,
+    group: props.group,
+  };
   return toTreemapOption(
-    toTreemap(rows, {
-      category: props.category,
-      value: props.value,
-      group: props.group,
-    }),
+    toTreemap(rows, spec),
     props,
     LIGHT_CHART_TOKENS,
+    domain === undefined ? undefined : toTreemap(domain, spec),
   ) as TreemapOptionProbe;
 }
 
@@ -191,6 +194,31 @@ describe("toTreemapOption", () => {
       gapWidth: 2,
       borderWidth: 0,
       borderColorSaturation: 0.5,
+    });
+  });
+
+  it("paints one colour per name, so a repeated stage reads the same", () => {
+    const rows: readonly Row[] = [
+      { channel: "Direct", stage: "Visit", sessions: 1000 },
+      { channel: "Direct", stage: "Purchase", sessions: 640 },
+      { channel: "Marketplace", stage: "Visit", sessions: 380 },
+    ];
+    const flat = treemapSeries(probe(PROPS, rows));
+
+    expect(flat.data?.map((leaf) => leaf.itemStyle?.color)).toEqual([
+      LIGHT_CHART_TOKENS.series[0],
+      LIGHT_CHART_TOKENS.series[1],
+      LIGHT_CHART_TOKENS.series[0],
+    ]);
+  });
+
+  it("keeps a rectangle's colour when a filter leaves only it", () => {
+    const narrowed = treemapSeries(
+      probe(PROPS, [{ stage: "Purchase", sessions: 640 }], FLAT_ROWS),
+    );
+
+    expect(narrowed.data?.[0]?.itemStyle).toEqual({
+      color: LIGHT_CHART_TOKENS.series[1],
     });
   });
 

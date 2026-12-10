@@ -7,12 +7,14 @@ import {
   workerPosts,
 } from "./dev-server.fixture.js";
 import {
+  bandFills,
   binCounts,
   binPoint,
   chartHosts,
   chartPoint,
   drawnBars,
   dragAcross,
+  fillsByName,
   legendItemPoint,
   openOrdersDashboardCharts,
   openWeeklyReviewCharts,
@@ -296,6 +298,21 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar, the tr
   ]);
   expect((await optionAt(page, 5)).series[0]?.links).toHaveLength(12);
 
+  // One colour per name, across the whole page: the sankey's channels
+  // match the donut's slices, and its stages match the funnel's stages and
+  // the treemap's rectangles.
+  const donutFills = fillsByName((await optionAt(page, 2)).series[0]);
+  const funnelFills = fillsByName((await optionAt(page, 3)).series[0]);
+  const sankeyFills = fillsByName((await optionAt(page, 5)).series[0]);
+  const treemapFills = bandFills((await optionAt(page, 4)).series[0]);
+  for (const [name, color] of donutFills) {
+    expect(sankeyFills.get(name)).toBe(color);
+  }
+  for (const [name, color] of funnelFills) {
+    expect(sankeyFills.get(name)).toBe(color);
+    expect(treemapFills.get(name)).toBe(color);
+  }
+
   // Marketplace off → `channel IN ('Direct', 'Partner')`: the sessions bar
   // re-queries to the two channels still on while the donut's own clause
   // skips it — every share stays in its option and only the legend's
@@ -334,6 +351,20 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar, the tr
     "Added to cart",
     "Purchased",
   ]);
+
+  // The names still drawn keep the colour they had before the toggle:
+  // Partner stays the donut's third slice, and each stage stays the
+  // funnel's own colour, in the sankey and in the treemap.
+  const narrowedSankey = fillsByName((await optionAt(page, 5)).series[0]);
+  const narrowedTreemap = bandFills((await optionAt(page, 4)).series[0]);
+  for (const [name, color] of donutFills) {
+    if (name === "Marketplace") continue;
+    expect(narrowedSankey.get(name)).toBe(color);
+  }
+  for (const [name, color] of funnelFills) {
+    expect(narrowedSankey.get(name)).toBe(color);
+    expect(narrowedTreemap.get(name)).toBe(color);
+  }
 
   // Session state — the URL stays bare — and the consumers' re-query did
   // reach the worker.

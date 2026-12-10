@@ -88,9 +88,21 @@ describe("toFunnelOption", () => {
     expect(series.min).toBe(0);
     expect(series.max).toBe(1000);
     expect(series.data).toEqual([
-      { name: "Visited", value: 1000 },
-      { name: "Added to cart", value: 640 },
-      { name: "Checked out", value: 210 },
+      {
+        name: "Visited",
+        value: 1000,
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[0] },
+      },
+      {
+        name: "Added to cart",
+        value: 640,
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[1] },
+      },
+      {
+        name: "Checked out",
+        value: 210,
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[2] },
+      },
     ]);
   });
 
@@ -196,7 +208,9 @@ describe("toFunnelOption", () => {
       value: 1000,
       itemStyle: { color: "#00ff00" },
     });
-    expect(series.data?.[1]?.itemStyle).toBeUndefined();
+    expect(series.data?.[1]?.itemStyle).toEqual({
+      color: LIGHT_CHART_TOKENS.series[1],
+    });
   });
 
   it("reads a stage on hover as its name and formatted measure", () => {

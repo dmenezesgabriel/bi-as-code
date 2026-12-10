@@ -238,6 +238,44 @@ export function seriesNames(
 }
 
 /**
+ * The fill each drawn datum carries, keyed by its name — what a reader
+ * compares across two charts to see one category in one colour. A treemap
+ * band carries its children instead, so its rectangles are read with
+ * `bandFills`.
+ *
+ * @example
+ * fillsByName((await optionAt(page, 2)).series[0]); // Map { "Direct" => "#0072b2" }
+ */
+export function fillsByName(
+  series: AppliedOption["series"][number] | undefined,
+): Map<string, string> {
+  const fills = new Map<string, string>();
+  for (const item of series?.data ?? []) {
+    const datum = item as {
+      name?: unknown;
+      itemStyle?: { color?: unknown };
+    } | null;
+    const name = datum?.name;
+    const color = datum?.itemStyle?.color;
+    if (typeof name === "string" && typeof color === "string") {
+      fills.set(name, color);
+    }
+  }
+  return fills;
+}
+
+/** A treemap's rectangle fills, band children by name. */
+export function bandFills(
+  series: AppliedOption["series"][number] | undefined,
+): Map<string, string> {
+  return fillsByName({
+    data: (series?.data ?? []).flatMap(
+      (band) => (band as { children?: unknown[] }).children ?? [],
+    ),
+  });
+}
+
+/**
  * The tick texts chart host `hostIndex` paints on a value axis: the ticks
  * the live scale settled on, run through the applied `axisLabel.formatter`
  * — the canvas renderer leaves no DOM text to read them from.

@@ -32,11 +32,12 @@ export function toFunnelOption(
   model: CategorySharesModel,
   props: FunnelChartProps,
   tokens: ChartTokens,
+  domain?: CategorySharesModel,
 ): ChartOption {
   assertShareFormats(model, props.valueFmt);
   const legend = props.legend ?? false;
   return {
-    series: [seriesOption(model, props, tokens, legend)],
+    series: [seriesOption(model, props, tokens, legend, domain)],
     // No single palette: a stage takes its `seriesColors` entry or the
     // theme's next colour, so a whole-chart repaint would erase the split.
     ...chartChromeOption(undefined, legend),
@@ -69,6 +70,7 @@ function seriesOption(
   props: FunnelChartProps,
   tokens: ChartTokens,
   legend: boolean,
+  domain?: CategorySharesModel,
 ): Record<string, unknown> {
   return {
     name: props.category,
@@ -103,7 +105,12 @@ function seriesOption(
       }
       return { width, hideOverlap: true };
     },
-    data: shareSeriesData(model, props.seriesColors),
+    data: shareSeriesData(
+      model,
+      props.seriesColors,
+      tokens,
+      domain?.shares.map((share) => share.name),
+    ),
   };
 }
 

@@ -5,6 +5,7 @@ import {
   type NamedDatum,
   type ShareDatum,
 } from "./share-option";
+import { nameColours, paintedDatum } from "./name-colours";
 import {
   describeChart,
   probeFormat,
@@ -44,10 +45,11 @@ export function toTreemapOption(
   model: TreemapModel,
   props: TreemapChartProps,
   tokens: ChartTokens,
+  domain?: TreemapModel,
 ): ChartOption {
   assertTreemapFormats(model, props.valueFmt);
   return {
-    series: [seriesOption(model, props, tokens)],
+    series: [seriesOption(model, props, tokens, domain)],
     tooltip: {
       trigger: "item",
       formatter: (param: TooltipParam) =>
@@ -74,6 +76,7 @@ function seriesOption(
   model: TreemapModel,
   props: TreemapChartProps,
   tokens: ChartTokens,
+  domain?: TreemapModel,
 ): Record<string, unknown> {
   const grouped = model.kind === "grouped";
   return {
@@ -112,7 +115,7 @@ function seriesOption(
       borderColorSaturation: 0.5,
     },
     emphasis: { focus: "descendant" },
-    data: treeData(model, props.seriesColors, tokens),
+    data: treeData(model, props.seriesColors, tokens, domain),
   };
 }
 
@@ -136,42 +139,42 @@ function rectangleLabel(param: TooltipParam, props: TreemapChartProps): string {
  * between the palette colour and white or black — a derived shade is neither
  * measured against `--chart-label-inside` nor predictable, and the label on
  * it loses the palette's contrast floor. A rectangle takes `seriesColors`
- * when the author names it, else the palette's colour for its category
- * index: a band is the border tone, its children take the palette's colour
- * for their position among the stages, so one stage reads the same colour
- * under every band.
+ * when the author names it, else the palette's colour for its name: a band
+ * is the border tone, and one stage reads the same colour under every band
+ * and after a filter dropped some of the rows.
  */
 function treeData(
   model: TreemapModel,
   seriesColors: TreemapChartProps["seriesColors"],
   tokens: ChartTokens,
+  domain?: TreemapModel,
 ): readonly TreemapDatum[] {
+  const colours = nameColours(leafNames(domain ?? model), seriesColors, tokens);
   if (model.kind === "flat") {
-    return model.leaves.map((leaf, index) =>
-      filledDatum(leaf, index, seriesColors, tokens),
-    );
+    return model.leaves.map((leaf) => rectangle(leaf, colours));
   }
   return model.groups.map((group) => ({
     name: group.name,
     value: group.value,
     itemStyle: { color: tokens.border },
-    children: group.children.map((leaf, index) =>
-      filledDatum(leaf, index, seriesColors, tokens),
-    ),
+    children: group.children.map((leaf) => rectangle(leaf, colours)),
   }));
 }
 
-/** One rectangle with its own fill, so echarts never derives one. */
-function filledDatum(
+/** Every rectangle's name, in the order the tree draws them. */
+function leafNames(model: TreemapModel): readonly string[] {
+  if (model.kind === "flat") return model.leaves.map((leaf) => leaf.name);
+  return model.groups.flatMap((group) =>
+    group.children.map((leaf) => leaf.name),
+  );
+}
+
+/** One rectangle with the colour its name owns. */
+function rectangle(
   leaf: CategoryShare,
-  index: number,
-  seriesColors: TreemapChartProps["seriesColors"],
-  tokens: ChartTokens,
+  colours: ReadonlyMap<string, string>,
 ): ShareDatum {
-  const named = seriesColors?.[leaf.name];
-  const color =
-    named ?? tokens.series[index % tokens.series.length] ?? tokens.series[0]!;
-  return { name: leaf.name, value: leaf.value, itemStyle: { color } };
+  return { ...paintedDatum(leaf.name, colours), value: leaf.value };
 }
 
 /**

@@ -25,19 +25,19 @@ export function SankeyChart({
   ...props
 }: SankeyChartProps): ReactElement {
   const tokens = useChartTokens();
+  const spec = {
+    source: props.source,
+    target: props.target,
+    value: props.value,
+  };
   return (
     <BoundChart
       {...chartFrameProps(props)}
       renderer={renderer}
-      model={(rows) =>
-        toSankey(rows, {
-          source: props.source,
-          target: props.target,
-          value: props.value,
-        })
-      }
+      model={(rows) => toSankey(rows, spec)}
+      domainModel={(rows) => toSankey(rows, spec)}
       isEmpty={(model) => model.links.length === 0}
-      option={(model) => toSankeyOption(model, props, tokens)}
+      option={(model, domain) => toSankeyOption(model, props, tokens, domain)}
     />
   );
 }

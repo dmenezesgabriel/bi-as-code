@@ -105,7 +105,7 @@ export const SingleStage: Story = {
   ],
   play: async ({ canvasElement }) => {
     const option = await appliedOption<FunnelOptionProbe>(canvasElement);
-    expect(option.series?.[0]?.data).toEqual([
+    expect(option.series?.[0]?.data).toMatchObject([
       { name: "Visited", value: 1000 },
     ]);
   },

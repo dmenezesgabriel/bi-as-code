@@ -23,19 +23,16 @@ import { categoryLegendTarget } from "./use-legend-select";
  */
 export function PieChart({ renderer, ...props }: PieChartProps): ReactElement {
   const tokens = useChartTokens();
+  const spec = { category: props.category, value: props.value };
   return (
     <BoundChart
       {...chartFrameProps(props)}
       select={props.select}
       renderer={renderer}
-      model={(rows) =>
-        toCategoryShares(rows, {
-          category: props.category,
-          value: props.value,
-        })
-      }
+      model={(rows) => toCategoryShares(rows, spec)}
+      domainModel={(rows) => toCategoryShares(rows, spec)}
       isEmpty={(model) => model.shares.length === 0}
-      option={(model) => toPieOption(model, props, tokens)}
+      option={(model, domain) => toPieOption(model, props, tokens, domain)}
       legendTarget={(model) =>
         categoryLegendTarget(props.category, model.categoryValues)
       }

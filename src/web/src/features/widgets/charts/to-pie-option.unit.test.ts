@@ -74,9 +74,21 @@ describe("toPieOption", () => {
     expect(series.name).toBe("channel");
     expect(series.avoidLabelOverlap).toBe(true);
     expect(series.data).toEqual([
-      { name: "Direct", value: 163 },
-      { name: "Marketplace", value: 120 },
-      { name: "Partner", value: 72 },
+      {
+        name: "Direct",
+        value: 163,
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[0] },
+      },
+      {
+        name: "Marketplace",
+        value: 120,
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[1] },
+      },
+      {
+        name: "Partner",
+        value: 72,
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[2] },
+      },
     ]);
   });
 
@@ -149,7 +161,45 @@ describe("toPieOption", () => {
       value: 120,
       itemStyle: { color: "#ff0000" },
     });
-    expect(series.data?.[0]?.itemStyle).toBeUndefined();
+    expect(series.data?.[0]?.itemStyle).toEqual({
+      color: LIGHT_CHART_TOKENS.series[0],
+    });
+  });
+
+  it("keeps a slice's colour when another slice drops out of the query", () => {
+    const whole = probe();
+    const narrowed = probe({ ...PROPS }, [
+      { channel: "Marketplace", orders: 120 },
+      { channel: "Partner", orders: 72 },
+    ]);
+    const withDomain = toPieOption(
+      toCategoryShares(
+        [
+          { channel: "Marketplace", orders: 120 },
+          { channel: "Partner", orders: 72 },
+        ],
+        { category: PROPS.category, value: PROPS.value },
+      ),
+      PROPS,
+      LIGHT_CHART_TOKENS,
+      toCategoryShares(CHANNEL_ROWS, {
+        category: PROPS.category,
+        value: PROPS.value,
+      }),
+    ) as PieOptionProbe;
+    const narrowedSeries = withDomain.series?.[0]?.data;
+
+    // Without the full name list a dropped slice shifts every later slot;
+    // with it, Marketplace keeps its second colour and Partner its third.
+    expect(narrowed.series?.[0]?.data?.[0]?.itemStyle).toEqual({
+      color: LIGHT_CHART_TOKENS.series[0],
+    });
+    expect(narrowedSeries?.[0]?.itemStyle).toEqual(
+      whole.series?.[0]?.data?.[1]?.itemStyle,
+    );
+    expect(narrowedSeries?.[1]?.itemStyle).toEqual(
+      whole.series?.[0]?.data?.[2]?.itemStyle,
+    );
   });
 
   it("reads a slice on hover as its name, value and share of the whole", () => {
