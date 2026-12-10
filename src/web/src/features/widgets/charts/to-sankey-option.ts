@@ -23,8 +23,12 @@ interface SankeyDatum {
 
 /** Room beside the right-hand node column for its label. */
 const NODE_COLUMN_INSET = "2%";
-/** The plotted graph's width; the rest of the box holds the right labels. */
-const GRAPH_WIDTH = "80%";
+/**
+ * The plotted graph's width; the rest of the box holds the right labels.
+ * 68% keeps the longest node name whole at 375 px (the label column gets
+ * ~105 px); the 18% beside it clipped "Viewed a product" mid-word.
+ */
+const GRAPH_WIDTH = "68%";
 
 /**
  * Assembles the `setOption` payload for a sankey: one `sankey` series laid

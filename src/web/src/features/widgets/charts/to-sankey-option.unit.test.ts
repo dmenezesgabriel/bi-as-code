@@ -110,7 +110,8 @@ describe("toSankeyOption", () => {
     expect(series.nodeWidth).toBe(20);
     expect(series.layoutIterations).toBe(0);
     expect(series.left).toBe("2%");
-    expect(series.width).toBe("80%");
+    // 68% leaves the longest node name whole in a 375 px column.
+    expect(series.width).toBe("68%");
   });
 
   it("draws one node per distinct endpoint and one link per retained row", () => {
