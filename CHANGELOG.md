@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.3.0...v0.4.0) (2026-12-10)
+
+
+### Features
+
+* **web:** filter, arrange and pivot tables, and add pie, funnel, treemap and sankey charts ([#56](https://github.com/dmenezesgabriel/bi-as-code/issues/56)) ([3cf37a1](https://github.com/dmenezesgabriel/bi-as-code/commit/3cf37a11e7b79f36909e5f28e474dbc1fc70fc46))
+
 ## [0.3.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.2.0...v0.3.0) (2026-12-09)
 
 
