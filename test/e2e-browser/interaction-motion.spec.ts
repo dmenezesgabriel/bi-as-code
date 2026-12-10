@@ -107,10 +107,13 @@ test("an orders row tints in when the reader points at it, on the one rhythm", a
 });
 
 /**
- * The box shadow a chart host's html tooltip computes after a tip is shown,
- * or `null` when the host has drawn no tooltip element yet.
+ * The box shadow a chart host's html tooltip computes beside what
+ * `--elevation-3` computes on the same page, read after a tip is shown.
  */
-function tooltipShadow(page: Page, hostIndex: number): Promise<string | null> {
+function tooltipAgainstElevation(
+  page: Page,
+  hostIndex: number,
+): Promise<{ got: string | null; want: string }> {
   return page.evaluate((index) => {
     const host = document.querySelectorAll<HTMLElement>("[data-echarts-theme]")[
       index
@@ -134,20 +137,16 @@ function tooltipShadow(page: Page, hostIndex: number): Promise<string | null> {
     const tooltip = [...host.querySelectorAll("div")].find((element) =>
       /position: absolute/.test(element.getAttribute("style") ?? ""),
     );
-    return tooltip === undefined ? null : getComputedStyle(tooltip).boxShadow;
-  }, hostIndex);
-}
-
-/** What `--elevation-3` computes to on this page, read through a probe. */
-function elevationThreeShadow(page: Page): Promise<string> {
-  return page.evaluate(() => {
     const probe = document.createElement("div");
     probe.style.boxShadow = "var(--elevation-3)";
     document.body.append(probe);
-    const shadow = getComputedStyle(probe).boxShadow;
+    const want = getComputedStyle(probe).boxShadow;
     probe.remove();
-    return shadow;
-  });
+    return {
+      got: tooltip === undefined ? null : getComputedStyle(tooltip).boxShadow,
+      want,
+    };
+  }, hostIndex);
 }
 
 test("a chart tooltip lifts on the page's elevation, in light and in dark", async ({
@@ -157,13 +156,51 @@ test("a chart tooltip lifts on the page's elevation, in light and in dark", asyn
   const errors = collectConsoleErrors(page);
   await openOrdersDashboardCharts(page, biacDev.url);
 
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    const shadow = await tooltipShadow(page, 2);
-    const pageElevation = await elevationThreeShadow(page);
+  const light = await tooltipAgainstElevation(page, 2);
+  expect(light.got, "the light tooltip's shadow").not.toBe("none");
+  expect(light.got).toBe(light.want);
 
-    expect(shadow, `the ${colorScheme} tooltip's shadow`).not.toBe("none");
-    expect(shadow).toBe(pageElevation);
-  }
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect
+    .poll(async () => {
+      const read = await tooltipAgainstElevation(page, 2);
+      return read.got === read.want;
+    })
+    .toBe(true);
+
+  const dark = await tooltipAgainstElevation(page, 2);
+  expect(dark.got, "the dark tooltip follows the dark elevation").not.toBe(
+    light.got,
+  );
+  expect(errors).toEqual([]);
+});
+
+test("the accordion, the tabs indicator and the sidebar move on the one rhythm, and stop under reduce motion", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDev.url}weekly-review`);
+
+  const moving = [
+    page.locator('[class*="collapsible-panel-height"]').first(),
+    page.locator('[role="presentation"][class*="active-tab-left"]').first(),
+    page.locator('aside[class*="z-40"]').first(),
+  ];
+  for (const element of moving) await expect(element).toHaveCount(1);
+
+  const durations = () =>
+    Promise.all(
+      moving.map((element) =>
+        element.evaluate((node) => getComputedStyle(node).transitionDuration),
+      ),
+    );
+
+  expect(await durations()).toEqual(["0.15s", "0.15s", "0.15s"]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
+  expect(await durations()).toEqual(["0s", "0s", "0s"]);
   expect(errors).toEqual([]);
 });

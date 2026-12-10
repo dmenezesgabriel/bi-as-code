@@ -123,7 +123,7 @@ export function NavToc({
             <div
               aria-hidden
               data-testid="toc-highlight"
-              className="absolute -left-px w-0.5 bg-indicator transition-[top,height] duration-150"
+              className="absolute -left-px w-0.5 bg-indicator transition-[top,height]"
               style={{ top: bar.top, height: bar.height }}
             />
           )}

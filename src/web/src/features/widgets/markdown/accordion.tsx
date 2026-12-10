@@ -86,12 +86,12 @@ export function Accordion({
           >
             <AccordionPrimitive.Trigger className="group flex flex-1 cursor-pointer items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-colors hover:underline">
               <span>{item.props.title}</span>
-              <ChevronDownIcon className="shrink-0 translate-y-0.5 text-muted-foreground-faded transition-transform duration-200 group-data-panel-open:rotate-180" />
+              <ChevronDownIcon className="shrink-0 translate-y-0.5 text-muted-foreground-faded transition-transform group-data-panel-open:rotate-180" />
             </AccordionPrimitive.Trigger>
           </AccordionPrimitive.Header>
           <AccordionPrimitive.Panel
             className={cn(
-              "h-[var(--accordion-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0",
+              "h-[var(--accordion-panel-height)] overflow-hidden transition-[height] data-ending-style:h-0 data-starting-style:h-0",
               variant !== "default" && "pb-3",
             )}
           >

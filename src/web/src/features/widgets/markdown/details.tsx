@@ -45,7 +45,7 @@ export function Details({
         <ChevronDownIcon className="shrink-0 -rotate-90 transition-transform group-data-panel-open:rotate-0" />
         <span className="min-w-0 truncate">{title}</span>
       </Collapsible.Trigger>
-      <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0">
+      <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] data-ending-style:h-0 data-starting-style:h-0">
         <div className="pt-1 pl-4.5 text-sm">{children}</div>
       </Collapsible.Panel>
     </Collapsible.Root>

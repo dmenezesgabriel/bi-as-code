@@ -330,6 +330,12 @@
      motion is decided. */
   --animate-shimmer: shimmer 1.6s linear infinite;
 
+  /* A transition utility that names no duration or curve takes the page's
+     one rhythm, so `transition-colors` alone is already reduced-motion
+     aware and no call site has to repeat the token. */
+  --default-transition-duration: var(--motion-duration);
+  --default-transition-timing-function: var(--motion-ease);
+
   @keyframes shimmer {
     from {
       background-position: 200% 0;
