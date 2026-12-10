@@ -171,8 +171,8 @@ export async function serve(
       port,
     },
   });
+  closeOnExitSignals(server);
   console.log(`biac serve — serving ${outDir}`);
   server.printUrls();
   console.log(authModeLine(host, env));
-  closeOnExitSignals(server);
 }

@@ -46,7 +46,10 @@ export function parsePort(raw: string | undefined): number | undefined {
 
 /**
  * Closes `server` and exits 0 on SIGINT/SIGTERM, so Ctrl-C on a long-running
- * command looks clean instead of dying mid-request.
+ * command looks clean instead of dying mid-request. Call it before anything
+ * prints the advertised URL: a client that reacts to that URL with SIGINT —
+ * a test harness, a supervisor — must never beat the handler and take the
+ * process down by signal.
  *
  * @example
  * closeOnExitSignals(await createServer(config));

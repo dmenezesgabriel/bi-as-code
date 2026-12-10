@@ -65,7 +65,7 @@ export async function preview(args: string[]): Promise<void> {
     // response; the listed origins on `/data/` are the only rule (ADR-0025).
     preview: { cors: false, ...(port === undefined ? {} : { port }) },
   });
+  closeOnExitSignals(server);
   console.log(`biac preview — serving ${outDir}`);
   server.printUrls();
-  closeOnExitSignals(server);
 }
