@@ -46,7 +46,7 @@ export function namedDatum(
  * shareDatum({ name: "Direct", category: "Direct", value: 163 }, undefined)
  * // { name: "Direct", value: 163 }
  */
-export function shareDatum(
+function shareDatum(
   share: CategoryShare,
   seriesColors: Readonly<Record<string, string>> | undefined,
 ): ShareDatum {
