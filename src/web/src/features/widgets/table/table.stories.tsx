@@ -518,6 +518,40 @@ export const PivotedCount: Story = {
   },
 };
 
+/** The docs page's penguin counts: one row per species, sex and island, so a
+ * pivot over `island` folds sex into the cell. */
+const PENGUINS_BY_ISLAND: Row[] = [
+  { species: "Adelie", island: "Biscoe", sex: "male", penguins: 22 },
+  { species: "Adelie", island: "Biscoe", sex: "female", penguins: 18 },
+  { species: "Adelie", island: "Dream", sex: "male", penguins: 11 },
+  { species: "Chinstrap", island: "Dream", sex: "male", penguins: 34 },
+  { species: "Chinstrap", island: "Torgersen", sex: "female", penguins: 5 },
+  { species: "Gentoo", island: "Biscoe", sex: "female", penguins: 41 },
+];
+
+/** A pivot over the docs' penguin counts: `<Column>` names the one row key,
+ * the islands become sorted columns, and each cell sums the measure — an
+ * unobserved combination reads `0`. */
+export const PivotIsland: Story = {
+  args: {
+    data: "orders",
+    pivot: "island",
+    value: "penguins",
+    children: [<Column key="species" id="species" />],
+  },
+  decorators: [withQueryData([ORDERS], fakeDb(PENGUINS_BY_ISLAND))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("table")).toBeVisible();
+    await expectHeaders(canvas, ["Species", "Biscoe", "Dream", "Torgersen"]);
+    const first = canvas.getAllByRole("row")[1]!;
+    await expect(
+      within(first)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Adelie", "40", "11", "0"]);
+  },
+};
+
 /** `<Column>` children name the pivot's row keys, so a query column that
  * only feeds a filter (`order_date`) stays out of the table, and daily rows
  * sum into one cell per written key. */

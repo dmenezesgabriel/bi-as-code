@@ -79,6 +79,18 @@ The layout belongs to this page and this query, in this browser: it survives a r
 
 <Canvas of={TableStories.FilteredByTwo} />
 
+### Pivot rows into columns
+
+`pivot` names a result column whose distinct values become the table's columns, and `value` names the measure each cell aggregates. `agg` picks how: `sum` (the default) adds the measure, `count` counts its non-null values. The example below leaves one row per species and one column per island, summing the penguin counts.
+
+With a pivot, `<Column>` children name the row keys instead of the shown columns. Here `species` is the only key, so the query's `sex` and `avg_body_mass_g` stay out of the table. Without children every column except `pivot` and `value` is a key; a key must be a result column and cannot be the pivot or the measure column.
+
+Generated headers read the pivot value as text and their cells format `num0`. A row whose pivot value is null adds no cell, and a combination the query never returns reads `0`. More than 100 distinct values is an inline error rather than a silently narrower table — filter the query when a column takes more.
+
+A pivot runs on the rows the page already loaded, so filters, the column layout and `Download CSV` behave as they do for any table.
+
+<Canvas of={TableStories.PivotIsland} />
+
 ### Download
 
 The `Download CSV` button under a table saves all its rows, not only the page on screen, as a CSV file named after the query (`species_by_island.csv`). The rows come in the order the reader sorted them, under the headers the table shows. Cells hold the full raw values, not the grouped and rounded text on screen, and dates are ISO text. The file opens in Excel with accents intact.
@@ -96,7 +108,10 @@ A table narrowed by a filter downloads only the rows it shows, and a table with 
 | `data`     | string               | required     | The name of a ` ```sql ` fence on the page                            |
 | `pageSize` | number               | `10`         | Rows shown per page                                                   |
 | `filters`  | string or string\[\] | none         | Page filter ids whose selections narrow the query                     |
-| children   | `<Column>` elements  | every column | The columns to show, in order; with none, every column in query order |
+| `pivot`    | string               | none         | The result column whose values become columns; needs `value`          |
+| `value`    | string               | none         | The result column each pivot cell aggregates                          |
+| `agg`      | `sum` or `count`     | `sum`        | How each pivot cell combines `value`                                  |
+| children   | `<Column>` elements  | every column | The columns to show, in order; with a pivot, the row keys to group by |
 
 ### Column
 
@@ -108,7 +123,7 @@ A table narrowed by a filter downloads only the rows it shows, and a table with 
 
 ## Errors
 
-A mistake in a table's markup shows as a message where the table would be, and the rest of the page still renders. The message names the query and what is wrong: a `data` that names no fence on the page, a `<Column id>` the query does not return (with the columns it does return), or a `fmt` the column's values cannot take.
+A mistake in a table's markup shows as a message where the table would be, and the rest of the page still renders. The message names the query and what is wrong: a `data` that names no fence on the page, a `<Column id>` the query does not return (with the columns it does return), or a `fmt` the column's values cannot take. A pivot also fails inline for a `pivot` or `value` the result lacks, a `sum` over a non-numeric measure, an aggregate other than `sum` or `count`, a `<Column>` key that is the pivot or measure column, or more than 100 distinct pivot values.
 
 <Canvas of={TableStories.UnknownName} />
 
