@@ -9,6 +9,7 @@ import {
   test,
   workerPosts,
 } from "./dev-server.fixture.js";
+import { downloadCsv } from "./table-support.js";
 import { expectMinTargetSize } from "./target-size.js";
 import { textBounds } from "./text-bounds.js";
 
@@ -69,22 +70,6 @@ async function weeklyReviewWidget(
 
 function firstRowCells(table: Locator) {
   return table.locator("tbody tr").first().locator("td").allTextContents();
-}
-
-/**
- * Clicks a table's Download button and returns the saved file's name and
- * lines. The BOM stays on the first line; CSV rows end in `\r\n`.
- */
-async function downloadCsv(
-  page: Page,
-  table: Locator,
-): Promise<{ filename: string; lines: string[] }> {
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    table.getByRole("button", { name: "Download CSV" }).click(),
-  ]);
-  const text = readFileSync(await download.path(), "utf8");
-  return { filename: download.suggestedFilename(), lines: text.split("\r\n") };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -423,10 +408,11 @@ test("weekly-review's order table narrows by column and downloads only its rows"
   await expect(table.getByRole("row")).toHaveCount(11);
 
   await page.getByRole("button", { name: "Filter orders" }).click();
+  const popup = page.getByRole("dialog", { name: "Filter orders columns" });
   await page.locator('button[aria-label="Region"]').click();
-  await page.getByRole("button", { name: /^West/ }).click();
-  await page.getByRole("button", { name: /^North/ }).click();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await popup.getByRole("button", { name: /^West/ }).click();
+  await popup.getByRole("button", { name: /^North/ }).click();
+  await popup.getByRole("button", { name: "Apply" }).click();
 
   await expect(
     page.getByRole("button", { name: "Remove Region filter" }),

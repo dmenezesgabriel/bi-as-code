@@ -140,6 +140,29 @@ order by week, region
   </Tab>
 </Tabs>
 
+### {$translations.region_by_week}
+
+Every region's week in one cell: a column per region, a row per week, and
+the same order counts the scatter reads as points. The day-grain result
+keeps `order_date` so the Ordered window can narrow it, and the `<Column>`
+child names `week` as the only row key.
+
+```sql region_week_orders
+select week, region, order_date::varchar as order_date, count(*) as orders
+from orders
+group by all
+order by week, region, order_date
+```
+
+<Table
+  data="region_week_orders"
+  pivot="region"
+  value="orders"
+  filters={["ordered"]}
+>
+  <Column id="week" />
+</Table>
+
 ## {$translations.order_size}
 
 Order amounts sit in a narrow band — the whole quarter's distribution

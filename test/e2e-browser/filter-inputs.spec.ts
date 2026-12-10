@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import {
   collectConsoleErrors,
@@ -11,6 +9,7 @@ import {
   urlParam,
   type BiacDev,
 } from "./dev-server.fixture.js";
+import { addDaysIso, readOrderDates } from "./table-support.js";
 import { pickWeeklyReviewRegion } from "./weekly-review.js";
 
 /**
@@ -177,27 +176,6 @@ function orderDetailTable(page: Page): Locator {
       has: page.getByRole("columnheader", { name: "Order ID" }),
     })
     .locator("..");
-}
-
-/**
- * The `order_date` column of the shipped fixture, read back rather than
- * hardcoded: the generator anchors the quarter to the regen week, so
- * absolute-range assertions derive their window from the data itself.
- */
-function readOrderDates(projectDir: string): string[] {
-  const csv = readFileSync(join(projectDir, "data/orders.csv"), "utf8");
-  const lines = csv.trim().split("\n");
-  const column = lines[0]!.split(",").indexOf("order_date");
-  return lines.slice(1).map((line) => line.split(",")[column]!);
-}
-
-/** Local-date ISO arithmetic — the same form `type="date"` fields hold. */
-function addDaysIso(iso: string, days: number): string {
-  const date = new Date(`${iso}T00:00:00`);
-  date.setDate(date.getDate() + days);
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${m}-${d}`;
 }
 
 test("the Amount slider writes a range param and narrows order_detail", async ({

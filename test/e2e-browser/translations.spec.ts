@@ -73,7 +73,10 @@ test("weekly-review reads its headings and titles in the first declared language
 
   await expect(headings(page)).toHaveText(EN_HEADINGS);
   await expect(page.getByText("Search regions", { exact: true })).toBeVisible();
-  await expect(page.locator("main h3")).toContainText(["Quarter detail"]);
+  await expect(page.locator("main h3")).toContainText([
+    "Region by week",
+    "Quarter detail",
+  ]);
   expect(errors).toEqual([]);
 });
 

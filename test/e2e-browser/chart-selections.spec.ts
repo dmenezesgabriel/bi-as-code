@@ -35,6 +35,17 @@ function orderDetailTable(page: Page) {
     .locator("..");
 }
 
+/**
+ * The region_week `<Table>` in the Order-mix tabs, identified by its own
+ * `Revenue` header: the region pivot below the tabs pages 13 rows too, so a
+ * page-wide caption count no longer names one table.
+ */
+function regionWeekPager(page: Page) {
+  return page.locator("div.py-2").filter({
+    has: page.locator("th", { hasText: "Revenue" }),
+  });
+}
+
 test("a bar click cross-filters the region consumers while the bar chart holds its rows", async ({
   page,
   biacDev,
@@ -44,10 +55,10 @@ test("a bar click cross-filters the region consumers while the bar chart holds i
   const posts = await workerPosts(page);
 
   // Baseline: three bars; two pagers read "39 rows" — the region_week
-  // and weekly_trend <Table>s — and none reads "13 rows" yet.
+  // and weekly_trend <Table>s — while the pivot below the tabs pages 13.
   expect((await optionAt(page, 0)).series[0]?.data).toHaveLength(3);
   await expect(page.getByText("Page 1 of 4 · 39 rows")).toHaveCount(2);
-  await expect(page.getByText("Page 1 of 2 · 13 rows")).toHaveCount(0);
+  await expect(regionWeekPager(page)).toContainText("Page 1 of 4 · 39 rows");
 
   await chartHosts(page).nth(0).scrollIntoViewIfNeeded();
   const westBar = await chartPoint(page, 0, [0, 3000]);
@@ -66,7 +77,7 @@ test("a bar click cross-filters the region consumers while the bar chart holds i
     .toEqual(["West"]);
   expect((await optionAt(page, 1)).series[0]?.data).toHaveLength(13);
   await expect(page.getByText("Page 1 of 4 · 39 rows")).toHaveCount(1);
-  await expect(page.getByText("Page 1 of 2 · 13 rows")).toHaveCount(1);
+  await expect(regionWeekPager(page)).toContainText("Page 1 of 2 · 13 rows");
   await expect(page.getByText("Page 1 of 14 · 140 rows")).toHaveCount(1);
 
   // Session state — the URL stays bare — and the consumers' re-query did
