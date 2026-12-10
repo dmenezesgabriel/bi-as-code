@@ -1,9 +1,15 @@
 import type { ReactElement } from "react";
+import { expect, waitFor } from "storybook/test";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
 import { useFilteredQueryRows } from "../../filters/use-filtered-query-rows";
 import type { SqlBlock } from "../../pages/types";
-import { dbSelectable } from "./series-chart.fixture";
+import {
+  appliedOption,
+  dbSelectable,
+  legendToggle,
+  readyHost,
+} from "./series-chart.fixture";
 
 /**
  * Named ```sql fences + canned rows the pie and funnel tests and stories
@@ -35,7 +41,7 @@ export const STAGE_ROWS: Row[] = [
 ];
 
 /** One `opts` row per channel — the consumer a legend toggle narrows. */
-export const CHANNEL_OPTS_ROWS: Row[] = CHANNEL_ROWS.map(({ channel }) => ({
+const CHANNEL_OPTS_ROWS: Row[] = CHANNEL_ROWS.map(({ channel }) => ({
   channel,
   amount: 1,
 }));
@@ -64,4 +70,40 @@ export function ChannelRows(): ReactElement {
       {result?.status === "success" ? String(result.rows.length) : "-"}
     </output>
   );
+}
+
+/**
+ * The cross-filter play both share charts' select story runs: a legend
+ * toggle on `name` publishes the remaining categories, so the `channel`
+ * consumer table loses that row while the publisher keeps every share and
+ * holds the toggle; toggling back restores the consumer.
+ *
+ * @example
+ * play: legendCrossfilterPlay(3, 3, "Marketplace")
+ */
+export function legendCrossfilterPlay(
+  publisherSlices: number,
+  consumerRows: number,
+  name: string,
+): ({ canvasElement }: { canvasElement: HTMLElement }) => Promise<void> {
+  return async ({ canvasElement }) => {
+    const host = await readyHost(canvasElement);
+    const bodyRows = () => canvasElement.querySelectorAll("tbody tr").length;
+    const tableText = () =>
+      canvasElement.querySelector("tbody")?.textContent ?? "";
+    await waitFor(() => expect(bodyRows()).toBe(consumerRows));
+
+    legendToggle(host, name);
+    await waitFor(() => expect(bodyRows()).toBe(consumerRows - 1));
+    expect(tableText()).not.toContain(name);
+    const option = await appliedOption<{
+      series?: { data?: unknown[] }[];
+      legend?: { selected?: Record<string, boolean> }[];
+    }>(canvasElement);
+    expect(option.series?.[0]?.data).toHaveLength(publisherSlices);
+    expect(option.legend?.[0]?.selected?.[name]).toBe(false);
+
+    legendToggle(host, name);
+    await waitFor(() => expect(bodyRows()).toBe(consumerRows));
+  };
 }
