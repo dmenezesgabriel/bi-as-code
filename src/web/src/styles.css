@@ -250,6 +250,21 @@
   --shiki-token-changed: #ffa657;
 }
 
+/* One rhythm for every transition the chrome plays — a menu opening, a panel
+   unfolding, an indicator sliding. The duration and the curve are decided
+   here once, and `prefers-reduced-motion` zeroes the duration rather than
+   asking each call site to opt out, so a new transition cannot forget. */
+:root {
+  --motion-duration: 150ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration: 0s;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
