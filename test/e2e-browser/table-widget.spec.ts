@@ -9,6 +9,7 @@ import {
   test,
   workerPosts,
 } from "./dev-server.fixture.js";
+import { downloadCsv } from "./table-support.js";
 import { expectMinTargetSize } from "./target-size.js";
 import { textBounds } from "./text-bounds.js";
 
@@ -69,22 +70,6 @@ async function weeklyReviewWidget(
 
 function firstRowCells(table: Locator) {
   return table.locator("tbody tr").first().locator("td").allTextContents();
-}
-
-/**
- * Clicks a table's Download button and returns the saved file's name and
- * lines. The BOM stays on the first line; CSV rows end in `\r\n`.
- */
-async function downloadCsv(
-  page: Page,
-  table: Locator,
-): Promise<{ filename: string; lines: string[] }> {
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    table.getByRole("button", { name: "Download CSV" }).click(),
-  ]);
-  const text = readFileSync(await download.path(), "utf8");
-  return { filename: download.suggestedFilename(), lines: text.split("\r\n") };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -403,5 +388,158 @@ test("a region filter narrows the order_detail download, not weekly_trend's", as
   // weekly_trend has no region clause, so the same URL leaves it whole.
   const trend = await downloadCsv(page, weeklyTrendRegion(page));
   expect(trend.lines).toHaveLength(40);
+  expect(errors).toEqual([]);
+});
+
+/**
+ * The order table's own column filter: `Filter orders` narrows the fence
+ * through the page-filter pipeline, so the pager total, the visible rows and
+ * the CSV all follow the narrowed set, and the URL restores it on reload.
+ */
+test("weekly-review's order table narrows by column and downloads only its rows", async ({
+  page,
+  biacDevMutable,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
+
+  const widget = tableRegions(page).filter({ hasText: "Order ID" }).last();
+  const table = widget.locator("table");
+  await expect(table.getByRole("row")).toHaveCount(11);
+
+  await page.getByRole("button", { name: "Filter orders" }).click();
+  const popup = page.getByRole("dialog", { name: "Filter orders columns" });
+  await page.locator('button[aria-label="Region"]').click();
+  await popup.getByRole("button", { name: /^West/ }).click();
+  await popup.getByRole("button", { name: /^North/ }).click();
+  await popup.getByRole("button", { name: "Apply" }).click();
+
+  await expect(
+    page.getByRole("button", { name: "Remove Region filter" }),
+  ).toBeVisible();
+  const footer = widget.getByText(/· [\d,]+ rows/);
+  await expect(footer).not.toContainText("355 rows");
+  const total = totalRows(await footer.textContent());
+  expect(total).toBeGreaterThan(0);
+  expect(total).toBeLessThan(355);
+
+  const regions = await table
+    .locator("tbody tr td:nth-child(3)")
+    .allTextContents();
+  expect(regions.length).toBeGreaterThan(0);
+  expect(regions.every((region) => ["West", "North"].includes(region))).toBe(
+    true,
+  );
+
+  const param = new URL(page.url()).searchParams.get("orders_filter");
+  expect(param).not.toBeNull();
+  expect(JSON.parse(param!)).toEqual({
+    conditions: [{ column: "region", kind: "text", values: ["West", "North"] }],
+  });
+
+  const { filename, lines } = await downloadCsv(page, widget);
+  expect(filename).toBe("order_detail.csv");
+  expect(lines).toHaveLength(total + 1);
+  for (const line of lines.slice(1)) {
+    expect(["West", "North"]).toContain(line.split(",")[2]);
+  }
+
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Remove Region filter" }),
+  ).toBeVisible();
+  const restored = tableRegions(page).filter({ hasText: "Order ID" }).last();
+  await expect(restored.getByText(/· [\d,]+ rows/)).toContainText(
+    `${total} rows`,
+  );
+
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(restored.getByText(/· [\d,]+ rows/)).toContainText("355 rows");
+  expect(new URL(page.url()).searchParams.has("orders_filter")).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+/** The row total in a pager caption ("Page 1 of 36 · 355 rows"). */
+function totalRows(text: string | null): number {
+  const match = text?.match(/· ([\d,]+) rows/);
+  if (!match) throw new Error(`no row total in "${text}"`);
+  return Number(match[1]!.replaceAll(",", ""));
+}
+
+test("a reader's hidden, reordered and resized columns survive a reload", async ({
+  page,
+  biacDevMutable,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDevMutable.url}weekly-review`);
+  const widget = tableRegions(page).filter({ hasText: "Order ID" }).last();
+  const table = widget.locator("table");
+  await expect(
+    table.getByRole("columnheader", { name: "Order ID" }),
+  ).toBeVisible();
+  expect(await table.locator("th").allTextContents()).toEqual([
+    "Order ID",
+    "Order Date",
+    "Region",
+    "Amount",
+  ]);
+
+  await widget.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Region" }).uncheck();
+  await page.getByRole("button", { name: "Move Amount up" }).click();
+  await page.getByRole("button", { name: "Move Amount up" }).click();
+  await page.keyboard.press("Escape");
+
+  const divider = table.getByRole("separator", {
+    name: "Resize Order Date column",
+  });
+  await divider.focus();
+  for (let step = 0; step < 3; step += 1) {
+    await page.keyboard.press("ArrowRight");
+  }
+
+  expect(await table.locator("th").allTextContents()).toEqual([
+    "Order ID",
+    "Amount",
+    "Order Date",
+  ]);
+  await expect(divider).toHaveAttribute("aria-valuenow", "108");
+  const orderDateWidth = Math.round(
+    (await table.locator("th").nth(2).boundingBox())?.width ?? 0,
+  );
+  expect(orderDateWidth).toBe(108);
+
+  await page.reload();
+  const reloaded = tableRegions(page)
+    .filter({ hasText: "Order ID" })
+    .last()
+    .locator("table");
+  await expect(
+    reloaded.getByRole("columnheader", { name: "Order ID" }),
+  ).toBeVisible();
+  expect(await reloaded.locator("th").allTextContents()).toEqual([
+    "Order ID",
+    "Amount",
+    "Order Date",
+  ]);
+  await expect(
+    reloaded.getByRole("columnheader", { name: "Region" }),
+  ).toHaveCount(0);
+  await expect(
+    reloaded.getByRole("separator", { name: "Resize Order Date column" }),
+  ).toHaveAttribute("aria-valuenow", "108");
+
+  await tableRegions(page)
+    .filter({ hasText: "Order ID" })
+    .last()
+    .getByRole("button", { name: "Columns" })
+    .click();
+  await page.getByRole("button", { name: "Reset" }).click();
+  expect(await reloaded.locator("th").allTextContents()).toEqual([
+    "Order ID",
+    "Order Date",
+    "Region",
+    "Amount",
+  ]);
   expect(errors).toEqual([]);
 });

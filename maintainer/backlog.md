@@ -223,18 +223,67 @@ Empirically measured on `HEAD` `34f6ee4` (2026-12-07): cold starts spend 5.1 s i
 | SL-075 | Architectural subtraction and deep primitives: deepen the 11 shallow one-line `@base-ui/react` pass-through files in `src/web/src/components/` into real styled design-system primitives (Button, Card, Field, Select, Popover, Tabs, Accordion, Badge) that own focus rings, borders, radii and elevation once; split `src/engine/pages-plugin.ts` (492 lines) into composable Vite sub-plugins and decompose `AppShell` (cognitive 23) and `FilterSelect` (cognitive 21); eliminate duplicated sources of truth (`src/engine/types.ts` ↔ `src/web/src/virtual-biac-pages.d.ts`, `src/engine/default-theme-tokens.ts` ↔ `src/web/src/styles.css`, duplicate `translationText` and 8 `localStorage`/`sessionStorage` `try/catch` blocks via one `safeStorage` helper); clean stale `knip.json` ignores, `fallow` unused exports/members and test/story clones (`jscpd` < 0.5%); isolate Storybook's Vite cacheDir so no orphaned `deps_temp_*` directories accumulate — demo entry: `pnpm fallow:health`, `pnpm knip`, `pnpm jscpd`, `bin/biac dev` → `/weekly-review`, `bin/biac build` + `bin/biac preview`                                                                                                                                                                                                | shipped |
 | SL-076 | Inviting BI design system (Nielsen heuristics, Gestalt laws and Fibonacci proportions): ship self-hosted variable Geist and Geist Mono `.woff2` (`font-display: swap`, zero external requests); refine the default palette to warm slate/zinc surfaces with a distinct brand accent and subtle layered elevation (`depth: subtle`); establish a Fibonacci spacing scale (`8/13/21/34/55 px`) and modular type scale (`13/16/21/26/34 px`) so macro `h2` sections clearly separate from intra-group widgets; give `<FilterBar>` a framed common-region surface with aligned controls, inline removable active filter chips, a 1-click `Reset all` button and an active cross-filter indicator (Nielsen H1/H3/H6); elevate `<BigValue>` into structured KPI cards with a `34 px` tabular hero; add shimmer loading skeletons with status feedback (H1); replace raw `☰` with Lucide `PanelLeft` and add a `⌘K`/`/` search shortcut hint badge (H4); tighten `/weekly-review` above-the-fold layout so KPIs and primary visualization appear at 1440×900 (H8), validated side by side against `evidence` screenshots in light and dark modes at 1440×900 and 375×812 — demo entry: `bin/biac dev` and `bin/biac preview` → `/`, `/weekly-review`, `/crossfilter-scale` at 1440×900 and 375×812, light and dark | shipped |
 
-## Later phases
+## Phase 12 — Table extras, remainder
 
-Not started.
+Phase 10 gave a table its download; a reader also narrows, shapes and pivots it. Each slice's PRD starts from a fresh four-repo pass and states which references have the capability.
 
-| Phase                      | Contents                                                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **Connectors**             | remote DuckDB/MotherDuck/PostgreSQL sources (evidence `core/src/connectors/`, `mosaic-duckdb` data-server)                     |
-| **Chart parity remainder** | pie, funnel, sankey, treemap, candlestick, radar, polar, map, calendar heatmap, combo, waterfall, reference lines/areas/points |
-| **Table extras**           | Phase 10 above (download: SL-070, its docs and stories: SL-071); column filters, column config, pivot                          |
-| **Templating**             | `<If>`/`<Repeat>` blocks, `<Partial>` includes                                                                                 |
-| **Platform**               | print/PDF, dimension grid, query console, custom components                                                                    |
-| **Release to npm**         | Phase 9 above (owner, 2026-10-27)                                                                                              |
+| Id     | Slice                                                                                                                                                                           | State   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| SL-077 | A column filter on a table narrows its rows without leaving the page, and the filtered download keeps the same rows — demo entry: `bin/biac dev` → `/weekly-review` order table | shipped |
+| SL-078 | A table's columns can be hidden, reordered and resized by the reader, and the choice survives a reload — demo entry: `bin/biac dev` → `/weekly-review` order table              | shipped |
+| SL-079 | A `pivot` on a table turns one column's values into columns with a measure in the cells — demo entry: `bin/biac dev` → `/weekly-review`                                         | shipped |
+
+## Phase 13 — Chart parity, remainder
+
+The chart families the references ship and `biac` does not. One slice per family, each with a Storybook story per state; a family that no reference has is dropped in its PRD with the reason.
+
+| Id     | Slice                                                                                                                                                 | State           |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| SL-080 | Pie, donut and funnel charts from a query, with legend toggle cross-filtering — demo entry: `bin/biac dev` → a page with a `pie` and a `funnel` block | shipped         |
+| SL-081 | Treemap and sankey charts from a query — demo entry: `bin/biac dev` → a page with a `treemap` and a `sankey` block                                    | shipped         |
+| SL-082 | Radar and polar charts from a query — demo entry: `bin/biac dev` → a page with a `radar` and a `polar` block                                          | **open ← next** |
+| SL-083 | Candlestick, waterfall and combo (bar plus line) charts from a query — demo entry: `bin/biac dev` → a page with each block                            | open            |
+| SL-084 | A calendar heatmap from a date column and a measure — demo entry: `bin/biac dev` → a page with a `calendar` block                                     | open            |
+| SL-085 | Reference lines, areas and points drawn on a chart — demo entry: `bin/biac dev` → `/weekly-review` revenue chart with a target line                   | open            |
+| SL-086 | A map chart from a geo column or a GeoJSON file — demo entry: `bin/biac dev` → a page with a `map` block                                              | open            |
+
+## Phase 14 — Templating
+
+Pages that branch and repeat on their data.
+
+| Id     | Slice                                                                                                                                                                                | State |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| SL-087 | `<If>` and `<Repeat>` blocks show or repeat content from a query result or a filter value — demo entry: `bin/biac dev` → a page with both blocks                                     | open  |
+| SL-088 | `<Partial>` includes one page fragment from another file, and an edit to the fragment refreshes the including page under `bin/biac dev` — demo entry: a page that includes a partial | open  |
+
+## Phase 15 — Connectors
+
+Sources beyond files, behind the same `data=` references.
+
+| Id     | Slice                                                                                                                                                                                        | State |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| SL-089 | A project declares a remote DuckDB or MotherDuck source and a query reads it, with credentials kept out of the repository — demo entry: `bin/biac dev` → a page querying the declared source | open  |
+| SL-090 | A project declares a PostgreSQL source and a query reads it — demo entry: `bin/biac dev` → a page querying the declared source                                                               | open  |
+
+## Phase 16 — Platform
+
+Capabilities around the page, not in it.
+
+| Id     | Slice                                                                                                                                                | State |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| SL-091 | A page prints or exports to PDF with page breaks and no interactive chrome — demo entry: `bin/biac build` → open the built page and print it         | open  |
+| SL-092 | A dimension grid lets the reader group a table by chosen dimensions and measures — demo entry: `bin/biac dev` → a page with a `dimension_grid` block | open  |
+| SL-093 | A query console runs ad hoc SQL against the project's tables under `bin/biac dev` — demo entry: the console route                                    | open  |
+| SL-094 | A project registers its own component and a page uses it like a built-in — demo entry: `bin/biac dev` → a page using a project component             | open  |
+
+## Phase 17 — Known debt, closed
+
+The rows in Known debt below that a slice can close.
+
+| Id     | Slice                                                                                                                                                                                                                                                     | State |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| SL-095 | `MDX` expression refs (`data={orders}`) resolve like string refs — demo entry: `bin/biac dev` → a page using `data={orders}`                                                                                                                              | open  |
+| SL-096 | The flaky `page-chrome.feature` config-reload step and the `apache-arrow` `arrow2csv` bin warning are fixed at their cause, and each Known debt row they close is removed — demo entry: `pnpm install` prints no warning, `pnpm gate` shows no flaky test | open  |
 
 ## Known debt
 

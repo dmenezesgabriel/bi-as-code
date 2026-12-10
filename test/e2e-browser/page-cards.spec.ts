@@ -43,8 +43,8 @@ test("front-matter cards: true cards each chart, table and big value in place, a
     log: biacDevMutable.log,
     edit: withCards("true"),
   });
-  // 3 big values, 8 charts and 3 tables — one in each of the two tabs.
-  await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(14);
+  // 3 big values, 8 charts and 4 tables.
+  await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(15);
   expect(await readCards(page)).toMatchObject({
     nested: 0,
     perTabPanel: [1, 1],
@@ -84,7 +84,7 @@ test("the card-mode background keeps faded text at 4.5:1 and sits under the card
   ] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto(`${biacDevMutable.url}/weekly-review`);
-    await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(14);
+    await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(15);
     expect((await readCards(page)).tint).toBe(tint);
     const faded = await readRootToken(page, "--muted-foreground-faded");
     const card = await readRootToken(page, "--card");
@@ -116,7 +116,7 @@ test("biac.config.ts layout.cards cards every page, and a page's cards: false op
   );
 
   await page.goto(`${biacDevMutable.url}/weekly-review`);
-  await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(14);
+  await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(15);
   await page
     .getByRole("navigation", { name: "Site navigation" })
     .getByRole("link", { name: "Orders overview" })
@@ -138,8 +138,8 @@ test("the shipped orders dashboard spans the full width on cards, and Orders ove
   await expect(
     page.getByRole("heading", { level: 1, name: "Orders dashboard" }),
   ).toBeVisible();
-  // 3 big values, 2 charts and 1 table; the filter bar stays bare.
-  await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(6);
+  // 3 big values, 7 charts and 1 table; the filter bar stays bare.
+  await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(11);
   expect(await readCards(page)).toMatchObject({
     nested: 0,
     filterBarCarded: false,

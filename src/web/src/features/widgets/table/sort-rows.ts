@@ -48,20 +48,23 @@ function compareValues(
   // the direction multiply below.
   if (a == null) return b == null ? 0 : 1;
   if (b == null) return -1;
-  const result = compareNonNull(a, b);
+  const result = compareCellValues(a, b);
   return direction === "asc" ? result : -result;
 }
 
 /**
- * A total preorder over the cell types a result can hold. Numbers and bigints
- * compare numerically (`-` throws on a mix, so relational operators), dates
- * temporally, strings and everything else as text — but never across types:
- * each value first ranks by type, so `10` and `"9"` cannot be compared as
- * text. `NaN` and an invalid `Date` are unordered and sort after every ordered
- * value of their rank, which keeps the comparator antisymmetric and
- * transitive where `NaN` returning 0 for every pair did not.
+ * A total preorder over the cell types a result can hold, with no direction:
+ * numbers and bigints compare numerically (`-` throws on a mix, so relational
+ * operators), dates temporally, strings and everything else as text — but
+ * never across types: each value first ranks by type, so `10` and `"9"`
+ * cannot be compared as text. `NaN` and an invalid `Date` are unordered and
+ * sort after every ordered value of their rank, which keeps the comparator
+ * antisymmetric and transitive where `NaN` returning 0 for every pair did not.
+ *
+ * @example
+ * compareCellValues(2, 10); // -1
  */
-function compareNonNull(a: unknown, b: unknown): number {
+export function compareCellValues(a: unknown, b: unknown): number {
   const rankA = TYPE_RANK(a);
   const rankB = TYPE_RANK(b);
   if (rankA !== rankB) return rankA - rankB;

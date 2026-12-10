@@ -57,4 +57,31 @@ describe.each(MODES)("the %s default theme tokens", (mode, selector) => {
       ).toBeGreaterThanOrEqual(4.5);
     },
   );
+
+  it("paints every chart series colour on the inside label at 3:1 or better", () => {
+    // ADR-0016: an on-mark label sits on a series fill at 3:1 (WCAG 2.2 SC
+    // 1.4.11). A chart that lets the engine derive a shade between two
+    // series colours steps outside this floor, so the chart keeps its own
+    // fills — and this floor is what the fills rely on.
+    for (const name of THEME_TOKEN_NAMES.filter((token) =>
+      /^--chart-[1-9]\d*$/.test(token),
+    )) {
+      expect(
+        contrastRatio(
+          tokenIn(body, name),
+          tokenIn(body, "--chart-label-inside"),
+        ),
+        `${name} on --chart-label-inside`,
+      ).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("paints the body foreground on the border tone at 3:1 or better", () => {
+    // The tone a grouped treemap's band names itself on: chrome under body
+    // text, held to the same non-text floor as a series fill (ADR-0016)
+    // plus the 4.5:1 text floor, which the measured pairs clear at ~14:1.
+    expect(
+      contrastRatio(tokenIn(body, "--foreground"), tokenIn(body, "--border")),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
 });

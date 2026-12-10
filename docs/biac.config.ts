@@ -17,5 +17,6 @@ export default {
   sql: {
     penguins: "data/penguins.csv",
     weather: "data/seattle-weather.csv",
+    checkout: "data/checkout-stages.csv",
   },
 };

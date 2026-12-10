@@ -6,12 +6,15 @@ import type {
   ChartOption,
   ChartSeries,
   ChartTokens,
+  CategoryShareChartProps,
   HeatmapChartProps,
   HistogramChartProps,
+  SankeyChartProps,
   SeriesChartProps,
   SeriesChartType,
   SeriesModel,
   StackedMode,
+  TreemapChartProps,
   XAxisKind,
 } from "./types";
 import { axisValueRange, seriesValueRange } from "./value-range";
@@ -28,6 +31,8 @@ export interface TooltipParam {
   readonly data?: unknown;
   readonly axisValue?: unknown;
   readonly dataIndex?: number;
+  /** The datum's category name — an item trigger's title, and the slice's label. */
+  readonly name?: string;
 }
 
 /**
@@ -65,7 +70,7 @@ export function toChartOption(
     xAxis: xAxisOption(model, props),
     yAxis: labelsAsAxis ? withoutValueReadout(yAxis) : yAxis,
     series: series.map((s) => seriesOption(s, type, props, labelRange, tokens)),
-    ...chartChromeOption(props, legend),
+    ...chartChromeOption(props.color, legend),
     tooltip: {
       trigger: "axis",
       formatter: (params: TooltipParam | readonly TooltipParam[]) =>
@@ -101,16 +106,18 @@ export function probeFormat(fmt: string | undefined, sample: unknown): void {
 /**
  * The optional chrome every chart-family option shares: legend (gated on
  * `legend`) and a single-color palette — spread into the option literal
- * after `series`. The chart `title` is never painted here: `BoundChart`
- * renders it as text above the canvas.
+ * after `series`. It takes only the one prop it paints, so a chart kind
+ * whose surface carries no `color` still shares the chrome. The chart
+ * `title` is never painted here: `BoundChart` renders it as text above the
+ * canvas.
  */
 export function chartChromeOption(
-  props: { readonly color?: string },
+  color: string | undefined,
   legend: boolean,
 ): Record<string, unknown> {
   return {
     ...(legend ? { legend: { top: 0 } } : {}),
-    ...(props.color !== undefined ? { color: [props.color] } : {}),
+    ...(color !== undefined ? { color: [color] } : {}),
   };
 }
 
@@ -455,14 +462,39 @@ function pointTuple(param: TooltipParam): readonly unknown[] {
   return [param.axisValue, v];
 }
 
-export function describeChart(
-  type: SeriesChartType | "scatter" | "histogram" | "heatmap",
-  props: SeriesChartProps | HistogramChartProps | HeatmapChartProps,
-): string {
+/** Every chart kind an option builder describes itself as. */
+type ChartKind =
+  | SeriesChartType
+  | "scatter"
+  | "histogram"
+  | "heatmap"
+  | "pie"
+  | "funnel"
+  | "treemap"
+  | "sankey";
+
+/** Every column-binding shape a chart tag declares. */
+type ChartBindings =
+  | SeriesChartProps
+  | HistogramChartProps
+  | HeatmapChartProps
+  | CategoryShareChartProps
+  | TreemapChartProps
+  | SankeyChartProps;
+
+export function describeChart(type: ChartKind, props: ChartBindings): string {
   const split =
     "series" in props && props.series !== undefined
       ? `, split by ${props.series}`
       : "";
+  // A share chart and a treemap bind category/value — the measure and the
+  // category the slices or rectangles name.
+  if ("category" in props) return describeCategoryChart(type, props);
+  // A sankey binds source/target/value and has no x, so it must be read
+  // before the value-only histogram branch.
+  if ("source" in props && "target" in props) {
+    return `sankey chart of ${props.value} from ${props.source} to ${props.target}`;
+  }
   // A heatmap binds x/y/value — its description names all three columns; a
   // histogram binds `value` alone (no x) and reads the distributed column.
   if ("value" in props && "x" in props) {
@@ -471,6 +503,25 @@ export function describeChart(
   if ("value" in props) return `histogram chart of ${props.value}${split}`;
   const ys = Array.isArray(props.y) ? props.y.join(", ") : props.y;
   return `${type} chart of ${ys} by ${props.x}${split}`;
+}
+
+/**
+ * The description of a chart that binds `category`/`value`: a pie with a
+ * hole reads as a donut, and a treemap with a `group` names the parent level
+ * above the category the rectangles sit under.
+ */
+function describeCategoryChart(
+  type: ChartKind,
+  props: CategoryShareChartProps | TreemapChartProps,
+): string {
+  const innerRadius =
+    "innerRadius" in props ? Number(props.innerRadius) : Number.NaN;
+  const kind = type === "pie" && innerRadius > 0 ? "donut" : type;
+  const group = "group" in props ? props.group : undefined;
+  if (group === undefined) {
+    return `${kind} chart of ${props.value} by ${props.category}`;
+  }
+  return `${kind} chart of ${props.value} by ${props.category}, grouped by ${group}`;
 }
 
 // Series names and x values are data — they land in the tooltip HTML, so

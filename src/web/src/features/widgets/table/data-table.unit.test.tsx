@@ -252,6 +252,7 @@ describe("DataTable download", () => {
 
   beforeEach(() => {
     vi.mocked(saveCsv).mockClear();
+    window.localStorage.clear();
   });
 
   it("offers one button, named for assistive tech, on a paged table", () => {
@@ -307,17 +308,158 @@ describe("DataTable download", () => {
     expect(text.split("\r\n").slice(1)).toEqual(["w2,9", "w1,5", "w3,1"]);
   });
 
-  it("saves the shown columns, titled, with raw values", () => {
-    const rows = [{ region: "West", revenue: 6100, hidden: "x" }];
-    const columns = resolveTableColumns(rows, [
-      { id: "revenue", fmt: "usd", title: "Revenue" },
-      { id: "region" },
-    ]);
-    render(<DataTable downloadName="orders" rows={rows} columns={columns} />);
+  describe("column layout", () => {
+    const THREE = [{ week: "w1", orders: 5, region: "West" }];
 
-    fireEvent.click(download());
+    const headers = () =>
+      screen.getAllByRole("columnheader").map((th) => th.textContent);
 
-    const text = String(vi.mocked(saveCsv).mock.calls[0]?.[1]);
-    expect(text).toBe("\ufeffRevenue,Region\r\n6100,West");
+    function openMenu(): void {
+      fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+    }
+
+    const checkbox = (title: string) =>
+      screen.getByRole("checkbox", { name: title });
+
+    it("hides a column from the menu, and the download drops it", () => {
+      render(<DataTable downloadName="orders" rows={THREE} />);
+      openMenu();
+
+      fireEvent.click(checkbox("Orders"));
+
+      expect(headers()).toEqual(["Week", "Region"]);
+      fireEvent.click(download());
+      expect(String(vi.mocked(saveCsv).mock.calls[0]?.[1])).toBe(
+        "\ufeffWeek,Region\r\nw1,West",
+      );
+    });
+
+    it("shows a hidden column back in its remembered place", () => {
+      render(<DataTable downloadName="orders" rows={THREE} />);
+      openMenu();
+      fireEvent.click(checkbox("Orders"));
+      fireEvent.click(checkbox("Orders"));
+
+      expect(headers()).toEqual(["Week", "Orders", "Region"]);
+    });
+
+    it("moves a column with the menu's arrow button, and the download follows", () => {
+      render(<DataTable downloadName="orders" rows={THREE} />);
+      openMenu();
+
+      fireEvent.click(screen.getByRole("button", { name: "Move Orders up" }));
+
+      expect(headers()).toEqual(["Orders", "Week", "Region"]);
+      fireEvent.click(download());
+      expect(String(vi.mocked(saveCsv).mock.calls[0]?.[1])).toBe(
+        "\ufeffOrders,Week,Region\r\n5,w1,West",
+      );
+    });
+
+    it("reorders by dragging one column row onto another", () => {
+      render(<DataTable downloadName="orders" rows={THREE} />);
+      openMenu();
+      const source = checkbox("Region").closest("li")!;
+      const target = checkbox("Week").closest("li")!;
+      const dataTransfer = {
+        effectAllowed: "move",
+        setData: (): void => undefined,
+        getData: (): string => "region",
+      };
+
+      fireEvent.dragStart(source, { dataTransfer });
+      fireEvent.dragOver(target, { dataTransfer });
+      fireEvent.drop(target, { dataTransfer });
+
+      expect(headers()).toEqual(["Region", "Week", "Orders"]);
+    });
+
+    it("remembers the layout after a remount, keyed to the block", () => {
+      const first = render(<DataTable downloadName="orders" rows={THREE} />);
+      openMenu();
+      fireEvent.click(checkbox("Orders"));
+      fireEvent.click(screen.getByRole("button", { name: "Move Region up" }));
+      fireEvent.click(screen.getByRole("button", { name: "Move Region up" }));
+      first.unmount();
+
+      render(<DataTable downloadName="orders" rows={THREE} />);
+
+      expect(headers()).toEqual(["Region", "Week"]);
+    });
+
+    it("keeps two blocks on the page apart", () => {
+      const first = render(<DataTable downloadName="orders" rows={THREE} />);
+      openMenu();
+      fireEvent.click(checkbox("Orders"));
+      first.unmount();
+
+      render(<DataTable downloadName="weekly_trend" rows={THREE} />);
+
+      expect(headers()).toEqual(["Week", "Orders", "Region"]);
+    });
+
+    it("recovers from every column hidden with Show all columns", () => {
+      render(<DataTable downloadName="orders" rows={THREE} />);
+      openMenu();
+
+      fireEvent.click(checkbox("Select all columns"));
+
+      expect(screen.getByText("No columns shown.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Show all columns" }));
+      expect(headers()).toEqual(["Week", "Orders", "Region"]);
+    });
+
+    it("resets visibility and order from the menu", () => {
+      render(<DataTable downloadName="orders" rows={THREE} />);
+      openMenu();
+      fireEvent.click(checkbox("Orders"));
+      fireEvent.click(screen.getByRole("button", { name: "Move Region up" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+
+      expect(headers()).toEqual(["Week", "Orders", "Region"]);
+    });
+
+    const colWidths = () =>
+      Array.from(document.querySelectorAll("table col")).map(
+        (col) => (col as HTMLElement).style.width,
+      );
+
+    const divider = (title: string) =>
+      screen.getByRole("separator", { name: `Resize ${title} column` });
+
+    it("resizes a column by dragging its divider and freezes its neighbours", () => {
+      render(<DataTable downloadName="orders" rows={THREE} />);
+
+      fireEvent.pointerDown(divider("Orders"), { clientX: 100, pointerId: 1 });
+      fireEvent.pointerMove(divider("Orders"), { clientX: 180, pointerId: 1 });
+      fireEvent.pointerUp(divider("Orders"), { clientX: 180, pointerId: 1 });
+
+      expect(colWidths()).toEqual(["60px", "140px", "60px"]);
+      expect(screen.getByRole("table")).toHaveClass("table-fixed");
+    });
+
+    it("resizes from the keyboard and restores auto width on Home", () => {
+      render(<DataTable downloadName="orders" rows={THREE} />);
+
+      fireEvent.keyDown(divider("Orders"), { key: "ArrowRight" });
+
+      expect(colWidths()).toEqual(["", "76px", ""]);
+
+      fireEvent.keyDown(divider("Orders"), { key: "Home" });
+
+      expect(colWidths()).toEqual(["", "", ""]);
+      expect(screen.getByRole("table")).not.toHaveClass("table-fixed");
+    });
+
+    it("remembers a resized width after a remount", () => {
+      const first = render(<DataTable downloadName="orders" rows={THREE} />);
+      fireEvent.keyDown(divider("Orders"), { key: "ArrowRight" });
+      first.unmount();
+
+      render(<DataTable downloadName="orders" rows={THREE} />);
+
+      expect(colWidths()).toEqual(["", "76px", ""]);
+    });
   });
 });

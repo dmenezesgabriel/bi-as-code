@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import {
   failingData,
   pendingData,
+  withCleanColumnLayouts,
   withFilteredData,
   withPageFilters,
   withQueryData,
@@ -42,6 +43,7 @@ const meta = {
   title: "Widgets/Table",
   component: Table,
   args: { data: "orders" },
+  decorators: [withCleanColumnLayouts],
 } satisfies Meta<TableProps>;
 
 export default meta;
@@ -364,5 +366,267 @@ export const BadFormat: Story = {
   play: async ({ canvas }) => {
     const alert = await canvas.findByRole("alert");
     await expect(alert).toHaveTextContent('fmt="usd"');
+  },
+};
+
+const COLUMN_ROWS: Row[] = [
+  { region: "West", orders: 140 },
+  { region: "East", orders: 98 },
+];
+
+function columnDb(): FakeDuckDb {
+  return fakeDb(COLUMN_ROWS);
+}
+
+/** The `Columns` menu lists every column with a checkbox and two move
+ * buttons, and `Select all` is checked while nothing is hidden. */
+export const ColumnsMenuOpen: Story = {
+  decorators: [withQueryData([ORDERS], columnDb())],
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Columns" }),
+    );
+    const menu = within(document.body);
+    await expect(
+      await menu.findByRole("checkbox", { name: "Region" }),
+    ).toBeChecked();
+    await expect(menu.getByRole("checkbox", { name: "Orders" })).toBeChecked();
+    await expect(
+      menu.getByRole("checkbox", { name: "Select all columns" }),
+    ).toBeChecked();
+  },
+};
+
+/** Hiding a column drops it from the header and the rows, and the trigger
+ * counts it while the layout differs from the authored columns. */
+export const HiddenColumn: Story = {
+  decorators: [withQueryData([ORDERS], columnDb())],
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Columns" }),
+    );
+    const menu = within(document.body);
+    await userEvent.click(
+      await menu.findByRole("checkbox", { name: "Orders" }),
+    );
+
+    await expect(
+      canvas.queryByRole("columnheader", { name: "Orders" }),
+    ).toBeNull();
+    await expect(
+      canvas.getByRole("columnheader", { name: "Region" }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: "Columns" }),
+    ).toHaveTextContent("1");
+  },
+};
+
+/** The move buttons reorder the rendered columns without a query. */
+export const ReorderedColumns: Story = {
+  decorators: [withQueryData([ORDERS], columnDb())],
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Columns" }),
+    );
+    const menu = within(document.body);
+    await userEvent.click(
+      await menu.findByRole("button", { name: "Move Orders up" }),
+    );
+
+    await expectHeaders(canvas, ["Orders", "Region"]);
+  },
+};
+
+/** With every column hidden the table offers one click back to all of them. */
+export const AllColumnsHidden: Story = {
+  decorators: [withQueryData([ORDERS], columnDb())],
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Columns" }),
+    );
+    const menu = within(document.body);
+    await userEvent.click(
+      await menu.findByRole("checkbox", { name: "Select all columns" }),
+    );
+    await expect(canvas.getByText("No columns shown.")).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Show all columns" }),
+    );
+    await expectHeaders(canvas, ["Region", "Orders"]);
+  },
+};
+
+/** A column resizes from the keyboard: the divider is focusable, an arrow
+ * widens it, and the table switches to fixed layout so its neighbours hold. */
+export const ResizedColumn: Story = {
+  decorators: [withQueryData([ORDERS], columnDb())],
+  play: async ({ canvas }) => {
+    const divider = await canvas.findByRole("separator", {
+      name: "Resize Orders column",
+    });
+    divider.focus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    const table = canvas.getByRole("table");
+    await expect(table).toHaveClass("table-fixed");
+    await expect(table.querySelectorAll("col")[1]).toHaveStyle({
+      width: "76px",
+    });
+    await expect(divider).toHaveAttribute("aria-valuenow", "76");
+  },
+};
+
+const WEEK_REGION: Row[] = [
+  { week: "2026-01-05", region: "North", orders: 3 },
+  { week: "2026-01-05", region: "South", orders: 2 },
+  { week: "2026-01-05", region: "North", orders: 4 },
+  { week: "2026-01-12", region: "West", orders: 7 },
+];
+
+/** `pivot` turns the column's values into columns and sums `value` in each
+ * row-key cell; an unobserved combination reads `0`. */
+export const Pivoted: Story = {
+  args: { data: "orders", pivot: "region", value: "orders" },
+  decorators: [withQueryData([ORDERS], fakeDb(WEEK_REGION))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("table")).toBeVisible();
+    await expectHeaders(canvas, ["Week", "North", "South", "West"]);
+    const first = canvas.getAllByRole("row")[1]!;
+    await expect(
+      within(first)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["2026-01-05", "7", "2", "0"]);
+  },
+};
+
+/** `agg="count"` counts the non-null measure values per cell instead of
+ * summing them. */
+export const PivotedCount: Story = {
+  args: { data: "orders", pivot: "region", value: "orders", agg: "count" },
+  decorators: [withQueryData([ORDERS], fakeDb(WEEK_REGION))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("table")).toBeVisible();
+    const first = canvas.getAllByRole("row")[1]!;
+    await expect(
+      within(first)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["2026-01-05", "2", "1", "0"]);
+  },
+};
+
+/** The docs page's penguin counts: one row per species, sex and island, so a
+ * pivot over `island` folds sex into the cell. */
+const PENGUINS_BY_ISLAND: Row[] = [
+  { species: "Adelie", island: "Biscoe", sex: "male", penguins: 22 },
+  { species: "Adelie", island: "Biscoe", sex: "female", penguins: 18 },
+  { species: "Adelie", island: "Dream", sex: "male", penguins: 11 },
+  { species: "Chinstrap", island: "Dream", sex: "male", penguins: 34 },
+  { species: "Chinstrap", island: "Torgersen", sex: "female", penguins: 5 },
+  { species: "Gentoo", island: "Biscoe", sex: "female", penguins: 41 },
+];
+
+/** A pivot over the docs' penguin counts: `<Column>` names the one row key,
+ * the islands become sorted columns, and each cell sums the measure — an
+ * unobserved combination reads `0`. */
+export const PivotIsland: Story = {
+  args: {
+    data: "orders",
+    pivot: "island",
+    value: "penguins",
+    children: [<Column key="species" id="species" />],
+  },
+  decorators: [withQueryData([ORDERS], fakeDb(PENGUINS_BY_ISLAND))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("table")).toBeVisible();
+    await expectHeaders(canvas, ["Species", "Biscoe", "Dream", "Torgersen"]);
+    const first = canvas.getAllByRole("row")[1]!;
+    await expect(
+      within(first)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Adelie", "40", "11", "0"]);
+  },
+};
+
+/** `<Column>` children name the pivot's row keys, so a query column that
+ * only feeds a filter (`order_date`) stays out of the table, and daily rows
+ * sum into one cell per written key. */
+const ORDER_LOG: Row[] = [
+  { order_date: "2026-07-06", week: "2026-07-06", region: "North", orders: 14 },
+  { order_date: "2026-07-08", week: "2026-07-06", region: "North", orders: 5 },
+  { order_date: "2026-07-06", week: "2026-07-06", region: "South", orders: 8 },
+];
+
+export const PivotedRowKeys: Story = {
+  args: {
+    data: "orders",
+    pivot: "region",
+    value: "orders",
+    children: [<Column key="week" id="week" title="Trading week" />],
+  },
+  decorators: [withQueryData([ORDERS], fakeDb(ORDER_LOG))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("table")).toBeVisible();
+    await expectHeaders(canvas, ["Trading week", "North", "South"]);
+    const first = canvas.getAllByRole("row")[1]!;
+    await expect(
+      within(first)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["2026-07-06", "19", "8"]);
+  },
+};
+
+/** A pivot column the result lacks renders one alert naming the columns
+ * that do exist. */
+export const PivotMissingColumn: Story = {
+  args: { data: "orders", pivot: "regionn", value: "orders" },
+  decorators: [withQueryData([ORDERS], fakeDb(WEEK_REGION))],
+  play: async ({ canvas }) => {
+    const alert = await canvas.findByRole("alert");
+    await expect(alert).toHaveTextContent(
+      'column "regionn" is not in the result — available: week, region, orders',
+    );
+    await expect(canvas.queryByRole("table")).toBeNull();
+  },
+};
+
+/** More than 100 distinct pivot values renders the limit alert instead of a
+ * silently reshaped table; the filter suggestion names the column. */
+export const PivotTooManyValues: Story = {
+  args: { data: "orders", pivot: "region", value: "orders" },
+  decorators: [
+    withQueryData(
+      [ORDERS],
+      fakeDb(
+        Array.from({ length: 101 }, (_, i) => ({
+          week: "w1",
+          region: `Region ${i + 1}`,
+          orders: 1,
+        })),
+      ),
+    ),
+  ],
+  play: async ({ canvas }) => {
+    const alert = await canvas.findByRole("alert");
+    await expect(alert).toHaveTextContent(
+      '101 distinct "region" values exceed the 100-column pivot limit',
+    );
+  },
+};
+
+/** A query that returns no rows keeps the shared empty state, not a pivot
+ * error — there is nothing to validate against. */
+export const PivotedEmpty: Story = {
+  args: { data: "orders", pivot: "region", value: "orders" },
+  decorators: [withQueryData([ORDERS], fakeDb([]))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("0 rows")).toBeVisible();
+    await expect(canvas.queryByRole("table")).toBeNull();
+    await expect(canvas.queryByRole("alert")).toBeNull();
   },
 };

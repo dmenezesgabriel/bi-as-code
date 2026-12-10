@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { XIcon } from "../../../components/icons";
 import type { ChartSelectionEntry } from "../../filters/filters";
+import { FilterChip } from "../../filters/filter-chip";
 import type { FilterChipEntry } from "../../filters/filter-roster";
 
 /** A chip with the client-side key its remove target and focus handoff use. */
@@ -120,24 +121,12 @@ function FilterChipView({
   onRemove: () => void;
 }): ReactElement {
   return (
-    <span className="inline-flex h-6 min-w-0 items-stretch overflow-hidden rounded-sm border border-brand/25 bg-brand/10 text-caption text-brand">
-      <span className="sr-only">{`${chip.title}: ${chip.display}`}</span>
-      <span aria-hidden="true" className="flex min-w-0 items-center gap-1 px-2">
-        <span className="shrink-0 font-medium">{chip.title}</span>
-        {chip.display !== "" && (
-          <span className="truncate">{chip.display}</span>
-        )}
-      </span>
-      <button
-        type="button"
-        aria-label={`Remove ${chip.title} filter`}
-        data-chip-key={chip.key}
-        onClick={onRemove}
-        className="flex size-6 shrink-0 cursor-default items-center justify-center border-l border-brand/20 hover:bg-brand/15 focus-visible:-outline-offset-2"
-      >
-        <XIcon />
-      </button>
-    </span>
+    <FilterChip
+      title={chip.title}
+      display={chip.display}
+      dataKey={chip.key}
+      onRemove={onRemove}
+    />
   );
 }
 

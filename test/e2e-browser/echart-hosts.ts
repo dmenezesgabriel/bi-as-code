@@ -18,9 +18,25 @@ export interface AppliedOption {
     name?: string;
     type?: string;
     stack?: string;
+    /** A pie's `[innerRadius, outerRadius]`; the hole is the first member. */
+    radius?: unknown;
+    /** A funnel's stage order — `"none"` keeps the fence's `order by`. */
+    sort?: string;
     areaStyle?: unknown;
     label?: { show?: boolean; color?: string };
+    /** A treemap's parent band name, painted above its rectangles. */
+    upperLabel?: { show?: boolean; height?: number };
+    /** A treemap's zoom-on-drag; off, so a report page never drifts. */
+    roam?: unknown;
+    /** A sankey's layout passes; 0 keeps the query's node order. */
+    layoutIterations?: number;
+    edgeLabel?: { show?: boolean };
+    lineStyle?: { color?: string };
     data?: unknown[];
+    /** A treemap band's own rectangles. */
+    children?: unknown[];
+    /** A sankey's flows, one per query row. */
+    links?: unknown[];
     symbolSize?: unknown;
     barCategoryGap?: unknown;
   }[];
@@ -132,6 +148,30 @@ export function optionAt(page: Page, index: number): Promise<AppliedOption> {
 }
 
 /**
+ * The applied option of chart host `index`, or `null` while the host has no
+ * instance yet. A chart that unmounts for an error state and remounts when
+ * the query recovers spends a render between the two, so a poll waiting for
+ * the restored option must read "not ready" there instead of throwing.
+ *
+ * @example
+ * await expect.poll(() => optionAtOrNull(page, 0)).not.toBeNull();
+ */
+export function optionAtOrNull(
+  page: Page,
+  index: number,
+): Promise<AppliedOption | null> {
+  return page.evaluate((i) => {
+    const host = document.querySelectorAll<HTMLElement>("[data-echarts-theme]")[
+      i
+    ];
+    const chart = (
+      host as unknown as { echartsInstance?: { getOption(): unknown } }
+    ).echartsInstance;
+    return chart ? (chart.getOption() as AppliedOption) : null;
+  }, index);
+}
+
+/**
  * Pops the tooltip on datum `dataIndex` (the first by default) of a chart without hunting for its pixels —
  * `dispatchAction` runs the real formatter and renders the tooltip div,
  * where a blind `hover()` on an item-trigger chart lands between points.
@@ -180,6 +220,59 @@ interface LabelledChart {
       index: number,
     ): { axis: { scale: { getTicks(): { value: number }[] } } };
   };
+}
+
+/**
+ * The `name` of every datum a series draws, in option order — a pie's slice
+ * names, a funnel's stages, a cartesian series' points.
+ *
+ * @example
+ * seriesNames((await optionAt(page, 2)).series[0]); // ["Direct", "Marketplace"]
+ */
+export function seriesNames(
+  series: AppliedOption["series"][number] | undefined,
+): unknown[] {
+  return (series?.data ?? []).map(
+    (item) => (item as { name?: unknown } | null)?.name,
+  );
+}
+
+/**
+ * The fill each drawn datum carries, keyed by its name — what a reader
+ * compares across two charts to see one category in one colour. A treemap
+ * band carries its children instead, so its rectangles are read with
+ * `bandFills`.
+ *
+ * @example
+ * fillsByName((await optionAt(page, 2)).series[0]); // Map { "Direct" => "#0072b2" }
+ */
+export function fillsByName(
+  series: AppliedOption["series"][number] | undefined,
+): Map<string, string> {
+  const fills = new Map<string, string>();
+  for (const item of series?.data ?? []) {
+    const datum = item as {
+      name?: unknown;
+      itemStyle?: { color?: unknown };
+    } | null;
+    const name = datum?.name;
+    const color = datum?.itemStyle?.color;
+    if (typeof name === "string" && typeof color === "string") {
+      fills.set(name, color);
+    }
+  }
+  return fills;
+}
+
+/** A treemap's rectangle fills, band children by name. */
+export function bandFills(
+  series: AppliedOption["series"][number] | undefined,
+): Map<string, string> {
+  return fillsByName({
+    data: (series?.data ?? []).flatMap(
+      (band) => (band as { children?: unknown[] }).children ?? [],
+    ),
+  });
 }
 
 /**
@@ -255,6 +348,81 @@ export function paintedTexts(
   }, hostIndex);
 }
 
+/**
+ * A sankey's painted labels as a reader sees them: every node carries its
+ * name, no label runs past the host's box (a clipped name is unreadable),
+ * and no two edge labels stack closer than `minGap` px (a 1–2 px stack
+ * reads as one number). The node names come from the applied option, so the
+ * check follows the data rather than a list written down here.
+ *
+ * @example
+ * await expectSankeyLabelsIntact(page, 5);
+ */
+export async function expectSankeyLabelsIntact(
+  page: Page,
+  hostIndex: number,
+  minGap = 4,
+): Promise<void> {
+  const names = ((await optionAt(page, hostIndex)).series[0]?.data ?? []).map(
+    (datum) => (datum as { name?: unknown }).name,
+  );
+  expect(names.length, `sankey ${hostIndex} nodes`).toBeGreaterThan(0);
+  // A resize repaints, so wait for the node labels of the current layout.
+  await expect
+    .poll(async () => {
+      const painted = (await paintedTexts(page, hostIndex)).texts;
+      return names.filter((name) => painted.some((text) => text.text === name))
+        .length;
+    })
+    .toBe(names.length);
+
+  const { width, texts } = await paintedTexts(page, hostIndex);
+  const outside = texts
+    .filter((text) => text.x + text.width > width + 0.5)
+    .map(
+      (text) =>
+        `${text.text} ends at ${Math.round(text.x + text.width)} of ${width}`,
+    );
+  expect(outside, `sankey ${hostIndex} labels outside its box`).toEqual([]);
+
+  const edges = texts
+    .filter((text) => !names.includes(text.text))
+    .sort((a, b) => a.y - b.y);
+  // An edge label must not sit on a node's name — the two read as one word.
+  const nodeBoxes = texts.filter((text) => names.includes(text.text));
+  const covered = edges.flatMap((edge) =>
+    nodeBoxes
+      .filter((node) => boxesOverlap(edge, node))
+      .map((node) => `${edge.text} over ${node.text}`),
+  );
+  expect(covered, `sankey ${hostIndex} edges over node names`).toEqual([]);
+
+  const stacked = edges
+    .slice(1)
+    .map((edge, index) => {
+      const above = edges[index]!;
+      return {
+        pair: `${above.text} / ${edge.text}`,
+        gap: Math.round(edge.y - (above.y + above.height)),
+      };
+    })
+    .filter(({ gap }) => gap < minGap);
+  expect(stacked, `sankey ${hostIndex} stacked edge labels`).toEqual([]);
+}
+
+/**
+ * True when two painted label boxes share pixels, each shrunk by a pixel so
+ * boxes that merely touch do not count.
+ */
+function boxesOverlap(a: PaintedText, b: PaintedText): boolean {
+  return (
+    a.x + a.width - 1 > b.x &&
+    b.x + b.width - 1 > a.x &&
+    a.y + a.height - 1 > b.y &&
+    b.y + b.height - 1 > a.y
+  );
+}
+
 interface PaintedBox {
   x: number;
   y: number;
@@ -303,6 +471,21 @@ export function pointLabelTexts(
 
 /** How many charts `pages/weekly-review.md` draws. */
 export const WEEKLY_REVIEW_CHART_COUNT = 8;
+
+/** The orders dashboard's charts: the region bar, the weekly line, the donut, the funnel, the session treemap, the channel flow and the sessions bar. */
+const ORDERS_DASHBOARD_CHART_COUNT = 7;
+
+/**
+ * Opens the orders dashboard on the dev server at `url` and waits for all
+ * its charts' first finished paint.
+ */
+export async function openOrdersDashboardCharts(
+  page: Page,
+  url: string,
+): Promise<void> {
+  await page.goto(`${url}orders-dashboard`);
+  await expect(readyCharts(page)).toHaveCount(ORDERS_DASHBOARD_CHART_COUNT);
+}
 
 /**
  * Opens weekly-review on the dev server at `url` and waits for all its

@@ -15,7 +15,7 @@ Status vocabulary: `SL-NNN` backlog row · `later` deferred milestone · `—` n
 | `<ProgressBars>`  | evidence `progress_bars` · streamlit `progress`                                      | later                    |
 | `<Sparkline>`     | evidence `sparkline`                                                                 | SL-005 (inside BigValue) |
 | `<DimensionGrid>` | evidence `dimension_grid`                                                            | later                    |
-| `<Pivot>`         | evidence `pivot`                                                                     | later                    |
+| `<Pivot>`         | evidence `pivot`                                                                     | SL-079                   |
 | `<Download>`      | evidence `download` · streamlit `download_button`                                    | later                    |
 | `<Clock>`         | evidence `clock`                                                                     | later                    |
 | `<Html>`          | evidence `html` · framework inline HTML                                              | SL-008 (mdx raw html)    |
@@ -30,10 +30,10 @@ Status vocabulary: `SL-NNN` backlog row · `later` deferred milestone · `—` n
 | `<ScatterChart>`    | evidence `scatter_chart`                      | SL-007 |
 | `<Histogram>`       | evidence `histogram`                          | SL-007 |
 | `<Heatmap>`         | evidence `heatmap`/`heat_grid`                | SL-007 |
-| `<PieChart>`        | evidence `pie_chart`                          | later  |
-| `<FunnelChart>`     | evidence `funnel_chart`                       | later  |
-| `<SankeyChart>`     | evidence `sankey_chart`                       | later  |
-| `<Treemap>`         | evidence `treemap`                            | later  |
+| `<PieChart>`        | evidence `pie_chart`                          | SL-080 |
+| `<FunnelChart>`     | evidence `funnel_chart`                       | SL-080 |
+| `<SankeyChart>`     | evidence `sankey_chart`                       | SL-081 |
+| `<Treemap>`         | evidence `treemap`                            | SL-081 |
 | `<Candlestick>`     | evidence `candlestick`                        | later  |
 | `<RadarChart>`      | evidence `radar_chart`                        | later  |
 | `<PolarChart>`      | evidence `polar_chart`                        | later  |
@@ -60,7 +60,7 @@ Status vocabulary: `SL-NNN` backlog row · `later` deferred milestone · `—` n
 | `<DateGrainSelector>`    | evidence `date_grain_selector`                                                                      | later                       |
 | `<ComparisonSelector>`   | evidence `comparison_selector`                                                                      | later                       |
 | `<FilterBar>`            | evidence `filter_bar`                                                                               | SL-012                      |
-| `<TableFilter>`          | evidence `table_filter`                                                                             | later                       |
+| `<TableFilter>`          | evidence `table_filter`                                                                             | SL-077                      |
 | search input             | framework `Inputs.search` · mosaic `Search`                                                         | SL-010 (inside MultiSelect) |
 
 ## Cross-filter interactions (from mosaic `interactors.js`)

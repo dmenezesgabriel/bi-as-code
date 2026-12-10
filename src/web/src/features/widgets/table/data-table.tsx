@@ -12,11 +12,22 @@ import {
 import { Button } from "../../../components/button";
 import { cn } from "../../../lib/cn";
 import type { Row } from "../../data/types";
+import {
+  clearColumnWidth,
+  moveColumn,
+  seedColumnWidths,
+  setColumnWidth,
+  toggleColumnHidden,
+  visibleColumnIds,
+} from "./column-layout";
+import { ColumnsMenu, type ColumnsMenuProps } from "./columns-menu";
+import { ColumnDivider } from "./column-divider";
 import { saveCsv } from "./save-csv";
 import { nextSort, sortRows } from "./sort-rows";
 import { TableEmpty } from "./states";
 import { defaultTableColumns } from "./table-columns";
 import { toCsv } from "./table-csv";
+import { useColumnLayout } from "./use-column-layout";
 import type { ColumnAlign, Sort, TableColumn } from "./types";
 
 const ALIGN_CLASS: Record<ColumnAlign, string> = {
@@ -27,16 +38,19 @@ const ALIGN_CLASS: Record<ColumnAlign, string> = {
 /**
  * The table's presentational core: renders already-materialized `rows`
  * with header-click sorting (none → desc → asc → none, tracked by
- * `aria-sort` on the `th`) and page-size pagination. Everything is
- * component-local — sort and page reset on reload, and a sort change
- * returns to the first page. Consumers with a `QueryResult` union handle
- * loading/error themselves through `./states`; `rows` empty renders the
- * shared empty state here. `columns` picks, orders, titles and formats
- * what shows; without it every column shows under its humanized name with
- * numbers as `num0`. Sort always compares the raw values, never the
- * formatted text. A download button under the table saves every row, in
- * the current sort order and under the shown column titles, as
- * `<downloadName>.csv`.
+ * `aria-sort` on the `th`) and page-size pagination. Sort and page are
+ * component-local and reset on reload, and a sort change returns to the
+ * first page. The reader also owns the columns: the footer's `Columns`
+ * menu hides, shows and reorders them, each header's right edge resizes
+ * one, and that layout persists per page and block through
+ * `useColumnLayout` — only the layout survives a reload, never the sort.
+ * Consumers with a `QueryResult` union handle loading/error themselves
+ * through `./states`; `rows` empty renders the shared empty state here.
+ * `columns` picks, orders, titles and formats what shows; without it every
+ * column shows under its humanized name with numbers as `num0`. Sort
+ * always compares the raw values, never the formatted text. A download
+ * button under the table saves every row, in the current sort and column
+ * order and under the shown column titles, as `<downloadName>.csv`.
  *
  * @example
  * <DataTable rows={result.rows} downloadName="orders" pageSize={25} />
@@ -55,6 +69,37 @@ export function DataTable({
 }) {
   const [sort, setSort] = useState<Sort | null>(null);
   const [page, setPage] = useState(0);
+  const allColumns = columns ?? defaultTableColumns(rows);
+  const control = useColumnLayout(
+    downloadName,
+    allColumns.map((column) => column.id),
+  );
+  const layout = control.layout;
+  const columnById = new Map(allColumns.map((column) => [column.id, column]));
+  const shown = visibleColumnIds(layout).flatMap((id) => {
+    const column = columnById.get(id);
+    return column === undefined ? [] : [column];
+  });
+  const authored = allColumns.map((column) => column.id).join("\u0000");
+  const menu: ColumnsMenuProps = {
+    columns: allColumns,
+    order: layout.order,
+    hidden: layout.hidden,
+    isCustom:
+      layout.hidden.length > 0 ||
+      Object.keys(layout.widths).length > 0 ||
+      layout.order.join("\u0000") !== authored,
+    onToggle: (id) =>
+      control.update((current) => toggleColumnHidden(current, id)),
+    onMove: (id, toIndex) =>
+      control.update((current) => moveColumn(current, id, toIndex)),
+    onToggleAll: () =>
+      control.update((current) => ({
+        ...current,
+        hidden: current.hidden.length === 0 ? [...current.order] : [],
+      })),
+    onReset: control.reset,
+  };
   const sorted = useMemo(
     () => (sort === null ? rows : sortRows(rows, sort)),
     [rows, sort],
@@ -62,7 +107,6 @@ export function DataTable({
 
   if (rows.length === 0) return <TableEmpty />;
 
-  const shown = columns ?? defaultTableColumns(rows);
   const pageCount = Math.ceil(rows.length / pageSize);
   // `page` can outlive the data: when a `{{params}}` re-run shrinks `rows`,
   // the view clamps to the last available page instead of rendering nothing.
@@ -74,10 +118,61 @@ export function DataTable({
     setPage(0);
   };
 
+  const ids = shown.map((column) => column.id);
+  const hasWidths = Object.keys(layout.widths).length > 0;
+  const frozenWidth = ids.reduce(
+    (sum, id) => sum + (layout.widths[id] ?? 0),
+    0,
+  );
+
+  const footer = (
+    <TableFooter
+      current={current}
+      pageCount={pageCount}
+      totalRows={rows.length}
+      onPage={setPage}
+      menu={menu}
+      onDownload={() => saveCsv(`${downloadName}.csv`, toCsv(sorted, shown))}
+      downloadDisabled={shown.length === 0}
+    />
+  );
+
+  if (shown.length === 0) {
+    return (
+      <div className="py-2">
+        <div className="flex items-center justify-between border-b border-border py-2 text-sm text-muted-foreground">
+          <span>No columns shown.</span>
+          <Button className="h-7 px-2 text-xs" onClick={control.reset}>
+            Show all columns
+          </Button>
+        </div>
+        {footer}
+      </div>
+    );
+  }
+
   return (
     <div className="py-2">
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm tabular-nums">
+        <table
+          className={cn(
+            "w-full border-collapse text-sm tabular-nums",
+            hasWidths && "table-fixed",
+          )}
+          style={hasWidths ? { minWidth: `${frozenWidth}px` } : undefined}
+        >
+          <colgroup>
+            {shown.map((column) => (
+              <col
+                key={column.id}
+                style={
+                  layout.widths[column.id] === undefined
+                    ? undefined
+                    : { width: `${layout.widths[column.id]}px` }
+                }
+              />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               {shown.map((column) => (
@@ -86,6 +181,21 @@ export function DataTable({
                   column={column}
                   sort={sort}
                   onSort={onSort}
+                  width={layout.widths[column.id]}
+                  ids={ids}
+                  onSeed={(measured) =>
+                    control.update((current) =>
+                      seedColumnWidths(current, measured),
+                    )
+                  }
+                  onResize={(id, width) =>
+                    control.update((current) =>
+                      setColumnWidth(current, id, width),
+                    )
+                  }
+                  onResetWidth={(id) =>
+                    control.update((current) => clearColumnWidth(current, id))
+                  }
                 />
               ))}
             </tr>
@@ -113,13 +223,7 @@ export function DataTable({
           </tbody>
         </table>
       </div>
-      <TableFooter
-        current={current}
-        pageCount={pageCount}
-        totalRows={rows.length}
-        onPage={setPage}
-        onDownload={() => saveCsv(`${downloadName}.csv`, toCsv(sorted, shown))}
-      />
+      {footer}
     </div>
   );
 }
@@ -128,17 +232,28 @@ function SortableHeader({
   column,
   sort,
   onSort,
+  width,
+  ids,
+  onSeed,
+  onResize,
+  onResetWidth,
 }: {
   column: TableColumn;
   sort: Sort | null;
   onSort: (column: string) => void;
+  width: number | undefined;
+  ids: readonly string[];
+  onSeed: (measured: Readonly<Record<string, number>>) => void;
+  onResize: (id: string, width: number) => void;
+  onResetWidth: (id: string) => void;
 }) {
   const active = sort?.column === column.id ? sort.direction : null;
   return (
     <th
       aria-sort={ariaSortValue(active)}
+      aria-label={column.title}
       className={cn(
-        "border-b border-border-strong py-1 pr-4 font-medium",
+        "relative border-b border-border-strong py-1 pr-4 font-medium",
         ALIGN_CLASS[column.align],
       )}
     >
@@ -158,6 +273,14 @@ function SortableHeader({
         {column.title}
         <SortGlyph direction={active} />
       </button>
+      <ColumnDivider
+        title={column.title}
+        width={width}
+        ids={ids}
+        onSeed={onSeed}
+        onResize={(next) => onResize(column.id, next)}
+        onReset={() => onResetWidth(column.id)}
+      />
     </th>
   );
 }
@@ -177,31 +300,36 @@ function SortGlyph({ direction }: { direction: Sort["direction"] | null }) {
 }
 
 /**
- * The row under the table: the pager (only past one page) and the download
- * button, which stays at the right edge whatever the page count.
+ * The row under the table: the pager (only past one page), the column-layout
+ * menu and the download button, which stays at the right edge whatever the
+ * page count.
  */
 function TableFooter({
   current,
   pageCount,
   totalRows,
   onPage,
+  menu,
   onDownload,
+  downloadDisabled,
 }: {
   current: number;
   pageCount: number;
   totalRows: number;
   onPage: (page: number) => void;
+  menu: ColumnsMenuProps;
   onDownload: () => void;
+  downloadDisabled: boolean;
 }) {
   const paged = pageCount > 1;
   return (
-    <div className="flex items-center justify-between py-1 text-xs text-muted-foreground-faded">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 py-1 text-xs text-muted-foreground-faded">
       {paged && (
         <span>
           Page {current + 1} of {pageCount} · {totalRows} rows
         </span>
       )}
-      <div className="ml-auto flex items-center">
+      <div className="ml-auto flex items-center gap-1">
         {paged && (
           <PagerButtons
             current={current}
@@ -209,7 +337,12 @@ function TableFooter({
             onPage={onPage}
           />
         )}
-        <PagerButton label="Download CSV" disabled={false} onClick={onDownload}>
+        <ColumnsMenu {...menu} />
+        <PagerButton
+          label="Download CSV"
+          disabled={downloadDisabled}
+          onClick={onDownload}
+        >
           <DownloadIcon />
         </PagerButton>
       </div>

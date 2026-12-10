@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ColumnError, FormatError } from "../value/types";
-import { defaultTableColumns, resolveTableColumns } from "./table-columns";
+import {
+  defaultTableColumns,
+  pivotTableColumns,
+  resolveTableColumns,
+} from "./table-columns";
+import type { PivotResult } from "./types";
 
 const ROWS = [
   { region: "West", orders: 140, revenue: 6100, share: 0.394 },
@@ -172,5 +177,59 @@ describe("resolveTableColumns", () => {
     const columns = resolveTableColumns([], [{ id: "revnue", fmt: "usd" }]);
 
     expect(columns.map((c) => c.id)).toEqual(["revnue"]);
+  });
+});
+
+describe("pivotTableColumns", () => {
+  const PIVOTED: PivotResult = {
+    rows: [{ week: "w1", "pivot:text:North": 7, "pivot:text:South": 0 }],
+    columns: [
+      { id: "pivot:text:North", title: "North" },
+      { id: "pivot:text:South", title: "South" },
+    ],
+  };
+
+  it("keeps the row keys and titles the generated columns with their values", () => {
+    const columns = pivotTableColumns(PIVOTED);
+
+    expect(columns.map((column) => [column.id, column.title])).toEqual([
+      ["week", "Week"],
+      ["pivot:text:North", "North"],
+      ["pivot:text:South", "South"],
+    ]);
+  });
+
+  it("renders cells num0 and right-aligns the generated measures", () => {
+    const columns = pivotTableColumns(PIVOTED);
+
+    expect(cellsOf(columns, PIVOTED.rows[0]!)).toEqual(["w1", "7", "0"]);
+    expect(columns.map((column) => column.align)).toEqual([
+      "left",
+      "right",
+      "right",
+    ]);
+  });
+
+  it("keeps a named key's title and format ahead of the generated columns", () => {
+    const result: PivotResult = {
+      rows: [{ week: 1.5, "pivot:text:North": 7 }],
+      columns: [{ id: "pivot:text:North", title: "North" }],
+    };
+    const keys = resolveTableColumns(
+      [{ week: 1.5 }],
+      [{ id: "week", title: "Trading week", fmt: "num1" }],
+    );
+
+    const columns = pivotTableColumns(result, keys);
+
+    expect(columns.map((column) => [column.id, column.title])).toEqual([
+      ["week", "Trading week"],
+      ["pivot:text:North", "North"],
+    ]);
+    expect(columns[0]!.format(1.5)).toBe("1.5");
+  });
+
+  it("is empty for an empty pivot result", () => {
+    expect(pivotTableColumns({ rows: [], columns: [] })).toEqual([]);
   });
 });

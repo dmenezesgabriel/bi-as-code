@@ -72,6 +72,7 @@ test("chart titles stay out of the page's table of contents", async ({
     "Overview",
     "Regional split",
     "Order mix",
+    "Region by week",
     "Order size",
     "Trend lines",
     "Quarter detail",

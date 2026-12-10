@@ -43,7 +43,7 @@ export async function dev(args: string[]): Promise<void> {
     server: port === undefined ? {} : { port },
   });
   await server.listen();
+  closeOnExitSignals(server);
   console.log(`biac dev — serving ${projectRoot}`);
   server.printUrls();
-  closeOnExitSignals(server);
 }

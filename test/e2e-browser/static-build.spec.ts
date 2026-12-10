@@ -198,7 +198,7 @@ test("the orders dashboard keeps its full width and cards off the static build",
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(`${preview.url}orders-dashboard`);
 
-  await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(6);
+  await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(11);
   expect(await readCards(page)).toMatchObject({
     nested: 0,
     tint: "rgb(250, 250, 249)",

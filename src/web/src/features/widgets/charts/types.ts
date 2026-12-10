@@ -493,3 +493,200 @@ export interface HeatmapChartProps extends Omit<
   readonly valueFmt?: string;
   readonly colorScale?: string | readonly string[];
 }
+
+/**
+ * One category's share of a whole — a pie slice or one funnel stage.
+ * `name` is the category's display key (`String(category)`, the legend
+ * name); `category` keeps the raw cell so a published clause predicates the
+ * real value — a `Date` or a number, not its string form.
+ */
+export interface CategoryShare {
+  readonly name: string;
+  readonly category: unknown;
+  readonly value: number;
+}
+
+/**
+ * The category → measure projection both the pie and the funnel draw:
+ * `shares` keeps the query's row order (its `order by` is the sort, and a
+ * funnel's stage sequence depends on it), `total` is what a pie's share
+ * reads against, and `categoryValues` maps each legend name back to its raw
+ * category cell so a legend toggle never re-derives the stringification.
+ * Duplicate categories pass through as separate shares — the fence's
+ * `group by` owns aggregation.
+ */
+export interface CategorySharesModel {
+  readonly shares: readonly CategoryShare[];
+  readonly total: number;
+  readonly categoryValues: ReadonlyMap<string, unknown>;
+}
+
+/** The column bindings a share chart resolves against result rows. */
+export interface CategorySharesSpec {
+  readonly category: string;
+  readonly value: string;
+}
+
+/**
+ * One treemap group: every retained leaf of one `group` cell. `value` is the
+ * exact sum of its `children` — the area ECharts draws for the parent band —
+ * and `children` keep the query's row order.
+ */
+export interface TreemapGroup {
+  readonly name: string;
+  readonly value: number;
+  readonly children: readonly CategoryShare[];
+}
+
+/**
+ * A treemap with no `group` bound: one level of rectangles, the same leaves
+ * a pie draws as slices, in the query's order. `total` is what each
+ * rectangle's tooltip reads its share against.
+ */
+export interface FlatTreemapModel {
+  readonly kind: "flat";
+  readonly leaves: readonly CategoryShare[];
+  readonly total: number;
+}
+
+/**
+ * A treemap with a `group` bound: one parent band per first-appearing group
+ * cell, each sized by the sum of its children. `total` spans every leaf, so
+ * a child's share of the page reads the same in both shapes.
+ */
+export interface GroupedTreemapModel {
+  readonly kind: "grouped";
+  readonly groups: readonly TreemapGroup[];
+  readonly total: number;
+}
+
+/**
+ * The one-level tree a treemap draws — discriminated on `kind` so an option
+ * builder narrows to the shape it was given instead of re-reading the spec,
+ * and a deeper hierarchy later is a new variant rather than a nullable field.
+ */
+export type TreemapModel = FlatTreemapModel | GroupedTreemapModel;
+
+/**
+ * The column bindings a treemap resolves against result rows: `category`
+ * names each rectangle, `value` its area, and the optional `group` the one
+ * parent level above it.
+ */
+export interface TreemapSpec {
+  readonly category: string;
+  readonly value: string;
+  readonly group?: string;
+}
+
+/**
+ * One sankey flow: the source and target node names and the measured flow
+ * between them. Both endpoints are already node names (`String(cell)`), so
+ * each addresses `SankeyModel.nodes` directly.
+ */
+export interface SankeyLink {
+  readonly source: string;
+  readonly target: string;
+  readonly value: number;
+}
+
+/**
+ * The flow graph a sankey draws. `nodes` holds every retained row's source
+ * and target in first-appearance order — each row's source registered before
+ * its target — with one entry per distinct name; `links` holds one link per
+ * retained row in the query's order. Duplicate source/target pairs pass
+ * through as separate links: the fence's `group by` owns aggregation.
+ */
+export interface SankeyModel {
+  readonly nodes: readonly string[];
+  readonly links: readonly SankeyLink[];
+}
+
+/** The column bindings a sankey resolves against result rows. */
+export interface SankeySpec {
+  readonly source: string;
+  readonly target: string;
+  readonly value: string;
+}
+
+/**
+ * The tag surface both share charts declare: `data` names a ```sql fence on
+ * the same page, `category`/`value` name result columns (the fence owns the
+ * SQL — these are never expressions; a pie's slices and a funnel's stages
+ * are the same category → non-negative measure projection). `seriesColors`
+ * repaints named slices/stages, the rest fall through to the theme palette;
+ * `valueFmt` is a `formatValue` preset for the tooltip and the funnel's
+ * stage labels. `legend` defaults per kind (pie on, funnel off). No `color`:
+ * one paint for every slice would flatten the categories the chart exists
+ * to distinguish — `seriesColors` names the slices that need a colour.
+ */
+export interface CategoryShareChartProps {
+  readonly data: string;
+  readonly category: string;
+  readonly value: string;
+  readonly filters?: FilterIds;
+  readonly select?: "crossfilter";
+  readonly seriesColors?: Readonly<Record<string, string>>;
+  readonly valueFmt?: string;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly legend?: boolean;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}
+
+/**
+ * `<PieChart>`'s prop surface: the shared share-chart bag plus
+ * `innerRadius`, the donut hole's radius in px (`0`/unset draws a full
+ * pie). A negative value clamps to `0`.
+ */
+export interface PieChartProps extends CategoryShareChartProps {
+  readonly innerRadius?: number;
+}
+
+/**
+ * `<FunnelChart>`'s prop surface — the shared share-chart bag unchanged; a
+ * funnel has no hole, so it adds no prop of its own.
+ */
+export type FunnelChartProps = CategoryShareChartProps;
+
+/**
+ * `<Treemap>`'s prop surface: the category → measure bindings plus the one
+ * optional parent level (`group`) and `labels`, which prints a rectangle's
+ * formatted measure under its name. No `select`: a rectangle carries a
+ * category name, not the tuple point the pointer selection predicates, so
+ * the chart is narrowed by `filters` only.
+ */
+export interface TreemapChartProps {
+  readonly data: string;
+  readonly category: string;
+  readonly value: string;
+  readonly group?: string;
+  readonly filters?: FilterIds;
+  readonly seriesColors?: Readonly<Record<string, string>>;
+  readonly valueFmt?: string;
+  readonly labels?: boolean;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}
+
+/**
+ * `<SankeyChart>`'s prop surface: the flow's two endpoint columns and its
+ * measure. Link labels are always on — a flow chart without its widths
+ * cannot be read — and, as with a treemap, the chart is narrowed by
+ * `filters` only.
+ */
+export interface SankeyChartProps {
+  readonly data: string;
+  readonly source: string;
+  readonly target: string;
+  readonly value: string;
+  readonly filters?: FilterIds;
+  readonly seriesColors?: Readonly<Record<string, string>>;
+  readonly valueFmt?: string;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}

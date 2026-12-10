@@ -40,9 +40,15 @@ function popup(): Canvas {
   return within(document.body);
 }
 
-/** The trigger is the only button carrying `aria-expanded`. */
+/** The trigger is the only popover button that is not the table's own
+ * `Columns` menu, whose trigger also carries `aria-expanded`. */
 function trigger(canvas: Canvas, open = false): HTMLElement {
-  return canvas.getByRole("button", { expanded: open });
+  const candidates = canvas.getAllByRole("button", { expanded: open });
+  const found = candidates.find(
+    (button: HTMLElement) => button.getAttribute("aria-label") !== "Columns",
+  );
+  if (found === undefined) throw new Error("date-range trigger not found");
+  return found;
 }
 
 const meta = {

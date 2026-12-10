@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { FormatError } from "../value/types";
-import { toChartOption } from "./to-option";
-import type { SeriesChartProps, SeriesModel } from "./types";
+import { describeChart, toChartOption } from "./to-option";
+import type { PieChartProps, SeriesChartProps, SeriesModel } from "./types";
 
 const CATEGORIES: SeriesModel = {
   xDomain: ["North", "South", "West"],
@@ -565,6 +565,47 @@ describe("toChartOption legend, title and aria", () => {
         label: { description: "line chart of orders by week, split by region" },
       },
     });
+  });
+});
+
+describe("describeChart", () => {
+  const SHARE = { data: "q", category: "channel", value: "orders" } as const;
+
+  it("names a share chart's measure and category, a donut past an inner radius", () => {
+    const donut: PieChartProps = { ...SHARE, innerRadius: 55 };
+
+    expect(describeChart("pie", SHARE)).toBe("pie chart of orders by channel");
+    expect(describeChart("pie", donut)).toBe(
+      "donut chart of orders by channel",
+    );
+    expect(describeChart("funnel", { ...SHARE, category: "stage" })).toBe(
+      "funnel chart of orders by stage",
+    );
+  });
+  it("names a treemap's parent level and a sankey's two endpoints", () => {
+    expect(
+      describeChart("treemap", {
+        data: "q",
+        category: "stage",
+        value: "sessions",
+      }),
+    ).toBe("treemap chart of sessions by stage");
+    expect(
+      describeChart("treemap", {
+        data: "q",
+        category: "stage",
+        value: "sessions",
+        group: "channel",
+      }),
+    ).toBe("treemap chart of sessions by stage, grouped by channel");
+    expect(
+      describeChart("sankey", {
+        data: "q",
+        source: "channel",
+        target: "stage",
+        value: "sessions",
+      }),
+    ).toBe("sankey chart of sessions from channel to stage");
   });
 });
 

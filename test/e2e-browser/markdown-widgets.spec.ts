@@ -61,15 +61,19 @@ test("an mdx echo snippet that fails to parse fails the page at its line in the 
   biacDevMutable,
 }) => {
   const pageFile = join(biacDevMutable.projectDir, "pages/weekly-review.md");
-  writeFileSync(
-    pageFile,
-    readFileSync(pageFile, "utf8").replace(SHARE_SNIPPET, BROKEN_SNIPPET),
-  );
+  const source = readFileSync(pageFile, "utf8");
+  // The compiler reports the `y` after the dropped `x=`, so locate that
+  // offset in the source rather than pinning a line another edit shifts.
+  const brokenAt = source.indexOf(SHARE_SNIPPET) + BROKEN_SNIPPET.indexOf("y=");
+  const before = source.slice(0, brokenAt);
+  const line = before.split("\n").length;
+  const column = brokenAt - before.lastIndexOf("\n");
+  writeFileSync(pageFile, source.replace(SHARE_SNIPPET, BROKEN_SNIPPET));
   await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");
-  await expect(alert).toContainText("pages/weekly-review.md:313:34");
+  await expect(alert).toContainText(`pages/weekly-review.md:${line}:${column}`);
 });
 
 test("the page renders the three callout variants with their type tints", async ({

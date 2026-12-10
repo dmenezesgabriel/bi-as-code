@@ -3,7 +3,12 @@ import { formatValue, unformattedText } from "../value/format";
 import { numericRange } from "../value/numeric-range";
 import { ColumnError } from "../value/types";
 import { formatTitle } from "./format-title";
-import type { ColumnAlign, ColumnProps, TableColumn } from "./types";
+import type {
+  ColumnAlign,
+  ColumnProps,
+  PivotResult,
+  TableColumn,
+} from "./types";
 
 /**
  * Every column of the result, in query order, titled by `formatTitle` and
@@ -20,6 +25,33 @@ export function defaultTableColumns(rows: readonly Row[]): TableColumn[] {
     format: defaultCellText,
     align: columnAlign(rows, id),
   }));
+}
+
+/**
+ * The columns of a pivoted result: the row-key columns keep the table's
+ * default title and formatting in query order, and each generated measure
+ * column takes its pivot value as the header (`pivot:text:North` reads
+ * "North") while its `num0` cells stay numeric. `keyColumns` — the authored
+ * `<Column>` children resolved against the original rows — replaces the
+ * key columns, in their written order, with their titles and formats.
+ *
+ * @example
+ * pivotTableColumns(pivotRows(rows, { pivot: "region", value: "orders" }))
+ * pivotTableColumns(pivotRows(rows, spec), resolveTableColumns(rows, specs))
+ */
+export function pivotTableColumns(
+  result: PivotResult,
+  keyColumns?: readonly TableColumn[],
+): TableColumn[] {
+  const titles = new Map(
+    result.columns.map((column) => [column.id, column.title]),
+  );
+  const columns = defaultTableColumns(result.rows).map((column) => {
+    const title = titles.get(column.id);
+    return title === undefined ? column : { ...column, title };
+  });
+  if (keyColumns === undefined) return columns;
+  return [...keyColumns, ...columns.filter((column) => titles.has(column.id))];
 }
 
 /**

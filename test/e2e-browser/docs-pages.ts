@@ -83,6 +83,43 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
     drawn: [{ tag: /<Heatmap\b/g, live: charts }],
   },
   {
+    route: "/components/pie-chart",
+    file: "pages/components/pie-chart.md",
+    // The filter example pairs the ring with a MultiSelect, the
+    // cross-filter example with a table of the rows it narrows.
+    drawn: [
+      { tag: /<PieChart\b/g, live: charts },
+      { tag: /<MultiSelect\b/g, live: comboboxes },
+      { tag: /<Table\b/g, live: resultTables },
+    ],
+  },
+  {
+    route: "/components/funnel-chart",
+    file: "pages/components/funnel-chart.md",
+    drawn: [
+      { tag: /<FunnelChart\b/g, live: charts },
+      { tag: /<Table\b/g, live: resultTables },
+    ],
+  },
+  {
+    route: "/components/treemap",
+    file: "pages/components/treemap.md",
+    // The filter example pairs the treemap with a MultiSelect.
+    drawn: [
+      { tag: /<Treemap\b/g, live: charts },
+      { tag: /<MultiSelect\b/g, live: comboboxes },
+    ],
+  },
+  {
+    route: "/components/sankey-chart",
+    file: "pages/components/sankey-chart.md",
+    // The filter example pairs the sankey with a MultiSelect.
+    drawn: [
+      { tag: /<SankeyChart\b/g, live: charts },
+      { tag: /<MultiSelect\b/g, live: comboboxes },
+    ],
+  },
+  {
     route: "/layout/callout",
     file: "pages/layout/callout.md",
     drawn: [
@@ -111,11 +148,15 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
   {
     route: "/layout/details",
     file: "pages/layout/details.md",
-    // The disclosure trigger is the one expandable control a Details draws.
+    // The disclosure trigger is the one expandable control a Details draws;
+    // a table's Columns menu also reports `aria-expanded` and is not counted.
     drawn: [
       {
         tag: /<Details\b/g,
-        live: (page) => page.locator("main button[aria-expanded]"),
+        live: (page) =>
+          page.locator(
+            'main button[aria-expanded]:not([aria-label="Columns"])',
+          ),
       },
     ],
   },
@@ -191,11 +232,15 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
   {
     route: "/filters/date-range",
     file: "pages/filters/date-range.md",
-    // The popover trigger is the one control a DateRange draws.
+    // The popover trigger is the one control a DateRange draws; a table's
+    // Columns menu is the page's other popover trigger and is not counted.
     drawn: [
       {
         tag: /<DateRange\b/g,
-        live: (page) => page.locator("main button[aria-haspopup]"),
+        live: (page) =>
+          page.locator(
+            'main button[aria-haspopup]:not([aria-label="Columns"])',
+          ),
       },
     ],
   },

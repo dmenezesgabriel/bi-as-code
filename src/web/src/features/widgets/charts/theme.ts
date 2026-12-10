@@ -82,10 +82,6 @@ export function chartTheme(t: ChartTokens): Record<string, unknown> {
     useUTC: true,
     color: [...t.series],
     textStyle: { color: t.foreground, fontFamily: t.fontFamily },
-    title: {
-      textStyle: { color: t.foreground },
-      subtextStyle: { color: t.mutedForeground },
-    },
     legend: { textStyle: { color: t.mutedForeground } },
     categoryAxis: axis,
     valueAxis: axis,

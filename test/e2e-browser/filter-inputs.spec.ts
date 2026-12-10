@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import {
   collectConsoleErrors,
@@ -11,6 +9,7 @@ import {
   urlParam,
   type BiacDev,
 } from "./dev-server.fixture.js";
+import { addDaysIso, readOrderDates } from "./table-support.js";
 import { pickWeeklyReviewRegion } from "./weekly-review.js";
 
 /**
@@ -179,27 +178,6 @@ function orderDetailTable(page: Page): Locator {
     .locator("..");
 }
 
-/**
- * The `order_date` column of the shipped fixture, read back rather than
- * hardcoded: the generator anchors the quarter to the regen week, so
- * absolute-range assertions derive their window from the data itself.
- */
-function readOrderDates(projectDir: string): string[] {
-  const csv = readFileSync(join(projectDir, "data/orders.csv"), "utf8");
-  const lines = csv.trim().split("\n");
-  const column = lines[0]!.split(",").indexOf("order_date");
-  return lines.slice(1).map((line) => line.split(",")[column]!);
-}
-
-/** Local-date ISO arithmetic — the same form `type="date"` fields hold. */
-function addDaysIso(iso: string, days: number): string {
-  const date = new Date(`${iso}T00:00:00`);
-  date.setDate(date.getDate() + days);
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${m}-${d}`;
-}
-
 test("the Amount slider writes a range param and narrows order_detail", async ({
   page,
   biacDev,
@@ -326,6 +304,37 @@ test("the Region dropdown cross-filters on amount but never on its own pick", as
   await region.click();
   await expect(page.getByRole("option")).toHaveCount(1);
   await expect(page.getByRole("option", { name: "West" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("the Ordered custom-range fields stay inside their popover at 1440 and 375", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDev.url}weekly-review`);
+
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.locator("#ordered").click();
+    const popup = page.getByRole("dialog", { name: "Ordered range" });
+    await expect(popup).toBeVisible();
+
+    const popupBox = (await popup.boundingBox())!;
+    expect(popupBox.x).toBeGreaterThanOrEqual(0);
+    expect(popupBox.x + popupBox.width).toBeLessThanOrEqual(width);
+    for (const label of ["Start date", "End date"]) {
+      const field = (await popup.getByLabel(label).boundingBox())!;
+      expect(field.x).toBeGreaterThanOrEqual(popupBox.x);
+      expect(field.x + field.width).toBeLessThanOrEqual(
+        popupBox.x + popupBox.width,
+      );
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(popup).toHaveCount(0);
+  }
+
   expect(errors).toEqual([]);
 });
 

@@ -6,6 +6,7 @@ en:
   overview: Overview
   regional_split: Regional split
   order_mix: Order mix
+  region_by_week: Region by week
   order_size: Order size
   trend_lines: Trend lines
   takeaways: Takeaways
@@ -25,6 +26,7 @@ fr:
   overview: Vue d'ensemble
   regional_split: Répartition régionale
   order_mix: Composition des commandes
+  region_by_week: Région par semaine
   order_size: Taille des commandes
   trend_lines: Tendances
   takeaways: À retenir

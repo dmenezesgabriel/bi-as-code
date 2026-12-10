@@ -15,9 +15,9 @@ import { WEEKLY_REVIEW_CHART_COUNT } from "./echart-hosts.js";
  * keep their raw read. These tests drive the URL and read the tables the
  * page renders — live tables in document order on weekly-review:
  * region_share (a fence opting into `display`), the region_week
- * <Table> in the Order-mix tabs, the order_detail <Table>, the
- * weekly_trend <Table> in Quarter detail, then the west_orders fence in
- * Takeaways.
+ * <Table> in the Order-mix tabs, the <Table> pivoting the order log by
+ * region, the order_detail <Table>, the weekly_trend <Table> in Quarter
+ * detail, then the west_orders fence in Takeaways.
  */
 test("?region=West narrows the filter-declaring widgets while their fences stay raw", async ({
   page,
@@ -103,6 +103,6 @@ test("?region=Atlantis is pruned by the Region dropdown and the page renders unf
   await expect(page.getByText("Page 1 of 4 · 39 rows")).toHaveCount(2);
   await expect(page.getByText("Page 1 of 36 · 355 rows")).toHaveCount(1);
   await expect(page.locator("[data-chart-empty]")).toHaveCount(0);
-  await expect(resultTables(page)).toHaveCount(5);
+  await expect(resultTables(page)).toHaveCount(6);
   expect(errors).toEqual([]);
 });

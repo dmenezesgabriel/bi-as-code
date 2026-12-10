@@ -140,6 +140,29 @@ order by week, region
   </Tab>
 </Tabs>
 
+### {$translations.region_by_week}
+
+Every region's week in one cell: a column per region, a row per week, and
+the same order counts the scatter reads as points. The day-grain result
+keeps `order_date` so the Ordered window can narrow it, and the `<Column>`
+child names `week` as the only row key.
+
+```sql region_week_orders
+select week, region, order_date::varchar as order_date, count(*) as orders
+from orders
+group by all
+order by week, region, order_date
+```
+
+<Table
+  data="region_week_orders"
+  pivot="region"
+  value="orders"
+  filters={["ordered"]}
+>
+  <Column id="week" />
+</Table>
+
 ## {$translations.order_size}
 
 Order amounts sit in a narrow band — the whole quarter's distribution
@@ -159,7 +182,9 @@ The same distribution at order grain — the `<Table>` narrows on every
 input above: the region pick, the amount range, the ordered window and
 the region search through `filters`, a drag across the histogram through
 the same `amount` clause, the order id and the large-orders switch
-(`amount >= 44`) through the fence's own `{{params.*}}` clauses.
+(`amount >= 44`) through the fence's own `{{params.*}}` clauses. The table's
+own `Filter orders` control narrows it by column without a page reload, and
+the download keeps exactly the rows it shows.
 
 ```sql order_detail
 select order_id, order_date::varchar as order_date, region, amount
@@ -168,7 +193,17 @@ where ({{params.order}} is null or order_id::varchar = {{params.order}})
   and ({{params.large_orders}} is distinct from 'true' or amount >= 44)
 ```
 
-<Table data="order_detail" filters={["region", "amount", "ordered", "q"]} />
+<TableFilter
+id="orders_filter"
+data="order_detail"
+columns={["region", "amount"]}
+title="Filter orders"
+/>
+
+<Table
+  data="order_detail"
+  filters={["region", "amount", "ordered", "q", "orders_filter"]}
+/>
 
 ## {$translations.trend_lines}
 

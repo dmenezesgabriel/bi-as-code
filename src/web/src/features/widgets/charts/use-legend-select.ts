@@ -48,6 +48,24 @@ export function legendSelectTarget(
 }
 
 /**
+ * The publish target a share chart's legend resolves names against: every
+ * legend item is one category value, so the category column is the field
+ * and the model's name → raw-cell map binds non-string categories. A share
+ * chart's legend always predicates its category, so unlike
+ * `legendSelectTarget` there is no binding whose absence withholds a target.
+ *
+ * @example
+ * categoryLegendTarget("channel", model.categoryValues);
+ * // { field: "channel", values: Map { "Direct" => "Direct", … } }
+ */
+export function categoryLegendTarget(
+  category: string,
+  values: ReadonlyMap<string, unknown>,
+): LegendTarget {
+  return { field: category, values };
+}
+
+/**
  * The legend interactor on a `select="crossfilter"` chart — the port of
  * mosaic's color-channel `toggle`: a legend click publishes the enabled
  * names as `clauseList(seriesField, enabled)`. ECharts' native hide/show

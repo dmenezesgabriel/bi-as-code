@@ -10,12 +10,17 @@ import { CardsProvider } from "../widgets/card/card-scope";
 import { withCard } from "../widgets/card/with-card";
 import { Column } from "../widgets/table/column";
 import { Table } from "../widgets/table/table";
+import { TableFilter } from "../widgets/table/table-filter";
 import { AreaChart } from "../widgets/charts/area-chart";
 import { BarChart } from "../widgets/charts/bar-chart";
 import { LineChart } from "../widgets/charts/line-chart";
+import { FunnelChart } from "../widgets/charts/funnel-chart";
 import { Heatmap } from "../widgets/charts/heatmap-chart";
 import { Histogram } from "../widgets/charts/histogram-chart";
+import { PieChart } from "../widgets/charts/pie-chart";
+import { SankeyChart } from "../widgets/charts/sankey-chart";
 import { ScatterChart } from "../widgets/charts/scatter-chart";
+import { Treemap } from "../widgets/charts/treemap";
 import { ButtonGroup } from "../widgets/inputs/button-group";
 import { DateRange } from "../widgets/inputs/date-range";
 import { Dropdown } from "../widgets/inputs/dropdown";
@@ -70,7 +75,9 @@ import { useDocumentTitle } from "./use-document-title";
  * pairs named sql fences with their query results, the tokens having been
  * emitted by the compile step; the widgets (`Table` with its `Column` carrier, `BigValue`, `Value`, `Delta`, `Sparkline`,
  * `BarChart`, `LineChart`, `AreaChart`, `ScatterChart`, `Histogram`,
- * `Heatmap`) resolve `data` against that same registry; the input widgets
+ * `Heatmap`, `PieChart`, `FunnelChart`, `Treemap`, `SankeyChart`) resolve
+ * `data` against that same
+ * registry; the input widgets
  * (`Dropdown`, `MultiSelect`, `Slider`, `ButtonGroup`, `TextInput`,
  * `Search`, `Toggle`, `DateRange`) write the page filters those
  * consumers declare, and `FilterBar` is their presentational sticky
@@ -100,6 +107,7 @@ const mdxComponents: MdxComponentMap = {
   img: ProseImage,
   pre: SqlBlockPre,
   Table: withCard(Table),
+  TableFilter,
   Column,
   BigValue: withCard(BigValue),
   Value,
@@ -111,6 +119,10 @@ const mdxComponents: MdxComponentMap = {
   ScatterChart: withCard(ScatterChart),
   Histogram: withCard(Histogram),
   Heatmap: withCard(Heatmap),
+  PieChart: withCard(PieChart),
+  FunnelChart: withCard(FunnelChart),
+  Treemap: withCard(Treemap),
+  SankeyChart: withCard(SankeyChart),
   Dropdown,
   MultiSelect,
   Slider,

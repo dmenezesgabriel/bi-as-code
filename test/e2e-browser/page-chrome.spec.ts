@@ -113,7 +113,7 @@ test("table of contents lists h2/h3 and tracks scroll position", async ({
 
   const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc).toBeVisible();
-  await expect(toc.getByRole("link")).toHaveCount(7);
+  await expect(toc.getByRole("link")).toHaveCount(8);
   await expect(toc.locator('[aria-current="location"]')).toHaveText("Overview");
 
   // The last section is tall enough for its heading to scroll above the
@@ -425,7 +425,7 @@ test("biac.config.ts layout.table_of_contents: false hides every rail, a page's 
     attemptMs: 3_000,
     timeoutMs: 20_000,
   });
-  await expect(toc.getByRole("link")).toHaveCount(7, { timeout: 20_000 });
+  await expect(toc.getByRole("link")).toHaveCount(8, { timeout: 20_000 });
 
   writeFileSync(file, withToc('"no"'));
   await expect(page.getByRole("alert")).toContainText(
@@ -434,7 +434,7 @@ test("biac.config.ts layout.table_of_contents: false hides every rail, a page's 
   );
 
   writeFileSync(file, withToc("true"));
-  await expect(toc.getByRole("link")).toHaveCount(7, { timeout: 20_000 });
+  await expect(toc.getByRole("link")).toHaveCount(8, { timeout: 20_000 });
   expect(errors).toEqual([]);
 });
 
@@ -456,7 +456,7 @@ test("biac.config.ts layout.table_of_contents_label names every rail, a page's f
   const contents = page.getByRole("navigation", { name: "Contents" });
   await expect(contents.getByText("Contents", { exact: true })).toBeVisible();
   await page.goto(`${biacDevMutable.url}/weekly-review`);
-  await expect(contents.getByRole("link")).toHaveCount(7);
+  await expect(contents.getByRole("link")).toHaveCount(8);
 
   const file = join(biacDevMutable.projectDir, "pages/weekly-review.md");
   const original = readFileSync(file, "utf8");
@@ -485,6 +485,6 @@ test("biac.config.ts layout.table_of_contents_label names every rail, a page's f
   );
 
   writeFileSync(file, withLabel("Summary"));
-  await expect(summary.getByRole("link")).toHaveCount(7, { timeout: 20_000 });
+  await expect(summary.getByRole("link")).toHaveCount(8, { timeout: 20_000 });
   expect(errors).toEqual([]);
 });

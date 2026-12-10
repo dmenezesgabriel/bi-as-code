@@ -7,15 +7,19 @@ import {
   workerPosts,
 } from "./dev-server.fixture.js";
 import {
+  bandFills,
   binCounts,
   binPoint,
   chartHosts,
   chartPoint,
   drawnBars,
   dragAcross,
+  fillsByName,
   legendItemPoint,
+  openOrdersDashboardCharts,
   openWeeklyReviewCharts,
   optionAt,
+  seriesNames,
 } from "./echart-hosts.js";
 
 test.beforeEach(async ({ page }) => {
@@ -35,6 +39,17 @@ function orderDetailTable(page: Page) {
     .locator("..");
 }
 
+/**
+ * The region_week `<Table>` in the Order-mix tabs, identified by its own
+ * `Revenue` header: the region pivot below the tabs pages 13 rows too, so a
+ * page-wide caption count no longer names one table.
+ */
+function regionWeekPager(page: Page) {
+  return page.locator("div.py-2").filter({
+    has: page.locator("th", { hasText: "Revenue" }),
+  });
+}
+
 test("a bar click cross-filters the region consumers while the bar chart holds its rows", async ({
   page,
   biacDev,
@@ -44,10 +59,10 @@ test("a bar click cross-filters the region consumers while the bar chart holds i
   const posts = await workerPosts(page);
 
   // Baseline: three bars; two pagers read "39 rows" — the region_week
-  // and weekly_trend <Table>s — and none reads "13 rows" yet.
+  // and weekly_trend <Table>s — while the pivot below the tabs pages 13.
   expect((await optionAt(page, 0)).series[0]?.data).toHaveLength(3);
   await expect(page.getByText("Page 1 of 4 · 39 rows")).toHaveCount(2);
-  await expect(page.getByText("Page 1 of 2 · 13 rows")).toHaveCount(0);
+  await expect(regionWeekPager(page)).toContainText("Page 1 of 4 · 39 rows");
 
   await chartHosts(page).nth(0).scrollIntoViewIfNeeded();
   const westBar = await chartPoint(page, 0, [0, 3000]);
@@ -66,7 +81,7 @@ test("a bar click cross-filters the region consumers while the bar chart holds i
     .toEqual(["West"]);
   expect((await optionAt(page, 1)).series[0]?.data).toHaveLength(13);
   await expect(page.getByText("Page 1 of 4 · 39 rows")).toHaveCount(1);
-  await expect(page.getByText("Page 1 of 2 · 13 rows")).toHaveCount(1);
+  await expect(regionWeekPager(page)).toContainText("Page 1 of 2 · 13 rows");
   await expect(page.getByText("Page 1 of 14 · 140 rows")).toHaveCount(1);
 
   // Session state — the URL stays bare — and the consumers' re-query did
@@ -257,6 +272,118 @@ test("a scatter legend toggle cross-filters the region consumers while the scatt
   await expect(page.getByText("Page 1 of 4 · 39 rows")).toHaveCount(2);
   await expect(table).toContainText("· 355 rows");
   expect((await optionAt(page, 1)).legend[0]?.selected?.North).toBe(true);
+
+  expect(errors).toEqual([]);
+});
+
+test("the order-mix donut's legend toggle cross-filters the sessions bar, the treemap and the sankey while the donut holds its shares", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await openOrdersDashboardCharts(page, biacDev.url);
+  const posts = await workerPosts(page);
+
+  // Baseline: one bar per channel, the funnel's four stages, the treemap's
+  // three channel bands and the sankey's twelve edges.
+  expect((await optionAt(page, 6)).xAxis[0]?.data).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect(seriesNames((await optionAt(page, 4)).series[0])).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect((await optionAt(page, 5)).series[0]?.links).toHaveLength(12);
+
+  // One colour per name, across the whole page: the sankey's channels
+  // match the donut's slices, and its stages match the funnel's stages and
+  // the treemap's rectangles.
+  const donutFills = fillsByName((await optionAt(page, 2)).series[0]);
+  const funnelFills = fillsByName((await optionAt(page, 3)).series[0]);
+  const sankeyFills = fillsByName((await optionAt(page, 5)).series[0]);
+  const treemapFills = bandFills((await optionAt(page, 4)).series[0]);
+  for (const [name, color] of donutFills) {
+    expect(sankeyFills.get(name)).toBe(color);
+  }
+  for (const [name, color] of funnelFills) {
+    expect(sankeyFills.get(name)).toBe(color);
+    expect(treemapFills.get(name)).toBe(color);
+  }
+
+  // Marketplace off → `channel IN ('Direct', 'Partner')`: the sessions bar
+  // re-queries to the two channels still on while the donut's own clause
+  // skips it — every share stays in its option and only the legend's
+  // native hide applies.
+  const marketplace = await legendItemPoint(page, 2, "Marketplace");
+  await page.mouse.click(marketplace.x, marketplace.y);
+  await expect
+    .poll(async () => (await optionAt(page, 6)).xAxis[0]?.data)
+    .toEqual(["Direct", "Partner"]);
+  // The treemap and the sankey read `channel` too, so they redraw from the
+  // narrowed fence: two bands, and four edges per channel left.
+  await expect
+    .poll(async () => seriesNames((await optionAt(page, 4)).series[0]))
+    .toEqual(["Direct", "Partner"]);
+  await expect
+    .poll(async () => (await optionAt(page, 5)).series[0]?.links?.length)
+    .toBe(8);
+  expect(seriesNames((await optionAt(page, 5)).series[0])).toEqual([
+    "Direct",
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+    "Partner",
+  ]);
+  const donut = await optionAt(page, 2);
+  expect(seriesNames(donut.series[0])).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect(donut.legend[0]?.selected?.Marketplace).toBe(false);
+  expect(seriesNames((await optionAt(page, 3)).series[0])).toEqual([
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+  ]);
+
+  // The names still drawn keep the colour they had before the toggle:
+  // Partner stays the donut's third slice, and each stage stays the
+  // funnel's own colour, in the sankey and in the treemap.
+  const narrowedSankey = fillsByName((await optionAt(page, 5)).series[0]);
+  const narrowedTreemap = bandFills((await optionAt(page, 4)).series[0]);
+  for (const [name, color] of donutFills) {
+    if (name === "Marketplace") continue;
+    expect(narrowedSankey.get(name)).toBe(color);
+  }
+  for (const [name, color] of funnelFills) {
+    expect(narrowedSankey.get(name)).toBe(color);
+    expect(narrowedTreemap.get(name)).toBe(color);
+  }
+
+  // Session state — the URL stays bare — and the consumers' re-query did
+  // reach the worker.
+  await expect(page).toHaveURL(/orders-dashboard$/);
+  expect(await workerPosts(page)).toBeGreaterThan(posts);
+
+  // Marketplace back on enables every name: the clause clears and the
+  // sessions bar, the treemap and the sankey re-query unfiltered.
+  await page.mouse.click(marketplace.x, marketplace.y);
+  await expect
+    .poll(async () => (await optionAt(page, 6)).xAxis[0]?.data)
+    .toEqual(["Direct", "Marketplace", "Partner"]);
+  await expect
+    .poll(async () => seriesNames((await optionAt(page, 4)).series[0]))
+    .toEqual(["Direct", "Marketplace", "Partner"]);
+  await expect
+    .poll(async () => (await optionAt(page, 5)).series[0]?.links?.length)
+    .toBe(12);
+  expect((await optionAt(page, 2)).legend[0]?.selected?.Marketplace).toBe(true);
 
   expect(errors).toEqual([]);
 });

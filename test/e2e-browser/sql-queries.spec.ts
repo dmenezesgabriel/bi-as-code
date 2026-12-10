@@ -11,7 +11,11 @@ import {
   resultTables,
   test,
 } from "./dev-server.fixture.js";
-import { openWeeklyReviewCharts, optionAt } from "./echart-hosts.js";
+import {
+  openWeeklyReviewCharts,
+  optionAt,
+  optionAtOrNull,
+} from "./echart-hosts.js";
 
 test("index page runs the named sql block and renders its live result", async ({
   page,
@@ -99,12 +103,13 @@ test("weekly-review's region_share builds on {{/queries/region_orders}} and runs
 
   const results = resultTables(page);
   // Live tables in document order: region_share (a fence opting into
-  // `display`), the <Table> widget in the Order-mix tabs, the order_detail
-  // <Table> widget, the weekly_trend <Table> widget in Quarter detail, then
-  // the west_orders fence in Takeaways.
+  // `display`), the <Table> widget in the Order-mix tabs, the region pivot
+  // below the tabs, the order_detail <Table> widget, the weekly_trend
+  // <Table> widget in Quarter detail, then the west_orders fence in
+  // Takeaways.
   // The trend's 39 rows paginate at pageSize 10, so the DOM holds the
   // first page plus the pager caption.
-  await expect(results.nth(3).getByRole("row")).toHaveCount(11);
+  await expect(results.nth(4).getByRole("row")).toHaveCount(11);
   // The caption appears twice: the tab <Table data="region_week" /> and
   // the <Table data="weekly_trend" /> — the fences behind them stay hidden.
   await expect(page.getByText("Page 1 of 4 · 39 rows")).toHaveCount(2);
@@ -132,7 +137,7 @@ test("weekly-review's region_share builds on {{/queries/region_orders}} and runs
   // the <Column> children list region before week and format share pct1.
   expect(
     await results
-      .nth(3)
+      .nth(4)
       .locator("tbody tr")
       .first()
       .locator("td")
@@ -328,8 +333,10 @@ test("a broken query file shows the error state of the chart that reads it, name
   await saveRegionOrders(biacDevMutable, () => original);
 
   await expect(alert).toHaveCount(0);
+  // The chart remounts once the restored query answers; while it has no
+  // instance the poll must read "not ready" instead of throwing.
   await expect
-    .poll(async () => (await optionAt(page, 0)).series[0]?.data)
+    .poll(async () => (await optionAtOrNull(page, 0))?.series[0]?.data ?? null)
     .toEqual([
       ["West", 6100],
       ["North", 4800],

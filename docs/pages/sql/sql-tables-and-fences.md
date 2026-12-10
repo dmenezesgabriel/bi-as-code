@@ -98,10 +98,10 @@ Duplicate sql block name "species_count" at pages/sales.md:30
 
 A named fence shows nothing on the page by default: the query runs for the widgets that use it. Two flags after the name put it on show.
 
-| Flag      | What the reader sees                                                                                                                                                                                     |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `echo`    | the query's SQL, highlighted                                                                                                                                                                             |
-| `display` | the result as a table that sorts by column and pages through its rows, headers in title case: `avg_body_mass_g` reads Avg Body Mass G, with a [Download CSV](/components/table#download) button under it |
+| Flag      | What the reader sees                                                                                                                                                                                                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `echo`    | the query's SQL, highlighted                                                                                                                                                                                                                                                              |
+| `display` | the result as a table that sorts by column, hides, reorders and resizes its columns from the header and the `Columns` menu, and pages through its rows, headers in title case: `avg_body_mass_g` reads Avg Body Mass G, with a [Download CSV](/components/table#download) button under it |
 
 A bare flag, or `=true`, turns it on. `=false`, or leaving the flag out, turns it off, so ` ```sql by_island echo display=false ` is the same as ` ```sql by_island echo `. The flags come after the name, in either order.
 
@@ -153,7 +153,7 @@ order by year
 
 `display` shows the result table and no code.
 
-The result table carries a `Download CSV` button under it; the [Table](/components/table#download) page says what the file holds and when the button is hidden.
+The result table carries a `Download CSV` button under it, and the same `Columns` menu and resize dividers as a `<Table>` widget; the [Table](/components/table#column-layout) page says what the layout does and what the file holds.
 
 ````md
 ```sql by_sex display
