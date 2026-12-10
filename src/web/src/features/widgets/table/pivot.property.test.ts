@@ -125,6 +125,55 @@ describe("pivotRows cross-tab invariants", () => {
     );
   });
 
+  it("groups by any named key subset like a brute-force dictionary", () => {
+    const keySets = fc.constantFrom<readonly ("k1" | "k2")[]>(
+      ["k1"],
+      ["k2"],
+      ["k2", "k1"],
+    );
+    fc.assert(
+      fc.property(
+        fc.array(rowArb, { maxLength: 40 }),
+        keySets,
+        (rows, keys) => {
+          const result = pivotRows(rows, {
+            pivot: "pv",
+            value: "m",
+            keys: [...keys],
+          });
+          const values = pivotValues(rows).sort(compareCellValues);
+          const keyOf = (row: Row): string =>
+            JSON.stringify(keys.map((key) => row[key] ?? null));
+          const expected = new Map<string, Map<string, number>>();
+          for (const row of rows) {
+            if (row.pv == null) continue;
+            const cells = expected.get(keyOf(row)) ?? new Map<string, number>();
+            expected.set(keyOf(row), cells);
+            if (row.m == null) continue;
+            cells.set(row.pv, (cells.get(row.pv) ?? 0) + row.m);
+          }
+
+          expect(result.rows.map(keyOf)).toEqual([...expected.keys()]);
+          const first = result.rows[0];
+          if (first !== undefined) {
+            expect(Object.keys(first)).toEqual([
+              ...keys,
+              ...result.columns.map((column) => column.id),
+            ]);
+          }
+          for (const row of result.rows) {
+            const cells = expected.get(keyOf(row))!;
+            for (const value of values) {
+              expect(row[assertedCell(result, value)]).toBe(
+                cells.get(value) ?? 0,
+              );
+            }
+          }
+        },
+      ),
+    );
+  });
+
   it("keeps row keys in first-appearance order", () => {
     fc.assert(
       fc.property(fc.array(rowArb, { maxLength: 40 }), (rows) => {

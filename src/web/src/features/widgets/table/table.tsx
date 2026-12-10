@@ -8,13 +8,7 @@ import { DataTable } from "./data-table";
 import { PivotError, pivotRows } from "./pivot";
 import { TableError, TableLoading } from "./states";
 import { pivotTableColumns, resolveTableColumns } from "./table-columns";
-import type {
-  ColumnProps,
-  PivotResult,
-  PivotSpec,
-  TableColumn,
-  TableProps,
-} from "./types";
+import type { ColumnProps, PivotSpec, TableColumn, TableProps } from "./types";
 
 /**
  * The `<Table>` MDX widget: `data` names a ```sql fence whose registry
@@ -25,9 +19,10 @@ import type {
  * shows. `<Column>` children pick, order, title and format the columns;
  * without them every column shows, numbers as `num0`. `pivot` and `value`
  * instead transpose one result column into generated columns, aggregating
- * the measure per remaining row key; a pivot cannot also declare `<Column>`
- * children. A `data` that names no registered block (typo, or a page with no
- * sql fences at all), a `<Column>` naming no result column, a `fmt` its
+ * the measure per remaining row key — and the `<Column>` children then name
+ * those row keys, so a filter column the query must return can stay out of
+ * the table. A `data` that names no registered block (typo, or a page with
+ * no sql fences at all), a `<Column>` naming no result column, a `fmt` its
  * values cannot take, or a pivot the rows cannot satisfy renders an inline
  * alert instead of throwing inside MDX: one bad widget must not take down
  * the page around it.
@@ -37,6 +32,7 @@ import type {
  * <Table data="orders" pageSize={25} filters="region" />
  * <Table data="orders"><Column id="revenue" fmt="usd" title="Revenue" /></Table>
  * <Table data="orders" pivot="region" value="orders" />
+ * <Table data="orders" pivot="region" value="orders"><Column id="week" /></Table>
  */
 export function Table({
   data,
@@ -57,12 +53,7 @@ export function Table({
   if (typeof specs === "string") {
     return <TableError name={data} message={specs} />;
   }
-  const pivotError = pivotSpecError({
-    pivot,
-    value,
-    agg,
-    hasColumns: specs.length > 0,
-  });
+  const pivotError = pivotSpecError({ pivot, value, agg });
   if (pivotError !== undefined) {
     return <TableError name={data} message={pivotError} />;
   }
@@ -79,11 +70,18 @@ export function Table({
     return <TableError name={data} message={result.message} />;
   }
   if (pivot !== undefined && value !== undefined) {
+    const keySpecs = specs.map((spec) => spec.props);
     return (
       <PivotTable
         name={data}
         rows={result.rows}
-        spec={{ pivot, value, agg }}
+        spec={{
+          pivot,
+          value,
+          agg,
+          keys: keySpecs.length === 0 ? undefined : keySpecs.map((s) => s.id),
+        }}
+        keySpecs={keySpecs}
         pageSize={pageSize}
       />
     );
@@ -99,21 +97,15 @@ export function Table({
   );
 }
 
-/**
- * The authored pivot conflicts a table renders inline: half a spec names
- * the prop it needs, and `<Column>` children cannot coexist with a pivot
- * because the generated columns have no authored ids.
- */
+/** Half a pivot spec names the prop it needs, so the mistake reads inline. */
 function pivotSpecError({
   pivot,
   value,
   agg,
-  hasColumns,
 }: {
   pivot: string | undefined;
   value: string | undefined;
   agg: string | undefined;
-  hasColumns: boolean;
 }): string | undefined {
   if (pivot === undefined && value === undefined) {
     if (agg === undefined) return undefined;
@@ -125,43 +117,47 @@ function pivotSpecError({
   if (value === undefined) {
     return `pivot="${pivot}" needs value="<measure>" — the result column each cell aggregates`;
   }
-  if (hasColumns) {
-    return "a pivoted table cannot also declare <Column> children";
-  }
   return undefined;
 }
 
-/** The pivot path: a pure transpose of the materialized rows, its typed
- * failure rendered inline, then the ordinary sortable table over the
- * generated columns. */
+/** The pivot path: a pure transpose of the materialized rows, the authored
+ * key columns resolved against those rows, its typed failures rendered
+ * inline, then the ordinary sortable table over the generated columns. */
 function PivotTable({
   name,
   rows,
   spec,
+  keySpecs,
   pageSize,
 }: {
   name: string;
   rows: readonly Row[];
   spec: PivotSpec;
+  keySpecs: readonly ColumnProps[];
   pageSize: number;
 }): ReactElement {
-  let result: PivotResult;
   try {
-    result = pivotRows(rows, spec);
+    const result = pivotRows(rows, spec);
+    const keyColumns =
+      keySpecs.length === 0 ? undefined : resolveTableColumns(rows, keySpecs);
+    return (
+      <DataTable
+        rows={result.rows}
+        downloadName={name}
+        pageSize={pageSize}
+        columns={pivotTableColumns(result, keyColumns)}
+      />
+    );
   } catch (error) {
-    if (error instanceof PivotError) {
+    if (
+      error instanceof PivotError ||
+      error instanceof ColumnError ||
+      error instanceof FormatError
+    ) {
       return <TableError name={name} message={error.message} />;
     }
     throw error;
   }
-  return (
-    <DataTable
-      rows={result.rows}
-      downloadName={name}
-      pageSize={pageSize}
-      columns={pivotTableColumns(result)}
-    />
-  );
 }
 
 /**

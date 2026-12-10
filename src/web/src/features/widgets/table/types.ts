@@ -12,7 +12,8 @@ export type SortDirection = "asc" | "desc";
  * wrap the fence's query (a lone id or a list); `<Column>` children pick,
  * order and format the columns shown — none shows every column. `pivot` and
  * `value` turn the result into a pivot instead: the values of `pivot` become
- * columns and each cell aggregates `value` with `agg` (default `sum`).
+ * columns, each cell aggregates `value` with `agg` (default `sum`), and the
+ * `<Column>` children name the row keys (without them, every other column).
  */
 export interface TableProps {
   readonly data: string;
@@ -53,13 +54,17 @@ export type PivotAggregate = "sum" | "count";
 
 /**
  * A table's pivot: `pivot` names the result column whose distinct values
- * become generated columns, `value` the measure each cell aggregates, and
- * `agg` how (default `sum`).
+ * become generated columns, `value` the measure each cell aggregates, `agg`
+ * how (default `sum`), and `keys` the result columns each output row is
+ * identified by — in order, duplicates dropped; absent, every column except
+ * `pivot` and `value`. A filter column the query must return can stay out
+ * of the keys this way.
  */
 export interface PivotSpec {
   readonly pivot: string;
   readonly value: string;
   readonly agg?: PivotAggregate;
+  readonly keys?: readonly string[];
 }
 
 /**

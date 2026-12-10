@@ -194,6 +194,103 @@ describe("pivotRows count", () => {
   });
 });
 
+describe("pivotRows row keys", () => {
+  const ORDER_LOG: Row[] = [
+    { order_date: "2026-07-06", week: 1, region: "North", orders: 14 },
+    { order_date: "2026-07-06", week: 1, region: "South", orders: 8 },
+    { order_date: "2026-07-13", week: 2, region: "North", orders: 13 },
+  ];
+
+  it("keeps only the keys a spec names, leaving a filter column out", () => {
+    const result = pivotRows(ORDER_LOG, {
+      pivot: "region",
+      value: "orders",
+      keys: ["week"],
+    });
+
+    expect(result.rows).toEqual([
+      { week: 1, [idOf("North")]: 14, [idOf("South")]: 8 },
+      { week: 2, [idOf("North")]: 13, [idOf("South")]: 0 },
+    ]);
+    expect(Object.keys(result.rows[0]!)).toEqual([
+      "week",
+      idOf("North"),
+      idOf("South"),
+    ]);
+  });
+
+  it("keeps the named key order when several keys are given", () => {
+    const result = pivotRows(
+      [{ region: "North", week: 1, day: "d1", orders: 2 }],
+      {
+        pivot: "region",
+        value: "orders",
+        keys: ["day", "week"],
+      },
+    );
+
+    expect(Object.keys(result.rows[0]!)).toEqual([
+      "day",
+      "week",
+      idOf("North"),
+    ]);
+  });
+
+  it("drops a key named twice", () => {
+    const result = pivotRows(ORDER_LOG, {
+      pivot: "region",
+      value: "orders",
+      keys: ["week", "week"],
+    });
+
+    expect(Object.keys(result.rows[0]!)).toEqual([
+      "week",
+      idOf("North"),
+      idOf("South"),
+    ]);
+  });
+
+  it("names a key the result lacks and the available columns", () => {
+    const run = () =>
+      pivotRows(ORDER_LOG, {
+        pivot: "region",
+        value: "orders",
+        keys: ["day"],
+      });
+
+    expect(reasonOf(run)).toBe("unknown-key");
+    expect(run).toThrow(
+      'row key "day" is not in the result — available: order_date, week, region, orders',
+    );
+  });
+
+  it("rejects the pivot column as a key, naming the columns left", () => {
+    const run = () =>
+      pivotRows(ORDER_LOG, {
+        pivot: "region",
+        value: "orders",
+        keys: ["region"],
+      });
+
+    expect(reasonOf(run)).toBe("reserved-key");
+    expect(run).toThrow('row key "region" is the pivot column');
+    expect(run).toThrow("expected any of: order_date, week");
+  });
+
+  it("rejects the measure as a key", () => {
+    const run = () =>
+      pivotRows(ORDER_LOG, {
+        pivot: "region",
+        value: "orders",
+        keys: ["orders"],
+      });
+
+    expect(reasonOf(run)).toBe("reserved-key");
+    expect(run).toThrow('row key "orders" is the measure');
+    expect(run).toThrow("expected any of: order_date, week");
+  });
+});
+
 describe("pivotRows validation", () => {
   it("returns an empty result for an empty result without validating the spec", () => {
     expect(

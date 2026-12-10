@@ -210,6 +210,25 @@ describe("pivotTableColumns", () => {
     ]);
   });
 
+  it("keeps a named key's title and format ahead of the generated columns", () => {
+    const result: PivotResult = {
+      rows: [{ week: 1.5, "pivot:text:North": 7 }],
+      columns: [{ id: "pivot:text:North", title: "North" }],
+    };
+    const keys = resolveTableColumns(
+      [{ week: 1.5 }],
+      [{ id: "week", title: "Trading week", fmt: "num1" }],
+    );
+
+    const columns = pivotTableColumns(result, keys);
+
+    expect(columns.map((column) => [column.id, column.title])).toEqual([
+      ["week", "Trading week"],
+      ["pivot:text:North", "North"],
+    ]);
+    expect(columns[0]!.format(1.5)).toBe("1.5");
+  });
+
   it("is empty for an empty pivot result", () => {
     expect(pivotTableColumns({ rows: [], columns: [] })).toEqual([]);
   });

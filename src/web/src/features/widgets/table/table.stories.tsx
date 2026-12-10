@@ -518,6 +518,35 @@ export const PivotedCount: Story = {
   },
 };
 
+/** `<Column>` children name the pivot's row keys, so a query column that
+ * only feeds a filter (`order_date`) stays out of the table, and daily rows
+ * sum into one cell per written key. */
+const ORDER_LOG: Row[] = [
+  { order_date: "2026-07-06", week: "2026-07-06", region: "North", orders: 14 },
+  { order_date: "2026-07-08", week: "2026-07-06", region: "North", orders: 5 },
+  { order_date: "2026-07-06", week: "2026-07-06", region: "South", orders: 8 },
+];
+
+export const PivotedRowKeys: Story = {
+  args: {
+    data: "orders",
+    pivot: "region",
+    value: "orders",
+    children: [<Column key="week" id="week" title="Trading week" />],
+  },
+  decorators: [withQueryData([ORDERS], fakeDb(ORDER_LOG))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("table")).toBeVisible();
+    await expectHeaders(canvas, ["Trading week", "North", "South"]);
+    const first = canvas.getAllByRole("row")[1]!;
+    await expect(
+      within(first)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["2026-07-06", "19", "8"]);
+  },
+};
+
 /** A pivot column the result lacks renders one alert naming the columns
  * that do exist. */
 export const PivotMissingColumn: Story = {

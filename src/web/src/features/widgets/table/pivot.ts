@@ -17,6 +17,8 @@ const AGGREGATES: readonly PivotAggregate[] = ["sum", "count"];
 export type PivotErrorReason =
   | "unknown-pivot"
   | "unknown-value"
+  | "unknown-key"
+  | "reserved-key"
   | "unknown-aggregate"
   | "too-many-columns"
   | "non-numeric-measure";
@@ -38,14 +40,19 @@ export class PivotError extends Error {
 
 /**
  * Transposes one result column into generated columns, aggregating the
- * measure in each row-key × pivot-value cell. Rows whose pivot value is null
- * or undefined contribute nothing; an unobserved combination reads `0`; row
- * keys keep the query's first-appearance order and generated columns sort
- * ascending by the table's value comparator. An empty result checks nothing.
+ * measure in each row-key × pivot-value cell. The row keys are `spec.keys`
+ * when given (in order, duplicates dropped), else every result column except
+ * `pivot` and `value`; a key the result lacks or one that is the pivot or
+ * measure raises a typed error. Rows whose pivot value is null or undefined
+ * contribute nothing; an unobserved combination reads `0`; row keys keep
+ * first-appearance order and generated columns sort ascending by the table's
+ * value comparator. An empty result checks nothing.
  *
  * @example
- * pivotRows([{ week: "w1", region: "North", orders: 3 }], { pivot: "region", value: "orders" })
- * // { rows: [{ week: "w1", "pivot:text:North": 3 }], columns: [{ id: "pivot:text:North", title: "North" }] }
+ * pivotRows(
+ *   [{ order_date: "2026-07-06", week: 1, region: "North", orders: 3 }],
+ *   { pivot: "region", value: "orders", keys: ["week"] },
+ * ) // { rows: [{ week: 1, "pivot:text:North": 3 }], columns: [{ id: "pivot:text:North", title: "North" }] }
  */
 export function pivotRows(rows: readonly Row[], spec: PivotSpec): PivotResult {
   const first = rows[0];
@@ -54,14 +61,12 @@ export function pivotRows(rows: readonly Row[], spec: PivotSpec): PivotResult {
   assertColumn("unknown-pivot", spec.pivot, available);
   assertColumn("unknown-value", spec.value, available);
   const aggregate = resolveAggregate(spec.agg);
+  const keyColumns = resolveKeyColumns(spec, available);
   const values = distinctValues(rows, spec.pivot);
   if (values.length > MAX_PIVOT_COLUMNS)
     throw tooMany(spec.pivot, values.length);
   if (values.length === 0) return emptyPivot();
   if (aggregate === "sum") assertNumericMeasure(rows, spec.value);
-  const keyColumns = available.filter(
-    (id) => id !== spec.pivot && id !== spec.value,
-  );
   const columns = values.map(toColumn);
   return {
     rows: aggregateByKey(rows, spec, aggregate, keyColumns, columns),
@@ -83,6 +88,53 @@ function assertColumn(
     reason,
     detail: `column "${column}" is not in the result — available: ${available.join(", ")}`,
   });
+}
+
+/**
+ * The row keys a spec names, deduped in first-mention order; absent, every
+ * result column except the pivot and measure in query order.
+ */
+function resolveKeyColumns(
+  spec: PivotSpec,
+  available: readonly string[],
+): string[] {
+  const keys = [...new Set(spec.keys ?? keyCandidates(spec, available))];
+  for (const key of keys) assertKey(key, spec, available);
+  return keys;
+}
+
+/** The result columns a row key may name, in query order. */
+function keyCandidates(
+  spec: PivotSpec,
+  available: readonly string[],
+): string[] {
+  return available.filter((id) => id !== spec.pivot && id !== spec.value);
+}
+
+function assertKey(
+  key: string,
+  spec: PivotSpec,
+  available: readonly string[],
+): void {
+  if (!available.includes(key)) {
+    throw new PivotError({
+      reason: "unknown-key",
+      detail: `row key "${key}" is not in the result — available: ${available.join(", ")}`,
+    });
+  }
+  const expected = keyCandidates(spec, available);
+  if (key === spec.pivot) {
+    throw new PivotError({
+      reason: "reserved-key",
+      detail: `row key "${key}" is the pivot column — expected any of: ${expected.join(", ")}`,
+    });
+  }
+  if (key === spec.value) {
+    throw new PivotError({
+      reason: "reserved-key",
+      detail: `row key "${key}" is the measure — expected any of: ${expected.join(", ")}`,
+    });
+  }
 }
 
 function resolveAggregate(agg: PivotSpec["agg"]): PivotAggregate {

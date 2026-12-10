@@ -359,11 +359,61 @@ describe("Table with a pivot", () => {
     );
   });
 
-  it("rejects <Column> children on a pivoted table", async () => {
-    renderPivot({ children: [<Column key="w" id="week" />] });
+  const ORDER_LOG = [
+    { order_date: "2026-07-06", week: 1, region: "North", orders: 14 },
+    { order_date: "2026-07-06", week: 1, region: "South", orders: 8 },
+    { order_date: "2026-07-13", week: 2, region: "North", orders: 13 },
+  ];
+
+  it("names the row keys with <Column> children, keeping a filter column out", async () => {
+    renderPivot({
+      rows: ORDER_LOG,
+      children: [<Column key="w" id="week" title="Trading week" />],
+    });
+
+    expect(await screen.findByRole("table")).toBeVisible();
+    expect(headers()).toEqual(["Trading week", "North", "South"]);
+    expect(bodyRows()).toEqual([
+      ["1", "14", "8"],
+      ["2", "13", "0"],
+    ]);
+  });
+
+  it("downloads only the named row keys with the generated columns", async () => {
+    renderPivot({
+      rows: ORDER_LOG,
+      children: [<Column key="w" id="week" />],
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Download CSV" }),
+    );
+
+    expect(saveCsv).toHaveBeenCalledWith(
+      "orders.csv",
+      "\ufeffWeek,North,South\r\n1,14,8\r\n2,13,0",
+    );
+  });
+
+  it("alerts when a <Column> child is the pivot column", async () => {
+    renderPivot({
+      rows: ORDER_LOG,
+      children: [<Column key="r" id="region" />],
+    });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "a pivoted table cannot also declare <Column> children",
+      'row key "region" is the pivot column',
+    );
+  });
+
+  it("alerts when a <Column> child names no result column", async () => {
+    renderPivot({
+      rows: ORDER_LOG,
+      children: [<Column key="d" id="day" />],
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'row key "day" is not in the result',
     );
   });
 
