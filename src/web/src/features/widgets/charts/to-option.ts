@@ -6,6 +6,7 @@ import type {
   ChartOption,
   ChartSeries,
   ChartTokens,
+  CategoryShareChartProps,
   HeatmapChartProps,
   HistogramChartProps,
   SeriesChartProps,
@@ -28,6 +29,8 @@ export interface TooltipParam {
   readonly data?: unknown;
   readonly axisValue?: unknown;
   readonly dataIndex?: number;
+  /** The datum's category name — an item trigger's title, and the slice's label. */
+  readonly name?: string;
 }
 
 /**
@@ -65,7 +68,7 @@ export function toChartOption(
     xAxis: xAxisOption(model, props),
     yAxis: labelsAsAxis ? withoutValueReadout(yAxis) : yAxis,
     series: series.map((s) => seriesOption(s, type, props, labelRange, tokens)),
-    ...chartChromeOption(props, legend),
+    ...chartChromeOption(props.color, legend),
     tooltip: {
       trigger: "axis",
       formatter: (params: TooltipParam | readonly TooltipParam[]) =>
@@ -101,16 +104,18 @@ export function probeFormat(fmt: string | undefined, sample: unknown): void {
 /**
  * The optional chrome every chart-family option shares: legend (gated on
  * `legend`) and a single-color palette — spread into the option literal
- * after `series`. The chart `title` is never painted here: `BoundChart`
- * renders it as text above the canvas.
+ * after `series`. It takes only the one prop it paints, so a chart kind
+ * whose surface carries no `color` still shares the chrome. The chart
+ * `title` is never painted here: `BoundChart` renders it as text above the
+ * canvas.
  */
 export function chartChromeOption(
-  props: { readonly color?: string },
+  color: string | undefined,
   legend: boolean,
 ): Record<string, unknown> {
   return {
     ...(legend ? { legend: { top: 0 } } : {}),
-    ...(props.color !== undefined ? { color: [props.color] } : {}),
+    ...(color !== undefined ? { color: [color] } : {}),
   };
 }
 
@@ -456,13 +461,26 @@ function pointTuple(param: TooltipParam): readonly unknown[] {
 }
 
 export function describeChart(
-  type: SeriesChartType | "scatter" | "histogram" | "heatmap",
-  props: SeriesChartProps | HistogramChartProps | HeatmapChartProps,
+  type:
+    SeriesChartType | "scatter" | "histogram" | "heatmap" | "pie" | "funnel",
+  props:
+    | SeriesChartProps
+    | HistogramChartProps
+    | HeatmapChartProps
+    | CategoryShareChartProps,
 ): string {
   const split =
     "series" in props && props.series !== undefined
       ? `, split by ${props.series}`
       : "";
+  // A share chart binds category/value — its measure and the category the
+  // slices name. A pie with a hole reads as a donut: same series, same data.
+  if ("category" in props) {
+    const innerRadius =
+      "innerRadius" in props ? Number(props.innerRadius) : Number.NaN;
+    const kind = type === "pie" && innerRadius > 0 ? "donut" : type;
+    return `${kind} chart of ${props.value} by ${props.category}`;
+  }
   // A heatmap binds x/y/value — its description names all three columns; a
   // histogram binds `value` alone (no x) and reads the distributed column.
   if ("value" in props && "x" in props) {

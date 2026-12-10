@@ -4,7 +4,10 @@ import type { EChartsType } from "echarts/core";
 import { ThemeModeProvider } from "../../chrome/theme-mode";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { EChart } from "./echart";
+import { toCategoryShares } from "./to-category-shares";
 import { toChartOption } from "./to-option";
+import { toFunnelOption } from "./to-funnel-option";
+import { toPieOption } from "./to-pie-option";
 import type { SeriesModel } from "./types";
 
 afterEach(() => {
@@ -133,6 +136,47 @@ describe("<EChart>", () => {
     expect(el).toHaveStyle({ height: "260px" });
     await waitFor(() => expect(el).toHaveAttribute("data-echarts-ready", ""));
     expect(el.querySelector("svg")).not.toBeNull();
+  });
+
+  it("paints the pie and funnel series this module registers", async () => {
+    const model = toCategoryShares(
+      [
+        { channel: "Direct", orders: 163 },
+        { channel: "Marketplace", orders: 120 },
+      ],
+      { category: "channel", value: "orders" },
+    );
+    const props = {
+      data: "channel_mix",
+      category: "channel",
+      value: "orders",
+    };
+    const { container, rerender } = render(
+      <EChart
+        option={toPieOption(model, props, LIGHT_CHART_TOKENS)}
+        renderer="svg"
+      />,
+    );
+    const el = host(container);
+    await waitFor(() => {
+      const applied = instanceOf(el).getOption() as {
+        series?: { type?: string }[];
+      };
+      expect(applied.series?.[0]?.type).toBe("pie");
+    });
+
+    rerender(
+      <EChart
+        option={toFunnelOption(model, props, LIGHT_CHART_TOKENS)}
+        renderer="svg"
+      />,
+    );
+    await waitFor(() => {
+      const applied = instanceOf(el).getOption() as {
+        series?: { type?: string }[];
+      };
+      expect(applied.series?.[0]?.type).toBe("funnel");
+    });
   });
 
   it("reads time axes on the UTC clock, as the date formats do", async () => {

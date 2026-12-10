@@ -64,7 +64,7 @@ export function toScatterOption(
     series: model.series.map((s) =>
       seriesOption(s, props, maxSize, yRange, tokens),
     ),
-    ...chartChromeOption(props, legend),
+    ...chartChromeOption(props.color, legend),
     tooltip: {
       trigger: "item",
       formatter: (param: TooltipParam) => tooltipHtml(param, props, yByName),

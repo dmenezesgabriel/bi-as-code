@@ -526,3 +526,44 @@ export interface CategorySharesSpec {
   readonly category: string;
   readonly value: string;
 }
+
+/**
+ * The tag surface both share charts declare: `data` names a ```sql fence on
+ * the same page, `category`/`value` name result columns (the fence owns the
+ * SQL — these are never expressions; a pie's slices and a funnel's stages
+ * are the same category → non-negative measure projection). `seriesColors`
+ * repaints named slices/stages, the rest fall through to the theme palette;
+ * `valueFmt` is a `formatValue` preset for the tooltip and the funnel's
+ * stage labels. `legend` defaults per kind (pie on, funnel off). No `color`:
+ * one paint for every slice would flatten the categories the chart exists
+ * to distinguish — `seriesColors` names the slices that need a colour.
+ */
+export interface CategoryShareChartProps {
+  readonly data: string;
+  readonly category: string;
+  readonly value: string;
+  readonly filters?: FilterIds;
+  readonly select?: "crossfilter";
+  readonly seriesColors?: Readonly<Record<string, string>>;
+  readonly valueFmt?: string;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly legend?: boolean;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}
+
+/**
+ * `<PieChart>`'s prop surface: the shared share-chart bag plus
+ * `innerRadius`, the donut hole's radius in px (`0`/unset draws a full
+ * pie). A negative value clamps to `0`.
+ */
+export interface PieChartProps extends CategoryShareChartProps {
+  readonly innerRadius?: number;
+}
+
+/**
+ * `<FunnelChart>`'s prop surface — the shared share-chart bag unchanged; a
+ * funnel has no hole, so it adds no prop of its own.
+ */
+export type FunnelChartProps = CategoryShareChartProps;

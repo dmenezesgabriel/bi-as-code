@@ -2,8 +2,10 @@ import * as echarts from "echarts/core";
 import type { EChartsType } from "echarts/core";
 import {
   BarChart,
+  FunnelChart,
   HeatmapChart,
   LineChart,
+  PieChart,
   ScatterChart,
 } from "echarts/charts";
 import {
@@ -43,6 +45,8 @@ echarts.use([
   LineChart,
   ScatterChart,
   HeatmapChart,
+  PieChart,
+  FunnelChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,

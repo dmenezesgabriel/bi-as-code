@@ -60,7 +60,7 @@ export function toHistogramOption(
     series: model.series.map((s) =>
       seriesOption(s, model.bins, props, { countFmt, countRange, tokens }),
     ),
-    ...chartChromeOption(props, legend),
+    ...chartChromeOption(props.color, legend),
     tooltip: {
       trigger: "axis",
       formatter: (params: TooltipParam | readonly TooltipParam[]) =>
