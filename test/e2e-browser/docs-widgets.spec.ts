@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
 import {
   chartHosts,
+  expectSankeyLabelsIntact,
   optionAt,
   paintedTexts,
   readyCharts,
@@ -267,6 +268,27 @@ for (const colorScheme of ["light", "dark"] as const) {
         const [start, end] = title.split(" – ");
         expect(end, `histogram ${host}: ${title}`).toBeDefined();
         expect(start, `histogram ${host}: ${title}`).not.toBe(end);
+      }
+      expect(errors).toEqual([]);
+    });
+
+    test("every sankey names all its nodes without stacking an edge label at 375 px", async ({
+      page,
+      biacDev,
+    }) => {
+      const errors = collectConsoleErrors(page);
+      await page.goto(`${biacDev.url}/components/sankey-chart`);
+      await expect(page.locator("main [role=status]")).toHaveCount(0);
+      // A node name wider than the box the graph leaves for it is clipped
+      // mid-word, so the longest name decides the graph's width; a label
+      // dropped for a node leaves that node unreadable.
+      const hosts = await chartHostsWhere(
+        page,
+        (option) => option.series[0]?.type === "sankey",
+      );
+      expect(hosts.length).toBeGreaterThan(0);
+      for (const host of hosts) {
+        await expectSankeyLabelsIntact(page, host);
       }
       expect(errors).toEqual([]);
     });

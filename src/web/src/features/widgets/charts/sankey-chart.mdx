@@ -33,7 +33,7 @@ The reader-facing reference is `docs/pages/components/sankey-chart.md` (`/compon
 
 <Canvas of={SankeyChartStories.SeriesColors} />
 
-## Narrowing
+### Narrow with a filter
 
 A sankey draws the whole result it is given. It narrows when a page filter it names changes: list the filter's id in `filters` and the fence re-queries with that filter's predicate, so the graph redraws from the remaining rows.
 

@@ -102,6 +102,24 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
     ],
   },
   {
+    route: "/components/treemap",
+    file: "pages/components/treemap.md",
+    // The filter example pairs the treemap with a MultiSelect.
+    drawn: [
+      { tag: /<Treemap\b/g, live: charts },
+      { tag: /<MultiSelect\b/g, live: comboboxes },
+    ],
+  },
+  {
+    route: "/components/sankey-chart",
+    file: "pages/components/sankey-chart.md",
+    // The filter example pairs the sankey with a MultiSelect.
+    drawn: [
+      { tag: /<SankeyChart\b/g, live: charts },
+      { tag: /<MultiSelect\b/g, live: comboboxes },
+    ],
+  },
+  {
     route: "/layout/callout",
     file: "pages/layout/callout.md",
     drawn: [

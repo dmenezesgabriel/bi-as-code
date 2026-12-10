@@ -45,7 +45,7 @@ The reader-facing reference is `docs/pages/components/treemap.md` (`/components/
 
 <Canvas of={TreemapStories.SeriesColors} />
 
-## Narrowing
+### Narrow with a filter
 
 A treemap draws the whole result it is given and never zooms, drills or navigates on click — a report page scrolls. It narrows when a page filter it names changes: list the filter's id in `filters` and the fence re-queries with that filter's predicate, so the tree redraws from the remaining rows.
 
