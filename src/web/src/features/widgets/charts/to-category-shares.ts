@@ -44,16 +44,39 @@ export function toCategoryShares(
   return { shares, total, categoryValues };
 }
 
+/**
+ * The drop rule every whole-part and flow projection shares: each named cell
+ * must be present, and the measure must coerce to a finite non-negative
+ * number — a share of a whole, a rectangle's area and a flow all lose their
+ * meaning when negative, and ECharts draws a negative datum's label beside no
+ * shape. Returns the coerced measure, or `undefined` when the row cannot be
+ * drawn. A pie passes its one category, a grouped treemap its category and
+ * group, a sankey its source and target.
+ *
+ * @example
+ * retainMeasure(["Direct", "Visit"], "12") // 12
+ * retainMeasure([null, "Visit"], 4) // undefined
+ */
+export function retainMeasure(
+  cells: readonly unknown[],
+  measure: unknown,
+): number | undefined {
+  const missingCell = cells.some((cell) => cell === null || cell === undefined);
+  if (missingCell) return undefined;
+  const coerced = coerceNumeric(measure);
+  if (coerced === null) return undefined;
+  const value = Number(coerced);
+  if (!Number.isFinite(value) || value < 0) return undefined;
+  return value;
+}
+
 /** One share, or `undefined` when the row can't stand on a chart. */
 function toShare(
   row: Row,
   spec: CategorySharesSpec,
 ): CategoryShare | undefined {
   const category = row[spec.category];
-  if (category === null || category === undefined) return undefined;
-  const coerced = coerceNumeric(row[spec.value]);
-  if (coerced === null) return undefined;
-  const value = Number(coerced);
-  if (!Number.isFinite(value) || value < 0) return undefined;
+  const value = retainMeasure([category], row[spec.value]);
+  if (value === undefined) return undefined;
   return { name: String(category), category, value };
 }

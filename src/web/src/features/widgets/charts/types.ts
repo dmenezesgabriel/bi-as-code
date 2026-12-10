@@ -528,6 +528,87 @@ export interface CategorySharesSpec {
 }
 
 /**
+ * One treemap group: every retained leaf of one `group` cell. `value` is the
+ * exact sum of its `children` — the area ECharts draws for the parent band —
+ * and `children` keep the query's row order.
+ */
+export interface TreemapGroup {
+  readonly name: string;
+  readonly value: number;
+  readonly children: readonly CategoryShare[];
+}
+
+/**
+ * A treemap with no `group` bound: one level of rectangles, the same leaves
+ * a pie draws as slices, in the query's order. `total` is what each
+ * rectangle's tooltip reads its share against.
+ */
+export interface FlatTreemapModel {
+  readonly kind: "flat";
+  readonly leaves: readonly CategoryShare[];
+  readonly total: number;
+}
+
+/**
+ * A treemap with a `group` bound: one parent band per first-appearing group
+ * cell, each sized by the sum of its children. `total` spans every leaf, so
+ * a child's share of the page reads the same in both shapes.
+ */
+export interface GroupedTreemapModel {
+  readonly kind: "grouped";
+  readonly groups: readonly TreemapGroup[];
+  readonly total: number;
+}
+
+/**
+ * The one-level tree a treemap draws — discriminated on `kind` so an option
+ * builder narrows to the shape it was given instead of re-reading the spec,
+ * and a deeper hierarchy later is a new variant rather than a nullable field.
+ */
+export type TreemapModel = FlatTreemapModel | GroupedTreemapModel;
+
+/**
+ * The column bindings a treemap resolves against result rows: `category`
+ * names each rectangle, `value` its area, and the optional `group` the one
+ * parent level above it.
+ */
+export interface TreemapSpec {
+  readonly category: string;
+  readonly value: string;
+  readonly group?: string;
+}
+
+/**
+ * One sankey flow: the source and target node names and the measured flow
+ * between them. Both endpoints are already node names (`String(cell)`), so
+ * each addresses `SankeyModel.nodes` directly.
+ */
+export interface SankeyLink {
+  readonly source: string;
+  readonly target: string;
+  readonly value: number;
+}
+
+/**
+ * The flow graph a sankey draws. `nodes` holds every retained row's source
+ * and target in first-appearance order — each row's source registered before
+ * its target — with one entry per distinct name; `links` holds one link per
+ * retained row in the query's order. Duplicate source/target pairs pass
+ * through as separate links: the fence's `group by` owns aggregation.
+ */
+export interface SankeyModel {
+  readonly nodes: readonly string[];
+  readonly links: readonly SankeyLink[];
+}
+
+/** The column bindings a sankey resolves against result rows. */
+export interface SankeySpec {
+  readonly source: string;
+  readonly target: string;
+  readonly value: string;
+}
+
+/**
  * The tag surface both share charts declare: `data` names a ```sql fence on
  * the same page, `category`/`value` name result columns (the fence owns the
  * SQL — these are never expressions; a pie's slices and a funnel's stages
