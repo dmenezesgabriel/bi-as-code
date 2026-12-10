@@ -307,6 +307,37 @@ test("the Region dropdown cross-filters on amount but never on its own pick", as
   expect(errors).toEqual([]);
 });
 
+test("the Ordered custom-range fields stay inside their popover at 1440 and 375", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDev.url}weekly-review`);
+
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.locator("#ordered").click();
+    const popup = page.getByRole("dialog", { name: "Ordered range" });
+    await expect(popup).toBeVisible();
+
+    const popupBox = (await popup.boundingBox())!;
+    expect(popupBox.x).toBeGreaterThanOrEqual(0);
+    expect(popupBox.x + popupBox.width).toBeLessThanOrEqual(width);
+    for (const label of ["Start date", "End date"]) {
+      const field = (await popup.getByLabel(label).boundingBox())!;
+      expect(field.x).toBeGreaterThanOrEqual(popupBox.x);
+      expect(field.x + field.width).toBeLessThanOrEqual(
+        popupBox.x + popupBox.width,
+      );
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(popup).toHaveCount(0);
+  }
+
+  expect(errors).toEqual([]);
+});
+
 test("the Ordered date range persists the expression and narrows order_detail", async ({
   page,
   biacDev,

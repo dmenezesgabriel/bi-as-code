@@ -25,8 +25,9 @@ const triggerClass = fieldBox(
 );
 
 // The popup's own pair sits a size below the bar, so only its height departs
-// from the box.
-const fieldClass = "h-7 w-full px-1.5";
+// from the box. `min-w-0` lets a viewport narrower than the pair shrink the
+// fields instead of pushing them past the popup's clip.
+const fieldClass = "h-7 w-full min-w-0 px-1.5";
 
 /** Evidence's `getDisplayText`: a held preset shows its label, a held
  * expression renders verbatim, and nothing held reads "All Time". */
@@ -149,7 +150,9 @@ export function DateRange({
           >
             <Popover.Popup
               aria-label={`${title ?? titleCase(id)} range`}
-              className={popupSurface("w-56 overflow-hidden")}
+              className={popupSurface(
+                "w-max max-w-[calc(100vw-1rem)] overflow-hidden",
+              )}
             >
               <div className="flex flex-col py-1">
                 {DATE_RANGE_PRESETS.map((preset) => {
