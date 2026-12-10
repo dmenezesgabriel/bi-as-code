@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
 import { readRootToken } from "./contrast.js";
-import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
+import {
+  collectConsoleErrors,
+  expect,
+  resultTables,
+  test,
+} from "./dev-server.fixture.js";
 
 /**
  * The chrome's motion rhythm is one decision, so it is read where a reader
@@ -68,5 +73,34 @@ test("a popup enters from its anchor on the one rhythm, leaves on it, and stops 
   expect(await popupMotion(page)).toMatchObject({ duration: "0s" });
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("an orders row tints in when the reader points at it, on the one rhythm", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDev.url}weekly-review`);
+  const row = resultTables(page).first().locator("tbody tr").first();
+  await expect(row).toBeVisible();
+
+  const rhythm = await row.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      duration: style.transitionDuration,
+      properties: style.transitionProperty,
+      resting: style.backgroundColor,
+    };
+  });
+  expect(rhythm.properties).toContain("background-color");
+  expect(rhythm.duration).toBe("0.15s");
+
+  await row.hover();
+  await expect
+    .poll(() =>
+      row.evaluate((element) => getComputedStyle(element).backgroundColor),
+    )
+    .not.toBe(rhythm.resting);
   expect(errors).toEqual([]);
 });

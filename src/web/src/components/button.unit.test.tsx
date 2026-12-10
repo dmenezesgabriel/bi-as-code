@@ -12,6 +12,10 @@ const GHOST_CHROME = [
   "hover:bg-accent",
   "hover:text-accent-foreground",
   "hover:shadow-elevation-2",
+  "transition-[scale,background-color,color,box-shadow]",
+  "duration-(--motion-duration)",
+  "ease-(--motion-ease)",
+  "enabled:active:scale-[0.97]",
 ];
 
 describe("buttonSurface", () => {

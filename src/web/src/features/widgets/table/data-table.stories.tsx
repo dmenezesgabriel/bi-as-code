@@ -83,6 +83,24 @@ export const SinglePage: Story = {
   },
 };
 
+/** Pointing at a row tints it, in the chrome's one rhythm. `userEvent`
+ * dispatches pointer events without moving the browser's pointer, so `:hover`
+ * itself cannot be asserted here — the tint's computed colour is asserted in
+ * `test/e2e-browser/interaction-motion.spec.ts`, which hovers the real table.
+ * What this story proves is the row's own rhythm, read off the element. */
+export const RowRhythm: Story = {
+  args: { rows: ROWS.slice(0, 3) },
+  play: async ({ canvas }) => {
+    const row = canvas.getAllByRole("row")[1];
+
+    if (row === undefined) throw new Error("the table drew no data row");
+    expect(getComputedStyle(row).transitionDuration).toBe("0.15s");
+    expect(getComputedStyle(row).transitionProperty).toContain(
+      "background-color",
+    );
+  },
+};
+
 /** The download holds every row, in the sort order the reader chose, not
  * just the page on screen. */
 export const Download: Story = {

@@ -8,7 +8,7 @@ import { cn } from "../lib/cn";
 export type ButtonSurfaceVariant = "ghost" | "icon";
 
 const BUTTON_BOX =
-  "rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground hover:shadow-elevation-2";
+  "rounded-sm text-muted-foreground transition-[scale,background-color,color,box-shadow] duration-(--motion-duration) ease-(--motion-ease) enabled:active:scale-[0.97] hover:bg-accent hover:text-accent-foreground hover:shadow-elevation-2";
 
 const BUTTON_FACE: Record<ButtonSurfaceVariant, string> = {
   ghost: "p-1.5",

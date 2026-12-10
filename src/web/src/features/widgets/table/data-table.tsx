@@ -205,8 +205,14 @@ export function DataTable({
               // A sql result row has no stable id and may duplicate another
               // row byte-for-byte, so position is its identity — the result
               // set re-renders wholesale on every new QueryResult.
-              // eslint-disable-next-line react-doctor/no-array-index-as-key
-              <tr key={index}>
+
+              // Hover tints through `--accent`, the same hover token the
+              // chrome's buttons wear: `--muted` collapses onto `--card`
+              // in dark mode, where the tint would vanish.
+              <tr
+                key={index}
+                className="transition-colors duration-(--motion-duration) ease-(--motion-ease) hover:bg-accent"
+              >
                 {shown.map((column) => (
                   <td
                     key={column.id}
