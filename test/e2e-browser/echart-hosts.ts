@@ -18,6 +18,10 @@ export interface AppliedOption {
     name?: string;
     type?: string;
     stack?: string;
+    /** A pie's `[innerRadius, outerRadius]`; the hole is the first member. */
+    radius?: unknown;
+    /** A funnel's stage order — `"none"` keeps the fence's `order by`. */
+    sort?: string;
     areaStyle?: unknown;
     label?: { show?: boolean; color?: string };
     data?: unknown[];
@@ -207,6 +211,21 @@ interface LabelledChart {
 }
 
 /**
+ * The `name` of every datum a series draws, in option order — a pie's slice
+ * names, a funnel's stages, a cartesian series' points.
+ *
+ * @example
+ * seriesNames((await optionAt(page, 2)).series[0]); // ["Direct", "Marketplace"]
+ */
+export function seriesNames(
+  series: AppliedOption["series"][number] | undefined,
+): unknown[] {
+  return (series?.data ?? []).map(
+    (item) => (item as { name?: unknown } | null)?.name,
+  );
+}
+
+/**
  * The tick texts chart host `hostIndex` paints on a value axis: the ticks
  * the live scale settled on, run through the applied `axisLabel.formatter`
  * — the canvas renderer leaves no DOM text to read them from.
@@ -327,6 +346,21 @@ export function pointLabelTexts(
 
 /** How many charts `pages/weekly-review.md` draws. */
 export const WEEKLY_REVIEW_CHART_COUNT = 8;
+
+/** The orders dashboard's charts: the region bar, the weekly line, the donut, the funnel and the sessions bar. */
+const ORDERS_DASHBOARD_CHART_COUNT = 5;
+
+/**
+ * Opens the orders dashboard on the dev server at `url` and waits for all
+ * its charts' first finished paint.
+ */
+export async function openOrdersDashboardCharts(
+  page: Page,
+  url: string,
+): Promise<void> {
+  await page.goto(`${url}orders-dashboard`);
+  await expect(readyCharts(page)).toHaveCount(ORDERS_DASHBOARD_CHART_COUNT);
+}
 
 /**
  * Opens weekly-review on the dev server at `url` and waits for all its

@@ -33,10 +33,18 @@ interface FunnelSeries {
     readonly show?: boolean;
     readonly position?: string;
     readonly color?: string;
+    readonly overflow?: string;
     readonly formatter?: (param: unknown) => string;
   };
   readonly labelLine?: { readonly show?: boolean };
-  readonly labelLayout?: { readonly hideOverlap?: boolean };
+  readonly labelLayout?: (params: {
+    readonly dataIndex?: number;
+    readonly rect: { readonly width: number };
+  }) => {
+    readonly width?: number;
+    readonly fontSize?: number;
+    readonly hideOverlap?: boolean;
+  };
   readonly data?: readonly {
     readonly name?: string;
     readonly value?: number;
@@ -101,12 +109,70 @@ describe("toFunnelOption", () => {
       show: true,
       position: "inside",
       color: LIGHT_CHART_TOKENS.labelInside,
+      overflow: "truncate",
     });
     expect(series.labelLine?.show).toBe(false);
-    expect(series.labelLayout).toEqual({ hideOverlap: true });
+    expect(
+      series.labelLayout?.({ dataIndex: 0, rect: { width: 200 } }),
+    ).toEqual({ width: 164, hideOverlap: true });
     expect(series.label?.formatter?.({ name: "Visited", value: 1000 })).toBe(
       "Visited\n1,000",
     );
+  });
+
+  it("moves the stage names into the legend, leaving the measures inside", () => {
+    const series = funnelSeries(
+      probe({ ...PROPS, legend: true, valueFmt: "num0" }),
+    );
+
+    expect(series.label?.formatter?.({ name: "Visited", value: 1000 })).toBe(
+      "1,000",
+    );
+  });
+
+  it("withholds a label the stage is too narrow to read", () => {
+    const series = funnelSeries(probe());
+
+    // The 210-session tail sits at 21px wide at its label's row — three
+    // dots of a truncated label would be noise, so the label is withheld;
+    // the measure stays in the tooltip and the aria description.
+    expect(series.labelLayout?.({ dataIndex: 2, rect: { width: 42 } })).toEqual(
+      { fontSize: 0 },
+    );
+  });
+
+  it("sizes each stage label to the stage's width where the label sits", () => {
+    const series = funnelSeries(probe());
+
+    // 1000 of 1000 sessions is 200px wide at the stage's top, 640 is 128px,
+    // 210 is 42px; the label sits at the row between a stage and the next,
+    // so its room is the average of the two edges.
+    expect(
+      series.labelLayout?.({ dataIndex: 1, rect: { width: 128 } }),
+    ).toMatchObject({ width: 85 });
+  });
+
+  it("sizes a growing stage from the wider edge, not the measure's own", () => {
+    const series = funnelSeries(
+      probe(PROPS, [
+        { stage: "Visited", sessions: 100 },
+        { stage: "Shared", sessions: 500 },
+      ]),
+    );
+
+    // echarts sizes the box from the widest edge — here the second stage's
+    // 200px — so the first stage's label sits at (40 + 200) / 2.
+    expect(
+      series.labelLayout?.({ dataIndex: 0, rect: { width: 200 } }),
+    ).toMatchObject({ width: 120 });
+  });
+
+  it("leaves a label unconstrained when echarts reports no stage index", () => {
+    const series = funnelSeries(probe());
+
+    expect(series.labelLayout?.({ rect: { width: 200 } })).toMatchObject({
+      width: undefined,
+    });
   });
 
   it("keeps the stage names on the funnel unless a legend is asked for", () => {

@@ -138,8 +138,8 @@ test("the shipped orders dashboard spans the full width on cards, and Orders ove
   await expect(
     page.getByRole("heading", { level: 1, name: "Orders dashboard" }),
   ).toBeVisible();
-  // 3 big values, 2 charts and 1 table; the filter bar stays bare.
-  await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(6);
+  // 3 big values, 5 charts and 1 table; the filter bar stays bare.
+  await expect.poll(() => cardCount(page), { timeout: 20_000 }).toBe(9);
   expect(await readCards(page)).toMatchObject({
     nested: 0,
     filterBarCarded: false,

@@ -13,10 +13,12 @@ import {
   axisTickTexts,
   chartHosts,
   chartPaintAt,
+  openOrdersDashboardCharts,
   openWeeklyReviewCharts,
   optionAt,
   pointLabelTexts,
   readyCharts,
+  seriesNames,
   showTipAt,
   WEEKLY_REVIEW_CHART_COUNT,
 } from "./echart-hosts.js";
@@ -544,6 +546,60 @@ test("the index page renders a <BarChart> beside its <Table>", async ({
   const option = await optionAt(page, 0);
   expect(option.xAxis[0]?.data).toEqual(["West", "North", "South"]);
   expect(option.series[0]?.data).toHaveLength(3);
+  expect(errors).toEqual([]);
+});
+
+test("the orders dashboard draws the channel donut, the checkout funnel and the sessions bar from their fences", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await openOrdersDashboardCharts(page, biacDev.url);
+
+  const hosts = chartHosts(page);
+  // The two cartesian charts the page shipped with come first; the three
+  // channel charts follow in page order.
+  await expect(hosts.nth(2)).toHaveAttribute(
+    "aria-label",
+    "donut chart of orders by channel",
+  );
+  await expect(hosts.nth(3)).toHaveAttribute(
+    "aria-label",
+    "funnel chart of sessions by stage",
+  );
+  await expect(hosts.nth(4)).toHaveAttribute(
+    "aria-label",
+    "bar chart of sessions by channel",
+  );
+
+  // The donut reads `channels` in orders-desc order with the page's 55px
+  // hole, and its legend carries the slice names so they can be toggled.
+  const donut = await optionAt(page, 2);
+  expect(donut.series[0]?.type).toBe("pie");
+  expect(donut.series[0]?.radius).toEqual([55, "70%"]);
+  expect(seriesNames(donut.series[0])).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect(donut.legend).toHaveLength(1);
+
+  // The funnel keeps the fence's stage order — no re-sort — and labels
+  // each stage with its measure: the names sit in its legend.
+  const funnel = await optionAt(page, 3);
+  expect(funnel.series[0]?.type).toBe("funnel");
+  expect(funnel.series[0]?.sort).toBe("none");
+  expect(seriesNames(funnel.series[0])).toEqual([
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+  ]);
+
+  // The sessions bar sums each channel's stages, largest first.
+  const sessions = await optionAt(page, 4);
+  expect(sessions.series[0]?.type).toBe("bar");
+  expect(sessions.xAxis[0]?.data).toEqual(["Direct", "Marketplace", "Partner"]);
   expect(errors).toEqual([]);
 });
 

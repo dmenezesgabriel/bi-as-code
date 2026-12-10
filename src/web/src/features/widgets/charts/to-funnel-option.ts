@@ -58,9 +58,11 @@ export function toFunnelOption(
 
 /**
  * The `funnel` series: stages keep the query's order, sit centred at 80%
- * width, and read their names plus measures from inside labels. Labels
- * hide rather than crowd when a short host leaves no room, and the stage
- * names stay on the chart unless a legend claims them.
+ * width, and read their names plus measures from inside labels. A label is
+ * truncated to the stage's width where it sits rather than spilling onto
+ * the page background, where white text would vanish, and labels that still
+ * collide are hidden. The stage names stay on the chart unless a legend
+ * claims them.
  */
 function seriesOption(
   model: CategorySharesModel,
@@ -83,13 +85,58 @@ function seriesOption(
       show: true,
       position: "inside",
       color: tokens.labelInside,
+      overflow: "truncate",
       formatter: (param: TooltipParam) =>
-        `${param.name ?? ""}\n${safeFormat(param.value, props.valueFmt)}`,
+        legend
+          ? safeFormat(param.value, props.valueFmt)
+          : `${param.name ?? ""}\n${safeFormat(param.value, props.valueFmt)}`,
     },
     labelLine: { show: false },
-    labelLayout: { hideOverlap: true },
+    labelLayout: (params: StageLabelLayout) => {
+      const width = stageLabelWidth(model, params);
+      // A stage too narrow to read more than a dot of its measure gets no
+      // label at all: echarts' labelLayout has no hide of its own, and a
+      // zero font size is the one style that draws nothing. The measure
+      // still reads in the tooltip and the chart's aria description.
+      if (width !== undefined && width < MIN_STAGE_LABEL_WIDTH) {
+        return { fontSize: 0 };
+      }
+      return { width, hideOverlap: true };
+    },
     data: shareSeriesData(model, props.seriesColors),
   };
+}
+
+/** The echarts `labelLayout` argument a funnel stage's label arrives with. */
+interface StageLabelLayout {
+  /** Which stage the label draws; echarts omits it for a label with no datum. */
+  readonly dataIndex?: number;
+  /** The stage's box — its widest edge, the measure's share of the funnel. */
+  readonly rect: { readonly width: number };
+}
+
+/** Narrower than this, a truncated label reads as a row of dots. */
+const MIN_STAGE_LABEL_WIDTH = 32;
+
+/**
+ * The width a stage's inside label may use: the stage's width at the row the
+ * label is centred on. `rect.width` is the stage's widest edge, so that row
+ * is the average of this stage's edge and the next one's — a stage's bottom
+ * edge is the following stage's measure.
+ *
+ * @example
+ * stageLabelWidth(model, { dataIndex: 1, rect: { width: 128 } }); // 85
+ */
+function stageLabelWidth(
+  model: CategorySharesModel,
+  { dataIndex, rect }: StageLabelLayout,
+): number | undefined {
+  if (dataIndex === undefined) return undefined;
+  const value = model.shares[dataIndex]?.value ?? 0;
+  const next = model.shares[dataIndex + 1]?.value ?? 0;
+  const widest = Math.max(value, next);
+  if (widest <= 0) return 0;
+  return (rect.width * (value + next)) / (2 * widest);
 }
 
 /**

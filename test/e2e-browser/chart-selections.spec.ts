@@ -14,8 +14,10 @@ import {
   drawnBars,
   dragAcross,
   legendItemPoint,
+  openOrdersDashboardCharts,
   openWeeklyReviewCharts,
   optionAt,
+  seriesNames,
 } from "./echart-hosts.js";
 
 test.beforeEach(async ({ page }) => {
@@ -268,6 +270,60 @@ test("a scatter legend toggle cross-filters the region consumers while the scatt
   await expect(page.getByText("Page 1 of 4 · 39 rows")).toHaveCount(2);
   await expect(table).toContainText("· 355 rows");
   expect((await optionAt(page, 1)).legend[0]?.selected?.North).toBe(true);
+
+  expect(errors).toEqual([]);
+});
+
+test("the order-mix donut's legend toggle cross-filters the sessions bar while the donut holds its shares", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await openOrdersDashboardCharts(page, biacDev.url);
+  const posts = await workerPosts(page);
+
+  // Baseline: one bar per channel, and the funnel's four stages.
+  expect((await optionAt(page, 4)).xAxis[0]?.data).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+
+  // Marketplace off → `channel IN ('Direct', 'Partner')`: the sessions bar
+  // re-queries to the two channels still on while the donut's own clause
+  // skips it — every share stays in its option and only the legend's
+  // native hide applies.
+  const marketplace = await legendItemPoint(page, 2, "Marketplace");
+  await page.mouse.click(marketplace.x, marketplace.y);
+  await expect
+    .poll(async () => (await optionAt(page, 4)).xAxis[0]?.data)
+    .toEqual(["Direct", "Partner"]);
+  const donut = await optionAt(page, 2);
+  expect(seriesNames(donut.series[0])).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect(donut.legend[0]?.selected?.Marketplace).toBe(false);
+  expect(seriesNames((await optionAt(page, 3)).series[0])).toEqual([
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+  ]);
+
+  // Session state — the URL stays bare — and the consumer's re-query did
+  // reach the worker.
+  await expect(page).toHaveURL(/orders-dashboard$/);
+  expect(await workerPosts(page)).toBeGreaterThan(posts);
+
+  // Marketplace back on enables every name: the clause clears and the
+  // sessions bar re-queries unfiltered.
+  await page.mouse.click(marketplace.x, marketplace.y);
+  await expect
+    .poll(async () => (await optionAt(page, 4)).xAxis[0]?.data)
+    .toEqual(["Direct", "Marketplace", "Partner"]);
+  expect((await optionAt(page, 2)).legend[0]?.selected?.Marketplace).toBe(true);
 
   expect(errors).toEqual([]);
 });

@@ -83,6 +83,25 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
     drawn: [{ tag: /<Heatmap\b/g, live: charts }],
   },
   {
+    route: "/components/pie-chart",
+    file: "pages/components/pie-chart.md",
+    // The filter example pairs the ring with a MultiSelect, the
+    // cross-filter example with a table of the rows it narrows.
+    drawn: [
+      { tag: /<PieChart\b/g, live: charts },
+      { tag: /<MultiSelect\b/g, live: comboboxes },
+      { tag: /<Table\b/g, live: resultTables },
+    ],
+  },
+  {
+    route: "/components/funnel-chart",
+    file: "pages/components/funnel-chart.md",
+    drawn: [
+      { tag: /<FunnelChart\b/g, live: charts },
+      { tag: /<Table\b/g, live: resultTables },
+    ],
+  },
+  {
     route: "/layout/callout",
     file: "pages/layout/callout.md",
     drawn: [

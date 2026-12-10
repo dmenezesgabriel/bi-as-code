@@ -9,8 +9,8 @@ A page declares `<PieChart>` (a donut when `innerRadius` is set) or `<FunnelChar
 ## Demo
 
 1. Cold start: `bin/biac dev`, open `http://localhost:5173/orders-dashboard`.
-2. The page shows "Order mix by channel" as a donut (`data="channel_mix"`, `category="channel"`, `value="orders"`, `innerRadius={55}`, `select="crossfilter"`, `filters={["channel"]}`) and "Checkout funnel" as ordered stages (`data="checkout_stages"`, `category="stage"`, `value="sessions"`, `select="crossfilter"`, `filters={["channel"]}`).
-3. Click `Marketplace` in the donut's legend: the funnel re-queries to that channel's stages (its legend hides the stage) and the region bar chart on the page narrows.
+2. The page shows "Order mix by channel" as a donut (`data="channel_mix"`, `category="channel"`, `value="orders"`, `innerRadius={55}`, `select="crossfilter"`, `filters={["channel"]}`), "Checkout funnel" as ordered stages (`data="checkout_funnel"`, `category="stage"`, `value="sessions"`, `legend`) and "Sessions by channel" as the `filters={["channel"]}` consumer (`data="sessions_by_channel"`, `x="channel"`, `y="sessions"`).
+3. Click `Marketplace` in the donut's legend: the slice hides and "Sessions by channel" re-queries to Direct and Partner; the funnel keeps all four stages.
 4. Click `Marketplace` again: every widget returns to the full result.
 5. Set `innerRadius={0}` (or drop the prop): the same block draws a full pie.
 6. `bin/biac build && bin/biac preview`: both blocks render from the static build, and step 3 still works there.
@@ -68,14 +68,14 @@ A page declares `<PieChart>` (a donut when `innerRadius` is set) or `<FunnelChar
 
 ### Where the references disagree
 
-| Point                   | evidence                                                                              | Ours (decision)                                                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Default shape           | `inner_radius` default `"40%"` — a donut unless the author asks for a pie             | `innerRadius` default `0` — a pie; a donut is the opt-in (`innerRadius={55}`). A full pie is the plainer read and the tag is named `<PieChart>` |
-| Legend default          | pie `false` (labels outside), funnel `false` (names inside stages)                    | pie `true` (names move to the legend so toggling is discoverable), funnel `false` (stage names stay inside), both overridable                   |
-| Negative / null measure | passed through to ECharts; a negative slice draws nothing but keeps its label         | dropped before the model — a share of a whole cannot be negative; all-dropped renders the empty face                                            |
-| Duplicate category rows | drawn as duplicate slices (the fence's `group by` is assumed)                         | same: rows pass through in SQL order; we do not silently aggregate what the fence returned                                                      |
-| Stage labels            | custom `funnel-labels.ts` measures and places labels, moving them outside when narrow | ECharts' own `label.position: "inside"` plus `labelLayout: { hideOverlap: true }`; no custom measurer in v1                                     |
-| Cross-filter gesture    | none — evidence's pie/funnel publish no selection                                     | legend toggle publishes `clauseList(category, enabled)` (mosaic's `Toggle`); no slice/segment click in this slice                               |
+| Point                   | evidence                                                                              | Ours (decision)                                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default shape           | `inner_radius` default `"40%"` — a donut unless the author asks for a pie             | `innerRadius` default `0` — a pie; a donut is the opt-in (`innerRadius={55}`). A full pie is the plainer read and the tag is named `<PieChart>`                                 |
+| Legend default          | pie `false` (labels outside), funnel `false` (names inside stages)                    | pie `true` (names move to the legend so toggling is discoverable), funnel `false` (stage names stay inside), both overridable                                                   |
+| Negative / null measure | passed through to ECharts; a negative slice draws nothing but keeps its label         | dropped before the model — a share of a whole cannot be negative; all-dropped renders the empty face                                                                            |
+| Duplicate category rows | drawn as duplicate slices (the fence's `group by` is assumed)                         | same: rows pass through in SQL order; we do not silently aggregate what the fence returned                                                                                      |
+| Stage labels            | custom `funnel-labels.ts` measures and places labels, moving them outside when narrow | ECharts' own `label.position: "inside"` plus a `labelLayout` that truncates each label to its stage's row width and withholds one a stage cannot hold; no custom measurer in v1 |
+| Cross-filter gesture    | none — evidence's pie/funnel publish no selection                                     | legend toggle publishes `clauseList(category, enabled)` (mosaic's `Toggle`); no slice/segment click in this slice                                                               |
 
 ## Trade-offs and what we adopt
 
@@ -106,6 +106,7 @@ Nothing in the ledger claims any part of this as shipped.
 
 ## Deviations
 
+- The donut's channel clause cannot narrow the region bar (the orders data carries no `channel`) nor the funnel (a stage's row sums every channel, so it cannot also carry one channel value; a per-channel row set would draw each stage three times). The demo pairs the donut with a `filters={["channel"]}` sessions-by-channel bar instead, which is the honest consumer of the clause.
 - No slice/segment click selection: the point interactor predicates `params.value[0]`, which on a pie is the slice's number; predicating the category needs a datum-key seam. Owned by the interaction slice that ports mark-click selection to non-cartesian charts.
 - No `pct`/`pctFmt`, `align`, `labelPosition`, `gap`, metric mode, `tooltip_fields` or raw `echarts_options` escape hatch: evidence's extras are not part of the capability the backlog row names. A later polish slice may add `gap`/`labelPosition` if the fable shows labels crowding.
 - No client-side aggregation of duplicate categories: the fence's `group by` owns it, stated in the model's doc comment.
@@ -130,7 +131,7 @@ None outstanding. The tag names, the shared model, the drop rule, the default sh
 - [x] T1 — Model: `to-category-shares.ts` + `types.ts` (`CategoryShare`, `CategorySharesModel`, `CategorySharesSpec`); unit + `fast-check` property tests (retained rows are an order-preserving subsequence, drop rule totality, `total` = sum, `ColumnError` on a miss). No screen.
 - [x] T2 — Options: `to-pie-option.ts` (radius from `innerRadius`, labels outside when no legend, item tooltip with `valueFmt`, palette/`seriesColors`, aria) and `to-funnel-option.ts` (`sort: 'none'`, inside labels, `gap`, aria); register `PieChart`/`FunnelChart` in `echart.tsx`; extend `describeChart` for a share chart. Unit tests on option shape, legend gating, fmt validation, empty model.
 - [x] T3 — Components: `pie-chart.tsx` (`legend` default true, `legendTarget` from category) and `funnel-chart.tsx` (default false); register both in `markdown-page.tsx`; colocated stories + MDX (empty, all-dropped, single slice, long names, donut, legend on/off, cross-filter play) using `FakeDuckDb`/`withQueryData`.
-- [ ] T4 — Demo and docs: pie on `pages/orders-dashboard.md` over `data/channels.csv`, funnel over the new `data/checkout-stages.csv`; `docs/pages/components/{pie-chart,funnel-chart}.md` + MDX; e2e-browser coverage in `charts.spec.ts` and a legend-toggle case in `chart-selections.spec.ts`; `playwright-cli` pass at 1440×900 and 375×812, light and dark.
+- [x] T4 — Demo and docs: pie on `pages/orders-dashboard.md` over `data/channels.csv`, funnel over the new `data/checkout-stages.csv`, and the sessions-by-channel bar as the channel clause's consumer; `docs/pages/components/{pie-chart,funnel-chart}.md` + MDX; e2e-browser coverage in `charts.spec.ts` and a legend-toggle case in `chart-selections.spec.ts`; `playwright-cli` pass at 1440×900 and 375×812, light and dark.
 - [ ] T5 — Close: full `pnpm gate`, demo run by the agent on `bin/biac dev` and `bin/biac build` + `bin/biac preview`, `maintainer/backlog.md` row → shipped, `maintainer/research/widget-catalog.md` rows `<PieChart>`/`<FunnelChart>` → `SL-080`, delete this PRD.
 
 ## Out of scope

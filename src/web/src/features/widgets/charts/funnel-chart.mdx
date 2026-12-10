@@ -27,13 +27,13 @@ A query that returns a single row draws one full-width stage.
 
 ### Long stage names
 
-Stage names sit inside the stages. A label that a short stage cannot hold is hidden rather than drawn over its neighbour, so the shape stays readable.
+Stage names sit inside the stages. A label wider than its stage is shortened with an ellipsis instead of spilling onto the page, where its white text would vanish, and a stage too narrow for more than a dot of its label gets none — hover the stage to read it.
 
 <Canvas of={FunnelChartStories.LongStageNames} />
 
 ### Stage names in a legend
 
-`legend={true}` moves the stage names into a legend row above the plot, for stages too narrow to hold their own labels.
+`legend={true}` moves the stage names into a legend row above the plot, for stages too narrow to hold their own labels. Each stage then carries only its measure inside, where the stage is wide enough.
 
 <Canvas of={FunnelChartStories.Legend} />
 

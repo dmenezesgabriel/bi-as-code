@@ -111,7 +111,7 @@ export const SingleStage: Story = {
   },
 };
 
-/** Long stage names keep their inside labels; overlaps are hidden. */
+/** Long stage names shorten to their stage's width instead of spilling off it. */
 export const LongStageNames: Story = {
   decorators: [withQueryData([CHECKOUT_STAGES], dbWith(LONG_STAGE_ROWS))],
   play: async ({ canvasElement }) => {
@@ -124,13 +124,19 @@ export const LongStageNames: Story = {
   },
 };
 
-/** `legend={true}` opts the stage names into a legend row above the plot. */
+/**
+ * `legend={true}` moves the stage names into a legend row above the plot and
+ * leaves each stage carrying its measure alone inside.
+ */
 export const Legend: Story = {
   args: { legend: true },
   decorators: STAGE_DATA,
   play: async ({ canvasElement }) => {
     const option = await appliedOption<FunnelOptionProbe>(canvasElement);
     expect(option.legend).toHaveLength(1);
+    expect(
+      option.series?.[0]?.label?.formatter?.({ name: "Visited", value: 1000 }),
+    ).toBe("1,000");
   },
 };
 
