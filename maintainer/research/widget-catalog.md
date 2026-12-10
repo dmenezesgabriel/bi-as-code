@@ -32,8 +32,8 @@ Status vocabulary: `SL-NNN` backlog row · `later` deferred milestone · `—` n
 | `<Heatmap>`         | evidence `heatmap`/`heat_grid`                | SL-007 |
 | `<PieChart>`        | evidence `pie_chart`                          | SL-080 |
 | `<FunnelChart>`     | evidence `funnel_chart`                       | SL-080 |
-| `<SankeyChart>`     | evidence `sankey_chart`                       | later  |
-| `<Treemap>`         | evidence `treemap`                            | later  |
+| `<SankeyChart>`     | evidence `sankey_chart`                       | SL-081 |
+| `<Treemap>`         | evidence `treemap`                            | SL-081 |
 | `<Candlestick>`     | evidence `candlestick`                        | later  |
 | `<RadarChart>`      | evidence `radar_chart`                        | later  |
 | `<PolarChart>`      | evidence `polar_chart`                        | later  |
