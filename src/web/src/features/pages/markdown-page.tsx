@@ -14,8 +14,10 @@ import { TableFilter } from "../widgets/table/table-filter";
 import { AreaChart } from "../widgets/charts/area-chart";
 import { BarChart } from "../widgets/charts/bar-chart";
 import { LineChart } from "../widgets/charts/line-chart";
+import { FunnelChart } from "../widgets/charts/funnel-chart";
 import { Heatmap } from "../widgets/charts/heatmap-chart";
 import { Histogram } from "../widgets/charts/histogram-chart";
+import { PieChart } from "../widgets/charts/pie-chart";
 import { ScatterChart } from "../widgets/charts/scatter-chart";
 import { ButtonGroup } from "../widgets/inputs/button-group";
 import { DateRange } from "../widgets/inputs/date-range";
@@ -71,7 +73,8 @@ import { useDocumentTitle } from "./use-document-title";
  * pairs named sql fences with their query results, the tokens having been
  * emitted by the compile step; the widgets (`Table` with its `Column` carrier, `BigValue`, `Value`, `Delta`, `Sparkline`,
  * `BarChart`, `LineChart`, `AreaChart`, `ScatterChart`, `Histogram`,
- * `Heatmap`) resolve `data` against that same registry; the input widgets
+ * `Heatmap`, `PieChart`, `FunnelChart`) resolve `data` against that same
+ * registry; the input widgets
  * (`Dropdown`, `MultiSelect`, `Slider`, `ButtonGroup`, `TextInput`,
  * `Search`, `Toggle`, `DateRange`) write the page filters those
  * consumers declare, and `FilterBar` is their presentational sticky
@@ -113,6 +116,8 @@ const mdxComponents: MdxComponentMap = {
   ScatterChart: withCard(ScatterChart),
   Histogram: withCard(Histogram),
   Heatmap: withCard(Heatmap),
+  PieChart: withCard(PieChart),
+  FunnelChart: withCard(FunnelChart),
   Dropdown,
   MultiSelect,
   Slider,
