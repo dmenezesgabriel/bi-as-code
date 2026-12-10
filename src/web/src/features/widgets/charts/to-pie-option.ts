@@ -5,6 +5,7 @@ import {
 } from "./to-option";
 import {
   assertShareFormats,
+  drawnValue,
   sharePercent,
   shareSeriesData,
   shareTooltipHtml,
@@ -56,7 +57,7 @@ export function toPieOption(
         shareTooltipHtml(param, {
           label: props.value,
           valueFmt: props.valueFmt,
-          percent: sharePercent(numericValue(param.value), model.total),
+          percent: sharePercent(drawnValue(param.value), model.total),
         }),
     },
     aria: {
@@ -124,9 +125,4 @@ function outerRadius(
     PIE_OUTER_RADIUS -
     Math.max(0, longest - LABEL_FIT_THRESHOLD) * LABEL_SHRINK_PER_CHARACTER;
   return Math.max(PIE_OUTER_RADIUS_FLOOR, Math.min(PIE_OUTER_RADIUS, shrunk));
-}
-
-/** A slice's raw measure off the tooltip params. */
-function numericValue(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }

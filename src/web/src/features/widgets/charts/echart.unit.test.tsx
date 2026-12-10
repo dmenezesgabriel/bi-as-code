@@ -8,6 +8,10 @@ import { toCategoryShares } from "./to-category-shares";
 import { toChartOption } from "./to-option";
 import { toFunnelOption } from "./to-funnel-option";
 import { toPieOption } from "./to-pie-option";
+import { toSankey } from "./to-sankey";
+import { toSankeyOption } from "./to-sankey-option";
+import { toTreemap } from "./to-treemap";
+import { toTreemapOption } from "./to-treemap-option";
 import type { SeriesModel } from "./types";
 
 afterEach(() => {
@@ -15,6 +19,7 @@ afterEach(() => {
     .checkVisibility;
   delete (document as { fonts?: unknown }).fonts;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** jsdom has no canvas — the svg renderer is the unit-test render path. */
@@ -127,6 +132,17 @@ function instanceOf(el: HTMLElement): EChartsType {
   return chart;
 }
 
+/** Waits until the applied option's first series is `type` — a chart module
+ * the engine registers paints only if `echarts.use` installed it. */
+async function expectSeriesType(el: HTMLElement, type: string): Promise<void> {
+  await waitFor(() => {
+    const applied = instanceOf(el).getOption() as {
+      series?: { type?: string }[];
+    };
+    expect(applied.series?.[0]?.type).toBe(type);
+  });
+}
+
 describe("<EChart>", () => {
   it("renders an svg chart in a sized container and marks itself ready", async () => {
     const { container } = render(
@@ -138,7 +154,11 @@ describe("<EChart>", () => {
     expect(el.querySelector("svg")).not.toBeNull();
   });
 
-  it("paints the pie and funnel series this module registers", async () => {
+  it("paints the pie, funnel, treemap and sankey series this module registers", async () => {
+    // jsdom reports no layout; the sankey's view coordinate system needs a
+    // box to build its transform, so this probe gives every host one.
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
     const model = toCategoryShares(
       [
         { channel: "Direct", orders: 163 },
@@ -158,12 +178,7 @@ describe("<EChart>", () => {
       />,
     );
     const el = host(container);
-    await waitFor(() => {
-      const applied = instanceOf(el).getOption() as {
-        series?: { type?: string }[];
-      };
-      expect(applied.series?.[0]?.type).toBe("pie");
-    });
+    await expectSeriesType(el, "pie");
 
     rerender(
       <EChart
@@ -171,12 +186,54 @@ describe("<EChart>", () => {
         renderer="svg"
       />,
     );
-    await waitFor(() => {
-      const applied = instanceOf(el).getOption() as {
-        series?: { type?: string }[];
-      };
-      expect(applied.series?.[0]?.type).toBe("funnel");
-    });
+    await expectSeriesType(el, "funnel");
+
+    const flowRows = [
+      { channel: "Direct", stage: "Visit", sessions: 12 },
+      { channel: "Direct", stage: "Purchase", sessions: 3 },
+    ];
+    const treemapProps = {
+      data: "session_flow",
+      category: "stage",
+      value: "sessions",
+      group: "channel",
+    };
+    rerender(
+      <EChart
+        option={toTreemapOption(
+          toTreemap(flowRows, {
+            category: "stage",
+            value: "sessions",
+            group: "channel",
+          }),
+          treemapProps,
+          LIGHT_CHART_TOKENS,
+        )}
+        renderer="svg"
+      />,
+    );
+    await expectSeriesType(el, "treemap");
+
+    rerender(
+      <EChart
+        option={toSankeyOption(
+          toSankey(flowRows, {
+            source: "channel",
+            target: "stage",
+            value: "sessions",
+          }),
+          {
+            data: "session_flow",
+            source: "channel",
+            target: "stage",
+            value: "sessions",
+          },
+          LIGHT_CHART_TOKENS,
+        )}
+        renderer="svg"
+      />,
+    );
+    await expectSeriesType(el, "sankey");
   });
 
   it("reads time axes on the UTC clock, as the date formats do", async () => {

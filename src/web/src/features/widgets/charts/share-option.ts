@@ -5,20 +5,57 @@ import {
   safeFormat,
   type TooltipParam,
 } from "./to-option";
-import type { CategorySharesModel } from "./types";
+import type { CategoryShare, CategorySharesModel } from "./types";
 
-/** One pie slice / funnel stage as an echarts data item. */
-export interface ShareDatum {
+/** One named data item: the name echarts keys the datum by, plus the
+ * author's colour when `seriesColors` names it. */
+export interface NamedDatum {
   readonly name: string;
-  readonly value: number;
-  /** The slice's `seriesColors` entry, when the author named one. */
+  /** The item's `seriesColors` entry, when the author named one. */
   readonly itemStyle?: { readonly color: string };
+}
+
+/** One pie slice / funnel stage / treemap rectangle as an echarts data item. */
+export interface ShareDatum extends NamedDatum {
+  readonly value: number;
+}
+
+/**
+ * One named item as echarts reads it, with the author's colour when one is
+ * named — the rule every series datum here shares: a `seriesColors` entry
+ * becomes the item's own `itemStyle`, everything else falls through to the
+ * theme's categorical palette by index. A sankey node carries no value of
+ * its own (the engine sums its links), so the shape keeps it optional.
+ *
+ * @example
+ * namedDatum("Marketplace", { Marketplace: "#d55e00" })
+ * // { name: "Marketplace", itemStyle: { color: "#d55e00" } }
+ */
+export function namedDatum(
+  name: string,
+  seriesColors: Readonly<Record<string, string>> | undefined,
+): NamedDatum {
+  const color = seriesColors?.[name];
+  return color === undefined ? { name } : { name, itemStyle: { color } };
+}
+
+/**
+ * One category's measure as a drawn rectangle or slice.
+ *
+ * @example
+ * shareDatum({ name: "Direct", category: "Direct", value: 163 }, undefined)
+ * // { name: "Direct", value: 163 }
+ */
+export function shareDatum(
+  share: CategoryShare,
+  seriesColors: Readonly<Record<string, string>> | undefined,
+): ShareDatum {
+  return { ...namedDatum(share.name, seriesColors), value: share.value };
 }
 
 /**
  * The series data both share charts draw — one item per share, in the
- * query's order. A named `seriesColors` entry becomes the item's own
- * `itemStyle`; the rest inherit the theme's categorical palette by index.
+ * query's order — and the leaf list a flat treemap reuses unchanged.
  *
  * @example
  * shareSeriesData(model, { Marketplace: "#d55e00" })
@@ -28,15 +65,7 @@ export function shareSeriesData(
   model: CategorySharesModel,
   seriesColors: Readonly<Record<string, string>> | undefined,
 ): readonly ShareDatum[] {
-  return model.shares.map((share) => {
-    const color = seriesColors?.[share.name];
-    if (color === undefined) return { name: share.name, value: share.value };
-    return {
-      name: share.name,
-      value: share.value,
-      itemStyle: { color },
-    };
-  });
+  return model.shares.map((share) => shareDatum(share, seriesColors));
 }
 
 /** What a share tooltip reads off the widget's bindings. */
@@ -81,6 +110,17 @@ export function shareTooltipHtml(
  */
 export function sharePercent(value: number, total: number): string {
   return formatValue(total > 0 ? value / total : 0, "pct1");
+}
+
+/**
+ * A hovered datum's measure off the engine's tooltip params. Anything that
+ * is not a finite number reads as `0`, so a tooltip never prints `NaN`.
+ *
+ * @example
+ * drawnValue("12"); // 0
+ */
+export function drawnValue(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 /**

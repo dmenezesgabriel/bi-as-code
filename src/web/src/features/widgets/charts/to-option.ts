@@ -9,10 +9,12 @@ import type {
   CategoryShareChartProps,
   HeatmapChartProps,
   HistogramChartProps,
+  SankeyChartProps,
   SeriesChartProps,
   SeriesChartType,
   SeriesModel,
   StackedMode,
+  TreemapChartProps,
   XAxisKind,
 } from "./types";
 import { axisValueRange, seriesValueRange } from "./value-range";
@@ -460,26 +462,38 @@ function pointTuple(param: TooltipParam): readonly unknown[] {
   return [param.axisValue, v];
 }
 
-export function describeChart(
-  type:
-    SeriesChartType | "scatter" | "histogram" | "heatmap" | "pie" | "funnel",
-  props:
-    | SeriesChartProps
-    | HistogramChartProps
-    | HeatmapChartProps
-    | CategoryShareChartProps,
-): string {
+/** Every chart kind an option builder describes itself as. */
+type ChartKind =
+  | SeriesChartType
+  | "scatter"
+  | "histogram"
+  | "heatmap"
+  | "pie"
+  | "funnel"
+  | "treemap"
+  | "sankey";
+
+/** Every column-binding shape a chart tag declares. */
+type ChartBindings =
+  | SeriesChartProps
+  | HistogramChartProps
+  | HeatmapChartProps
+  | CategoryShareChartProps
+  | TreemapChartProps
+  | SankeyChartProps;
+
+export function describeChart(type: ChartKind, props: ChartBindings): string {
   const split =
     "series" in props && props.series !== undefined
       ? `, split by ${props.series}`
       : "";
-  // A share chart binds category/value — its measure and the category the
-  // slices name. A pie with a hole reads as a donut: same series, same data.
-  if ("category" in props) {
-    const innerRadius =
-      "innerRadius" in props ? Number(props.innerRadius) : Number.NaN;
-    const kind = type === "pie" && innerRadius > 0 ? "donut" : type;
-    return `${kind} chart of ${props.value} by ${props.category}`;
+  // A share chart and a treemap bind category/value — the measure and the
+  // category the slices or rectangles name.
+  if ("category" in props) return describeCategoryChart(type, props);
+  // A sankey binds source/target/value and has no x, so it must be read
+  // before the value-only histogram branch.
+  if ("source" in props && "target" in props) {
+    return `sankey chart of ${props.value} from ${props.source} to ${props.target}`;
   }
   // A heatmap binds x/y/value — its description names all three columns; a
   // histogram binds `value` alone (no x) and reads the distributed column.
@@ -489,6 +503,25 @@ export function describeChart(
   if ("value" in props) return `histogram chart of ${props.value}${split}`;
   const ys = Array.isArray(props.y) ? props.y.join(", ") : props.y;
   return `${type} chart of ${ys} by ${props.x}${split}`;
+}
+
+/**
+ * The description of a chart that binds `category`/`value`: a pie with a
+ * hole reads as a donut, and a treemap with a `group` names the parent level
+ * above the category the rectangles sit under.
+ */
+function describeCategoryChart(
+  type: ChartKind,
+  props: CategoryShareChartProps | TreemapChartProps,
+): string {
+  const innerRadius =
+    "innerRadius" in props ? Number(props.innerRadius) : Number.NaN;
+  const kind = type === "pie" && innerRadius > 0 ? "donut" : type;
+  const group = "group" in props ? props.group : undefined;
+  if (group === undefined) {
+    return `${kind} chart of ${props.value} by ${props.category}`;
+  }
+  return `${kind} chart of ${props.value} by ${props.category}, grouped by ${group}`;
 }
 
 // Series names and x values are data — they land in the tooltip HTML, so

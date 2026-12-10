@@ -582,6 +582,31 @@ describe("describeChart", () => {
       "funnel chart of orders by stage",
     );
   });
+  it("names a treemap's parent level and a sankey's two endpoints", () => {
+    expect(
+      describeChart("treemap", {
+        data: "q",
+        category: "stage",
+        value: "sessions",
+      }),
+    ).toBe("treemap chart of sessions by stage");
+    expect(
+      describeChart("treemap", {
+        data: "q",
+        category: "stage",
+        value: "sessions",
+        group: "channel",
+      }),
+    ).toBe("treemap chart of sessions by stage, grouped by channel");
+    expect(
+      describeChart("sankey", {
+        data: "q",
+        source: "channel",
+        target: "stage",
+        value: "sessions",
+      }),
+    ).toBe("sankey chart of sessions from channel to stage");
+  });
 });
 
 describe("toChartOption tooltip", () => {

@@ -648,3 +648,45 @@ export interface PieChartProps extends CategoryShareChartProps {
  * funnel has no hole, so it adds no prop of its own.
  */
 export type FunnelChartProps = CategoryShareChartProps;
+
+/**
+ * `<Treemap>`'s prop surface: the category → measure bindings plus the one
+ * optional parent level (`group`) and `labels`, which prints a rectangle's
+ * formatted measure under its name. No `select`: a rectangle carries a
+ * category name, not the tuple point the pointer selection predicates, so
+ * the chart is narrowed by `filters` only.
+ */
+export interface TreemapChartProps {
+  readonly data: string;
+  readonly category: string;
+  readonly value: string;
+  readonly group?: string;
+  readonly filters?: FilterIds;
+  readonly seriesColors?: Readonly<Record<string, string>>;
+  readonly valueFmt?: string;
+  readonly labels?: boolean;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}
+
+/**
+ * `<SankeyChart>`'s prop surface: the flow's two endpoint columns and its
+ * measure. Link labels are always on — a flow chart without its widths
+ * cannot be read — and, as with a treemap, the chart is narrowed by
+ * `filters` only.
+ */
+export interface SankeyChartProps {
+  readonly data: string;
+  readonly source: string;
+  readonly target: string;
+  readonly value: string;
+  readonly filters?: FilterIds;
+  readonly seriesColors?: Readonly<Record<string, string>>;
+  readonly valueFmt?: string;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}
