@@ -24,7 +24,19 @@ export interface AppliedOption {
     sort?: string;
     areaStyle?: unknown;
     label?: { show?: boolean; color?: string };
+    /** A treemap's parent band name, painted above its rectangles. */
+    upperLabel?: { show?: boolean; height?: number };
+    /** A treemap's zoom-on-drag; off, so a report page never drifts. */
+    roam?: unknown;
+    /** A sankey's layout passes; 0 keeps the query's node order. */
+    layoutIterations?: number;
+    edgeLabel?: { show?: boolean };
+    lineStyle?: { color?: string };
     data?: unknown[];
+    /** A treemap band's own rectangles. */
+    children?: unknown[];
+    /** A sankey's flows, one per query row. */
+    links?: unknown[];
     symbolSize?: unknown;
     barCategoryGap?: unknown;
   }[];
@@ -298,6 +310,81 @@ export function paintedTexts(
   }, hostIndex);
 }
 
+/**
+ * A sankey's painted labels as a reader sees them: every node carries its
+ * name, no label runs past the host's box (a clipped name is unreadable),
+ * and no two edge labels stack closer than `minGap` px (a 1–2 px stack
+ * reads as one number). The node names come from the applied option, so the
+ * check follows the data rather than a list written down here.
+ *
+ * @example
+ * await expectSankeyLabelsIntact(page, 5);
+ */
+export async function expectSankeyLabelsIntact(
+  page: Page,
+  hostIndex: number,
+  minGap = 4,
+): Promise<void> {
+  const names = ((await optionAt(page, hostIndex)).series[0]?.data ?? []).map(
+    (datum) => (datum as { name?: unknown }).name,
+  );
+  expect(names.length, `sankey ${hostIndex} nodes`).toBeGreaterThan(0);
+  // A resize repaints, so wait for the node labels of the current layout.
+  await expect
+    .poll(async () => {
+      const painted = (await paintedTexts(page, hostIndex)).texts;
+      return names.filter((name) => painted.some((text) => text.text === name))
+        .length;
+    })
+    .toBe(names.length);
+
+  const { width, texts } = await paintedTexts(page, hostIndex);
+  const outside = texts
+    .filter((text) => text.x + text.width > width + 0.5)
+    .map(
+      (text) =>
+        `${text.text} ends at ${Math.round(text.x + text.width)} of ${width}`,
+    );
+  expect(outside, `sankey ${hostIndex} labels outside its box`).toEqual([]);
+
+  const edges = texts
+    .filter((text) => !names.includes(text.text))
+    .sort((a, b) => a.y - b.y);
+  // An edge label must not sit on a node's name — the two read as one word.
+  const nodeBoxes = texts.filter((text) => names.includes(text.text));
+  const covered = edges.flatMap((edge) =>
+    nodeBoxes
+      .filter((node) => boxesOverlap(edge, node))
+      .map((node) => `${edge.text} over ${node.text}`),
+  );
+  expect(covered, `sankey ${hostIndex} edges over node names`).toEqual([]);
+
+  const stacked = edges
+    .slice(1)
+    .map((edge, index) => {
+      const above = edges[index]!;
+      return {
+        pair: `${above.text} / ${edge.text}`,
+        gap: Math.round(edge.y - (above.y + above.height)),
+      };
+    })
+    .filter(({ gap }) => gap < minGap);
+  expect(stacked, `sankey ${hostIndex} stacked edge labels`).toEqual([]);
+}
+
+/**
+ * True when two painted label boxes share pixels, each shrunk by a pixel so
+ * boxes that merely touch do not count.
+ */
+function boxesOverlap(a: PaintedText, b: PaintedText): boolean {
+  return (
+    a.x + a.width - 1 > b.x &&
+    b.x + b.width - 1 > a.x &&
+    a.y + a.height - 1 > b.y &&
+    b.y + b.height - 1 > a.y
+  );
+}
+
 interface PaintedBox {
   x: number;
   y: number;
@@ -347,8 +434,8 @@ export function pointLabelTexts(
 /** How many charts `pages/weekly-review.md` draws. */
 export const WEEKLY_REVIEW_CHART_COUNT = 8;
 
-/** The orders dashboard's charts: the region bar, the weekly line, the donut, the funnel and the sessions bar. */
-const ORDERS_DASHBOARD_CHART_COUNT = 5;
+/** The orders dashboard's charts: the region bar, the weekly line, the donut, the funnel, the session treemap, the channel flow and the sessions bar. */
+const ORDERS_DASHBOARD_CHART_COUNT = 7;
 
 /**
  * Opens the orders dashboard on the dev server at `url` and waits for all

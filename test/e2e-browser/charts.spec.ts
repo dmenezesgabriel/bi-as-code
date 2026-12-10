@@ -13,6 +13,7 @@ import {
   axisTickTexts,
   chartHosts,
   chartPaintAt,
+  expectSankeyLabelsIntact,
   openOrdersDashboardCharts,
   openWeeklyReviewCharts,
   optionAt,
@@ -549,7 +550,7 @@ test("the index page renders a <BarChart> beside its <Table>", async ({
   expect(errors).toEqual([]);
 });
 
-test("the orders dashboard draws the channel donut, the checkout funnel and the sessions bar from their fences", async ({
+test("the orders dashboard draws the channel donut, the checkout funnel, the session treemap, the channel flow and the sessions bar from their fences", async ({
   page,
   biacDev,
 }) => {
@@ -557,7 +558,7 @@ test("the orders dashboard draws the channel donut, the checkout funnel and the 
   await openOrdersDashboardCharts(page, biacDev.url);
 
   const hosts = chartHosts(page);
-  // The two cartesian charts the page shipped with come first; the three
+  // The two cartesian charts the page shipped with come first; the five
   // channel charts follow in page order.
   await expect(hosts.nth(2)).toHaveAttribute(
     "aria-label",
@@ -568,6 +569,14 @@ test("the orders dashboard draws the channel donut, the checkout funnel and the 
     "funnel chart of sessions by stage",
   );
   await expect(hosts.nth(4)).toHaveAttribute(
+    "aria-label",
+    "treemap chart of sessions by stage, grouped by channel",
+  );
+  await expect(hosts.nth(5)).toHaveAttribute(
+    "aria-label",
+    "sankey chart of sessions from channel to stage",
+  );
+  await expect(hosts.nth(6)).toHaveAttribute(
     "aria-label",
     "bar chart of sessions by channel",
   );
@@ -596,10 +605,59 @@ test("the orders dashboard draws the channel donut, the checkout funnel and the 
     "Purchased",
   ]);
 
+  // The treemap bands the fence's stages under their channel, each band
+  // named above its rectangles, and never zooms: a report page scrolls.
+  const treemap = await optionAt(page, 4);
+  expect(treemap.series[0]?.type).toBe("treemap");
+  expect(treemap.series[0]?.roam).toBe(false);
+  expect(treemap.series[0]?.upperLabel?.show).toBe(true);
+  const bands = (treemap.series[0]?.data ?? []) as {
+    name?: unknown;
+    children?: { name?: unknown }[];
+  }[];
+  expect(bands.map((band) => band.name)).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect(bands.map((band) => band.children?.length)).toEqual([4, 4, 4]);
+  expect(bands[0]?.children?.map((stage) => stage.name)).toEqual([
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+  ]);
+
+  // The channel flow keeps the fence's row order — no layout optimisation
+  // re-sorts the nodes — and draws one link per row: three channels, four
+  // stages, twelve edges.
+  const sankey = await optionAt(page, 5);
+  expect(sankey.series[0]?.type).toBe("sankey");
+  expect(sankey.series[0]?.layoutIterations).toBe(0);
+  expect(sankey.series[0]?.lineStyle?.color).toBe("source");
+  expect(sankey.series[0]?.edgeLabel?.show).toBe(true);
+  expect(seriesNames(sankey.series[0])).toEqual([
+    "Direct",
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect(sankey.series[0]?.links).toHaveLength(12);
+
   // The sessions bar sums each channel's stages, largest first.
-  const sessions = await optionAt(page, 4);
+  const sessions = await optionAt(page, 6);
   expect(sessions.series[0]?.type).toBe("bar");
   expect(sessions.xAxis[0]?.data).toEqual(["Direct", "Marketplace", "Partner"]);
+
+  // Every node keeps its name and no two edge labels stack, at the desktop
+  // width and at the phone width the card layout narrows the chart to.
+  await expectSankeyLabelsIntact(page, 5);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expectSankeyLabelsIntact(page, 5);
+
   expect(errors).toEqual([]);
 });
 

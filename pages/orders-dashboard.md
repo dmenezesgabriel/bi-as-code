@@ -62,7 +62,10 @@ widget below that reads `channel`; toggling it back restores the whole mix.
 The choice lasts for the page visit — a reload starts with every channel on,
 and the URL stays bare. The funnel's stages keep their own order from visit
 to purchase, its names sit in its legend and each stage carries its session
-count inside, where the stage is wide enough.
+count inside, where the stage is wide enough. Below it, the same sessions
+read as a treemap — one band per channel, its stages sized inside — and as a
+flow from each channel into the stages it reaches; both follow the donut's
+toggle.
 
 ```sql channel_mix
 select channel, share, orders
@@ -80,6 +83,16 @@ order by min(stage_order)
 ```
 
 <FunnelChart data="checkout_funnel" category="stage" value="sessions" legend title="Checkout funnel" subtitle="Sessions reaching each stage, all channels" />
+
+```sql session_flow
+select channel, stage, sessions
+from checkout
+order by channel, stage_order
+```
+
+<Treemap data="session_flow" category="stage" value="sessions" group="channel" filters={["channel"]} title="Sessions by channel and stage" subtitle="Sessions at each stage, banded by the channel they came from" />
+
+<SankeyChart data="session_flow" source="channel" target="stage" value="sessions" filters={["channel"]} title="Channel to stage flow" subtitle="Sessions flowing from a channel into each stage" />
 
 ```sql sessions_by_channel
 select channel, sum(sessions) as sessions

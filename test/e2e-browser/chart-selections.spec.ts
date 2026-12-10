@@ -274,7 +274,7 @@ test("a scatter legend toggle cross-filters the region consumers while the scatt
   expect(errors).toEqual([]);
 });
 
-test("the order-mix donut's legend toggle cross-filters the sessions bar while the donut holds its shares", async ({
+test("the order-mix donut's legend toggle cross-filters the sessions bar, the treemap and the sankey while the donut holds its shares", async ({
   page,
   biacDev,
 }) => {
@@ -282,12 +282,19 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar while t
   await openOrdersDashboardCharts(page, biacDev.url);
   const posts = await workerPosts(page);
 
-  // Baseline: one bar per channel, and the funnel's four stages.
-  expect((await optionAt(page, 4)).xAxis[0]?.data).toEqual([
+  // Baseline: one bar per channel, the funnel's four stages, the treemap's
+  // three channel bands and the sankey's twelve edges.
+  expect((await optionAt(page, 6)).xAxis[0]?.data).toEqual([
     "Direct",
     "Marketplace",
     "Partner",
   ]);
+  expect(seriesNames((await optionAt(page, 4)).series[0])).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect((await optionAt(page, 5)).series[0]?.links).toHaveLength(12);
 
   // Marketplace off → `channel IN ('Direct', 'Partner')`: the sessions bar
   // re-queries to the two channels still on while the donut's own clause
@@ -296,8 +303,24 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar while t
   const marketplace = await legendItemPoint(page, 2, "Marketplace");
   await page.mouse.click(marketplace.x, marketplace.y);
   await expect
-    .poll(async () => (await optionAt(page, 4)).xAxis[0]?.data)
+    .poll(async () => (await optionAt(page, 6)).xAxis[0]?.data)
     .toEqual(["Direct", "Partner"]);
+  // The treemap and the sankey read `channel` too, so they redraw from the
+  // narrowed fence: two bands, and four edges per channel left.
+  await expect
+    .poll(async () => seriesNames((await optionAt(page, 4)).series[0]))
+    .toEqual(["Direct", "Partner"]);
+  await expect
+    .poll(async () => (await optionAt(page, 5)).series[0]?.links?.length)
+    .toBe(8);
+  expect(seriesNames((await optionAt(page, 5)).series[0])).toEqual([
+    "Direct",
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+    "Partner",
+  ]);
   const donut = await optionAt(page, 2);
   expect(seriesNames(donut.series[0])).toEqual([
     "Direct",
@@ -312,17 +335,23 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar while t
     "Purchased",
   ]);
 
-  // Session state — the URL stays bare — and the consumer's re-query did
+  // Session state — the URL stays bare — and the consumers' re-query did
   // reach the worker.
   await expect(page).toHaveURL(/orders-dashboard$/);
   expect(await workerPosts(page)).toBeGreaterThan(posts);
 
   // Marketplace back on enables every name: the clause clears and the
-  // sessions bar re-queries unfiltered.
+  // sessions bar, the treemap and the sankey re-query unfiltered.
   await page.mouse.click(marketplace.x, marketplace.y);
   await expect
-    .poll(async () => (await optionAt(page, 4)).xAxis[0]?.data)
+    .poll(async () => (await optionAt(page, 6)).xAxis[0]?.data)
     .toEqual(["Direct", "Marketplace", "Partner"]);
+  await expect
+    .poll(async () => seriesNames((await optionAt(page, 4)).series[0]))
+    .toEqual(["Direct", "Marketplace", "Partner"]);
+  await expect
+    .poll(async () => (await optionAt(page, 5)).series[0]?.links?.length)
+    .toBe(12);
   expect((await optionAt(page, 2)).legend[0]?.selected?.Marketplace).toBe(true);
 
   expect(errors).toEqual([]);
