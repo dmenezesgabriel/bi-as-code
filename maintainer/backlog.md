@@ -227,25 +227,25 @@ Empirically measured on `HEAD` `34f6ee4` (2026-12-07): cold starts spend 5.1 s i
 
 Phase 10 gave a table its download; a reader also narrows, shapes and pivots it. Each slice's PRD starts from a fresh four-repo pass and states which references have the capability.
 
-| Id     | Slice                                                                                                                                                                           | State           |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| SL-077 | A column filter on a table narrows its rows without leaving the page, and the filtered download keeps the same rows — demo entry: `bin/biac dev` → `/weekly-review` order table | shipped         |
-| SL-078 | A table's columns can be hidden, reordered and resized by the reader, and the choice survives a reload — demo entry: `bin/biac dev` → `/weekly-review` order table              | shipped         |
-| SL-079 | A `pivot` on a table turns one column's values into columns with a measure in the cells — demo entry: `bin/biac dev` → `/weekly-review`                                         | **open ← next** |
+| Id     | Slice                                                                                                                                                                           | State   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| SL-077 | A column filter on a table narrows its rows without leaving the page, and the filtered download keeps the same rows — demo entry: `bin/biac dev` → `/weekly-review` order table | shipped |
+| SL-078 | A table's columns can be hidden, reordered and resized by the reader, and the choice survives a reload — demo entry: `bin/biac dev` → `/weekly-review` order table              | shipped |
+| SL-079 | A `pivot` on a table turns one column's values into columns with a measure in the cells — demo entry: `bin/biac dev` → `/weekly-review`                                         | shipped |
 
 ## Phase 13 — Chart parity, remainder
 
 The chart families the references ship and `biac` does not. One slice per family, each with a Storybook story per state; a family that no reference has is dropped in its PRD with the reason.
 
-| Id     | Slice                                                                                                                                                 | State |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| SL-080 | Pie, donut and funnel charts from a query, with legend toggle cross-filtering — demo entry: `bin/biac dev` → a page with a `pie` and a `funnel` block | open  |
-| SL-081 | Treemap and sankey charts from a query — demo entry: `bin/biac dev` → a page with a `treemap` and a `sankey` block                                    | open  |
-| SL-082 | Radar and polar charts from a query — demo entry: `bin/biac dev` → a page with a `radar` and a `polar` block                                          | open  |
-| SL-083 | Candlestick, waterfall and combo (bar plus line) charts from a query — demo entry: `bin/biac dev` → a page with each block                            | open  |
-| SL-084 | A calendar heatmap from a date column and a measure — demo entry: `bin/biac dev` → a page with a `calendar` block                                     | open  |
-| SL-085 | Reference lines, areas and points drawn on a chart — demo entry: `bin/biac dev` → `/weekly-review` revenue chart with a target line                   | open  |
-| SL-086 | A map chart from a geo column or a GeoJSON file — demo entry: `bin/biac dev` → a page with a `map` block                                              | open  |
+| Id     | Slice                                                                                                                                                 | State           |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| SL-080 | Pie, donut and funnel charts from a query, with legend toggle cross-filtering — demo entry: `bin/biac dev` → a page with a `pie` and a `funnel` block | **open ← next** |
+| SL-081 | Treemap and sankey charts from a query — demo entry: `bin/biac dev` → a page with a `treemap` and a `sankey` block                                    | open            |
+| SL-082 | Radar and polar charts from a query — demo entry: `bin/biac dev` → a page with a `radar` and a `polar` block                                          | open            |
+| SL-083 | Candlestick, waterfall and combo (bar plus line) charts from a query — demo entry: `bin/biac dev` → a page with each block                            | open            |
+| SL-084 | A calendar heatmap from a date column and a measure — demo entry: `bin/biac dev` → a page with a `calendar` block                                     | open            |
+| SL-085 | Reference lines, areas and points drawn on a chart — demo entry: `bin/biac dev` → `/weekly-review` revenue chart with a target line                   | open            |
+| SL-086 | A map chart from a geo column or a GeoJSON file — demo entry: `bin/biac dev` → a page with a `map` block                                              | open            |
 
 ## Phase 14 — Templating
 

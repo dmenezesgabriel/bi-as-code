@@ -15,7 +15,7 @@ Status vocabulary: `SL-NNN` backlog row · `later` deferred milestone · `—` n
 | `<ProgressBars>`  | evidence `progress_bars` · streamlit `progress`                                      | later                    |
 | `<Sparkline>`     | evidence `sparkline`                                                                 | SL-005 (inside BigValue) |
 | `<DimensionGrid>` | evidence `dimension_grid`                                                            | later                    |
-| `<Pivot>`         | evidence `pivot`                                                                     | later                    |
+| `<Pivot>`         | evidence `pivot`                                                                     | SL-079                   |
 | `<Download>`      | evidence `download` · streamlit `download_button`                                    | later                    |
 | `<Clock>`         | evidence `clock`                                                                     | later                    |
 | `<Html>`          | evidence `html` · framework inline HTML                                              | SL-008 (mdx raw html)    |
