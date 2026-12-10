@@ -1,7 +1,5 @@
 import {
   drawnValue,
-  namedDatum,
-  shareDatum,
   sharePercent,
   shareTooltipHtml,
   type NamedDatum,
@@ -14,6 +12,7 @@ import {
   type TooltipParam,
 } from "./to-option";
 import type {
+  CategoryShare,
   ChartOption,
   ChartTokens,
   TreemapChartProps,
@@ -92,13 +91,17 @@ function seriesOption(
       formatter: (param: TooltipParam) => rectangleLabel(param, props),
     },
     // Only a grouped tree has a parent band to name; a flat tree keeps the
-    // whole box for its rectangles.
+    // whole box for its rectangles. The band is chrome around its
+    // rectangles, so it takes the border tone and the body foreground: a
+    // derived shade of a series colour can land anywhere between white and
+    // black, where neither label colour keeps its contrast floor.
     ...(grouped
       ? {
           upperLabel: {
             show: true,
             height: PARENT_BAND_HEIGHT,
-            color: tokens.labelInside,
+            color: tokens.foreground,
+            backgroundColor: tokens.border,
             formatter: (param: TooltipParam) => String(param.name ?? ""),
           },
         }
@@ -109,7 +112,7 @@ function seriesOption(
       borderColorSaturation: 0.5,
     },
     emphasis: { focus: "descendant" },
-    data: treeData(model, props.seriesColors),
+    data: treeData(model, props.seriesColors, tokens),
   };
 }
 
@@ -128,19 +131,47 @@ function rectangleLabel(param: TooltipParam, props: TreemapChartProps): string {
  * The drawn tree: flat leaves in the query's order, or the first-appearing
  * groups each carrying its children. A parent's `value` is the exact sum of
  * its children, the size the model guarantees.
+ *
+ * Every rectangle carries its own fill, so the engine never derives a shade
+ * between the palette colour and white or black — a derived shade is neither
+ * measured against `--chart-label-inside` nor predictable, and the label on
+ * it loses the palette's contrast floor. A rectangle takes `seriesColors`
+ * when the author names it, else the palette's colour for its category
+ * index: a band is the border tone, its children take the palette's colour
+ * for their position among the stages, so one stage reads the same colour
+ * under every band.
  */
 function treeData(
   model: TreemapModel,
   seriesColors: TreemapChartProps["seriesColors"],
+  tokens: ChartTokens,
 ): readonly TreemapDatum[] {
   if (model.kind === "flat") {
-    return model.leaves.map((leaf) => shareDatum(leaf, seriesColors));
+    return model.leaves.map((leaf, index) =>
+      filledDatum(leaf, index, seriesColors, tokens),
+    );
   }
   return model.groups.map((group) => ({
-    ...namedDatum(group.name, seriesColors),
+    name: group.name,
     value: group.value,
-    children: group.children.map((leaf) => shareDatum(leaf, seriesColors)),
+    itemStyle: { color: tokens.border },
+    children: group.children.map((leaf, index) =>
+      filledDatum(leaf, index, seriesColors, tokens),
+    ),
   }));
+}
+
+/** One rectangle with its own fill, so echarts never derives one. */
+function filledDatum(
+  leaf: CategoryShare,
+  index: number,
+  seriesColors: TreemapChartProps["seriesColors"],
+  tokens: ChartTokens,
+): ShareDatum {
+  const named = seriesColors?.[leaf.name];
+  const color =
+    named ?? tokens.series[index % tokens.series.length] ?? tokens.series[0]!;
+  return { name: leaf.name, value: leaf.value, itemStyle: { color } };
 }
 
 /**

@@ -21,14 +21,48 @@ interface SankeyDatum {
   readonly value?: number;
 }
 
+/** What echarts hands a series' `labelLayout` callback for one label. */
+interface LabelLayoutParam {
+  readonly dataType?: string;
+  /** The label's host: a node's rect or a link's bounding box. */
+  readonly rect?: LabelBox;
+  /** The label's own box before the layout callback moves it. */
+  readonly labelRect?: LabelBox;
+}
+
+interface LabelBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** Room beside the right-hand node column for its label. */
 const NODE_COLUMN_INSET = "2%";
 /**
  * The plotted graph's width; the rest of the box holds the right labels.
- * 68% keeps the longest node name whole at 375 px (the label column gets
- * ~105 px); the 18% beside it clipped "Viewed a product" mid-word.
+ * The label column has to hold the longest node name, and the narrowest
+ * host we ship is a card at 375 px (293 px of chart): there 68% ended at
+ * 305 px and clipped "Viewed a product" mid-word, while 62% ends at 288 px
+ * and leaves it whole. A wider host only gains label room.
  */
-const GRAPH_WIDTH = "68%";
+const GRAPH_WIDTH = "62%";
+/**
+ * The line box each edge label reserves. ECharts places a label at its
+ * link's midpoint and lets `hideOverlap` drop the ones that land on each
+ * other; with only the text's own box reserved, two converging links can
+ * stack labels 1–2 px apart, which reads as one number. A 20 px box makes
+ * any label that would land within 6 px of another yield, so the ones kept
+ * sit a readable distance apart.
+ */
+const EDGE_LABEL_LINE_HEIGHT = 20;
+/**
+ * How far inside its link's right end an edge label sits. A midpoint label
+ * lands on the left column's node names once the graph is narrow (measured
+ * at 375 px: "900" overlapped "Marketplace"), and the link's right end is
+ * the one place no node name can reach.
+ */
+const EDGE_LABEL_INSET = 8;
 
 /**
  * Assembles the `setOption` payload for a sankey: one `sankey` series laid
@@ -91,12 +125,19 @@ function seriesOption(
       color: tokens.foreground,
       formatter: (param: TooltipParam) => nodeName(param),
     },
-    labelLayout: { hideOverlap: true },
+    // A node's name is the chart's only reading of the data it stands for,
+    // so it never yields; an edge label yields, and moves to its link's
+    // right end, where the reserved line box keeps the survivors apart.
+    labelLayout: (params: LabelLayoutParam) =>
+      params.dataType === "edge"
+        ? { hideOverlap: true, dx: edgeLabelShift(params) }
+        : { hideOverlap: false },
     edgeLabel: {
       show: true,
       color: tokens.foreground,
       textBorderColor: tokens.background,
       textBorderWidth: 2,
+      lineHeight: EDGE_LABEL_LINE_HEIGHT,
       formatter: (param: TooltipParam) =>
         safeFormat(linkValue(param), props.valueFmt),
     },
@@ -125,9 +166,30 @@ function flowRow(value: unknown, props: SankeyChartProps): string {
   return `${escapeHtml(props.value)}: ${escapeHtml(safeFormat(value, props.valueFmt))}`;
 }
 
-/** A node's label. */
+/**
+ * A node's label.
+ */
 function nodeName(param: TooltipParam): string {
   return String(datumOf(param)?.name ?? param.name ?? "");
+}
+
+/**
+ * The horizontal shift that puts an edge label just inside its link's right
+ * end. ECharts centres the label on the link, which at phone width lands it
+ * on the left column's node name; the link's right end is clear of both
+ * columns' names. A callback without geometry (an empty graph) keeps the
+ * engine's own placement.
+ *
+ * @example
+ * edgeLabelShift({ dataType: "edge", rect: { x: 0, width: 200 }, … });
+ */
+function edgeLabelShift(params: LabelLayoutParam): number {
+  const link = params.rect;
+  const label = params.labelRect;
+  if (link === undefined || label === undefined) return 0;
+  return Math.round(
+    link.x + link.width - EDGE_LABEL_INSET - (label.x + label.width),
+  );
 }
 
 /** A link's own measure. A node tooltip carries its total on `param.value`. */

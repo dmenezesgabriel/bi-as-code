@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { contrastRatio } from "../../../../../engine/contrast-ratio.js";
 import type { Row } from "../../data/types";
 import { FormatError } from "../value/types";
-import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
+import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { ariaDescription } from "./series-chart.fixture";
 import { toTreemap } from "./to-treemap";
 import { toTreemapOption } from "./to-treemap-option";
@@ -117,8 +118,16 @@ describe("toTreemapOption", () => {
     const series = treemapSeries(probe());
 
     expect(series.data).toEqual([
-      { name: "Visit", value: 1000 },
-      { name: "Purchase", value: 640 },
+      {
+        name: "Visit",
+        value: 1000,
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[0] },
+      },
+      {
+        name: "Purchase",
+        value: 640,
+        itemStyle: { color: LIGHT_CHART_TOKENS.series[1] },
+      },
     ]);
     expect(series.upperLabel).toBeUndefined();
   });
@@ -131,7 +140,8 @@ describe("toTreemapOption", () => {
     expect(series.upperLabel).toMatchObject({
       show: true,
       height: 22,
-      color: LIGHT_CHART_TOKENS.labelInside,
+      color: LIGHT_CHART_TOKENS.foreground,
+      backgroundColor: LIGHT_CHART_TOKENS.border,
     });
     expect(series.itemStyle).toEqual({
       gapWidth: 2,
@@ -142,17 +152,35 @@ describe("toTreemapOption", () => {
       {
         name: "Direct",
         value: 1640,
+        itemStyle: { color: LIGHT_CHART_TOKENS.border },
         children: [
-          { name: "Visit", value: 1000 },
-          { name: "Purchase", value: 640 },
+          {
+            name: "Visit",
+            value: 1000,
+            itemStyle: { color: LIGHT_CHART_TOKENS.series[0] },
+          },
+          {
+            name: "Purchase",
+            value: 640,
+            itemStyle: { color: LIGHT_CHART_TOKENS.series[1] },
+          },
         ],
       },
       {
         name: "Marketplace",
         value: 490,
+        itemStyle: { color: LIGHT_CHART_TOKENS.border },
         children: [
-          { name: "Visit", value: 380 },
-          { name: "Purchase", value: 110 },
+          {
+            name: "Visit",
+            value: 380,
+            itemStyle: { color: LIGHT_CHART_TOKENS.series[0] },
+          },
+          {
+            name: "Purchase",
+            value: 110,
+            itemStyle: { color: LIGHT_CHART_TOKENS.series[1] },
+          },
         ],
       },
     ]);
@@ -192,21 +220,29 @@ describe("toTreemapOption", () => {
     expect(series.upperLabel?.formatter?.({ name: "Direct" })).toBe("Direct");
   });
 
-  it("paints a rectangle named in seriesColors and leaves the rest to the theme", () => {
+  it("paints a rectangle named in seriesColors and gives the rest the palette", () => {
     const flat = treemapSeries(
       probe({ ...PROPS, seriesColors: { Visit: "#d55e00" } }),
     );
     expect(flat.data?.[0]?.itemStyle).toEqual({ color: "#d55e00" });
-    expect(flat.data?.[1]?.itemStyle).toBeUndefined();
+    expect(flat.data?.[1]?.itemStyle).toEqual({
+      color: LIGHT_CHART_TOKENS.series[1],
+    });
 
+    // A band is chrome and keeps the border tone; the author's colour lands
+    // on the rectangle it names, whatever level that is.
     const grouped = treemapSeries(
       probe(
-        { ...PROPS, group: "channel", seriesColors: { Direct: "#d55e00" } },
+        { ...PROPS, group: "channel", seriesColors: { Purchase: "#d55e00" } },
         GROUPED_ROWS,
       ),
     );
-    expect(grouped.data?.[0]?.itemStyle).toEqual({ color: "#d55e00" });
-    expect(grouped.data?.[0]?.children?.[0]?.itemStyle).toBeUndefined();
+    expect(grouped.data?.[0]?.itemStyle).toEqual({
+      color: LIGHT_CHART_TOKENS.border,
+    });
+    expect(grouped.data?.[0]?.children?.[1]?.itemStyle).toEqual({
+      color: "#d55e00",
+    });
   });
 
   it("tooltips a rectangle with its measure and its share of the whole", () => {
@@ -257,5 +293,37 @@ describe("toTreemapOption", () => {
 
   it("paints without animation, as every chart option does", () => {
     expect(probe().animation).toBe(false);
+  });
+
+  it("fills every rectangle itself, keeping each label above its contrast floor", () => {
+    for (const tokens of [LIGHT_CHART_TOKENS, DARK_CHART_TOKENS]) {
+      const option = toTreemapOption(
+        toTreemap(GROUPED_ROWS, { ...PROPS, group: "channel" }),
+        { ...PROPS, group: "channel" },
+        tokens,
+      ) as TreemapOptionProbe;
+      const series = treemapSeries(option);
+      const bands = series.data ?? [];
+
+      // A band is chrome: the border tone behind the body foreground.
+      expect(series.upperLabel?.color).toBe(tokens.foreground);
+      for (const band of bands) {
+        expect(band.itemStyle?.color).toBe(tokens.border);
+        expect(
+          contrastRatio(tokens.foreground, tokens.border),
+        ).toBeGreaterThanOrEqual(3);
+      }
+
+      // Every rectangle carries its own palette colour, so echarts never
+      // derives a shade the palette floor was never measured against.
+      const leaves = bands.flatMap((band) => band.children ?? []);
+      expect(leaves).toHaveLength(GROUPED_ROWS.length);
+      for (const leaf of leaves) {
+        expect(leaf.itemStyle?.color).toBeDefined();
+        expect(
+          contrastRatio(leaf.itemStyle!.color!, tokens.labelInside),
+        ).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 });

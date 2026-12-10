@@ -32,6 +32,23 @@ interface SankeyLink {
   readonly value?: number;
 }
 
+/** The geometry a label-layout callback reads for one label. */
+interface LabelLayoutProbe {
+  readonly dataType?: string;
+  readonly rect?: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+  readonly labelRect?: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+}
+
 interface SankeySeries {
   readonly type?: string;
   readonly left?: string;
@@ -44,7 +61,10 @@ interface SankeySeries {
   readonly nodeWidth?: number;
   readonly layoutIterations?: number;
   readonly emphasis?: { readonly focus?: string };
-  readonly labelLayout?: { readonly hideOverlap?: boolean };
+  readonly labelLayout?: (param: LabelLayoutProbe) => {
+    readonly hideOverlap?: boolean;
+    readonly dx?: number;
+  };
   readonly lineStyle?: { readonly color?: string };
   readonly label?: {
     readonly show?: boolean;
@@ -57,6 +77,7 @@ interface SankeySeries {
     readonly color?: string;
     readonly textBorderColor?: string;
     readonly textBorderWidth?: number;
+    readonly lineHeight?: number;
     readonly formatter?: (param: unknown) => string;
   };
   readonly data?: readonly SankeyNode[];
@@ -110,8 +131,9 @@ describe("toSankeyOption", () => {
     expect(series.nodeWidth).toBe(20);
     expect(series.layoutIterations).toBe(0);
     expect(series.left).toBe("2%");
-    // 68% leaves the longest node name whole in a 375 px column.
-    expect(series.width).toBe("68%");
+    // 62% leaves the longest node name whole in the narrowest host, a card
+    // at 375 px (293 px of chart).
+    expect(series.width).toBe("62%");
   });
 
   it("draws one node per distinct endpoint and one link per retained row", () => {
@@ -135,7 +157,13 @@ describe("toSankeyOption", () => {
 
     expect(series.lineStyle).toEqual({ color: "source" });
     expect(series.emphasis).toEqual({ focus: "adjacency" });
-    expect(series.labelLayout).toEqual({ hideOverlap: true });
+    expect(
+      series.labelLayout?.({
+        dataType: "edge",
+        rect: { x: 0, y: 0, width: 100, height: 10 },
+        labelRect: { x: 40, y: 0, width: 20, height: 10 },
+      })?.hideOverlap,
+    ).toBe(true);
   });
 
   it("names each node beside it, and paints it when seriesColors names it", () => {
@@ -167,6 +195,34 @@ describe("toSankeyOption", () => {
     expect(series.edgeLabel?.formatter?.({ data: { value: 620 } })).toBe(
       "$620",
     );
+  });
+
+  it("never lets an edge label hide a node's name, and keeps edge labels at their link's end", () => {
+    const series = sankeySeries(probe());
+
+    // A node's name is the chart's only reading of what it stands for; an
+    // edge label is decoration on a flow, so it yields when the two land on
+    // each other, and it sits at the link's right end — the one place the
+    // left column's node names cannot reach.
+    expect(series.labelLayout?.({ dataType: "node" })).toEqual({
+      hideOverlap: false,
+    });
+    expect(
+      series.labelLayout?.({
+        dataType: "edge",
+        rect: { x: 20, y: 0, width: 200, height: 20 },
+        labelRect: { x: 110, y: 0, width: 24, height: 14 },
+      }),
+    ).toEqual({ hideOverlap: true, dx: 78 });
+  });
+
+  it("reserves a line box tall enough to keep neighbouring edge labels apart", () => {
+    const series = sankeySeries(probe());
+
+    // ECharts places an edge label at its link's midpoint and hides the ones
+    // whose reserved box meets another's; the text is 14 px, so the box
+    // leaves a 6 px gap between the labels that survive.
+    expect(series.edgeLabel?.lineHeight).toBe(20);
   });
 
   it("tooltips a link as 'source → target' with its flow", () => {
