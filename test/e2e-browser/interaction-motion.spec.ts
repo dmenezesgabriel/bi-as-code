@@ -6,6 +6,7 @@ import {
   resultTables,
   test,
 } from "./dev-server.fixture.js";
+import { openOrdersDashboardCharts } from "./echart-hosts.js";
 
 /**
  * The chrome's motion rhythm is one decision, so it is read where a reader
@@ -102,5 +103,67 @@ test("an orders row tints in when the reader points at it, on the one rhythm", a
       row.evaluate((element) => getComputedStyle(element).backgroundColor),
     )
     .not.toBe(rhythm.resting);
+  expect(errors).toEqual([]);
+});
+
+/**
+ * The box shadow a chart host's html tooltip computes after a tip is shown,
+ * or `null` when the host has drawn no tooltip element yet.
+ */
+function tooltipShadow(page: Page, hostIndex: number): Promise<string | null> {
+  return page.evaluate((index) => {
+    const host = document.querySelectorAll<HTMLElement>("[data-echarts-theme]")[
+      index
+    ];
+    if (host === undefined) throw new Error(`no chart host ${index}`);
+    (
+      host as unknown as {
+        echartsInstance?: {
+          dispatchAction(action: {
+            type: string;
+            seriesIndex: number;
+            dataIndex: number;
+          }): void;
+        };
+      }
+    ).echartsInstance?.dispatchAction({
+      type: "showTip",
+      seriesIndex: 0,
+      dataIndex: 0,
+    });
+    const tooltip = [...host.querySelectorAll("div")].find((element) =>
+      /position: absolute/.test(element.getAttribute("style") ?? ""),
+    );
+    return tooltip === undefined ? null : getComputedStyle(tooltip).boxShadow;
+  }, hostIndex);
+}
+
+/** What `--elevation-3` computes to on this page, read through a probe. */
+function elevationThreeShadow(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.boxShadow = "var(--elevation-3)";
+    document.body.append(probe);
+    const shadow = getComputedStyle(probe).boxShadow;
+    probe.remove();
+    return shadow;
+  });
+}
+
+test("a chart tooltip lifts on the page's elevation, in light and in dark", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await openOrdersDashboardCharts(page, biacDev.url);
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const shadow = await tooltipShadow(page, 2);
+    const pageElevation = await elevationThreeShadow(page);
+
+    expect(shadow, `the ${colorScheme} tooltip's shadow`).not.toBe("none");
+    expect(shadow).toBe(pageElevation);
+  }
   expect(errors).toEqual([]);
 });
