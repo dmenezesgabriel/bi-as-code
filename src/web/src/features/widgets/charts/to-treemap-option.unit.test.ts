@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio } from "../../../../../engine/contrast-ratio.js";
 import type { Row } from "../../data/types";
 import { FormatError } from "../value/types";
 import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
@@ -53,6 +52,7 @@ interface TreemapSeries {
     readonly show?: boolean;
     readonly height?: number;
     readonly color?: string;
+    readonly backgroundColor?: string;
     readonly formatter?: (param: unknown) => string;
   };
   readonly itemStyle?: {
@@ -295,7 +295,7 @@ describe("toTreemapOption", () => {
     expect(probe().animation).toBe(false);
   });
 
-  it("fills every rectangle itself, keeping each label above its contrast floor", () => {
+  it("gives every rectangle its own palette fill, so no label sits on a derived shade", () => {
     for (const tokens of [LIGHT_CHART_TOKENS, DARK_CHART_TOKENS]) {
       const option = toTreemapOption(
         toTreemap(GROUPED_ROWS, { ...PROPS, group: "channel" }),
@@ -307,23 +307,22 @@ describe("toTreemapOption", () => {
 
       // A band is chrome: the border tone behind the body foreground.
       expect(series.upperLabel?.color).toBe(tokens.foreground);
+      expect(series.upperLabel?.backgroundColor).toBe(tokens.border);
       for (const band of bands) {
         expect(band.itemStyle?.color).toBe(tokens.border);
-        expect(
-          contrastRatio(tokens.foreground, tokens.border),
-        ).toBeGreaterThanOrEqual(3);
       }
 
-      // Every rectangle carries its own palette colour, so echarts never
-      // derives a shade the palette floor was never measured against.
+      // Every rectangle carries the palette's own colour — one the theme's
+      // contrast floor is measured against — never a shade the engine
+      // derives between two colours.
       const leaves = bands.flatMap((band) => band.children ?? []);
       expect(leaves).toHaveLength(GROUPED_ROWS.length);
-      for (const leaf of leaves) {
-        expect(leaf.itemStyle?.color).toBeDefined();
-        expect(
-          contrastRatio(leaf.itemStyle!.color!, tokens.labelInside),
-        ).toBeGreaterThanOrEqual(3);
-      }
+      expect(leaves.map((leaf) => leaf.itemStyle?.color)).toEqual([
+        tokens.series[0],
+        tokens.series[1],
+        tokens.series[0],
+        tokens.series[1],
+      ]);
     }
   });
 });
