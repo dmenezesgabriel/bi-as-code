@@ -110,6 +110,7 @@ interface TooltipParam {
 interface OptionProbe {
   grid?: {
     top?: number;
+    right?: number;
     outerBoundsMode?: string;
     outerBoundsContain?: string;
   };
@@ -529,6 +530,10 @@ describe("toChartOption legend, title and aria", () => {
   it("reserves grid room for the legend alone, never for a title", () => {
     expect(probe(CATEGORIES, { title: "Revenue" }).grid?.top).toBe(8);
     expect(probe(TWO_SERIES, { title: "Revenue" }).grid?.top).toBe(36);
+  });
+
+  it("leaves the default right margin for a chart with one value axis", () => {
+    expect(probe(TWO_SERIES).grid?.right).toBe(16);
   });
 
   it("keeps axis titles inside the canvas, not only the tick labels", () => {

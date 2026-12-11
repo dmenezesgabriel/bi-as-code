@@ -167,8 +167,16 @@ export function safeFormat(
   }
 }
 
-/** The grid starts under the legend when one is on. */
-export function gridOption(legend: boolean): Record<string, unknown> {
+/**
+ * The grid starts under the legend when one is on. `rightReservePx` is the
+ * room the caller keeps on the right edge — a chart with a second value axis
+ * passes `SECOND_AXIS_RESERVE_PX`; the 16 px default keeps every one-axis
+ * chart's plot unchanged.
+ */
+export function gridOption(
+  legend: boolean,
+  rightReservePx = 16,
+): Record<string, unknown> {
   const top = legend ? 36 : 8;
   // The grid shrinks until the axis labels *and* axis names fit the rect
   // (echarts 6 `outerBounds`; 'axisLabel' alone let an end-anchored y title
@@ -176,7 +184,7 @@ export function gridOption(legend: boolean): Record<string, unknown> {
   return {
     top,
     left: 8,
-    right: 16,
+    right: rightReservePx,
     bottom: 8,
     outerBoundsMode: "same",
     outerBoundsContain: "all",
