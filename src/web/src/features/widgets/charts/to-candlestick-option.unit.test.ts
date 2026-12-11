@@ -47,6 +47,11 @@ interface AxisProbe {
   readonly max?: number;
   readonly splitLine?: { readonly show?: boolean };
   readonly axisLabel?: { readonly formatter?: (value: unknown) => string };
+  readonly axisPointer?: {
+    readonly label?: {
+      readonly formatter?: (params: { value: unknown }) => string;
+    };
+  };
 }
 
 interface SeriesProbe {
@@ -224,6 +229,47 @@ describe("toCandlestickOption", () => {
     expect(formatter?.([{ dataIndex: 1 }])).toBe(
       "2026-01-06<br/>Open: 13<br/>High: 15<br/>Low: 11<br/>Close: 12",
     );
+  });
+
+  it("keeps each price leg's own precision when no yFmt is set", () => {
+    const model = {
+      candles: [
+        {
+          x: "2026-01-05",
+          open: 96.2,
+          high: 104.1,
+          low: 95.1,
+          close: 98.8,
+        },
+      ],
+    };
+    const formatter = probe(WITH_VOLUME, model).tooltip?.formatter;
+
+    // The axis' whole-number ticks must not round the tooltip's cents: a
+    // price chart that reports 96 for 96.2 is wrong.
+    expect(formatter?.([{ dataIndex: 0 }])).toBe(
+      "2026-01-05<br/>Open: 96.2<br/>High: 104.1<br/>Low: 95.1<br/>Close: 98.8",
+    );
+  });
+
+  it("labels the x pointer with the candle's date instead of a midnight timestamp", () => {
+    const model = {
+      candles: [{ ...FIRST_CANDLE, x: new Date("2026-01-05T00:00:00Z") }],
+    };
+    const formatter = probe(WITH_VOLUME, model).xAxis?.axisPointer?.label
+      ?.formatter;
+
+    expect(formatter?.({ value: Date.UTC(2026, 0, 5) })).toBe("2026-01-05");
+  });
+
+  it("formats the x pointer label with xFmt when one is bound", () => {
+    const model = {
+      candles: [{ ...FIRST_CANDLE, x: new Date("2026-01-05T00:00:00Z") }],
+    };
+    const formatter = probe({ ...WITH_VOLUME, xFmt: "shortdate" }, model).xAxis
+      ?.axisPointer?.label?.formatter;
+
+    expect(formatter?.({ value: Date.UTC(2026, 0, 5) })).toBe("Jan 5/26");
   });
 
   it("escapes markup in the tooltip's date", () => {

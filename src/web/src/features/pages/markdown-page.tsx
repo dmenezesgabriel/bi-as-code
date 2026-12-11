@@ -13,6 +13,7 @@ import { Table } from "../widgets/table/table";
 import { TableFilter } from "../widgets/table/table-filter";
 import { AreaChart } from "../widgets/charts/area-chart";
 import { BarChart } from "../widgets/charts/bar-chart";
+import { CandlestickChart } from "../widgets/charts/candlestick-chart";
 import { LineChart } from "../widgets/charts/line-chart";
 import { FunnelChart } from "../widgets/charts/funnel-chart";
 import { Heatmap } from "../widgets/charts/heatmap-chart";
@@ -78,7 +79,7 @@ import { useDocumentTitle } from "./use-document-title";
  * emitted by the compile step; the widgets (`Table` with its `Column` carrier, `BigValue`, `Value`, `Delta`, `Sparkline`,
  * `BarChart`, `LineChart`, `AreaChart`, `ScatterChart`, `Histogram`,
  * `Heatmap`, `PieChart`, `FunnelChart`, `Treemap`, `SankeyChart`,
- * `RadarChart`) resolve
+ * `RadarChart`, `PolarChart`, `CandlestickChart`) resolve
  * `data` against that same
  * registry; the input widgets
  * (`Dropdown`, `MultiSelect`, `Slider`, `ButtonGroup`, `TextInput`,
@@ -117,6 +118,7 @@ const mdxComponents: MdxComponentMap = {
   Delta,
   Sparkline,
   BarChart: withCard(BarChart),
+  CandlestickChart: withCard(CandlestickChart),
   LineChart: withCard(LineChart),
   AreaChart: withCard(AreaChart),
   ScatterChart: withCard(ScatterChart),

@@ -2,6 +2,7 @@ import * as echarts from "echarts/core";
 import type { EChartsType } from "echarts/core";
 import {
   BarChart,
+  CandlestickChart,
   FunnelChart,
   HeatmapChart,
   LineChart,
@@ -46,6 +47,7 @@ import type {
 // the bundle to what cartesian charts need instead of the full engine.
 echarts.use([
   BarChart,
+  CandlestickChart,
   LineChart,
   ScatterChart,
   HeatmapChart,

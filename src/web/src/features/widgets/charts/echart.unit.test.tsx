@@ -5,6 +5,8 @@ import { ThemeModeProvider } from "../../chrome/theme-mode";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { EChart } from "./echart";
 import { toCategoryShares } from "./to-category-shares";
+import { toCandlestick } from "./to-candlestick";
+import { toCandlestickOption } from "./to-candlestick-option";
 import { toChartOption } from "./to-option";
 import { toFunnelOption } from "./to-funnel-option";
 import { toPieOption } from "./to-pie-option";
@@ -236,6 +238,55 @@ describe("<EChart>", () => {
       />,
     );
     await expectSeriesType(el, "sankey");
+  });
+
+  it("paints the candlestick series this module registers", async () => {
+    const model = toCandlestick(
+      [
+        {
+          day: new Date(Date.UTC(2026, 0, 5)),
+          open: 10,
+          high: 14,
+          low: 9,
+          close: 13,
+          shares: 9_000,
+        },
+      ],
+      {
+        x: "day",
+        open: "open",
+        high: "high",
+        low: "low",
+        close: "close",
+        volume: "shares",
+      },
+    );
+    const { container } = render(
+      <EChart
+        option={toCandlestickOption(
+          model,
+          {
+            data: "share_price",
+            x: "day",
+            open: "open",
+            high: "high",
+            low: "low",
+            close: "close",
+            volume: "shares",
+          },
+          LIGHT_CHART_TOKENS,
+        )}
+        renderer="svg"
+      />,
+    );
+    const el = host(container);
+    await expectSeriesType(el, "candlestick");
+    // An unregistered series type leaves the engine without a series model,
+    // so the built model is the proof of registration, not the option's type.
+    const chart = instanceOf(el) as unknown as {
+      getModel(): { getSeriesByIndex(index: number): unknown };
+    };
+    expect(chart.getModel().getSeriesByIndex(0)).toBeTruthy();
   });
 
   it("registers the polar component its bars coordinate on", async () => {

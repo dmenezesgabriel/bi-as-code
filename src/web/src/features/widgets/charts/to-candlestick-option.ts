@@ -58,6 +58,7 @@ export function toCandlestickOption(
     model.candles.map((candle) => candle.volume),
   );
   const hasVolume = props.volume !== undefined;
+  const x = xProjection(model.candles);
   const yAxis = [
     priceAxis(props, priceRange),
     ...(hasVolume ? [volumeAxis(props, volumeRange)] : []),
@@ -68,7 +69,7 @@ export function toCandlestickOption(
   ];
   return {
     grid: gridOption(false, hasVolume ? SECOND_AXIS_RESERVE_PX : undefined),
-    xAxis: xAxisOption(xProjection(model.candles), props),
+    xAxis: candleXAxis(x, props),
     yAxis,
     series,
     tooltip: tooltipOption(model, props, { priceRange, volumeRange }),
@@ -117,6 +118,32 @@ function xProjection(candles: readonly Candle[]): {
 } {
   const xDomain = candles.map((candle) => candle.x);
   return { xDomain, xType: inferXType(xDomain, "bar") };
+}
+
+/**
+ * The shared x axis plus the pointer label that names the hovered period:
+ * echarts' time pointer would print a full timestamp (`2026-01-05 00:00:00`)
+ * while the tooltip prints the date, so both read through `xFmt`.
+ */
+function candleXAxis(
+  x: { readonly xDomain: readonly unknown[]; readonly xType: XAxisKind },
+  props: CandlestickChartProps,
+): Record<string, unknown> {
+  return {
+    ...xAxisOption(x, props),
+    axisPointer: {
+      label: {
+        formatter: (params: { readonly value: unknown }) =>
+          safeFormat(pointerCell(params.value, x.xType), props.xFmt),
+      },
+    },
+  };
+}
+
+/** A time axis hands the pointer its timestamp; a category axis the cell. */
+function pointerCell(value: unknown, xType: XAxisKind): unknown {
+  if (xType !== "time" || typeof value !== "number") return value;
+  return new Date(value);
 }
 
 /**
@@ -248,11 +275,19 @@ function legRows(
   return [...rows, volume];
 }
 
+/**
+ * One tooltip row. An unbound fmt prints the cell as the query returned it —
+ * reading a price through the axis' auto preset would round 96.2 to "96" and
+ * pad 10 to "10.0"; a bound fmt goes through `formatValue`, the axis range
+ * included so an auto base (`usd`) keeps the axis' unit.
+ */
 function tooltipRow(
   label: string,
   value: number,
   fmt: string | undefined,
   range: FormatRange | undefined,
 ): string {
-  return `${label}: ${escapeHtml(safeFormat(value, fmt, range))}`;
+  const display =
+    fmt === undefined ? String(value) : safeFormat(value, fmt, range);
+  return `${label}: ${escapeHtml(display)}`;
 }
