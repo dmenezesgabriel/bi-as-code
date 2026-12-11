@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.4.0...v0.5.0) (2026-12-11)
+
+
+### Features
+
+* **web:** animate popups and answer presses and hovers on one motion rhythm ([#58](https://github.com/dmenezesgabriel/bi-as-code/issues/58)) ([f6a4e43](https://github.com/dmenezesgabriel/bi-as-code/commit/f6a4e43aea12761d79527c2cefda835b759a3945))
+
 ## [0.4.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.3.0...v0.4.0) (2026-12-10)
 
 
