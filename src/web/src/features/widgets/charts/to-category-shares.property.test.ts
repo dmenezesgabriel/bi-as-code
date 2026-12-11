@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import type { Row } from "../../data/types";
+import {
+  asNumber,
+  categoryCellArb,
+  measureArb,
+  toRow,
+  type CategoryCell,
+  type MeasureCell,
+} from "./property-rows.fixture";
 import { toCategoryShares } from "./to-category-shares";
 
 /**
@@ -9,47 +16,21 @@ import { toCategoryShares } from "./to-category-shares";
  * reordered or invented), retention is exactly "a category cell and a
  * finite non-negative measure", the total is the exact sum of the kept
  * measures, the legend map holds one raw cell per distinct name, and
- * projecting the model's own shares again is a no-op. The generators mix
- * nullish categories, negative and non-numeric measures and repeated names
- * on purpose; an implementation that "usually" drops the right rows fails
- * the subsequence comparison first.
+ * projecting the model's own shares again is a no-op. An implementation that
+ * "usually" drops the right rows fails the subsequence comparison first.
  */
 
 type GenRow = {
-  category: string | number | null;
-  measure: number | string | boolean | null | undefined;
+  category: CategoryCell;
+  measure: MeasureCell;
 };
 
 const rowArb: fc.Arbitrary<GenRow> = fc.record({
-  category: fc.oneof(
-    fc.stringMatching(/^[a-z]{1,4}$/),
-    fc.integer({ min: -5, max: 5 }),
-    fc.constant(null),
-  ),
-  measure: fc.oneof(
-    fc.integer({ min: -20, max: 20 }),
-    fc.stringMatching(/^\d{1,3}$/),
-    fc.constantFrom("many", "", " ", "1.5"),
-    fc.constantFrom(true, false, null, undefined),
-  ),
+  category: categoryCellArb,
+  measure: measureArb,
 });
 
 const SPEC = { category: "category", value: "measure" } as const;
-
-const toRow = (row: GenRow): Row => ({ ...row });
-
-/**
- * The retention rule spelled out independently of the module: a category
- * cell exists, and the measure is a number (or a non-blank numeric string)
- * that is finite and non-negative.
- */
-function asNumber(measure: GenRow["measure"]): number {
-  if (typeof measure === "number") return measure;
-  if (typeof measure === "string" && measure.trim() !== "") {
-    return Number(measure);
-  }
-  return Number.NaN;
-}
 
 function isRetained(row: GenRow): boolean {
   if (row.category === null) return false;

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import type { Row } from "../../data/types";
 import { toCategoryShares } from "./to-category-shares";
+import {
+  asNumber,
+  threeColumnRowArb as rowArb,
+  toRow,
+  type ThreeColumnRow as GenRow,
+} from "./property-rows.fixture";
 import { toTreemap } from "./to-treemap";
 
 /**
@@ -10,34 +15,8 @@ import { toTreemap } from "./to-treemap";
  * same total — a flat treemap is a pie's shares drawn as rectangles), and
  * with a `group` every retained row lands in its first-appearing group, in
  * query order, with each parent sized by the sum of its children and the
- * total equal to the container's. The generators mix nullish cells, negative
- * and non-numeric measures and repeated names on purpose.
+ * total equal to the container's.
  */
-
-type GenRow = {
-  channel: string | number | null;
-  stage: string | number | null;
-  measure: number | string | boolean | null | undefined;
-};
-
-const rowArb: fc.Arbitrary<GenRow> = fc.record({
-  channel: fc.oneof(
-    fc.stringMatching(/^[a-z]{1,3}$/),
-    fc.integer({ min: -2, max: 2 }),
-    fc.constant(null),
-  ),
-  stage: fc.oneof(
-    fc.stringMatching(/^[a-z]{1,3}$/),
-    fc.integer({ min: -2, max: 2 }),
-    fc.constant(null),
-  ),
-  measure: fc.oneof(
-    fc.integer({ min: -5, max: 20 }),
-    fc.stringMatching(/^\d{1,2}$/),
-    fc.constantFrom("many", "", " "),
-    fc.constantFrom(true, false, null, undefined),
-  ),
-});
 
 const GROUPED = {
   category: "stage",
@@ -45,17 +24,6 @@ const GROUPED = {
   group: "channel",
 } as const;
 const FLAT = { category: "stage", value: "measure" } as const;
-
-const toRow = (row: GenRow): Row => ({ ...row });
-
-/** The measure as a chart sees it — independent of the module under test. */
-function asNumber(measure: GenRow["measure"]): number {
-  if (typeof measure === "number") return measure;
-  if (typeof measure === "string" && measure.trim() !== "") {
-    return Number(measure);
-  }
-  return Number.NaN;
-}
 
 function isRetained(row: GenRow, grouped: boolean): boolean {
   if (row.stage === null) return false;

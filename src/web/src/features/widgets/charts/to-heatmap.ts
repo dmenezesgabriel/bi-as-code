@@ -1,12 +1,11 @@
 import type { Row } from "../../data/types";
+import {
+  domainIndex,
+  emptyCategoryDomain,
+  type CategoryDomain,
+} from "./category-domain";
 import { assertColumns, toY } from "./to-series";
 import type { HeatmapCell, HeatmapModel, HeatmapSpec } from "./types";
-
-/** One ordered category domain: `String(cell)` key → index, plus the raw cells. */
-interface Domain {
-  readonly index: Map<string, number>;
-  readonly values: unknown[];
-}
 
 /**
  * Pivots result rows into a heatmap cell model — the client-side
@@ -31,8 +30,8 @@ export function toHeatmap(
 ): HeatmapModel {
   if (rows.length === 0) return emptyHeatmap();
   assertColumns(rows[0] ?? {}, spec.x, [spec.y, spec.value]);
-  const xDomain: Domain = { index: new Map(), values: [] };
-  const yDomain: Domain = { index: new Map(), values: [] };
+  const xDomain = emptyCategoryDomain();
+  const yDomain = emptyCategoryDomain();
   const cells: HeatmapCell[] = [];
   let min = Infinity;
   let max = -Infinity;
@@ -70,8 +69,8 @@ function emptyHeatmap(): HeatmapModel {
 function toCell(
   row: Row,
   spec: HeatmapSpec,
-  xDomain: Domain,
-  yDomain: Domain,
+  xDomain: CategoryDomain,
+  yDomain: CategoryDomain,
 ): HeatmapCell | undefined {
   const x = row[spec.x];
   const y = row[spec.y];
@@ -83,13 +82,4 @@ function toCell(
   const value = toY(row[spec.value]);
   if (value === null) return undefined;
   return [xi, yi, value];
-}
-
-function domainIndex(domain: Domain, value: unknown): number {
-  const key = String(value);
-  const existing = domain.index.get(key);
-  if (existing !== undefined) return existing;
-  domain.index.set(key, domain.values.length);
-  domain.values.push(value);
-  return domain.values.length - 1;
 }

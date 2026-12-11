@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import type { Row } from "../../data/types";
+import {
+  asNumber,
+  threeColumnRowArb as rowArb,
+  toRow,
+  type ThreeColumnRow as GenRow,
+} from "./property-rows.fixture";
 import { toSankey } from "./to-sankey";
 
 /**
@@ -8,46 +13,10 @@ import { toSankey } from "./to-sankey";
  * the retained rows as source → target in query order, the node list is the
  * first-appearance sequence of their endpoints (each row's source before its
  * target), one entry per distinct name, and every link addresses two nodes
- * that exist. The generators mix nullish endpoints, negative and
- * non-numeric measures and repeated names on purpose.
+ * that exist.
  */
 
-type GenRow = {
-  channel: string | number | null;
-  stage: string | number | null;
-  measure: number | string | boolean | null | undefined;
-};
-
-const rowArb: fc.Arbitrary<GenRow> = fc.record({
-  channel: fc.oneof(
-    fc.stringMatching(/^[a-z]{1,3}$/),
-    fc.integer({ min: -2, max: 2 }),
-    fc.constant(null),
-  ),
-  stage: fc.oneof(
-    fc.stringMatching(/^[a-z]{1,3}$/),
-    fc.integer({ min: -2, max: 2 }),
-    fc.constant(null),
-  ),
-  measure: fc.oneof(
-    fc.integer({ min: -5, max: 20 }),
-    fc.stringMatching(/^\d{1,2}$/),
-    fc.constantFrom("many", "", " "),
-    fc.constantFrom(true, false, null, undefined),
-  ),
-});
-
 const SPEC = { source: "channel", target: "stage", value: "measure" };
-
-const toRow = (row: GenRow): Row => ({ ...row });
-
-function asNumber(measure: GenRow["measure"]): number {
-  if (typeof measure === "number") return measure;
-  if (typeof measure === "string" && measure.trim() !== "") {
-    return Number(measure);
-  }
-  return Number.NaN;
-}
 
 function isRetained(row: GenRow): boolean {
   if (row.channel === null || row.stage === null) return false;

@@ -690,3 +690,36 @@ export interface SankeyChartProps {
   readonly height?: number;
   readonly renderer?: ChartRenderer;
 }
+
+/**
+ * One radius shape: `values` is index-aligned with `RadialModel.categories`,
+ * so a radar polygon has a vertex at every indicator and a polar series one
+ * bar per angle. `name` is the series cell's display key (`String(cell)`, or
+ * `"Unknown"` for a null cell) — the legend name.
+ */
+export interface RadialSeries {
+  readonly name: string;
+  readonly values: readonly number[];
+}
+
+/**
+ * The single category × series matrix both radial charts draw: `categories`
+ * holds every distinct category cell in first-appearance order (SQL `order
+ * by` owns sorting) as the raw cell values, and `series` holds one entry per
+ * first-appearing series cell in row order. One cell per (category, series)
+ * pair, the last row winning — the fence's `group by` owns aggregation, so
+ * the chart never sums. A cell that is missing, non-numeric or negative
+ * reads `0`: a radius has no negative direction, and a radar polygon needs a
+ * vertex at every indicator.
+ */
+export interface RadialModel {
+  readonly categories: readonly unknown[];
+  readonly series: readonly RadialSeries[];
+}
+
+/** The column bindings a radial chart resolves against result rows. */
+export interface RadialSpec {
+  readonly category: string;
+  readonly value: string;
+  readonly series?: string;
+}
