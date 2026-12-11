@@ -690,3 +690,86 @@ export interface SankeyChartProps {
   readonly height?: number;
   readonly renderer?: ChartRenderer;
 }
+
+/**
+ * One radius shape: `values` is index-aligned with `RadialModel.categories`,
+ * so a radar polygon has a vertex at every indicator and a polar series one
+ * bar per angle. `name` is the series cell's display key (`String(cell)`, or
+ * `"Unknown"` for a null cell) — the legend name.
+ */
+export interface RadialSeries {
+  readonly name: string;
+  readonly values: readonly number[];
+}
+
+/**
+ * The single category × series matrix both radial charts draw: `categories`
+ * holds every distinct category cell in first-appearance order (SQL `order
+ * by` owns sorting) as the raw cell values, and `series` holds one entry per
+ * first-appearing series cell in row order. One cell per (category, series)
+ * pair, the last row winning — the fence's `group by` owns aggregation, so
+ * the chart never sums. A cell that is missing, non-numeric or negative
+ * reads `0`: a radius has no negative direction, and a radar polygon needs a
+ * vertex at every indicator.
+ */
+export interface RadialModel {
+  readonly categories: readonly unknown[];
+  readonly series: readonly RadialSeries[];
+}
+
+/** The column bindings a radial chart resolves against result rows. */
+export interface RadialSpec {
+  readonly category: string;
+  readonly value: string;
+  readonly series?: string;
+}
+
+/**
+ * `<RadarChart>`'s and `<PolarChart>`'s shared prop surface: the category ×
+ * series bindings plus the card chrome every chart carries. `legend` is
+ * unset in the common case — a radial chart shows it exactly when `series`
+ * is bound, because an unbound chart has one shape and nothing to toggle.
+ * Both take `select="crossfilter"` for that legend alone: a toggle publishes
+ * `clauseList(series)` and the page's `filters` consumers re-query. Neither
+ * wires a mark click or an interval brush — a radar click carries a series
+ * and a polar bar one scalar at an angle index, not the tuple point the
+ * pointer selection predicates.
+ */
+export interface RadialChartProps {
+  readonly data: string;
+  readonly category: string;
+  readonly value: string;
+  readonly series?: string;
+  readonly filters?: FilterIds;
+  readonly select?: "crossfilter";
+  readonly seriesColors?: Readonly<Record<string, string>>;
+  readonly valueFmt?: string;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly legend?: boolean;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}
+
+/**
+ * `<RadarChart>`'s prop surface: the radial bindings plus the grid's shape
+ * and every polygon's fill/labels. `max` pins the one shared indicator
+ * maximum that keeps polygons comparable; unset, the builder rounds the
+ * largest observed value up to a clean step.
+ */
+export interface RadarChartProps extends RadialChartProps {
+  readonly max?: number;
+  readonly shape?: "polygon" | "circle";
+  readonly fill?: boolean;
+  readonly showValues?: boolean;
+}
+
+/**
+ * `<PolarChart>`'s prop surface: the radial bindings plus the ring's
+ * stacking. `stack` is unset in the common case — a series-bound chart
+ * stacks its bars by default, and `stack={false}` draws them side by side,
+ * so a channel's own height stays readable at every angle.
+ */
+export interface PolarChartProps extends RadialChartProps {
+  readonly stack?: boolean;
+}

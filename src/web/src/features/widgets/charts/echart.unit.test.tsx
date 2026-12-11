@@ -8,6 +8,8 @@ import { toCategoryShares } from "./to-category-shares";
 import { toChartOption } from "./to-option";
 import { toFunnelOption } from "./to-funnel-option";
 import { toPieOption } from "./to-pie-option";
+import { toPolarOption } from "./to-polar-option";
+import { toRadial } from "./to-radial";
 import { toSankey } from "./to-sankey";
 import { toSankeyOption } from "./to-sankey-option";
 import { toTreemap } from "./to-treemap";
@@ -234,6 +236,39 @@ describe("<EChart>", () => {
       />,
     );
     await expectSeriesType(el, "sankey");
+  });
+
+  it("registers the polar component its bars coordinate on", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+    const rows = [
+      { stage: "Visit", channel: "Direct", sessions: 12 },
+      { stage: "Cart", channel: "Direct", sessions: 4 },
+      { stage: "Visit", channel: "Email", sessions: 6 },
+      { stage: "Cart", channel: "Email", sessions: 2 },
+    ];
+    const spec = { category: "stage", value: "sessions", series: "channel" };
+    const { container } = render(
+      <EChart
+        option={{
+          ...toPolarOption(
+            toRadial(rows, spec),
+            { data: "radial_stages", ...spec },
+            LIGHT_CHART_TOKENS,
+          ),
+          animation: false,
+        }}
+        renderer="svg"
+      />,
+    );
+    const el = host(container);
+    await expectSeriesType(el, "bar");
+    // An unregistered `polar` component leaves the bars without their
+    // coordinate system, so the engine's model is the proof of registration.
+    const chart = instanceOf(el) as unknown as {
+      getModel(): { getComponent(name: string): unknown };
+    };
+    expect(chart.getModel().getComponent("polar")).toBeTruthy();
   });
 
   it("reads time axes on the UTC clock, as the date formats do", async () => {

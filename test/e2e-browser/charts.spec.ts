@@ -319,6 +319,83 @@ test("the area chart's tooltip is drawn whole inside its chart at 375 px", async
   );
 });
 
+test("the radial charts' name texts stay inside their hosts at phone width", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openOrdersDashboardCharts(page, biacDev.url);
+
+  // The host clips its overflow, so a name laid out past an edge is cut —
+  // a stage a reader can no longer recognise. Read where the engine paints
+  // each text, not the option that asked for it: host 6 is the radar, host
+  // 7 the polar ring.
+  for (const hostIndex of [6, 7]) {
+    const painted = await paintedTexts(page, hostIndex);
+
+    const names = painted.texts.filter((box) => /[a-z]/i.test(box.text ?? ""));
+    expect(names.length).toBeGreaterThanOrEqual(4);
+    for (const box of painted.texts) {
+      const where = `"${box.text}" on host ${hostIndex}`;
+      expect(box.left, `${where} starts at ${box.left}`).toBeGreaterThanOrEqual(
+        0,
+      );
+      expect(box.right, `${where} ends at ${box.right}`).toBeLessThanOrEqual(
+        painted.width,
+      );
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+/** Every painted text's box on chart host `hostIndex`, in host pixels. */
+async function paintedTexts(page: Page, hostIndex: number) {
+  return page.evaluate((index) => {
+    interface PaintedText {
+      style?: { text?: string };
+      getBoundingRect(): {
+        clone(): {
+          applyTransform(transform: unknown): void;
+          x: number;
+          width: number;
+        };
+      };
+      getComputedTransform(): unknown;
+    }
+    const host = document.querySelectorAll<HTMLElement>("[data-echarts-theme]")[
+      index
+    ];
+    if (!host)
+      throw new Error(`the chart host ${index} is not in the document`);
+    const chart = (
+      host as unknown as {
+        echartsInstance?: {
+          getZr(): { storage: { getDisplayList(): PaintedText[] } };
+        };
+      }
+    ).echartsInstance;
+    if (!chart)
+      throw new Error(`the chart host ${index} has no echartsInstance`);
+    return {
+      width: host.clientWidth,
+      texts: chart
+        .getZr()
+        .storage.getDisplayList()
+        .filter((el) => el.style?.text)
+        .map((el) => {
+          const box = el.getBoundingRect().clone();
+          box.applyTransform(el.getComputedTransform());
+          return {
+            text: el.style?.text,
+            left: box.x,
+            right: box.x + box.width,
+          };
+        }),
+    };
+  }, hostIndex);
+}
+
 test("the theme toggle repaints every chart in the other palette", async ({
   page,
   biacDevMutable,
@@ -550,7 +627,7 @@ test("the index page renders a <BarChart> beside its <Table>", async ({
   expect(errors).toEqual([]);
 });
 
-test("the orders dashboard draws the channel donut, the checkout funnel, the session treemap, the channel flow and the sessions bar from their fences", async ({
+test("the orders dashboard draws the channel donut, the checkout funnel, the session treemap, the channel flow, the checkout radar, the checkout ring and the sessions bar from their fences", async ({
   page,
   biacDev,
 }) => {
@@ -558,7 +635,7 @@ test("the orders dashboard draws the channel donut, the checkout funnel, the ses
   await openOrdersDashboardCharts(page, biacDev.url);
 
   const hosts = chartHosts(page);
-  // The two cartesian charts the page shipped with come first; the five
+  // The two cartesian charts the page shipped with come first; the seven
   // channel charts follow in page order.
   await expect(hosts.nth(2)).toHaveAttribute(
     "aria-label",
@@ -577,6 +654,14 @@ test("the orders dashboard draws the channel donut, the checkout funnel, the ses
     "sankey chart of sessions from channel to stage",
   );
   await expect(hosts.nth(6)).toHaveAttribute(
+    "aria-label",
+    "radar chart of sessions by stage, split by channel",
+  );
+  await expect(hosts.nth(7)).toHaveAttribute(
+    "aria-label",
+    "polar chart of sessions by stage, split by channel",
+  );
+  await expect(hosts.nth(8)).toHaveAttribute(
     "aria-label",
     "bar chart of sessions by channel",
   );
@@ -647,8 +732,67 @@ test("the orders dashboard draws the channel donut, the checkout funnel, the ses
   ]);
   expect(sankey.series[0]?.links).toHaveLength(12);
 
+  // The radar reads that same fence as one polygon per channel over four
+  // indicators, every axis sharing one maximum so a shape's reach means the
+  // same thing on each stage. The largest cell — 4,200 sessions — is
+  // already a round maximum, so the grid draws it unrounded.
+  const radar = await optionAt(page, 6);
+  expect(radar.series[0]?.type).toBe("radar");
+  expect(seriesNames(radar.series[0])).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  const polygons = (radar.series[0]?.data ?? []) as { value?: number[] }[];
+  expect(polygons.map((polygon) => polygon.value)).toEqual([
+    [4200, 2100, 900, 420],
+    [3600, 1500, 520, 190],
+    [1500, 700, 280, 120],
+  ]);
+  const indicators = radar.radar?.[0]?.indicator ?? [];
+  expect(indicators.map((indicator) => indicator.name)).toEqual([
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+  ]);
+  expect(indicators.map((indicator) => indicator.max)).toEqual([
+    4200, 4200, 4200, 4200,
+  ]);
+
+  // The polar turns the same stages into angles and draws one bar series
+  // per channel on the ring, all three stacked into each angle's segment.
+  const polar = await optionAt(page, 7);
+  expect(polar.angleAxis?.[0]?.data).toEqual([
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+  ]);
+  expect(polar.series.map((entry) => entry.name)).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect(polar.series.map((entry) => entry.type)).toEqual([
+    "bar",
+    "bar",
+    "bar",
+  ]);
+  expect(polar.series.map((entry) => entry.coordinateSystem)).toEqual([
+    "polar",
+    "polar",
+    "polar",
+  ]);
+  expect(new Set(polar.series.map((entry) => entry.stack)).size).toBe(1);
+  expect(polar.series.map((entry) => entry.data)).toEqual([
+    [4200, 2100, 900, 420],
+    [3600, 1500, 520, 190],
+    [1500, 700, 280, 120],
+  ]);
+
   // The sessions bar sums each channel's stages, largest first.
-  const sessions = await optionAt(page, 6);
+  const sessions = await optionAt(page, 8);
   expect(sessions.series[0]?.type).toBe("bar");
   expect(sessions.xAxis[0]?.data).toEqual(["Direct", "Marketplace", "Partner"]);
 

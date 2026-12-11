@@ -25,6 +25,14 @@ interface TooltipTheme {
   readonly extraCssText?: string;
 }
 
+interface RadarTheme {
+  readonly axisLine?: { readonly lineStyle?: { readonly color?: string } };
+  readonly axisLabel?: { readonly color?: string };
+  readonly axisName?: { readonly color?: string };
+  readonly splitLine?: { readonly lineStyle?: { readonly color?: string } };
+  readonly splitArea?: { readonly show?: boolean };
+}
+
 /** A stylesheet stand-in: answers custom-property lookups from a map. */
 class FakeTokenSheet {
   constructor(private readonly values: Readonly<Record<string, string>>) {}
@@ -159,6 +167,25 @@ describe("chartTheme data labels", () => {
       const theme = chartTheme(tokens);
 
       expect(theme).not.toHaveProperty("heatmap");
+    },
+  );
+});
+
+describe("chartTheme radar grid", () => {
+  it.each(TOKEN_SETS)(
+    "paints the %s radar grid from the tokens, not the engine's light defaults",
+    (_mode, tokens) => {
+      const theme = chartTheme(tokens) as { radar?: RadarTheme };
+
+      expect(theme.radar).toMatchObject({
+        axisLine: { lineStyle: { color: tokens.axis } },
+        axisLabel: { color: tokens.mutedForeground },
+        axisName: { color: tokens.mutedForeground },
+        splitLine: { lineStyle: { color: tokens.border } },
+      });
+      // The engine's alternating ring fills are hard-coded light greys, which
+      // glare on the dark surface; the lines carry the grid instead.
+      expect(theme.radar?.splitArea?.show).toBe(false);
     },
   );
 });

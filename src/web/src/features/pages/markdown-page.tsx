@@ -18,6 +18,8 @@ import { FunnelChart } from "../widgets/charts/funnel-chart";
 import { Heatmap } from "../widgets/charts/heatmap-chart";
 import { Histogram } from "../widgets/charts/histogram-chart";
 import { PieChart } from "../widgets/charts/pie-chart";
+import { PolarChart } from "../widgets/charts/polar-chart";
+import { RadarChart } from "../widgets/charts/radar-chart";
 import { SankeyChart } from "../widgets/charts/sankey-chart";
 import { ScatterChart } from "../widgets/charts/scatter-chart";
 import { Treemap } from "../widgets/charts/treemap";
@@ -75,7 +77,8 @@ import { useDocumentTitle } from "./use-document-title";
  * pairs named sql fences with their query results, the tokens having been
  * emitted by the compile step; the widgets (`Table` with its `Column` carrier, `BigValue`, `Value`, `Delta`, `Sparkline`,
  * `BarChart`, `LineChart`, `AreaChart`, `ScatterChart`, `Histogram`,
- * `Heatmap`, `PieChart`, `FunnelChart`, `Treemap`, `SankeyChart`) resolve
+ * `Heatmap`, `PieChart`, `FunnelChart`, `Treemap`, `SankeyChart`,
+ * `RadarChart`) resolve
  * `data` against that same
  * registry; the input widgets
  * (`Dropdown`, `MultiSelect`, `Slider`, `ButtonGroup`, `TextInput`,
@@ -123,6 +126,8 @@ const mdxComponents: MdxComponentMap = {
   FunnelChart: withCard(FunnelChart),
   Treemap: withCard(Treemap),
   SankeyChart: withCard(SankeyChart),
+  RadarChart: withCard(RadarChart),
+  PolarChart: withCard(PolarChart),
   Dropdown,
   MultiSelect,
   Slider,

@@ -126,6 +126,14 @@ export async function expectAlertNaming(
   for (const term of terms) await expect(alert).toHaveTextContent(term);
 }
 
+/** The chart repainted on the dark surface, with the dark theme's host. */
+export async function expectDarkTheme(
+  canvasElement: HTMLElement,
+): Promise<void> {
+  const host = await readyHost(canvasElement);
+  await expect(host).toHaveAttribute("data-echarts-theme", "dark");
+}
+
 /** A query with no rows draws "0 rows" in the chart's place. */
 export async function expectNoRowsFace(canvas: {
   findByText: (text: string) => Promise<HTMLElement>;
