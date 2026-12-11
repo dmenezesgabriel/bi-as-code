@@ -1,30 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { Row } from "../../data/types";
-import { FormatError } from "../value/types";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
+import {
+  expectBadValueFormatRejected,
+  expectLegendFollowsSeries,
+  RADIAL_CHANNEL_ROWS as CHANNEL_ROWS,
+  RADIAL_PROPS as PROPS,
+  RADIAL_SPLIT_PROPS as SPLIT_PROPS,
+  radialOption,
+} from "./radial-option.fixture";
 import { ariaDescription, tooltipFormatter } from "./series-chart.fixture";
-import { toRadial } from "./to-radial";
 import { toRadarOption } from "./to-radar-option";
 import type { ChartTokens, RadarChartProps } from "./types";
 import type { TooltipParam } from "./to-option";
-
-/** Three checkout stages × two channels — one polygon per channel. */
-const CHANNEL_ROWS: readonly Row[] = [
-  { stage: "Visited", channel: "Direct", orders: 400 },
-  { stage: "Cart", channel: "Direct", orders: 200 },
-  { stage: "Checkout", channel: "Direct", orders: 80 },
-  { stage: "Visited", channel: "Email", orders: 120 },
-  { stage: "Cart", channel: "Email", orders: 60 },
-  { stage: "Checkout", channel: "Email", orders: 20 },
-];
-
-const PROPS = {
-  data: "funnel",
-  category: "stage",
-  value: "orders",
-} as const;
-
-const SPLIT_PROPS = { ...PROPS, series: "channel" } as const;
 
 interface RadarIndicatorProbe {
   readonly name?: string;
@@ -71,17 +59,12 @@ function option(
   rows: readonly Row[] = CHANNEL_ROWS,
   tokens: ChartTokens = LIGHT_CHART_TOKENS,
 ): RadarOptionProbe {
-  const model = toRadial(
+  return radialOption<RadarChartProps, RadarOptionProbe>(
+    toRadarOption,
+    props,
     rows,
-    props.series === undefined
-      ? { category: props.category, value: props.value }
-      : {
-          category: props.category,
-          value: props.value,
-          series: props.series,
-        },
+    tokens,
   );
-  return toRadarOption(model, props, tokens) as RadarOptionProbe;
 }
 
 describe("toRadarOption", () => {
@@ -206,10 +189,7 @@ describe("toRadarOption", () => {
   });
 
   it("shows the legend exactly when the series column is bound", () => {
-    expect(option(SPLIT_PROPS).legend?.top).toBe(0);
-    expect(option(PROPS).legend).toBeUndefined();
-    expect(option({ ...PROPS, legend: true }).legend?.top).toBe(0);
-    expect(option({ ...SPLIT_PROPS, legend: false }).legend).toBeUndefined();
+    expectLegendFollowsSeries((props) => option(props));
   });
 
   it("describes the radar and the column its polygons are split by", () => {
@@ -249,11 +229,6 @@ describe("toRadarOption", () => {
   });
 
   it("throws FormatError naming a bad valueFmt before any row exists", () => {
-    expect(() => option({ ...PROPS, valueFmt: "bogus" }, [])).toThrow(
-      FormatError,
-    );
-    expect(() => option({ ...PROPS, valueFmt: "bogus" }, [])).toThrow(
-      /fmt="bogus"/,
-    );
+    expectBadValueFormatRejected((props, rows) => option(props, rows));
   });
 });

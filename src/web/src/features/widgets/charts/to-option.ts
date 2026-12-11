@@ -15,7 +15,7 @@ import type {
   SeriesModel,
   StackedMode,
   TreemapChartProps,
-  RadarChartProps,
+  RadialChartProps,
   XAxisKind,
 } from "./types";
 import { axisValueRange, seriesValueRange } from "./value-range";
@@ -473,7 +473,8 @@ type ChartKind =
   | "funnel"
   | "treemap"
   | "sankey"
-  | "radar";
+  | "radar"
+  | "polar";
 
 /** Every column-binding shape a chart tag declares. */
 type ChartBindings =
@@ -483,15 +484,15 @@ type ChartBindings =
   | CategoryShareChartProps
   | TreemapChartProps
   | SankeyChartProps
-  | RadarChartProps;
+  | RadialChartProps;
 
 export function describeChart(type: ChartKind, props: ChartBindings): string {
   const split =
     "series" in props && props.series !== undefined
       ? `, split by ${props.series}`
       : "";
-  // A share chart, a treemap and a radar bind category/value — the measure
-  // and the category the slices, rectangles or axes name.
+  // A share chart, a treemap and a radial chart bind category/value — the
+  // measure and the category the slices, rectangles or axes name.
   if ("category" in props)
     return `${describeCategoryChart(type, props)}${split}`;
   // A sankey binds source/target/value and has no x, so it must be read
@@ -516,7 +517,7 @@ export function describeChart(type: ChartKind, props: ChartBindings): string {
  */
 function describeCategoryChart(
   type: ChartKind,
-  props: CategoryShareChartProps | TreemapChartProps | RadarChartProps,
+  props: CategoryShareChartProps | TreemapChartProps | RadialChartProps,
 ): string {
   const innerRadius =
     "innerRadius" in props ? Number(props.innerRadius) : Number.NaN;

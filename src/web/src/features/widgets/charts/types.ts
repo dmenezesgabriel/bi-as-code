@@ -760,3 +760,13 @@ export interface RadarChartProps extends RadialChartProps {
   readonly fill?: boolean;
   readonly showValues?: boolean;
 }
+
+/**
+ * `<PolarChart>`'s prop surface: the radial bindings plus the ring's
+ * stacking. `stack` is unset in the common case — a series-bound chart
+ * stacks its bars by default, and `stack={false}` draws them side by side,
+ * so a channel's own height stays readable at every angle.
+ */
+export interface PolarChartProps extends RadialChartProps {
+  readonly stack?: boolean;
+}

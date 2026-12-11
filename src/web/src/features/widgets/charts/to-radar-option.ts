@@ -1,5 +1,6 @@
 import { unformattedText } from "../value/format";
 import { nameColours, paintedDatum } from "./name-colours";
+import { axisNameFont, truncateAxisName } from "./radial-labels";
 import { drawnValue } from "./share-option";
 import {
   chartChromeOption,
@@ -17,12 +18,6 @@ import type {
   RadarChartProps,
 } from "./types";
 
-/** Past this many indicators the axis names shrink so the grid stays legible. */
-const MANY_INDICATORS = 10;
-const AXIS_NAME_FONT = 12;
-const CROWDED_AXIS_NAME_FONT = 10;
-/** The longest axis name the grid draws before it is elided. */
-const AXIS_NAME_LIMIT = 20;
 /**
  * The grid's radius and centre: 62% of the shorter side, nudged 2% down so
  * the top axis name clears the legend row above it.
@@ -108,10 +103,7 @@ function gridOption(
     center: [...RADAR_CENTER],
     radius: RADAR_RADIUS,
     axisName: {
-      fontSize:
-        model.categories.length > MANY_INDICATORS
-          ? CROWDED_AXIS_NAME_FONT
-          : AXIS_NAME_FONT,
+      fontSize: axisNameFont(model.categories.length),
       formatter: (name?: string) => truncateAxisName(name),
     },
   };
@@ -140,13 +132,6 @@ function indicatorMax(
   // A step is rarely exact in binary floating point (0.1 × 50 arrives as
   // 0.5000000000000001); twelve significant digits keep the ring label round.
   return Number((Math.ceil(largest / step) * step).toPrecision(12));
-}
-
-/** An axis name elided past the limit, so two long names cannot collide. */
-function truncateAxisName(name: string | undefined): string {
-  if (name === undefined) return "";
-  if (name.length <= AXIS_NAME_LIMIT) return name;
-  return `${name.slice(0, AXIS_NAME_LIMIT)}...`;
 }
 
 /**
