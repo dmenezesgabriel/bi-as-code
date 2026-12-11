@@ -839,3 +839,53 @@ export interface CandlestickChartProps extends CandlestickSpec {
   readonly height?: number;
   readonly renderer?: ChartRenderer;
 }
+
+/**
+ * How one waterfall bar relates to the running total: a rise adds to it, a
+ * fall subtracts from it, and a total stands on its own from zero.
+ */
+export type WaterfallBarKind = "increase" | "decrease" | "total";
+
+/**
+ * One bar of a waterfall bridge, already positioned against the running
+ * total. `x` is the raw result cell (the bar's label); the axis formats it,
+ * so the model never carries a formatted string. `value` is the change for an
+ * increase/decrease and the absolute figure for a total, while `start`/`end`
+ * are the running total on either side of the bar — a total always spans
+ * `0..value`. `isComputedTotal` marks the bar the chart appended itself, so a
+ * tooltip can say it did not come from the query.
+ */
+export interface WaterfallStep {
+  readonly x: unknown;
+  readonly kind: WaterfallBarKind;
+  readonly value: number;
+  readonly start: number;
+  readonly end: number;
+  readonly isComputedTotal: boolean;
+}
+
+/**
+ * The bars a waterfall chart draws, in the query's order. The fence owns the
+ * rows and their order; this only computes the running total, and a row that
+ * cannot draw honestly (no x, or a change with no finite value) is absent
+ * rather than drawn as a zero.
+ */
+export interface WaterfallModel {
+  readonly steps: readonly WaterfallStep[];
+}
+
+/**
+ * The column bindings and bridge rules a waterfall resolves against result
+ * rows. `barType` names a column whose `total`/`subtotal` value marks a row as
+ * a total; `totals` names the same rows by their x cell's text when the query
+ * has no marker column. `total` appends a closing bar (default on) labelled
+ * `totalLabel` unless the last row is already a total.
+ */
+export interface WaterfallSpec {
+  readonly x: string;
+  readonly y: string;
+  readonly barType?: string;
+  readonly totals?: readonly string[];
+  readonly total?: boolean;
+  readonly totalLabel?: string;
+}
