@@ -773,3 +773,42 @@ export interface RadarChartProps extends RadialChartProps {
 export interface PolarChartProps extends RadialChartProps {
   readonly stack?: boolean;
 }
+
+/**
+ * One OHLC candle for one x position. The legs stay a named record rather
+ * than ECharts' `[x, open, close, low, high]` tuple: the tuple's order is a
+ * silent swap (`open`↔`close` inverts every candle), so exactly one module
+ * converts this record to the tuple, and a tooltip reads the record. `x` is
+ * the raw result cell, a `Date` included, so the axis can choose `time`.
+ * `volume` is `undefined` when the spec binds no column, the column's cell is
+ * non-finite, or the row has none — the candle still draws.
+ */
+export interface Candle {
+  readonly x: unknown;
+  readonly open: number;
+  readonly high: number;
+  readonly low: number;
+  readonly close: number;
+  readonly volume?: number;
+}
+
+/**
+ * The candles a candlestick chart draws, in the query's order. One candle per
+ * row: a repeated x draws twice, because the fence's `group by` owns
+ * aggregation. A row drops out entirely when its x is null (no axis position)
+ * or any leg is not a finite number — a candle with one leg missing would lie
+ * about the range, and reading the leg as `0` would invent a price.
+ */
+export interface CandlestickModel {
+  readonly candles: readonly Candle[];
+}
+
+/** The column bindings a candlestick resolves against result rows. */
+export interface CandlestickSpec {
+  readonly x: string;
+  readonly open: string;
+  readonly high: string;
+  readonly low: string;
+  readonly close: string;
+  readonly volume?: string;
+}
