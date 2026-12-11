@@ -131,6 +131,17 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
     ],
   },
   {
+    route: "/components/polar-chart",
+    file: "pages/components/polar-chart.md",
+    // The filter example pairs the polar with a MultiSelect, the
+    // cross-filter example with a table of the rows the legend narrows.
+    drawn: [
+      { tag: /<PolarChart\b/g, live: charts },
+      { tag: /<MultiSelect\b/g, live: comboboxes },
+      { tag: /<Table\b/g, live: resultTables },
+    ],
+  },
+  {
     route: "/layout/callout",
     file: "pages/layout/callout.md",
     drawn: [

@@ -43,6 +43,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Without `series` the measure draws one bar series, so there is no legend. */
+export const SingleSeries: Story = {
+  decorators: RADIAL_DATA,
+  play: async ({ canvasElement }) => {
+    const host = await readyHost(canvasElement);
+    expect(host).toHaveAttribute(
+      "aria-label",
+      "polar chart of sessions by stage",
+    );
+    const option = await appliedOption<PolarOptionProbe>(canvasElement);
+    expect(option.angleAxis?.[0]?.data).toEqual([...RADIAL_STAGE_CATEGORIES]);
+    expect(barNames(option)).toEqual(["sessions"]);
+    expect(option.legend ?? []).toHaveLength(0);
+  },
+};
+
 /**
  * `series="channel"` draws one bar series per channel, stacked at each
  * angle by default, and shows the legend.
