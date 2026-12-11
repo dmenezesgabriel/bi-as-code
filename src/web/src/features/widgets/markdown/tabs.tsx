@@ -56,7 +56,7 @@ function triggerClasses(variant: TabsVariant, fullWidth: boolean): string {
 
 function indicatorClasses(variant: TabsVariant): string {
   return cn(
-    "absolute top-[var(--active-tab-top)] left-[var(--active-tab-left)] h-[var(--active-tab-height)] w-[var(--active-tab-width)] transition-[left,width] duration-200",
+    "absolute top-[var(--active-tab-top)] left-[var(--active-tab-left)] h-[var(--active-tab-height)] w-[var(--active-tab-width)] transition-[left,width]",
     INDICATOR_VARIANTS[variant],
   );
 }

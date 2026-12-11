@@ -40,6 +40,7 @@ const OVERRIDES: readonly [extra: string, replaced: string][] = [
   ["text-base", "text-sm"],
   ["text-muted-foreground", "text-foreground"],
   ["shadow-elevation-2", "shadow-elevation-3"],
+  ["transition-none", "transition-[opacity,scale]"],
 ];
 
 describe("popupSurface merge invariants", () => {

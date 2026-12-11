@@ -285,6 +285,14 @@ The rows in Known debt below that a slice can close.
 | SL-095 | `MDX` expression refs (`data={orders}`) resolve like string refs — demo entry: `bin/biac dev` → a page using `data={orders}`                                                                                                                              | open  |
 | SL-096 | The flaky `page-chrome.feature` config-reload step and the `apache-arrow` `arrow2csv` bin warning are fixed at their cause, and each Known debt row they close is removed — demo entry: `pnpm install` prints no warning, `pnpm gate` shows no flaky test | open  |
 
+## Phase 18 — Interaction polish
+
+The chrome's motion, decided once: one duration and ease for every transition, popups that enter and leave, press and row feedback, and one reduce-motion stop.
+
+| Id     | Slice                                                                                                                                                                                                                    | State   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| SL-097 | One motion rhythm across the chrome: a single duration and ease token, popups that enter and leave, press and row feedback, and one reduce-motion stop — demo entry: `bin/biac dev` → any page's language menu and table | shipped |
+
 ## Known debt
 
 Tracked, not fixed silently. Each is closed by a slice, not by a drive-by edit.

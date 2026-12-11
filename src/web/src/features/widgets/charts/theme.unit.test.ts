@@ -185,13 +185,15 @@ describe("chartTheme tooltip", () => {
   });
 
   it.each(TOKEN_SETS)(
-    "rounds the %s tooltip from the radius scale",
+    "rounds and lifts the %s tooltip from the page's own tokens",
     (_m, tokens) => {
       const theme = chartTheme(tokens) as { tooltip?: TooltipTheme };
 
       const css = theme.tooltip?.extraCssText;
 
-      expect(css).toBe("border-radius: var(--radius-sm);");
+      expect(css).toBe(
+        "border-radius: var(--radius-sm); box-shadow: var(--elevation-3);",
+      );
     },
   );
 });
