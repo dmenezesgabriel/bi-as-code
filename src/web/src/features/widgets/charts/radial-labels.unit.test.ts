@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { axisNameFont, axisRotation, truncateAxisName } from "./radial-labels";
+import {
+  axisNameFont,
+  axisRotation,
+  truncateAxisName,
+  wrapAxisName,
+} from "./radial-labels";
 
 describe("truncateAxisName", () => {
   it("keeps a name at the twenty-character limit intact", () => {
@@ -12,6 +17,32 @@ describe("truncateAxisName", () => {
 
   it("reads an absent name as empty text rather than the word undefined", () => {
     expect(truncateAxisName(undefined)).toBe("");
+  });
+});
+
+describe("wrapAxisName", () => {
+  it("keeps a short name on one line", () => {
+    expect(wrapAxisName("Cart")).toBe("Cart");
+  });
+
+  it("breaks two words onto two lines rather than past the line width", () => {
+    expect(wrapAxisName("Visited site")).toBe("Visited\nsite");
+  });
+
+  it("packs as many whole words per line as the width allows", () => {
+    expect(wrapAxisName("Viewed a product")).toBe("Viewed a\nproduct");
+  });
+
+  it("elides a single word wider than a line instead of overflowing", () => {
+    expect(wrapAxisName("a".repeat(25))).toBe(`${"a".repeat(9)}\u2026`);
+  });
+
+  it("collapses whitespace so a data newline never adds a third line", () => {
+    expect(wrapAxisName("Added \n to\tcart")).toBe("Added to\ncart");
+  });
+
+  it("reads an absent name as empty text rather than the word undefined", () => {
+    expect(wrapAxisName(undefined)).toBe("");
   });
 });
 

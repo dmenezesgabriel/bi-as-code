@@ -38,7 +38,7 @@ order by channel, stage_order
 
 ### Shape from a query
 
-`data`, `category` and `value` are all a radar needs. Each axis is named in place, and hovering the polygon lists its measure at every axis.
+`data`, `category` and `value` are all a radar needs. Each axis is named in place, and hovering the polygon lists its measure at every axis. An axis name longer than a line wraps onto a second line; a single word too wide for a line is elided.
 
 ```mdx echo
 <RadarChart data="stage_totals" category="stage" value="sessions" />

@@ -11,7 +11,7 @@ The chart issues no query of its own and does not add up: it draws the rows the 
 
 `series` names a second column and draws one bar series per distinct value in it, with the legend on — a channel's checkout stages read as one ring segment per stage, split into each channel's share. Stacked is the default, so each angle's segments add up to its total; `stack={false}` draws every channel's bar side by side at the angle, so a series' own height stays readable. Without `series` the measure draws one bar series named after the `value` column, and the legend is off.
 
-An angle name is elided past 20 characters so two long names cannot collide. Past eight angles the names turn 45° to clear their neighbours, and past ten they step down to a smaller font.
+An angle name longer than a line wraps onto a second line and is elided past 20 characters, so two long names cannot collide; a single word too wide for a line is elided. Past eight angles the names turn 45° to clear their neighbours, and past ten they step down to a smaller font.
 
 Every bar reads the same model: a cell the query does not return reads `0`, and so does a cell that is not a finite non-negative number — a radius has no negative direction. Two rows for the same angle and series draw the last row's value. A row with no category is left out — it has no angle to land on — and when the query returns no rows the chart shows "0 rows".
 

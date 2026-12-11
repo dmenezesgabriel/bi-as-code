@@ -1,6 +1,6 @@
 import { unformattedText } from "../value/format";
 import { nameColours, paintedDatum } from "./name-colours";
-import { axisNameFont, truncateAxisName } from "./radial-labels";
+import { axisNameFont, wrapAxisName } from "./radial-labels";
 import { drawnValue } from "./share-option";
 import {
   chartChromeOption,
@@ -19,11 +19,16 @@ import type {
 } from "./types";
 
 /**
- * The grid's radius and centre: 62% of the shorter side, nudged 2% down so
- * the top axis name clears the legend row above it.
+ * The grid's radius and centre: the largest radius whose wrapped names
+ * still end inside a phone-width card, measured on a 293 px host — the
+ * widest side name, "Purchased", ends at 291 px. 53% would end at 294 in
+ * the browser tier, so 52% is the ceiling that holds in both font states.
+ * Nudged 2% down so the top name clears the legend row above it.
  */
-const RADAR_RADIUS = "62%";
+const RADAR_RADIUS = "52%";
 const RADAR_CENTER = ["50%", "52%"] as const;
+/** Grid point to axis name: tight, so a wrapped name still fits the card. */
+const AXIS_NAME_GAP = 8;
 /** Enough area opacity to tell two polygons apart without hiding the grid. */
 const AREA_OPACITY = 0.2;
 /** The vertex marker, small enough that many indicators do not read as dots. */
@@ -89,8 +94,8 @@ function legendOn(props: RadarChartProps): boolean {
  * The radar grid: one indicator per category, every one reading the same
  * maximum so a polygon's distance means the same thing on every axis. Axis
  * names are the categories as text (a numeric category must not reach
- * ECharts as a number), elided past 20 characters, with the font stepped
- * down when the grid crowds.
+ * ECharts as a number), wrapped onto a second line at the 20-character
+ * limit, with the font stepped down when the grid crowds.
  */
 function gridOption(
   model: RadialModel,
@@ -105,9 +110,10 @@ function gridOption(
     shape: props.shape ?? "polygon",
     center: [...RADAR_CENTER],
     radius: RADAR_RADIUS,
+    axisNameGap: AXIS_NAME_GAP,
     axisName: {
       fontSize: axisNameFont(model.categories.length),
-      formatter: (name?: string) => truncateAxisName(name),
+      formatter: (name?: string) => wrapAxisName(name),
     },
   };
 }

@@ -501,8 +501,8 @@ export function pointLabelTexts(
 /** How many charts `pages/weekly-review.md` draws. */
 export const WEEKLY_REVIEW_CHART_COUNT = 8;
 
-/** The orders dashboard's charts: the region bar, the weekly line, the donut, the funnel, the session treemap, the channel flow and the sessions bar. */
-const ORDERS_DASHBOARD_CHART_COUNT = 7;
+/** The orders dashboard's charts: the region bar, the weekly line, the donut, the funnel, the session treemap, the channel flow, the checkout radar, the checkout ring and the sessions bar. */
+const ORDERS_DASHBOARD_CHART_COUNT = 9;
 
 /**
  * Opens the orders dashboard on the dev server at `url` and waits for all

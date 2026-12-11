@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Row } from "../../data/types";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import {
+  expectAxisNamesWrapped,
   expectBadValueFormatRejected,
   expectLegendFollowsSeries,
   RADIAL_CHANNEL_ROWS as CHANNEL_ROWS,
@@ -81,7 +82,7 @@ describe("toPolarOption", () => {
   });
 
   it("keeps an inner ring clear of the drawn bars and their labels", () => {
-    expect(option().polar?.radius).toEqual(["5%", "80%"]);
+    expect(option().polar?.radius).toEqual(["5%", "76%"]);
   });
 
   it("hides the radius axis, whose ticks would repeat the bar lengths", () => {
@@ -112,15 +113,10 @@ describe("toPolarOption", () => {
     ).toBe(10);
   });
 
-  it("truncates an angle label past twenty characters", () => {
-    const rows: readonly Row[] = [
-      { stage: "a".repeat(25), orders: 4 },
-      { stage: "Cart", orders: 6 },
-      { stage: "Checkout", orders: 8 },
-    ];
-    const formatter = option(PROPS, rows).angleAxis?.axisLabel?.formatter;
-    expect(formatter?.("a".repeat(25))).toBe(`${"a".repeat(20)}...`);
-    expect(formatter?.("Cart")).toBe("Cart");
+  it("wraps an angle label at the line width and elides a word that cannot", () => {
+    expectAxisNamesWrapped(
+      (props, rows) => option(props, rows).angleAxis?.axisLabel?.formatter,
+    );
   });
 
   it("draws one polar bar series per series, index-aligned with the angles", () => {

@@ -6,6 +6,8 @@ const AXIS_NAME_FONT = 12;
 const CROWDED_AXIS_NAME_FONT = 10;
 /** The longest axis name the grid draws before it is elided. */
 const AXIS_NAME_LIMIT = 20;
+/** The longest line an axis name draws before it wraps. */
+const AXIS_NAME_LINE_LIMIT = 10;
 /** Degrees an angle axis rotates its labels when they crowd. */
 const CROWDED_ROTATION_DEG = 45;
 
@@ -41,4 +43,37 @@ export function truncateAxisName(name: string | undefined): string {
   if (name === undefined) return "";
   if (name.length <= AXIS_NAME_LIMIT) return name;
   return `${name.slice(0, AXIS_NAME_LIMIT)}...`;
+}
+
+/**
+ * Wraps an axis name into lines no wider than the line limit: a radar draws
+ * its names outside the grid, so an unwrapped name runs past a phone-width
+ * host's edge and the host's clip cuts the stage's own name. Words stay
+ * whole (the 20-character elision applies first); a single word wider than
+ * a line is elided rather than drawn past the edge. Data whitespace is
+ * collapsed, so a newline in a category cannot add a line of its own.
+ *
+ * @example
+ * wrapAxisName("Viewed a product"); // "Viewed a\nproduct"
+ */
+export function wrapAxisName(name: string | undefined): string {
+  const words = truncateAxisName(name).replace(/\s+/g, " ").trim().split(" ");
+  const lines: string[] = [];
+  for (const word of words) {
+    if (word === "") continue;
+    if (word.length > AXIS_NAME_LINE_LIMIT) {
+      lines.push(`${word.slice(0, AXIS_NAME_LINE_LIMIT - 1)}\u2026`);
+      continue;
+    }
+    const last = lines[lines.length - 1];
+    if (
+      last !== undefined &&
+      last.length + 1 + word.length <= AXIS_NAME_LINE_LIMIT
+    ) {
+      lines[lines.length - 1] = `${last} ${word}`;
+      continue;
+    }
+    lines.push(word);
+  }
+  return lines.join("\n");
 }

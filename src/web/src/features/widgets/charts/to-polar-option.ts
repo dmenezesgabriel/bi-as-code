@@ -1,6 +1,6 @@
 import { unformattedText } from "../value/format";
 import { nameColours, paintedDatum } from "./name-colours";
-import { axisNameFont, axisRotation, truncateAxisName } from "./radial-labels";
+import { axisNameFont, axisRotation, wrapAxisName } from "./radial-labels";
 import { drawnValue } from "./share-option";
 import {
   chartChromeOption,
@@ -20,9 +20,11 @@ import type {
 
 /**
  * The ring's inner and outer radius: a small hole clears the centre, and
- * the outer edge stops at 80% of the box so the angle labels have room.
+ * the outer edge stops at 76% of the box — at 80% the widest side label,
+ * "Purchased", starts a few pixels before a 293 px host's left edge in the
+ * browser tier's fallback font.
  */
-const POLAR_RADIUS = ["5%", "80%"] as const;
+const POLAR_RADIUS = ["5%", "76%"] as const;
 /** The stack key every series shares, so bars stack by angle position. */
 const STACK_ID = "total";
 
@@ -90,8 +92,8 @@ function legendOn(props: PolarChartProps): boolean {
 /**
  * The angle axis: the categories in the model's order as text (a numeric
  * category must not reach ECharts as a number), its own line and ticks
- * hidden so the bars are the only marks on the ring, and labels that
- * truncate, rotate and shrink as the categories crowd.
+ * hidden so the bars are the only marks on the ring, and labels that wrap,
+ * rotate and shrink as the categories crowd.
  */
 function angleAxisOption(model: RadialModel): Record<string, unknown> {
   const count = model.categories.length;
@@ -104,7 +106,7 @@ function angleAxisOption(model: RadialModel): Record<string, unknown> {
       show: true,
       rotate: axisRotation(count),
       fontSize: axisNameFont(count),
-      formatter: (name?: string) => truncateAxisName(name),
+      formatter: (name?: string) => wrapAxisName(name),
     },
   };
 }

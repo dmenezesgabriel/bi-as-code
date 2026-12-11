@@ -84,6 +84,31 @@ export function expectLegendFollowsSeries(
   ).toBeUndefined();
 }
 
+/**
+ * Proves the chart's axis-name formatter wraps at the line width, keeps a
+ * short word whole and elides a single word wider than a line — the same
+ * rule for the radar grid and the polar ring.
+ *
+ * @example
+ * expectAxisNamesWrapped((props, rows) => option(props, rows).radar?.axisName?.formatter);
+ */
+export function expectAxisNamesWrapped(
+  formatterOf: (
+    props: RadialChartProps,
+    rows: readonly Row[],
+  ) => ((name?: string) => string) | undefined,
+): void {
+  const rows: readonly Row[] = [
+    { stage: "Viewed a product", orders: 4 },
+    { stage: "a".repeat(25), orders: 6 },
+    { stage: "Cart", orders: 8 },
+  ];
+  const formatter = formatterOf(RADIAL_PROPS, rows);
+  expect(formatter?.("Viewed a product")).toBe("Viewed a\nproduct");
+  expect(formatter?.("a".repeat(25))).toBe(`${"a".repeat(9)}\u2026`);
+  expect(formatter?.("Cart")).toBe("Cart");
+}
+
 /** The legend row's top offset, or `undefined` when the legend is off. */
 function legendTop(option: unknown): unknown {
   return (option as { legend?: { top?: number } }).legend?.top;

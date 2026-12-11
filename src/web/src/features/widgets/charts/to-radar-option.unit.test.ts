@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Row } from "../../data/types";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import {
+  expectAxisNamesWrapped,
   expectBadValueFormatRejected,
   expectLegendFollowsSeries,
   RADIAL_CHANNEL_ROWS as CHANNEL_ROWS,
@@ -44,6 +45,7 @@ interface RadarOptionProbe {
     readonly shape?: string;
     readonly center?: readonly unknown[];
     readonly radius?: string;
+    readonly axisNameGap?: number;
     readonly axisName?: {
       readonly fontSize?: number;
       readonly formatter?: (name?: string) => string;
@@ -121,18 +123,14 @@ describe("toRadarOption", () => {
   it("keeps the grid clear of its axis names and the legend row", () => {
     const radar = option().radar;
     expect(radar?.center).toEqual(["50%", "52%"]);
-    expect(radar?.radius).toBe("62%");
+    expect(radar?.radius).toBe("52%");
+    expect(radar?.axisNameGap).toBe(8);
   });
 
-  it("truncates an axis name past twenty characters", () => {
-    const rows: readonly Row[] = [
-      { stage: "a".repeat(25), orders: 4 },
-      { stage: "Cart", orders: 6 },
-      { stage: "Checkout", orders: 8 },
-    ];
-    const formatter = option(PROPS, rows).radar?.axisName?.formatter;
-    expect(formatter?.("a".repeat(25))).toBe(`${"a".repeat(20)}...`);
-    expect(formatter?.("Cart")).toBe("Cart");
+  it("wraps an axis name at the line width and elides a word that cannot", () => {
+    expectAxisNamesWrapped(
+      (props, rows) => option(props, rows).radar?.axisName?.formatter,
+    );
   });
 
   it("shrinks the axis-name font past ten indicators", () => {

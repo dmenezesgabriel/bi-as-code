@@ -319,6 +319,83 @@ test("the area chart's tooltip is drawn whole inside its chart at 375 px", async
   );
 });
 
+test("the radial charts' name texts stay inside their hosts at phone width", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openOrdersDashboardCharts(page, biacDev.url);
+
+  // The host clips its overflow, so a name laid out past an edge is cut —
+  // a stage a reader can no longer recognise. Read where the engine paints
+  // each text, not the option that asked for it: host 6 is the radar, host
+  // 7 the polar ring.
+  for (const hostIndex of [6, 7]) {
+    const painted = await paintedTexts(page, hostIndex);
+
+    const names = painted.texts.filter((box) => /[a-z]/i.test(box.text ?? ""));
+    expect(names.length).toBeGreaterThanOrEqual(4);
+    for (const box of painted.texts) {
+      const where = `"${box.text}" on host ${hostIndex}`;
+      expect(box.left, `${where} starts at ${box.left}`).toBeGreaterThanOrEqual(
+        0,
+      );
+      expect(box.right, `${where} ends at ${box.right}`).toBeLessThanOrEqual(
+        painted.width,
+      );
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+/** Every painted text's box on chart host `hostIndex`, in host pixels. */
+async function paintedTexts(page: Page, hostIndex: number) {
+  return page.evaluate((index) => {
+    interface PaintedText {
+      style?: { text?: string };
+      getBoundingRect(): {
+        clone(): {
+          applyTransform(transform: unknown): void;
+          x: number;
+          width: number;
+        };
+      };
+      getComputedTransform(): unknown;
+    }
+    const host = document.querySelectorAll<HTMLElement>("[data-echarts-theme]")[
+      index
+    ];
+    if (!host)
+      throw new Error(`the chart host ${index} is not in the document`);
+    const chart = (
+      host as unknown as {
+        echartsInstance?: {
+          getZr(): { storage: { getDisplayList(): PaintedText[] } };
+        };
+      }
+    ).echartsInstance;
+    if (!chart)
+      throw new Error(`the chart host ${index} has no echartsInstance`);
+    return {
+      width: host.clientWidth,
+      texts: chart
+        .getZr()
+        .storage.getDisplayList()
+        .filter((el) => el.style?.text)
+        .map((el) => {
+          const box = el.getBoundingRect().clone();
+          box.applyTransform(el.getComputedTransform());
+          return {
+            text: el.style?.text,
+            left: box.x,
+            right: box.x + box.width,
+          };
+        }),
+    };
+  }, hostIndex);
+}
+
 test("the theme toggle repaints every chart in the other palette", async ({
   page,
   biacDevMutable,
