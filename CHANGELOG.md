@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.5.0...v0.6.0) (2026-12-11)
+
+
+### Features
+
+* **web:** add radar and polar charts ([#60](https://github.com/dmenezesgabriel/bi-as-code/issues/60)) ([747d8af](https://github.com/dmenezesgabriel/bi-as-code/commit/747d8afbd1a58e8d8ef4e551452f5510e97ae87b))
+
 ## [0.5.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.4.0...v0.5.0) (2026-12-11)
 
 
