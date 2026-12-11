@@ -1,10 +1,11 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Row } from "../../data/types";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import { renderWithRegistry } from "../value/registry-harness";
-import type { EChartHostElement } from "./types";
+import type { ChartOption, EChartHostElement } from "./types";
+import { BoundChart } from "./bound-chart";
 import { BarChart } from "./bar-chart";
 import { Histogram } from "./histogram-chart";
 import {
@@ -217,5 +218,81 @@ describe("<BoundChart> title and subtitle", () => {
       PAINTED,
     );
     expect(screen.queryByRole("figure")).toBeNull();
+  });
+});
+
+/**
+ * A bound chart whose below-plot slot echoes the projected model, so the
+ * test reads both halves of the contract: the slot sees the drawn model and
+ * only renders while a plot is drawn.
+ */
+function renderWithBelowPlot(db: FakeDuckDb, data = "orders"): void {
+  renderWithRegistry(
+    <BoundChart
+      data={data}
+      renderer="svg"
+      model={(rows) => rows.length}
+      option={(): ChartOption => ({ series: [] })}
+      belowPlot={(count) => <p>Bridged {count} rows</p>}
+    />,
+    { db, blocks: [ORDERS_REGIONAL] },
+  );
+}
+
+describe("<BoundChart> below-plot slot", () => {
+  it("hangs the slot under the plot, fed the projected model", async () => {
+    renderWithBelowPlot(FakeDuckDb.withRows(REGIONAL_ROWS));
+
+    const slot = await screen.findByText(
+      `Bridged ${REGIONAL_ROWS.length} rows`,
+    );
+    const host = await waitFor(() => {
+      const found = document.querySelector("[data-echarts-theme]");
+      expect(found).not.toBeNull();
+      return found as Element;
+    }, PAINTED);
+    // The host precedes the slot: a key row reads under its plot.
+    expect(host.compareDocumentPosition(slot)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("draws no slot while no plot is drawn", async () => {
+    const faces: readonly {
+      readonly face: string;
+      readonly render: () => void;
+      readonly awaitFace: () => Promise<unknown>;
+    }[] = [
+      {
+        face: "loading",
+        render: () => renderWithBelowPlot(FakeDuckDb.pending()),
+        awaitFace: () => screen.findByRole("status"),
+      },
+      {
+        face: "error",
+        render: () => renderWithBelowPlot(FakeDuckDb.failing("boom")),
+        awaitFace: () => screen.findByRole("alert"),
+      },
+      {
+        face: "unknown name",
+        render: () => renderWithBelowPlot(new FakeDuckDb(), "missing"),
+        awaitFace: () => screen.findByRole("alert"),
+      },
+      {
+        face: "empty",
+        render: () => renderWithBelowPlot(FakeDuckDb.withRows([])),
+        awaitFace: () => screen.findByText("0 rows"),
+      },
+    ];
+    for (const { face, render, awaitFace } of faces) {
+      render();
+      // Await the face itself before judging the slot absent.
+      await awaitFace();
+      expect(
+        screen.queryByText(/^Bridged /),
+        `the ${face} face draws no key row`,
+      ).toBeNull();
+      cleanup();
+    }
   });
 });

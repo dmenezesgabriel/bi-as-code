@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement } from "react";
+import { useMemo, type ReactElement, type ReactNode } from "react";
 import { cn } from "../../../lib/cn";
 import { useThemeMode } from "../../chrome/theme-mode";
 import type { Row } from "../../data/types";
@@ -71,6 +71,13 @@ interface BoundChartProps<M> {
    * an all-non-numeric column — show the empty face rather than bare axes.
    */
   isEmpty?: (model: M) => boolean;
+  /**
+   * Chrome that reads the drawn model and hangs under the plot — a waterfall's
+   * kind key. Rendered only while a plot is drawn: the empty, loading, error
+   * and unknown-name faces have no bars for a key to name, so the projection
+   * that feeds it never runs there.
+   */
+  belowPlot?: (model: M) => ReactNode;
   option: (model: M, domain?: M) => ChartOption;
 }
 
@@ -83,6 +90,8 @@ interface BoundChartProps<M> {
  * `aria-busy`, until its rows land (ADR-0007).
  * The projection runs inside `ChartResult`'s callback so its typed errors
  * (ColumnError/FormatError) land on the chart's error face.
+ * `belowPlot` hangs a chart's own key row under the plot, fed the model that
+ * was drawn, so no key ever names a kind the chart is not showing.
  * `select="crossfilter"` wires the gestures the bound fields support —
  * `pointField` attaches the mark-click interactor, `brushAxis` the interval
  * brush (whose option fragment rides along, the `brush` key being what
@@ -197,12 +206,15 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
                   }
                 : undefined;
             return (
-              <EChart
-                option={option}
-                height={height}
-                renderer={props.renderer}
-                events={events}
-              />
+              <>
+                <EChart
+                  option={option}
+                  height={height}
+                  renderer={props.renderer}
+                  events={events}
+                />
+                {props.belowPlot?.(model)}
+              </>
             );
           }}
         </ChartResult>
