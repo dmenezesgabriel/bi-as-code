@@ -2,7 +2,7 @@ import { useFilteredQueryClient } from "../../filters/use-filtered-query-rows";
 import type { FilterIds } from "../../filters/filter-ids";
 import type { QueryResult } from "../../pages/types";
 import type { QueryClient, QueryShape } from "../../crossfilter/types";
-import { DEFAULT_CHART_HEIGHT } from "./echart";
+import { DEFAULT_CHART_HEIGHT } from "./chart-height";
 import { useSettledChartResult } from "./use-settled-chart-result";
 
 /**

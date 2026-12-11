@@ -889,3 +889,29 @@ export interface WaterfallSpec {
   readonly total?: boolean;
   readonly totalLabel?: string;
 }
+
+/**
+ * `<WaterfallChart>`'s prop surface: the bridge rules plus the card chrome
+ * every chart carries. `labels` prints each bar's value at its free end
+ * (default on) and asks the axis for the room a below-bar label needs;
+ * `connectors` draws the guide from each bar's end to the next (default on).
+ * `seriesColors` repaints the kinds by the label they read — `Increase`,
+ * `Decrease`, `Total` — defaulting to `--positive`, `--negative` and the
+ * first palette colour. There is no `select`: a bar spans two running
+ * totals, not the `[x, y]` tuple a point click predicates.
+ */
+export interface WaterfallChartProps extends WaterfallSpec {
+  readonly data: string;
+  readonly filters?: FilterIds;
+  readonly xFmt?: string;
+  readonly yFmt?: string;
+  readonly labels?: boolean;
+  readonly connectors?: boolean;
+  readonly seriesColors?: Readonly<Record<string, string>>;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly xTitle?: string;
+  readonly yTitle?: string;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}

@@ -28,6 +28,7 @@ import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
 import { useEffect, useRef, type ReactElement } from "react";
 import { cn } from "../../../lib/cn";
 import { useThemeMode } from "../../chrome/theme-mode";
+import { DEFAULT_CHART_HEIGHT } from "./chart-height";
 import { fitTimeAxisLabels } from "./fit-time-axis-labels";
 import { chartTheme } from "./theme";
 import { useChartTokens } from "./use-chart-tokens";
@@ -69,13 +70,6 @@ echarts.use([
   CanvasRenderer,
   SVGRenderer,
 ]);
-
-/**
- * The host height when the author doesn't set one — also the height the
- * chart widgets size their loading/error/empty faces to, so a state's box
- * reserves the pixels the canvas would claim.
- */
-export const DEFAULT_CHART_HEIGHT = 300;
 
 /**
  * Mounts an echarts instance on a host that has a real box: the ready

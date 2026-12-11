@@ -31,7 +31,7 @@ export const CONNECTOR_ALPHA = 0.5;
 
 export const LABEL_FONT_SIZE = 11;
 /** Vertical gap between a bar's free end and its value label. */
-const LABEL_GAP_PX = 4;
+export const LABEL_GAP_PX = 4;
 /** Air on either side of a label before it counts as colliding with its neighbour. */
 export const LABEL_SIDE_PADDING_PX = 3;
 /**

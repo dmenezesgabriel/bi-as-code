@@ -17,6 +17,7 @@ import type {
   StackedMode,
   TreemapChartProps,
   RadialChartProps,
+  WaterfallChartProps,
   XAxisKind,
 } from "./types";
 import { axisValueRange, seriesValueRange } from "./value-range";
@@ -484,7 +485,8 @@ type ChartKind =
   | "sankey"
   | "radar"
   | "polar"
-  | "candlestick";
+  | "candlestick"
+  | "waterfall";
 
 /** Every column-binding shape a chart tag declares. */
 type ChartBindings =
@@ -495,7 +497,8 @@ type ChartBindings =
   | TreemapChartProps
   | SankeyChartProps
   | RadialChartProps
-  | CandlestickChartProps;
+  | CandlestickChartProps
+  | WaterfallChartProps;
 
 export function describeChart(type: ChartKind, props: ChartBindings): string {
   const split =
