@@ -595,6 +595,23 @@ describe("describeChart", () => {
       "radar chart of orders by channel, split by region",
     );
   });
+  it("names a candlestick's four legs, its x and the volume column", () => {
+    const candle = {
+      data: "share_price",
+      x: "day",
+      open: "open",
+      high: "high",
+      low: "low",
+      close: "close",
+    } as const;
+
+    expect(describeChart("candlestick", candle)).toBe(
+      "candlestick chart of open, high, low, close by day",
+    );
+    expect(describeChart("candlestick", { ...candle, volume: "shares" })).toBe(
+      "candlestick chart of open, high, low, close by day, with volume from shares",
+    );
+  });
   it("names a treemap's parent level and a sankey's two endpoints", () => {
     expect(
       describeChart("treemap", {

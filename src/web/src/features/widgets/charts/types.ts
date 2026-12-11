@@ -186,6 +186,10 @@ export interface ChartTokens {
   readonly popoverBorder: string;
   /** A label inside a mark sits on the series fill, not on the page. */
   readonly labelInside: string;
+  /** A rise — an up candle's body and a positive delta. */
+  readonly positive: string;
+  /** A fall — a down candle's body and a negative delta. */
+  readonly negative: string;
   /** The categorical palette; series pick colours by index. */
   readonly series: readonly string[];
   /**
@@ -811,4 +815,27 @@ export interface CandlestickSpec {
   readonly low: string;
   readonly close: string;
   readonly volume?: string;
+}
+
+/**
+ * `<CandlestickChart>`'s prop surface: the OHLC bindings plus the card chrome
+ * every chart carries. `volumeFmt` formats the volume band's ticks and tooltip
+ * row (defaulting to whole numbers); `upColor`/`downColor` repaint the candle
+ * bodies, defaulting to the page's `--positive`/`--negative` so a rise reads
+ * the same here as in a table's delta.
+ */
+export interface CandlestickChartProps extends CandlestickSpec {
+  readonly data: string;
+  readonly filters?: FilterIds;
+  readonly xFmt?: string;
+  readonly yFmt?: string;
+  readonly volumeFmt?: string;
+  readonly upColor?: string;
+  readonly downColor?: string;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly xTitle?: string;
+  readonly yTitle?: string;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
 }

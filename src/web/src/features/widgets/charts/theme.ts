@@ -23,6 +23,8 @@ export function readChartTokens(read: ReadToken): ChartTokens {
     popover: token("--popover"),
     popoverBorder: token("--popover-border"),
     labelInside: token("--chart-label-inside"),
+    positive: token("--positive"),
+    negative: token("--negative"),
     series: Array.from({ length: SERIES_TOKEN_COUNT }, (_, i) =>
       token(`--chart-${i + 1}`),
     ),

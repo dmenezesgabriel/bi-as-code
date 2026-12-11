@@ -3,6 +3,7 @@ import type { FormatRange } from "../value/types";
 import { toPercentageStack } from "./stack";
 import { pinnedTimeTicks } from "./time-ticks";
 import type {
+  CandlestickChartProps,
   ChartOption,
   ChartSeries,
   ChartTokens,
@@ -193,7 +194,7 @@ export function gridOption(
 
 export function xAxisOption(
   model: { readonly xDomain: readonly unknown[]; readonly xType: XAxisKind },
-  props: SeriesChartProps,
+  props: { readonly xFmt?: string; readonly xTitle?: string },
 ): Record<string, unknown> {
   const xRange =
     model.xType === "value" ? axisValueRange(model.xDomain) : undefined;
@@ -482,7 +483,8 @@ type ChartKind =
   | "treemap"
   | "sankey"
   | "radar"
-  | "polar";
+  | "polar"
+  | "candlestick";
 
 /** Every column-binding shape a chart tag declares. */
 type ChartBindings =
@@ -492,7 +494,8 @@ type ChartBindings =
   | CategoryShareChartProps
   | TreemapChartProps
   | SankeyChartProps
-  | RadialChartProps;
+  | RadialChartProps
+  | CandlestickChartProps;
 
 export function describeChart(type: ChartKind, props: ChartBindings): string {
   const split =
@@ -514,8 +517,19 @@ export function describeChart(type: ChartKind, props: ChartBindings): string {
     return `heatmap chart of ${props.value} by ${props.x} and ${props.y}`;
   }
   if ("value" in props) return `histogram chart of ${props.value}${split}`;
+  // A candle binds four legs and no `y` — name each leg, then the volume the
+  // overlay band reads when one is bound.
+  if ("open" in props) return describeCandleChart(props);
   const ys = Array.isArray(props.y) ? props.y.join(", ") : props.y;
   return `${type} chart of ${ys} by ${props.x}${split}`;
+}
+
+/** A candlestick's four legs, its x and the volume column it overlays. */
+function describeCandleChart(props: CandlestickChartProps): string {
+  const legs = [props.open, props.high, props.low, props.close].join(", ");
+  const volume =
+    props.volume === undefined ? "" : `, with volume from ${props.volume}`;
+  return `candlestick chart of ${legs} by ${props.x}${volume}`;
 }
 
 /**
