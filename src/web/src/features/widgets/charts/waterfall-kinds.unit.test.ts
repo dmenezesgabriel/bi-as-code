@@ -1,6 +1,49 @@
 import { describe, expect, it } from "vitest";
 import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
-import { waterfallKindColours, waterfallKindLabel } from "./waterfall-kinds";
+import {
+  waterfallKeyKinds,
+  waterfallKindColours,
+  waterfallKindLabel,
+} from "./waterfall-kinds";
+import type { WaterfallBarKind, WaterfallModel } from "./types";
+
+/** A bridge of one bar per kind, in the order given. */
+function bridge(...kinds: WaterfallBarKind[]): WaterfallModel {
+  return {
+    steps: kinds.map((kind, x) => ({
+      x,
+      kind,
+      value: 10,
+      start: 0,
+      end: 10,
+      isComputedTotal: false,
+    })),
+  };
+}
+
+describe("waterfallKeyKinds", () => {
+  it("names the kinds the bridge drew, in Increase / Decrease / Total order", () => {
+    expect(waterfallKeyKinds(bridge("total", "decrease", "increase"))).toEqual([
+      "increase",
+      "decrease",
+      "total",
+    ]);
+  });
+
+  it("drops a kind the bridge never drew, so the key names no absent colour", () => {
+    expect(waterfallKeyKinds(bridge("increase", "increase"))).toEqual([
+      "increase",
+    ]);
+    expect(waterfallKeyKinds(bridge("decrease", "total"))).toEqual([
+      "decrease",
+      "total",
+    ]);
+  });
+
+  it("names nothing for an empty bridge", () => {
+    expect(waterfallKeyKinds(bridge())).toEqual([]);
+  });
+});
 
 describe("waterfallKindLabel", () => {
   it("names each kind the way a tooltip and the key row read it", () => {

@@ -3,6 +3,7 @@ import type { EChartsType } from "echarts/core";
 import {
   BarChart,
   CandlestickChart,
+  CustomChart,
   FunnelChart,
   HeatmapChart,
   LineChart,
@@ -49,6 +50,7 @@ import type {
 echarts.use([
   BarChart,
   CandlestickChart,
+  CustomChart,
   LineChart,
   ScatterChart,
   HeatmapChart,
