@@ -87,6 +87,18 @@ export function chartTheme(t: ChartTokens): Record<string, unknown> {
     valueAxis: axis,
     timeAxis: axis,
     logAxis: axis,
+    // A radar grid is a component, not an axis: its lines, names and ring
+    // fills fall back to the engine's light defaults unless themed here.
+    // The engine's alternating ring fills are hard-coded light greys, so the
+    // lines alone carry the grid on either surface.
+    radar: {
+      axisLine: { lineStyle: { color: t.axis } },
+      axisTick: { lineStyle: { color: t.axis } },
+      axisLabel: { color: t.mutedForeground },
+      axisName: { color: t.mutedForeground },
+      splitLine: { lineStyle: { color: t.border } },
+      splitArea: { show: false },
+    },
     bar: outsideLabel,
     line: outsideLabel,
     scatter: outsideLabel,

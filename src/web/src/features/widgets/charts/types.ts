@@ -729,9 +729,11 @@ export interface RadialSpec {
  * series bindings plus the card chrome every chart carries. `legend` is
  * unset in the common case — a radial chart shows it exactly when `series`
  * is bound, because an unbound chart has one shape and nothing to toggle.
- * Neither chart takes `select`: a radar click carries a series and a polar
- * bar one scalar at an angle index, not the tuple point the pointer
- * selection predicates.
+ * Both take `select="crossfilter"` for that legend alone: a toggle publishes
+ * `clauseList(series)` and the page's `filters` consumers re-query. Neither
+ * wires a mark click or an interval brush — a radar click carries a series
+ * and a polar bar one scalar at an angle index, not the tuple point the
+ * pointer selection predicates.
  */
 export interface RadialChartProps {
   readonly data: string;
@@ -739,6 +741,7 @@ export interface RadialChartProps {
   readonly value: string;
   readonly series?: string;
   readonly filters?: FilterIds;
+  readonly select?: "crossfilter";
   readonly seriesColors?: Readonly<Record<string, string>>;
   readonly valueFmt?: string;
   readonly title?: string;

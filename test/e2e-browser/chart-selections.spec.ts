@@ -286,7 +286,7 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar, the tr
 
   // Baseline: one bar per channel, the funnel's four stages, the treemap's
   // three channel bands and the sankey's twelve edges.
-  expect((await optionAt(page, 6)).xAxis[0]?.data).toEqual([
+  expect((await optionAt(page, 7)).xAxis[0]?.data).toEqual([
     "Direct",
     "Marketplace",
     "Partner",
@@ -320,7 +320,7 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar, the tr
   const marketplace = await legendItemPoint(page, 2, "Marketplace");
   await page.mouse.click(marketplace.x, marketplace.y);
   await expect
-    .poll(async () => (await optionAt(page, 6)).xAxis[0]?.data)
+    .poll(async () => (await optionAt(page, 7)).xAxis[0]?.data)
     .toEqual(["Direct", "Partner"]);
   // The treemap and the sankey read `channel` too, so they redraw from the
   // narrowed fence: two bands, and four edges per channel left.
@@ -375,7 +375,7 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar, the tr
   // sessions bar, the treemap and the sankey re-query unfiltered.
   await page.mouse.click(marketplace.x, marketplace.y);
   await expect
-    .poll(async () => (await optionAt(page, 6)).xAxis[0]?.data)
+    .poll(async () => (await optionAt(page, 7)).xAxis[0]?.data)
     .toEqual(["Direct", "Marketplace", "Partner"]);
   await expect
     .poll(async () => seriesNames((await optionAt(page, 4)).series[0]))

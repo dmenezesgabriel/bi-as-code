@@ -35,7 +35,9 @@ const SYMBOL_SIZE = 4;
  * `radar` polygon per series, an item tooltip listing the hovered series'
  * measure at every indicator, and the aria description. `props` feeds the
  * formats, the grid shape, the polygon fill and legend gating; the model
- * already carries the normalized cells.
+ * already carries the normalized cells. `domain` is the same projection over
+ * the fence's unfiltered rows — the names the palette is keyed by, so a
+ * `filters`-narrowed chart never repaints the names it still draws.
  *
  * @example
  * toRadarOption(toRadial(rows, { category: "stage", value: "orders" }), props, tokens)
@@ -44,11 +46,12 @@ export function toRadarOption(
   model: RadialModel,
   props: RadarChartProps,
   tokens: ChartTokens,
+  domain?: RadialModel,
 ): ChartOption {
   assertFormats(model, props.valueFmt);
   return {
     radar: gridOption(model, props),
-    series: [seriesOption(model, props, tokens)],
+    series: [seriesOption(model, props, tokens, domain)],
     ...chartChromeOption(undefined, legendOn(props)),
     tooltip: {
       trigger: "item",
@@ -138,15 +141,18 @@ function indicatorMax(
  * The `radar` series: one datum per series name, its values index-aligned
  * with the indicators, painted the colour its name owns on both the outline
  * and the fill, filled unless the author asked for outlines. Labels are off
- * by default — at many indicators they overlap the grid lines.
+ * by default — at many indicators they overlap the grid lines. The colour
+ * list unions the domain's names with the drawn ones, so a name missing from
+ * the domain (a projection failure there) still paints instead of throwing.
  */
 function seriesOption(
   model: RadialModel,
   props: RadarChartProps,
   tokens: ChartTokens,
+  domain: RadialModel | undefined,
 ): Record<string, unknown> {
   const colours = nameColours(
-    model.series.map((series) => series.name),
+    [...(domain?.series ?? []), ...model.series].map((series) => series.name),
     props.seriesColors,
     tokens,
   );

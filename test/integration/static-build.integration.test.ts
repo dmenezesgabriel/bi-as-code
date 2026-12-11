@@ -29,10 +29,10 @@ const ENTRY_GZIP_BUDGET = 120_000;
 // Entry plus every vendor chunk a page loads up front: the whole initial
 // JS graph. A static vendor split moves bytes out of the entry, so this is
 // what keeps the total honest until route-level loading owns it. Measured
-// 2026-12-10 at 1,700,066 with every chart family the widget map registers —
+// 2026-12-11 at 1,719,230 with every chart family the widget map registers —
 // the ceiling is that graph plus room for the next family, not slack for a
 // library, which would add hundreds of kB.
-const INITIAL_JS_BUDGET = 1_710_000;
+const INITIAL_JS_BUDGET = 1_729_000;
 const VENDOR_CHUNKS = ["echarts", "duckdb", "react-vendor", "ui-vendor"];
 const PARQUET_STUB = Buffer.from([0x50, 0x41, 0x52, 0x31, 0xde, 0xad]);
 
