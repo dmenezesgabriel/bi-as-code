@@ -204,3 +204,37 @@ test("the accordion, the tabs indicator and the sidebar move on the one rhythm, 
   expect(await durations()).toEqual(["0s", "0s", "0s"]);
   expect(errors).toEqual([]);
 });
+
+test("a chrome button scales under the held pointer and settles on release", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDev.url}orders-dashboard`);
+  // Base UI's menu triggers cancel `pointerdown`, which also cancels `:active`
+  // in Chromium — a plain chrome button is where a reader sees the press.
+  // The label flips when the press lands, so the locator matches either
+  // side of the toggle.
+  const button = page.getByRole("button", {
+    name: /^Switch to (dark|light) mode$/,
+  });
+  await expect(button).toBeVisible();
+  const box = await button.boundingBox();
+  if (box === null) throw new Error("the theme button has no box");
+
+  expect(
+    await button.evaluate((element) => getComputedStyle(element).scale),
+  ).toBe("none");
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect
+    .poll(() => button.evaluate((element) => getComputedStyle(element).scale))
+    .toBe("0.97");
+
+  await page.mouse.up();
+  await expect
+    .poll(() => button.evaluate((element) => getComputedStyle(element).scale))
+    .toBe("none");
+  expect(errors).toEqual([]);
+});

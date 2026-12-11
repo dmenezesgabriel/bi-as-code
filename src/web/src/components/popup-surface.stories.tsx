@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { Combobox } from "./combobox";
 import { Menu } from "./menu";
 import { popupSurface } from "./popup-surface";
@@ -124,5 +124,46 @@ export const ComboboxSurface: Story = {
     const popup = await page.findByLabelText("Region");
     expect(getComputedStyle(popup).borderTopLeftRadius).toBe("6px");
     expect(page.getByText("West")).toBeVisible();
+  },
+};
+
+/** The surface arriving from its own anchor: a real menu opened and closed by
+ * the play, so both ends of the transition are exercised — a reduced-motion
+ * reader gets the same states with no duration to wait for. */
+export const AnchoredEntrance: Story = {
+  render: () => (
+    <Menu.Root>
+      <Menu.Trigger>Language</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner align="end" sideOffset={4} className="z-50">
+          <Menu.Popup className={popupSurface("min-w-40 py-1 outline-none")}>
+            <Menu.RadioGroup value="en">
+              <Menu.RadioItem value="en" className="px-3 py-1.5">
+                English
+              </Menu.RadioItem>
+            </Menu.RadioGroup>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  ),
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Language" }));
+
+    const page = within(document.body);
+    const menu = await page.findByRole("menu");
+    // The first story render can land before the page's stylesheet has
+    // applied the rhythm; the duration is the state under test, so wait for
+    // it rather than read a frame too early.
+    await waitFor(() =>
+      expect(getComputedStyle(menu).transitionDuration).toBe("0.15s"),
+    );
+    const style = getComputedStyle(menu);
+    expect(style.transitionProperty).toContain("opacity");
+    expect(style.transitionProperty).toContain("scale");
+    expect(style.transformOrigin).not.toBe("50% 50%");
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(document.body.contains(menu)).toBe(false));
   },
 };
