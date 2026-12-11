@@ -39,6 +39,10 @@ export interface AppliedOption {
     links?: unknown[];
     symbolSize?: unknown;
     barCategoryGap?: unknown;
+    /** A polar bar's frame; `"polar"` draws it on the angle ring. */
+    coordinateSystem?: string;
+    /** The colour a series owns, keyed by the name it draws. */
+    itemStyle?: { color?: string };
   }[];
   xAxis: { type?: string; name?: string; data?: unknown[] }[];
   yAxis: {
@@ -49,6 +53,10 @@ export interface AppliedOption {
     splitLine?: { show?: boolean };
   }[];
   legend: { selected?: Record<string, boolean> }[];
+  /** A radar's grid: one indicator per axis, all sharing one maximum. */
+  radar?: { indicator?: { name?: string; max?: number }[] }[];
+  /** A polar chart's angle axis; a category axis carries the angle names. */
+  angleAxis?: { type?: string; data?: unknown[] }[];
   visualMap?: { min?: number; max?: number; inRange?: { color?: string[] } }[];
   /** The theme's text default, which every chart text inherits. */
   textStyle?: { fontFamily?: string };
@@ -259,6 +267,27 @@ export function fillsByName(
     const color = datum?.itemStyle?.color;
     if (typeof name === "string" && typeof color === "string") {
       fills.set(name, color);
+    }
+  }
+  return fills;
+}
+
+/**
+ * The fill each series carries, keyed by its name — a polar bar paints its
+ * name at the series level, where a radar polygon paints each datum and is
+ * read with `fillsByName`.
+ *
+ * @example
+ * seriesFills((await optionAt(page, 7)).series); // Map { "Direct" => "#0072b2" }
+ */
+export function seriesFills(
+  series: AppliedOption["series"],
+): Map<string, string> {
+  const fills = new Map<string, string>();
+  for (const entry of series) {
+    const color = entry.itemStyle?.color;
+    if (entry.name !== undefined && color !== undefined) {
+      fills.set(entry.name, color);
     }
   }
   return fills;

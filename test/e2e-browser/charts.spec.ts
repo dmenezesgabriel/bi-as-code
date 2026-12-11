@@ -655,6 +655,65 @@ test("the orders dashboard draws the channel donut, the checkout funnel, the ses
   ]);
   expect(sankey.series[0]?.links).toHaveLength(12);
 
+  // The radar reads that same fence as one polygon per channel over four
+  // indicators, every axis sharing one maximum so a shape's reach means the
+  // same thing on each stage. The largest cell — 4,200 sessions — is
+  // already a round maximum, so the grid draws it unrounded.
+  const radar = await optionAt(page, 6);
+  expect(radar.series[0]?.type).toBe("radar");
+  expect(seriesNames(radar.series[0])).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  const polygons = (radar.series[0]?.data ?? []) as { value?: number[] }[];
+  expect(polygons.map((polygon) => polygon.value)).toEqual([
+    [4200, 2100, 900, 420],
+    [3600, 1500, 520, 190],
+    [1500, 700, 280, 120],
+  ]);
+  const indicators = radar.radar?.[0]?.indicator ?? [];
+  expect(indicators.map((indicator) => indicator.name)).toEqual([
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+  ]);
+  expect(indicators.map((indicator) => indicator.max)).toEqual([
+    4200, 4200, 4200, 4200,
+  ]);
+
+  // The polar turns the same stages into angles and draws one bar series
+  // per channel on the ring, all three stacked into each angle's segment.
+  const polar = await optionAt(page, 7);
+  expect(polar.angleAxis?.[0]?.data).toEqual([
+    "Visited site",
+    "Viewed a product",
+    "Added to cart",
+    "Purchased",
+  ]);
+  expect(polar.series.map((entry) => entry.name)).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect(polar.series.map((entry) => entry.type)).toEqual([
+    "bar",
+    "bar",
+    "bar",
+  ]);
+  expect(polar.series.map((entry) => entry.coordinateSystem)).toEqual([
+    "polar",
+    "polar",
+    "polar",
+  ]);
+  expect(new Set(polar.series.map((entry) => entry.stack)).size).toBe(1);
+  expect(polar.series.map((entry) => entry.data)).toEqual([
+    [4200, 2100, 900, 420],
+    [3600, 1500, 520, 190],
+    [1500, 700, 280, 120],
+  ]);
+
   // The sessions bar sums each channel's stages, largest first.
   const sessions = await optionAt(page, 8);
   expect(sessions.series[0]?.type).toBe("bar");

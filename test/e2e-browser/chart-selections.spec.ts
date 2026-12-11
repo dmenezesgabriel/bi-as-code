@@ -19,6 +19,7 @@ import {
   openOrdersDashboardCharts,
   openWeeklyReviewCharts,
   optionAt,
+  seriesFills,
   seriesNames,
 } from "./echart-hosts.js";
 
@@ -297,16 +298,31 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar, the tr
     "Partner",
   ]);
   expect((await optionAt(page, 5)).series[0]?.links).toHaveLength(12);
+  expect(seriesNames((await optionAt(page, 6)).series[0])).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
+  expect((await optionAt(page, 7)).series.map((entry) => entry.name)).toEqual([
+    "Direct",
+    "Marketplace",
+    "Partner",
+  ]);
 
   // One colour per name, across the whole page: the sankey's channels
   // match the donut's slices, and its stages match the funnel's stages and
-  // the treemap's rectangles.
+  // the treemap's rectangles. The radar's polygons and the polar's bars
+  // paint those same channel names.
   const donutFills = fillsByName((await optionAt(page, 2)).series[0]);
   const funnelFills = fillsByName((await optionAt(page, 3)).series[0]);
   const sankeyFills = fillsByName((await optionAt(page, 5)).series[0]);
   const treemapFills = bandFills((await optionAt(page, 4)).series[0]);
+  const radarFills = fillsByName((await optionAt(page, 6)).series[0]);
+  const polarFills = seriesFills((await optionAt(page, 7)).series);
   for (const [name, color] of donutFills) {
     expect(sankeyFills.get(name)).toBe(color);
+    expect(radarFills.get(name)).toBe(color);
+    expect(polarFills.get(name)).toBe(color);
   }
   for (const [name, color] of funnelFills) {
     expect(sankeyFills.get(name)).toBe(color);
@@ -330,6 +346,18 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar, the tr
   await expect
     .poll(async () => (await optionAt(page, 5)).series[0]?.links?.length)
     .toBe(8);
+  // The radar and the polar read `channel` too: each redraws with the two
+  // channels still on, over the same four stages.
+  await expect
+    .poll(async () => seriesNames((await optionAt(page, 6)).series[0]))
+    .toEqual(["Direct", "Partner"]);
+  await expect
+    .poll(async () =>
+      (await optionAt(page, 7)).series.map((entry) => entry.name),
+    )
+    .toEqual(["Direct", "Partner"]);
+  expect((await optionAt(page, 6)).radar?.[0]?.indicator).toHaveLength(4);
+  expect((await optionAt(page, 7)).angleAxis?.[0]?.data).toHaveLength(4);
   expect(seriesNames((await optionAt(page, 5)).series[0])).toEqual([
     "Direct",
     "Visited site",
@@ -357,9 +385,13 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar, the tr
   // funnel's own colour, in the sankey and in the treemap.
   const narrowedSankey = fillsByName((await optionAt(page, 5)).series[0]);
   const narrowedTreemap = bandFills((await optionAt(page, 4)).series[0]);
+  const narrowedRadar = fillsByName((await optionAt(page, 6)).series[0]);
+  const narrowedPolar = seriesFills((await optionAt(page, 7)).series);
   for (const [name, color] of donutFills) {
     if (name === "Marketplace") continue;
     expect(narrowedSankey.get(name)).toBe(color);
+    expect(narrowedRadar.get(name)).toBe(color);
+    expect(narrowedPolar.get(name)).toBe(color);
   }
   for (const [name, color] of funnelFills) {
     expect(narrowedSankey.get(name)).toBe(color);
@@ -383,6 +415,14 @@ test("the order-mix donut's legend toggle cross-filters the sessions bar, the tr
   await expect
     .poll(async () => (await optionAt(page, 5)).series[0]?.links?.length)
     .toBe(12);
+  await expect
+    .poll(async () => seriesNames((await optionAt(page, 6)).series[0]))
+    .toEqual(["Direct", "Marketplace", "Partner"]);
+  await expect
+    .poll(async () =>
+      (await optionAt(page, 7)).series.map((entry) => entry.name),
+    )
+    .toEqual(["Direct", "Marketplace", "Partner"]);
   expect((await optionAt(page, 2)).legend[0]?.selected?.Marketplace).toBe(true);
 
   expect(errors).toEqual([]);
