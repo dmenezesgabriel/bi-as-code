@@ -18,6 +18,7 @@ import { FunnelChart } from "../widgets/charts/funnel-chart";
 import { Heatmap } from "../widgets/charts/heatmap-chart";
 import { Histogram } from "../widgets/charts/histogram-chart";
 import { PieChart } from "../widgets/charts/pie-chart";
+import { PolarChart } from "../widgets/charts/polar-chart";
 import { RadarChart } from "../widgets/charts/radar-chart";
 import { SankeyChart } from "../widgets/charts/sankey-chart";
 import { ScatterChart } from "../widgets/charts/scatter-chart";
@@ -126,6 +127,7 @@ const mdxComponents: MdxComponentMap = {
   Treemap: withCard(Treemap),
   SankeyChart: withCard(SankeyChart),
   RadarChart: withCard(RadarChart),
+  PolarChart: withCard(PolarChart),
   Dropdown,
   MultiSelect,
   Slider,

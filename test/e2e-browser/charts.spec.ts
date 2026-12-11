@@ -550,7 +550,7 @@ test("the index page renders a <BarChart> beside its <Table>", async ({
   expect(errors).toEqual([]);
 });
 
-test("the orders dashboard draws the channel donut, the checkout funnel, the session treemap, the channel flow, the checkout radar and the sessions bar from their fences", async ({
+test("the orders dashboard draws the channel donut, the checkout funnel, the session treemap, the channel flow, the checkout radar, the checkout ring and the sessions bar from their fences", async ({
   page,
   biacDev,
 }) => {
@@ -558,7 +558,7 @@ test("the orders dashboard draws the channel donut, the checkout funnel, the ses
   await openOrdersDashboardCharts(page, biacDev.url);
 
   const hosts = chartHosts(page);
-  // The two cartesian charts the page shipped with come first; the six
+  // The two cartesian charts the page shipped with come first; the seven
   // channel charts follow in page order.
   await expect(hosts.nth(2)).toHaveAttribute(
     "aria-label",
@@ -581,6 +581,10 @@ test("the orders dashboard draws the channel donut, the checkout funnel, the ses
     "radar chart of sessions by stage, split by channel",
   );
   await expect(hosts.nth(7)).toHaveAttribute(
+    "aria-label",
+    "polar chart of sessions by stage, split by channel",
+  );
+  await expect(hosts.nth(8)).toHaveAttribute(
     "aria-label",
     "bar chart of sessions by channel",
   );
@@ -652,7 +656,7 @@ test("the orders dashboard draws the channel donut, the checkout funnel, the ses
   expect(sankey.series[0]?.links).toHaveLength(12);
 
   // The sessions bar sums each channel's stages, largest first.
-  const sessions = await optionAt(page, 7);
+  const sessions = await optionAt(page, 8);
   expect(sessions.series[0]?.type).toBe("bar");
   expect(sessions.xAxis[0]?.data).toEqual(["Direct", "Marketplace", "Partner"]);
 

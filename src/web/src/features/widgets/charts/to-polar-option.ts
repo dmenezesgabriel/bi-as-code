@@ -34,7 +34,10 @@ const STACK_ID = "total";
  * default when `series` is bound — an item tooltip reading the hovered
  * bar's angle and formatted measure, the legend when the series column is
  * bound, and the aria description. `props` feeds the formats, the stack and
- * the colours; the model already carries the normalized cells.
+ * the colours; the model already carries the normalized cells. `domain` is
+ * the same projection over the fence's unfiltered rows — the names the
+ * palette is keyed by, so a `filters`-narrowed chart never repaints the
+ * names it still draws.
  *
  * @example
  * toPolarOption(toRadial(rows, { category: "stage", value: "orders" }), props, tokens)
@@ -43,13 +46,14 @@ export function toPolarOption(
   model: RadialModel,
   props: PolarChartProps,
   tokens: ChartTokens,
+  domain?: RadialModel,
 ): ChartOption {
   assertFormat(model, props.valueFmt);
   return {
     polar: { radius: [...POLAR_RADIUS] },
     radiusAxis: { axisTick: { show: false }, axisLabel: { show: false } },
     angleAxis: angleAxisOption(model),
-    series: seriesOptions(model, props, tokens),
+    series: seriesOptions(model, props, tokens, domain),
     ...chartChromeOption(undefined, legendOn(props)),
     tooltip: {
       trigger: "item",
@@ -109,15 +113,18 @@ function angleAxisOption(model: RadialModel): Record<string, unknown> {
  * One `bar` series per series name, its values index-aligned with the
  * angle categories and painted the colour its name owns. `stack` joins the
  * bars at each angle into one ring by default when `series` is bound;
- * `stack={false}` draws them side by side.
+ * `stack={false}` draws them side by side. The colour list unions the
+ * domain's names with the drawn ones, so a name missing from the domain (a
+ * projection failure there) still paints instead of throwing.
  */
 function seriesOptions(
   model: RadialModel,
   props: PolarChartProps,
   tokens: ChartTokens,
+  domain: RadialModel | undefined,
 ): readonly Record<string, unknown>[] {
   const colours = nameColours(
-    model.series.map((series) => series.name),
+    [...(domain?.series ?? []), ...model.series].map((series) => series.name),
     props.seriesColors,
     tokens,
   );

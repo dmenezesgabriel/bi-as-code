@@ -12,6 +12,7 @@ import {
 } from "./radial-option.fixture";
 import { ariaDescription, tooltipFormatter } from "./series-chart.fixture";
 import { toPolarOption } from "./to-polar-option";
+import { toRadial } from "./to-radial";
 import type { TooltipParam } from "./to-option";
 import type { ChartTokens, PolarChartProps } from "./types";
 
@@ -156,6 +157,27 @@ describe("toPolarOption", () => {
       LIGHT_CHART_TOKENS.series[0] as string,
     );
     expect(painted.color).toBeUndefined();
+  });
+
+  it("keys its palette off the domain when a filter drops a name", () => {
+    const spec = { category: "stage", value: "orders", series: "channel" };
+    const narrowedRows = CHANNEL_ROWS.filter((row) => row.channel === "Email");
+    const narrowed = toPolarOption(
+      toRadial(narrowedRows, spec),
+      SPLIT_PROPS,
+      LIGHT_CHART_TOKENS,
+      toRadial(CHANNEL_ROWS, spec),
+    ) as PolarOptionProbe;
+    const whole = option();
+
+    // Without the domain model a lone Email bar series would take the first
+    // palette slot; with it, Email keeps the colour the full chart gave it.
+    expect(narrowed.series?.[0]?.itemStyle?.color).toBe(
+      whole.series?.[1]?.itemStyle?.color,
+    );
+    expect(narrowed.series?.[0]?.itemStyle?.color).not.toBe(
+      LIGHT_CHART_TOKENS.series[0],
+    );
   });
 
   it("shows the legend exactly when the series column is bound", () => {

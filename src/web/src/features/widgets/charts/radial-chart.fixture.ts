@@ -66,6 +66,65 @@ export function dbRadial(): FakeDuckDb {
   return dbSelectable("channel", RADIAL_STAGE_ROWS, RADIAL_CONSUMER_ROWS);
 }
 
+/**
+ * The `radial_many` fence and its row set: one row per stage with no channel,
+ * so a chart binding only `category`/`value` still gets a crowded angle axis.
+ */
+export const RADIAL_MANY: SqlBlock = {
+  name: "radial_many",
+  sql: "select stage, sessions from checkout",
+};
+
+/** Eleven stages — past both crowd thresholds, so labels rotate and shrink. */
+export const RADIAL_MANY_ROWS: Row[] = Array.from({ length: 11 }, (_, i) => ({
+  stage: `Stage ${i + 1}`,
+  sessions: (11 - i) * 100,
+}));
+
+/** One bar series, as a polar's live option holds it. */
+export interface PolarSeriesProbe {
+  readonly type?: string;
+  readonly name?: string;
+  readonly coordinateSystem?: string;
+  readonly stack?: string;
+  readonly itemStyle?: { readonly color?: string };
+  readonly data?: readonly number[];
+}
+
+/** The angle axis, bar series and legend a polar's live option holds. */
+export interface PolarOptionProbe {
+  /** `getOption` normalizes the axis to one entry per polar component. */
+  readonly angleAxis?: readonly {
+    readonly data?: readonly unknown[];
+    readonly axisLabel?: {
+      readonly rotate?: number;
+      readonly fontSize?: number;
+      readonly formatter?: (value?: string) => string;
+    };
+  }[];
+  readonly series?: readonly PolarSeriesProbe[];
+  readonly legend?: readonly {
+    readonly selected?: Readonly<Record<string, boolean>>;
+  }[];
+  readonly tooltip?: readonly { readonly formatter?: unknown }[];
+}
+
+/** Every bar series' name, in the order the polar draws them. */
+export function barNames(
+  option: PolarOptionProbe,
+): readonly (string | undefined)[] {
+  return option.series?.map((series) => series.name) ?? [];
+}
+
+/** One bar series' paint, by series name — the applied option's own colour. */
+export function barColour(
+  option: PolarOptionProbe,
+  name: string,
+): string | undefined {
+  return option.series?.find((series) => series.name === name)?.itemStyle
+    ?.color;
+}
+
 /** One polygon, as a radar's live option holds it. */
 export interface RadarDatumProbe {
   readonly name?: string;

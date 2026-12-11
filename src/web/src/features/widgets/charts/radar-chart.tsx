@@ -1,11 +1,7 @@
 import type { ReactElement } from "react";
-import { BoundChart } from "./bound-chart";
-import { chartFrameProps } from "./frame-props";
+import { RadialChartFrame } from "./radial-chart-frame";
 import { toRadarOption } from "./to-radar-option";
-import { toRadial } from "./to-radial";
 import type { RadarChartProps } from "./types";
-import { useChartTokens } from "./use-chart-tokens";
-import { legendSelectTarget } from "./use-legend-select";
 
 /**
  * The `<RadarChart>` MDX widget: one comparable measure across N named
@@ -22,26 +18,6 @@ import { legendSelectTarget } from "./use-legend-select";
  * @example
  * <RadarChart data="session_flow" category="stage" value="sessions" series="channel" select="crossfilter" filters={["channel"]} />
  */
-export function RadarChart({
-  renderer,
-  ...props
-}: RadarChartProps): ReactElement {
-  const tokens = useChartTokens();
-  const spec = {
-    category: props.category,
-    value: props.value,
-    series: props.series,
-  };
-  return (
-    <BoundChart
-      {...chartFrameProps(props)}
-      select={props.select}
-      renderer={renderer}
-      model={(rows) => toRadial(rows, spec)}
-      domainModel={(rows) => toRadial(rows, spec)}
-      isEmpty={(model) => model.categories.length === 0}
-      option={(model, domain) => toRadarOption(model, props, tokens, domain)}
-      legendTarget={() => legendSelectTarget(props, undefined)}
-    />
-  );
+export function RadarChart(props: RadarChartProps): ReactElement {
+  return <RadialChartFrame props={props} build={toRadarOption} />;
 }

@@ -1,22 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
-import {
-  withFilteredData,
-  withPageFilters,
-  withQueryData,
-} from "../../../../.storybook/decorators";
-import { FakeFilterUrlPort } from "../../filters/fake-url-port";
-import { Table } from "../table/table";
-import { legendCrossfilterPlay } from "./category-share-chart.fixture";
 import { RadarChart } from "./radar-chart";
 import {
-  dbRadial,
   polygonColour,
   polygonNames,
   RADIAL_BINDINGS,
   RADIAL_STAGE_CATEGORIES,
-  RADIAL_STAGE_ROWS,
-  RADIAL_STAGES,
   type RadarOptionProbe,
 } from "./radial-chart.fixture";
 import {
@@ -24,18 +13,17 @@ import {
   RADIAL_DATA,
 } from "./radial-chart-doc-stories.fixture";
 import {
-  OPTS,
+  expectFilteredRadialNames,
+  expectSeriesColour,
+  RADIAL_FILTERED_DATA,
+  radialCrossfilterStory,
+} from "./radial-story-fixtures";
+import {
   appliedOption,
   readyHost,
   tooltipFormatter,
 } from "./series-chart.fixture";
 import type { RadarChartProps } from "./types";
-
-/** The cross-filter scene: the chart and a `filters="channel"` consumer. */
-const CROSSFILTER_DATA = [
-  withQueryData([RADIAL_STAGES, OPTS], dbRadial()),
-  withPageFilters(new FakeFilterUrlPort("")),
-];
 
 const meta = {
   title: "Widgets/Charts/RadarChart",
@@ -134,28 +122,14 @@ export const ValueFormat: Story = {
 export const SeriesColors: Story = {
   args: { series: "channel", seriesColors: { Marketplace: "#d55e00" } },
   decorators: RADIAL_DATA,
-  play: async ({ canvasElement }) => {
-    const option = await appliedOption<RadarOptionProbe>(canvasElement);
-    expect(polygonColour(option, "Marketplace")).toBe("#d55e00");
-    expect(polygonColour(option, "Direct")).not.toBe("#d55e00");
-  },
+  play: expectSeriesColour<RadarOptionProbe>(polygonColour),
 };
 
 /** A page filter narrows the fence before the grid is built. */
 export const Filtered: Story = {
   args: { series: "channel", filters: "channel" },
-  decorators: [
-    withFilteredData(
-      [RADIAL_STAGES],
-      RADIAL_STAGE_ROWS,
-      "channel",
-      "Marketplace",
-    ),
-  ],
-  play: async ({ canvasElement }) => {
-    const option = await appliedOption<RadarOptionProbe>(canvasElement);
-    expect(polygonNames(option)).toEqual(["Marketplace"]);
-  },
+  decorators: RADIAL_FILTERED_DATA,
+  play: expectFilteredRadialNames<RadarOptionProbe>(polygonNames),
 };
 
 /** `max` pins the one shared indicator maximum. */
@@ -175,15 +149,7 @@ export const Max: Story = {
  * channels — the consumer table narrows while the radar keeps every polygon.
  */
 export const SelectCrossfilter: Story = {
-  args: { series: "channel", filters: "channel", select: "crossfilter" },
-  decorators: CROSSFILTER_DATA,
-  render: (args) => (
-    <>
-      <RadarChart {...args} />
-      <Table data="opts" filters="channel" />
-    </>
-  ),
-  play: legendCrossfilterPlay(3, 3, "Marketplace"),
+  ...radialCrossfilterStory(RadarChart, 3),
 };
 
 /** `title`, `height`, the SVG renderer, the dark theme and each error face. */

@@ -1,5 +1,4 @@
 import type { StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
 import {
   withQueryData,
   withThemeMode,
@@ -10,10 +9,10 @@ import {
   expectHeading,
   expectHostHeight,
   expectSvgHost,
-  readyHost,
 } from "./series-chart.fixture";
 import {
   expectAlertNaming,
+  expectDarkTheme,
   expectNoRowsFace,
 } from "./series-chart-plays.fixture";
 import type { PolarChartProps, RadarChartProps } from "./types";
@@ -65,10 +64,7 @@ export const RADIAL_DOC_STORIES = {
   /** The dark theme paints the chart's marks on the dark surface. */
   Dark: {
     decorators: [withThemeMode("dark"), ...RADIAL_DATA],
-    play: async ({ canvasElement }) => {
-      const host = await readyHost(canvasElement);
-      expect(host).toHaveAttribute("data-echarts-theme", "dark");
-    },
+    play: ({ canvasElement }) => expectDarkTheme(canvasElement),
   },
   /** A `data` naming no fence alerts in the chart's place. */
   UnknownName: {
