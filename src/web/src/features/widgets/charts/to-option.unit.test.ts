@@ -582,6 +582,14 @@ describe("describeChart", () => {
       "funnel chart of orders by stage",
     );
   });
+  it("names a radar's measure, category and the column it splits by", () => {
+    expect(describeChart("radar", SHARE)).toBe(
+      "radar chart of orders by channel",
+    );
+    expect(describeChart("radar", { ...SHARE, series: "region" })).toBe(
+      "radar chart of orders by channel, split by region",
+    );
+  });
   it("names a treemap's parent level and a sankey's two endpoints", () => {
     expect(
       describeChart("treemap", {

@@ -723,3 +723,40 @@ export interface RadialSpec {
   readonly value: string;
   readonly series?: string;
 }
+
+/**
+ * `<RadarChart>`'s and `<PolarChart>`'s shared prop surface: the category ×
+ * series bindings plus the card chrome every chart carries. `legend` is
+ * unset in the common case — a radial chart shows it exactly when `series`
+ * is bound, because an unbound chart has one shape and nothing to toggle.
+ * Neither chart takes `select`: a radar click carries a series and a polar
+ * bar one scalar at an angle index, not the tuple point the pointer
+ * selection predicates.
+ */
+export interface RadialChartProps {
+  readonly data: string;
+  readonly category: string;
+  readonly value: string;
+  readonly series?: string;
+  readonly filters?: FilterIds;
+  readonly seriesColors?: Readonly<Record<string, string>>;
+  readonly valueFmt?: string;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly legend?: boolean;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}
+
+/**
+ * `<RadarChart>`'s prop surface: the radial bindings plus the grid's shape
+ * and every polygon's fill/labels. `max` pins the one shared indicator
+ * maximum that keeps polygons comparable; unset, the builder rounds the
+ * largest observed value up to a clean step.
+ */
+export interface RadarChartProps extends RadialChartProps {
+  readonly max?: number;
+  readonly shape?: "polygon" | "circle";
+  readonly fill?: boolean;
+  readonly showValues?: boolean;
+}
