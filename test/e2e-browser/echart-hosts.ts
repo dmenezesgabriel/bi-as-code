@@ -73,6 +73,8 @@ export interface AppliedOption {
   /** A polar chart's angle axis; a category axis carries the angle names. */
   angleAxis?: { type?: string; data?: unknown[] }[];
   visualMap?: { min?: number; max?: number; inRange?: { color?: string[] } }[];
+  /** A calendar heatmap's grids, one per year; `range` is the year drawn. */
+  calendar?: { range?: string; top?: number; cellSize?: unknown }[];
   /** The theme's text default, which every chart text inherits. */
   textStyle?: { fontFamily?: string };
 }

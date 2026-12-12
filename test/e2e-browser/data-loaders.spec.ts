@@ -263,7 +263,8 @@ async function expectDayTable(
 
 /**
  * Opens /regional-orders and asserts both tables — one fed by a Python
- * loader, one by a shell loader — and both charts render.
+ * loader, one by a shell loader — and every chart renders: the region bar,
+ * the daily line and the daily calendar.
  */
 async function expectRegionalOrders(
   page: Page,
@@ -276,7 +277,7 @@ async function expectRegionalOrders(
   ).toBeVisible();
   await expectRegionTable(resultTables(page).nth(0), projectDir);
   await expectDayTable(page, resultTables(page).nth(1), projectDir);
-  await expect(chartHosts(page)).toHaveCount(2);
+  await expect(chartHosts(page)).toHaveCount(3);
 }
 
 /** How many times the dev log reports a run of `loader`. */

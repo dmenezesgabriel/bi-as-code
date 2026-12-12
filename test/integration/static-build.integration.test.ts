@@ -30,12 +30,12 @@ const ENTRY_GZIP_BUDGET = 120_000;
 // Entry plus every vendor chunk a page loads up front: the whole initial
 // JS graph. A static vendor split moves bytes out of the entry, so this is
 // what keeps the total honest until route-level loading owns it. Measured
-// 2026-12-12 at 1,779,810 with every chart family the widget map registers
-// (1,777,503 on 2026-12-11, the waterfall's `custom` renderer included,
-// which cost +27,303 over the 1,750,200 before it) — the ceiling is that
-// graph plus room for the next family, not slack for a library, which
-// would add hundreds of kB.
-const INITIAL_JS_BUDGET = 1_790_000;
+// 2026-12-12 at 1,813,397 with every chart family the widget map registers
+// (1,779,810 before the calendar heatmap; its `CalendarComponent` plus the
+// `TimelineComponent` the option's `media` query needs cost +33,587) — the
+// ceiling is that graph plus room for the next family, not slack for a
+// library, which would add hundreds of kB.
+const INITIAL_JS_BUDGET = 1_825_000;
 const VENDOR_CHUNKS = ["echarts", "duckdb", "react-vendor", "ui-vendor"];
 const PARQUET_STUB = Buffer.from([0x50, 0x41, 0x52, 0x31, 0xde, 0xad]);
 
