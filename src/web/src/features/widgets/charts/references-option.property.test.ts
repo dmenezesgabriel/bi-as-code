@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { referenceOverlay } from "./references-option";
-import type { ChartReferenceLineSpec } from "./types";
+import type {
+  ChartReferenceAreaSpec,
+  ChartReferenceLineSpec,
+  ChartReferencePointSpec,
+} from "./types";
 
 const lineSpecArb = fc
   .record({
@@ -98,6 +102,102 @@ describe("referenceOverlay line invariants", () => {
         const phrases = built.description.slice(", with ".length);
         expect(phrases.split(", with ")).toHaveLength(specs.length);
       }),
+    );
+  });
+});
+
+const areaSpecArb = fc
+  .record({
+    xMin: fc.option(fc.integer({ min: -1000, max: 1000 }), { nil: undefined }),
+    xMax: fc.option(fc.integer({ min: -1000, max: 1000 }), { nil: undefined }),
+    yMin: fc.option(fc.integer({ min: -1000, max: 1000 }), { nil: undefined }),
+    yMax: fc.option(fc.integer({ min: -1000, max: 1000 }), { nil: undefined }),
+    label: fc.option(fc.stringMatching(/^[A-Za-z ]{1,12}$/), {
+      nil: undefined,
+    }),
+  })
+  .filter(({ xMin, xMax, yMin, yMax }) =>
+    [xMin, xMax, yMin, yMax].some((bound) => bound !== undefined),
+  )
+  .map((bounds): ChartReferenceAreaSpec => ({ kind: "area", ...bounds }));
+
+const pointSpecArb = fc
+  .record({
+    x: fc.oneof(fc.integer(), fc.stringMatching(/^[A-Za-z0-9 -]{1,10}$/)),
+    y: fc.double({ min: -1e9, max: 1e9, noNaN: true }),
+  })
+  .map(({ x, y }): ChartReferencePointSpec => ({ kind: "point", x, y }));
+
+interface MarkProbe {
+  readonly silent?: boolean;
+  readonly data?: readonly unknown[];
+  readonly markArea?: {
+    readonly data?: readonly (readonly Record<string, unknown>[])[];
+  };
+  readonly markPoint?: {
+    readonly data?: readonly { readonly coord?: readonly unknown[] }[];
+  };
+}
+
+describe("referenceOverlay band and point invariants", () => {
+  it("draws every declared bound and omits the ones it was not given", () => {
+    fc.assert(
+      fc.property(areaSpecArb, (spec) => {
+        const built = referenceOverlay([spec], {
+          tokens: LIGHT_CHART_TOKENS,
+          xType: "value",
+        });
+        const mark = built.series[0] as MarkProbe;
+        const corners = mark.markArea?.data?.[0] ?? [];
+        expect(corners).toHaveLength(2);
+
+        expect(corners[0]?.xAxis).toBe(spec.xMin);
+        expect(corners[1]?.xAxis).toBe(spec.xMax);
+        expect(corners[0]?.yAxis).toBe(spec.yMin);
+        expect(corners[1]?.yAxis).toBe(spec.yMax);
+        expect(built.yValues).toEqual(
+          [spec.yMin, spec.yMax].filter(
+            (bound): bound is number => typeof bound === "number",
+          ),
+        );
+      }),
+    );
+  });
+
+  it("keeps a point's exact coordinate and reports its y to the axis", () => {
+    fc.assert(
+      fc.property(pointSpecArb, (spec) => {
+        const built = referenceOverlay([spec], {
+          tokens: LIGHT_CHART_TOKENS,
+          xType: "value",
+        });
+        const mark = built.series[0] as MarkProbe;
+
+        expect(mark.markPoint?.data).toEqual([{ coord: [spec.x, spec.y] }]);
+        expect(built.yValues).toEqual([spec.y]);
+        expect(built.xValues).toEqual([spec.x]);
+      }),
+    );
+  });
+
+  it("keeps every overlay silent and dataless", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.oneof(lineSpecArb, areaSpecArb, pointSpecArb), {
+          maxLength: 10,
+        }),
+        (specs) => {
+          const built = referenceOverlay(specs, {
+            tokens: LIGHT_CHART_TOKENS,
+            xType: "value",
+          });
+          expect(built.series).toHaveLength(specs.length);
+          for (const series of built.series as readonly MarkProbe[]) {
+            expect(series.silent).toBe(true);
+            expect(series.data).toEqual([]);
+          }
+        },
+      ),
     );
   });
 });

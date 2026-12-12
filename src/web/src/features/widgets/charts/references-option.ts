@@ -1,7 +1,9 @@
 import { formatValue } from "../value/format";
 import type { FormatRange } from "../value/types";
 import type {
+  ChartReferenceAreaSpec,
   ChartReferenceLineSpec,
+  ChartReferencePointSpec,
   ChartReferenceSpec,
   ChartTokens,
   XAxisKind,
@@ -9,6 +11,9 @@ import type {
 
 /** The style every annotation line shares: thinner than a data line. */
 const REFERENCE_LINE_WIDTH_PX = 1.5;
+
+/** The circle a reference point draws at — the same dot a series marker uses. */
+const REFERENCE_POINT_SIZE_PX = 9;
 
 /**
  * What a reference overlay needs from the chart drawing it: the theme's ink,
@@ -62,30 +67,43 @@ export function referenceOverlay(
   specs: readonly ChartReferenceSpec[] | undefined,
   context: ReferenceOptionContext,
 ): ReferenceOverlay {
-  const lines = (specs ?? []).flatMap((spec) =>
-    spec.kind === "line" ? [drawLine(spec, context)] : [],
-  );
+  const drawings = (specs ?? []).map((spec) => drawReference(spec, context));
+  const phrases = drawings
+    .map((drawing) => drawing.phrase)
+    .filter((phrase) => phrase !== "");
   return {
-    series: lines.flatMap((drawing) => drawing.series),
-    yValues: lines.flatMap((drawing) => drawing.yValues),
-    y2Values: lines.flatMap((drawing) => drawing.y2Values),
-    xValues: lines.flatMap((drawing) => drawing.xValues),
-    description: describeReferences((specs ?? []).filter(isLine), context),
+    series: drawings.flatMap((drawing) => drawing.series),
+    yValues: drawings.flatMap((drawing) => drawing.yValues),
+    y2Values: drawings.flatMap((drawing) => drawing.y2Values),
+    xValues: drawings.flatMap((drawing) => drawing.xValues),
+    description:
+      phrases.length === 0 ? "" : `, with ${phrases.join(", with ")}`,
   };
 }
 
-/** One line's drawn series plus the values each axis must include. */
-interface DrawnLine {
+/** One mark's drawn series, aria phrase and the values each axis must include. */
+interface DrawnReference {
   readonly series: readonly Record<string, unknown>[];
   readonly yValues: readonly number[];
   readonly y2Values: readonly number[];
   readonly xValues: readonly unknown[];
+  /** `Plan at 1,200` — empty when the mark carries no label or value. */
+  readonly phrase: string;
+}
+
+function drawReference(
+  spec: ChartReferenceSpec,
+  context: ReferenceOptionContext,
+): DrawnReference {
+  if (spec.kind === "line") return drawLine(spec, context);
+  if (spec.kind === "area") return drawArea(spec, context);
+  return drawPoint(spec, context);
 }
 
 function drawLine(
   spec: ChartReferenceLineSpec,
   context: ReferenceOptionContext,
-): DrawnLine {
+): DrawnReference {
   const second = spec.axis === "y2";
   const color = spec.color ?? context.tokens.mutedForeground;
   const text = lineText(spec, context);
@@ -123,7 +141,111 @@ function drawLine(
     yValues: second ? [] : values.y,
     y2Values: second ? values.y : [],
     xValues: values.x,
+    phrase: describeLine(spec, context),
   };
+}
+
+/**
+ * A band between every bound given; a bound left out runs to the plot's edge,
+ * so a y-only area spans the whole width. The tint is the muted ink at 10%,
+ * light enough to read as a region rather than as another series.
+ */
+function drawArea(
+  spec: ChartReferenceAreaSpec,
+  context: ReferenceOptionContext,
+): DrawnReference {
+  const color = spec.color ?? context.tokens.mutedForeground;
+  const label = spec.label ?? "";
+  const series = {
+    type: "line",
+    name: "",
+    silent: true,
+    data: [],
+    markArea: {
+      silent: true,
+      animation: false,
+      emphasis: { disabled: true },
+      data: [[bound(spec.xMin, spec.yMin), bound(spec.xMax, spec.yMax)]],
+      itemStyle: { color, opacity: 0.1 },
+      label: {
+        show: label !== "",
+        position: "insideTop",
+        formatter: () => label,
+        color: context.tokens.mutedForeground,
+      },
+    },
+  };
+  return {
+    series: [series],
+    yValues: [spec.yMin, spec.yMax].filter(isFiniteNumber),
+    y2Values: [],
+    xValues: [spec.xMin, spec.xMax].filter(isSet),
+    phrase: label,
+  };
+}
+
+/** One markArea corner: only the bounds the author set, never `undefined`. */
+function bound(x: unknown, y: unknown): Record<string, unknown> {
+  return {
+    ...(isSet(x) ? { xAxis: x } : {}),
+    ...(isSet(y) ? { yAxis: y } : {}),
+  };
+}
+
+/**
+ * One annotated coordinate: a circular dot in the muted ink, labelled by the
+ * author's text alone (the axis already reads the value). A point carries no
+ * formatted figure — a label of "Peak Month" is text, not a numeric cell.
+ */
+function drawPoint(
+  spec: ChartReferencePointSpec,
+  context: ReferenceOptionContext,
+): DrawnReference {
+  const color = spec.color ?? context.tokens.mutedForeground;
+  const label = spec.label ?? "";
+  const series = {
+    type: "line",
+    name: "",
+    silent: true,
+    data: [],
+    markPoint: {
+      silent: true,
+      animation: false,
+      emphasis: { disabled: true },
+      symbol: "circle",
+      symbolSize: REFERENCE_POINT_SIZE_PX,
+      data: [{ coord: [spec.x, spec.y] }],
+      itemStyle: { color },
+      label: {
+        show: label !== "",
+        position: "top",
+        formatter: () => label,
+        color: context.tokens.mutedForeground,
+        backgroundColor: context.tokens.card,
+        padding: [2, 4],
+        borderRadius: 3,
+      },
+    },
+  };
+  return {
+    series: [series],
+    yValues: isFiniteNumber(spec.y) ? [spec.y] : [],
+    y2Values: [],
+    xValues: isSet(spec.x) ? [spec.x] : [],
+    phrase: describePoint(spec, context),
+  };
+}
+
+/** A point's aria phrase: its label (or "a point") and the y it marks. */
+function describePoint(
+  spec: ChartReferencePointSpec,
+  context: ReferenceOptionContext,
+): string {
+  const name =
+    spec.label === undefined || spec.label === "" ? "a point" : spec.label;
+  if (!isSet(spec.y)) return name;
+  const read = formatValue(spec.y, context.yFmt, context.yRange);
+  return `${name} at ${read}`;
 }
 
 /** The markLine entries for a y, x or sloped line. */
@@ -180,28 +302,21 @@ function lineRange(
   return context.xRange;
 }
 
-/** The aria phrase naming each line: its label or "a line", and its value. */
-function describeReferences(
-  specs: readonly ChartReferenceLineSpec[],
+/** A line's aria phrase: its label (or "a line") and the value it marks. */
+function describeLine(
+  spec: ChartReferenceLineSpec,
   context: ReferenceOptionContext,
 ): string {
-  const phrases = specs.flatMap((spec) => {
-    const value = isSet(spec.y) ? spec.y : spec.x;
-    const name =
-      spec.label === undefined || spec.label === "" ? "a line" : spec.label;
-    if (!isSet(value)) return [name];
-    const read = formatValue(
-      value,
-      spec.fmt ?? lineFormat(spec, context),
-      lineRange(spec, context),
-    );
-    return [`${name} at ${read}`];
-  });
-  return phrases.length === 0 ? "" : `, with ${phrases.join(", with ")}`;
-}
-
-function isLine(spec: ChartReferenceSpec): spec is ChartReferenceLineSpec {
-  return spec.kind === "line";
+  const value = isSet(spec.y) ? spec.y : spec.x;
+  const name =
+    spec.label === undefined || spec.label === "" ? "a line" : spec.label;
+  if (!isSet(value)) return name;
+  const read = formatValue(
+    value,
+    spec.fmt ?? lineFormat(spec, context),
+    lineRange(spec, context),
+  );
+  return `${name} at ${read}`;
 }
 
 function isSloped(spec: ChartReferenceLineSpec): boolean {

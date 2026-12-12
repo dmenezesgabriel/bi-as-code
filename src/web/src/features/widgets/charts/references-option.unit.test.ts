@@ -216,3 +216,171 @@ describe("referenceOverlay lines", () => {
     expect(built.description).toBe(", with Plan at 1,200, with a line at 900");
   });
 });
+
+interface AreaMarkProbe {
+  readonly silent?: boolean;
+  readonly data?: readonly unknown[];
+  readonly markArea?: {
+    readonly silent?: boolean;
+    readonly data?: readonly unknown[];
+    readonly itemStyle?: {
+      readonly color?: string;
+      readonly opacity?: number;
+    };
+    readonly label?: {
+      readonly show?: boolean;
+      readonly formatter?: () => string;
+      readonly position?: string;
+    };
+  };
+}
+
+interface PointMarkProbe {
+  readonly silent?: boolean;
+  readonly data?: readonly unknown[];
+  readonly markPoint?: {
+    readonly silent?: boolean;
+    readonly symbol?: string;
+    readonly symbolSize?: number;
+    readonly data?: readonly { readonly coord?: readonly unknown[] }[];
+    readonly label?: {
+      readonly show?: boolean;
+      readonly formatter?: () => string;
+    };
+    readonly itemStyle?: { readonly color?: string };
+  };
+}
+
+function at<T>(
+  index: number,
+  specs: Parameters<typeof referenceOverlay>[0],
+): T {
+  return referenceOverlay(specs, {
+    tokens: LIGHT_CHART_TOKENS,
+    xType: "value",
+  }).series[index] as T;
+}
+
+describe("referenceOverlay areas", () => {
+  it("draws a y band across the plot", () => {
+    const mark = at<AreaMarkProbe>(0, [
+      { kind: "area", yMin: 900, yMax: 1100, label: "Band" },
+    ]);
+
+    expect(mark.silent).toBe(true);
+    expect(mark.data).toEqual([]);
+    expect(mark.markArea?.data).toEqual([[{ yAxis: 900 }, { yAxis: 1100 }]]);
+    expect(mark.markArea?.label?.formatter?.()).toBe("Band");
+    expect(mark.markArea?.label?.position).toBe("insideTop");
+  });
+
+  it("keeps every bound it is given and omits the rest", () => {
+    const mark = at<AreaMarkProbe>(0, [
+      { kind: "area", xMin: "2026-07-01", xMax: "2026-08-01" },
+    ]);
+
+    expect(mark.markArea?.data).toEqual([
+      [{ xAxis: "2026-07-01" }, { xAxis: "2026-08-01" }],
+    ]);
+    expect(mark.markArea?.label?.show).toBe(false);
+  });
+
+  it("tints at 10% of the muted ink unless a colour is given", () => {
+    const plain = at<AreaMarkProbe>(0, [{ kind: "area", yMin: 0 }]);
+    const tinted = at<AreaMarkProbe>(0, [
+      { kind: "area", yMin: 0, color: "#0a0" },
+    ]);
+
+    expect(plain.markArea?.itemStyle).toEqual({
+      color: LIGHT_CHART_TOKENS.mutedForeground,
+      opacity: 0.1,
+    });
+    expect(tinted.markArea?.itemStyle?.color).toBe("#0a0");
+  });
+
+  it("reports both y bounds for the axis and both x bounds for a time axis", () => {
+    const built = referenceOverlay(
+      [{ kind: "area", xMin: 1, xMax: 2, yMin: 3, yMax: 4 }],
+      { tokens: LIGHT_CHART_TOKENS, xType: "value" },
+    );
+
+    expect(built.yValues).toEqual([3, 4]);
+    expect(built.xValues).toEqual([1, 2]);
+    // An unlabelled band has no value to speak; only a label names it.
+    expect(built.description).toBe("");
+  });
+
+  it("names a labelled band in the aria description", () => {
+    const built = referenceOverlay(
+      [{ kind: "area", yMin: 0, label: "Normal band" }],
+      { tokens: LIGHT_CHART_TOKENS, xType: "value" },
+    );
+
+    expect(built.description).toBe(", with Normal band");
+  });
+});
+
+describe("referenceOverlay points", () => {
+  it("draws one point at its data-space coordinate", () => {
+    const mark = at<PointMarkProbe>(0, [
+      { kind: "point", x: "2026-08-17", y: 1350, label: "Launch" },
+    ]);
+
+    expect(mark.silent).toBe(true);
+    expect(mark.data).toEqual([]);
+    expect(mark.markPoint?.data).toEqual([{ coord: ["2026-08-17", 1350] }]);
+    expect(mark.markPoint?.symbol).toBe("circle");
+    expect(mark.markPoint?.symbolSize).toBe(9);
+    expect(mark.markPoint?.label?.formatter?.()).toBe("Launch");
+    expect(mark.markPoint?.label?.show).toBe(true);
+  });
+
+  it("hides the label of an unlabelled point", () => {
+    const mark = at<PointMarkProbe>(0, [{ kind: "point", x: 1, y: 2 }]);
+
+    expect(mark.markPoint?.label?.show).toBe(false);
+    expect(mark.markPoint?.label?.formatter?.()).toBe("");
+  });
+
+  it("takes an explicit colour", () => {
+    const mark = at<PointMarkProbe>(0, [
+      { kind: "point", x: 1, y: 2, color: "#f00" },
+    ]);
+
+    expect(mark.markPoint?.itemStyle?.color).toBe("#f00");
+  });
+
+  it("reports the point's y for the axis and names it in the description", () => {
+    const built = referenceOverlay(
+      [{ kind: "point", x: "2026-08-17", y: 1350, label: "Launch" }],
+      {
+        tokens: LIGHT_CHART_TOKENS,
+        xType: "time",
+        yFmt: "num0",
+        yRange: { min: 0, max: 2000 },
+      },
+    );
+
+    expect(built.yValues).toEqual([1350]);
+    expect(built.xValues).toEqual(["2026-08-17"]);
+    expect(built.description).toBe(", with Launch at 1,350");
+  });
+});
+
+describe("referenceOverlay mixed marks", () => {
+  it("keeps line, area and point in author order", () => {
+    const built = referenceOverlay(
+      [
+        { kind: "point", x: 1, y: 2 },
+        { kind: "area", yMin: 0 },
+        { kind: "line", y: 5 },
+      ],
+      { tokens: LIGHT_CHART_TOKENS, xType: "value" },
+    );
+
+    expect(built.series).toHaveLength(3);
+    expect(built.series[0]).toHaveProperty("markPoint");
+    expect(built.series[1]).toHaveProperty("markArea");
+    expect(built.series[2]).toHaveProperty("markLine");
+  });
+});
