@@ -499,6 +499,34 @@ export interface HeatmapChartProps extends Omit<
 }
 
 /**
+ * One calendar cell: its UTC day key — `YYYY-MM-DD`, the spelling echarts'
+ * calendar coordinate reads — and the measure that colours it.
+ */
+export interface CalendarDay {
+  readonly day: string;
+  readonly value: number;
+}
+
+/**
+ * The calendar model: one day per observed date, strictly ascending and
+ * unique, the distinct years the days fall in (one `calendar` coordinate
+ * per year), and the value span the colour strip reads. A blank day is a
+ * day the fence never returned — the grid draws no cell there.
+ */
+export interface CalendarModel {
+  readonly years: readonly number[];
+  readonly days: readonly CalendarDay[];
+  readonly min: number;
+  readonly max: number;
+}
+
+/** The column bindings a calendar resolves against result rows. */
+export interface CalendarSpec {
+  readonly date: string;
+  readonly value: string;
+}
+
+/**
  * One category's share of a whole — a pie slice or one funnel stage.
  * `name` is the category's display key (`String(category)`, the legend
  * name); `category` keeps the raw cell so a published clause predicates the
