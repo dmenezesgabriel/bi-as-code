@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.6.0...v0.7.0) (2026-12-12)
+
+
+### Features
+
+* **web:** add candlestick, waterfall and combo charts ([#62](https://github.com/dmenezesgabriel/bi-as-code/issues/62)) ([a2dbf45](https://github.com/dmenezesgabriel/bi-as-code/commit/a2dbf45d74a592e82e48d531e2d845d1ca63604c))
+
 ## [0.6.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.5.0...v0.6.0) (2026-12-11)
 
 
