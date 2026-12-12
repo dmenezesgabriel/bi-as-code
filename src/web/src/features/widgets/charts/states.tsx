@@ -30,7 +30,8 @@ export function ChartLoading({ height }: { height: number }): ReactElement {
 /**
  * Block failure naming the query that produced it — a bad `data` ref, a
  * `ColumnError`/`FormatError` from the option build, or a query error must
- * not take down the page around it.
+ * not take down the page around it. A chart reserves its `height`; a
+ * standalone misuse (a reference tag outside a chart) omits it.
  */
 export function ChartError({
   name,
@@ -39,10 +40,13 @@ export function ChartError({
 }: {
   name: string;
   message: string;
-  height: number;
+  height?: number;
 }): ReactElement {
   return (
-    <div className="w-full" style={{ height }}>
+    <div
+      className="w-full"
+      style={height === undefined ? undefined : { height }}
+    >
       <p
         role="alert"
         className="rounded-sm border border-destructive-border bg-destructive-surface px-3 py-2 text-sm text-destructive-foreground"
