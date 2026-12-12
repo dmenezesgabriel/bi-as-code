@@ -20,7 +20,7 @@ keywords:
 
 The chart issues no query of its own. The query returns one row per day, so it groups by the date column and orders by it. A day the query does not return leaves its cell blank, a day it returns twice keeps the last row, and a row whose date is not a real day or whose value is not a number does not draw. Weeks run Sunday to Saturday.
 
-Each distinct year in the result gets its own calendar, stacked top to bottom, and `height` splits across them — a query spanning two years wants roughly twice the height of one. Blank cells are transparent, so the grid reads the same on the page and inside a [card](/layout/cards).
+Each distinct year in the result gets its own calendar, stacked top to bottom, and `height` splits across them — a query spanning two years wants roughly twice the height of one. Blank cells are transparent, so the grid reads the same on the page and inside a [card](/pages/markdown-pages).
 
 The examples on this page read these queries. A widget names a query by the name after ` ```sql `, so `data="…"` below is always one of these names.
 

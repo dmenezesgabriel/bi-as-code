@@ -183,7 +183,7 @@ describe("toCalendarOption", () => {
   });
 
   it("shrinks the labels below 400 px wide", () => {
-    const opt = option({}, TWO_YEARS);
+    const opt = option({ height: 300 }, TWO_YEARS);
     const media = opt.media?.[0];
     expect(media?.query?.maxWidth).toBe(400);
     expect(media?.option?.calendar).toHaveLength(2);
