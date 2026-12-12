@@ -8,16 +8,16 @@ import type { SqlBlock } from "../../pages/types";
  */
 export const REVENUE_BRIDGE: SqlBlock = {
   name: "revenue_bridge",
-  sql: "select bridge_order, stage, amount, kind from bridge order by bridge_order",
+  sql: "select stage, amount, kind from bridge order by bridge_order",
 };
 
 /** Q1's total, four moves, and the 1,464,000 they land on. */
 export const BRIDGE_ROWS: Row[] = [
-  { bridge_order: 1, stage: "Q1 revenue", amount: 1_200_000, kind: "total" },
-  { bridge_order: 2, stage: "New customers", amount: 264_000, kind: "change" },
-  { bridge_order: 3, stage: "Expansion", amount: 132_000, kind: "change" },
-  { bridge_order: 4, stage: "Contraction", amount: -48_000, kind: "change" },
-  { bridge_order: 5, stage: "Churn", amount: -84_000, kind: "change" },
+  { stage: "Q1 revenue", amount: 1_200_000, kind: "total" },
+  { stage: "New customers", amount: 264_000, kind: "change" },
+  { stage: "Expansion", amount: 132_000, kind: "change" },
+  { stage: "Contraction", amount: -48_000, kind: "change" },
+  { stage: "Churn", amount: -84_000, kind: "change" },
 ];
 
 /** `BRIDGE_ROWS` without a fall, so the key row has no Decrease to name. */

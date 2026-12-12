@@ -187,7 +187,7 @@ describe("<WaterfallChart>", () => {
       );
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent('"nope"');
-      expect(alert).toHaveTextContent("bridge_order, stage, amount, kind");
+      expect(alert).toHaveTextContent("stage, amount, kind");
       cleanup();
     }
   });

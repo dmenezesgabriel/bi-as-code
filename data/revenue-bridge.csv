@@ -1,0 +1,6 @@
+bridge_order,stage,amount,kind
+1,Q1 revenue,1200000,total
+2,New customers,264000,change
+3,Expansion,132000,change
+4,Contraction,-48000,change
+5,Churn,-84000,change

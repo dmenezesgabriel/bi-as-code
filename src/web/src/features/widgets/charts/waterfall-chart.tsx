@@ -60,7 +60,8 @@ export function WaterfallChart({
 /**
  * The kinds a bridge draws, named under the plot. Outside the canvas on
  * purpose: text in the chart engine is invisible to the page's own text,
- * its search and its tests.
+ * its search and its tests. A bridge with no bars never reaches this — the
+ * frame shows the empty face first.
  */
 function WaterfallKey({
   model,
@@ -68,12 +69,10 @@ function WaterfallKey({
 }: {
   model: WaterfallModel;
   colours: WaterfallKindColours;
-}): ReactElement | null {
-  const kinds = waterfallKeyKinds(model);
-  if (kinds.length === 0) return null;
+}): ReactElement {
   return (
     <ul className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted-foreground">
-      {kinds.map((kind) => (
+      {waterfallKeyKinds(model).map((kind) => (
         <li key={kind} className="inline-flex items-center gap-1.5">
           <span
             aria-hidden="true"

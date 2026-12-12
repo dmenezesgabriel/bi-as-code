@@ -261,7 +261,7 @@ export const UnknownColumn: Story = {
   args: { y: "nope" },
   decorators: BRIDGE_DATA,
   play: ({ canvas }) =>
-    expectAlertNaming(canvas, '"nope"', "bridge_order, stage, amount, kind"),
+    expectAlertNaming(canvas, '"nope"', "stage, amount, kind"),
 };
 
 /** A format code the column cannot take names itself in the alert. */
