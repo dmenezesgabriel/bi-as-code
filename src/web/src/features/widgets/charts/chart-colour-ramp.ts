@@ -1,15 +1,15 @@
 import {
   isHexColour,
   liftToContrast,
-  lighten,
+  liftToLightness,
   relativeLuminance,
 } from "./colour-math";
 import type { ChartTokens } from "./types";
 
 /** WCAG 2.2 SC 1.4.11's floor for a graphical object that carries data. */
 const VISIBILITY_FLOOR = 3;
-/** How far the bright end of a dark-surface ramp lifts, in HSL lightness. */
-const RAMP_HIGH_STEP = 0.18;
+/** The bright end of a dark-surface ramp, in CIE L* — a pale tint. */
+const RAMP_TOP_LIGHTNESS = 91;
 /** Below mid-grey a surface is darker than the text drawn on it. */
 const DARK_SURFACE_LUMINANCE = 0.5;
 
@@ -46,5 +46,8 @@ export function colorRamp(
     return [tokens.background, accent];
   }
   const low = liftToContrast(accent, tokens.card, VISIBILITY_FLOOR);
-  return [low, lighten(low, RAMP_HIGH_STEP)];
+  const high = liftToLightness(low, RAMP_TOP_LIGHTNESS);
+  // A pale accent already sits at the top: brighten the ramp to white rather
+  // than return two identical stops.
+  return [low, high === low ? "#ffffff" : high];
 }

@@ -8,6 +8,7 @@ import {
   withQueryData,
   withThemeMode,
 } from "../../../../.storybook/decorators";
+import { cieLightness } from "./colour-math";
 import { Heatmap } from "./heatmap-chart";
 import {
   TREND_ROWS,
@@ -175,10 +176,9 @@ export const Dark: Story = {
     const option = await appliedOption<{
       visualMap?: { inRange?: { color?: string[] } }[];
     }>(canvasElement);
-    expect(option.visualMap?.[0]?.inRange?.color).toEqual([
-      "#0072b2",
-      "#0fa9ff",
-    ]);
+    const [low, high] = option.visualMap?.[0]?.inRange?.color ?? [];
+    expect(low).toBe("#0072b2");
+    expect(cieLightness(high!)).toBeGreaterThanOrEqual(91);
   },
 };
 

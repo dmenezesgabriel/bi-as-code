@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { colorRamp } from "./chart-colour-ramp";
 import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
-import { contrastRatio, relativeLuminance } from "./colour-math";
+import { cieLightness, contrastRatio, relativeLuminance } from "./colour-math";
 
 describe("colorRamp", () => {
   it("anchors a light surface on the background, accent on top", () => {
@@ -11,7 +11,7 @@ describe("colorRamp", () => {
     ]);
   });
 
-  it("runs a dark surface from a visible dim accent to a bright one", () => {
+  it("runs a dark surface from a visible dim accent to a pale tint", () => {
     const [low, high] = colorRamp("#0072b2", DARK_CHART_TOKENS) as [
       string,
       string,
@@ -21,11 +21,13 @@ describe("colorRamp", () => {
       3,
     );
     expect(low).toBe("#0072b2");
-    expect(high).toBe("#0fa9ff");
+    // The ramp must stay graded: at least 40 L* points from end to end, so
+    // the low value and the high value are told apart at a glance.
+    expect(cieLightness(high) - cieLightness(low)).toBeGreaterThanOrEqual(40);
     expect(relativeLuminance(high)).toBeGreaterThan(relativeLuminance(low));
   });
 
-  it("lifts a dark brand accent to the floor on a dark surface", () => {
+  it("lifts a dark brand accent to the floor and still grades", () => {
     const [low, high] = colorRamp("#172554", DARK_CHART_TOKENS) as [
       string,
       string,
@@ -33,7 +35,7 @@ describe("colorRamp", () => {
     expect(contrastRatio(low, DARK_CHART_TOKENS.card)).toBeGreaterThanOrEqual(
       3,
     );
-    expect(relativeLuminance(high)).toBeGreaterThan(relativeLuminance(low));
+    expect(cieLightness(high) - cieLightness(low)).toBeGreaterThanOrEqual(40);
   });
 
   it("passes two or more colours through verbatim", () => {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  cieLightness,
   contrastRatio,
   liftToContrast,
+  liftToLightness,
   lighten,
   relativeLuminance,
 } from "./colour-math";
@@ -23,6 +25,31 @@ describe("relativeLuminance", () => {
       relativeLuminance("#0077bb"),
       10,
     );
+  });
+});
+
+describe("cieLightness", () => {
+  it("spans zero at black and one hundred at white", () => {
+    expect(cieLightness("#000000")).toBeCloseTo(0, 5);
+    expect(cieLightness("#ffffff")).toBe(100);
+  });
+
+  it("measures the theme's first accent", () => {
+    expect(cieLightness("#0072b2")).toBeCloseTo(46, 0);
+  });
+});
+
+describe("liftToLightness", () => {
+  it("lifts an accent into a pale tint of itself", () => {
+    const high = liftToLightness("#0072b2", 91);
+    expect(cieLightness(high)).toBeGreaterThanOrEqual(91);
+    expect(cieLightness(high) - cieLightness("#0072b2")).toBeGreaterThanOrEqual(
+      40,
+    );
+  });
+
+  it("stops at white", () => {
+    expect(liftToLightness("#ffffff", 91)).toBe("#ffffff");
   });
 });
 

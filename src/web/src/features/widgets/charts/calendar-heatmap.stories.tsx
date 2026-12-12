@@ -6,6 +6,7 @@ import {
   withThemeMode,
 } from "../../../../.storybook/decorators";
 import { CalendarHeatmap } from "./calendar-heatmap";
+import { cieLightness } from "./colour-math";
 import {
   DAILY_ORDERS,
   DAILY_ROWS,
@@ -143,10 +144,9 @@ export const Dark: Story = {
   play: async ({ canvasElement }) => {
     await expectDarkTheme(canvasElement);
     const option = await appliedOption<CalendarOptionProbe>(canvasElement);
-    expect(option.visualMap?.[0]?.inRange?.color).toEqual([
-      "#0072b2",
-      "#0fa9ff",
-    ]);
+    const [low, high] = option.visualMap?.[0]?.inRange?.color ?? [];
+    expect(low).toBe("#0072b2");
+    expect(cieLightness(high!)).toBeGreaterThanOrEqual(91);
   },
 };
 

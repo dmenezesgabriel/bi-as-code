@@ -37,6 +37,6 @@ order by order_date
 
 <LineChart data="daily_totals" x="order_date" y="orders" title="Orders by day" subtitle="Count of orders placed each day" />
 
-<CalendarHeatmap data="daily_totals" date="order_date" value="orders" title="The quarter, one day per cell" subtitle="Darker days carried more orders" />
+<CalendarHeatmap data="daily_totals" date="order_date" value="orders" title="The quarter, one day per cell" subtitle="Stronger colour means more orders" />
 
 <Table data="daily_totals" />

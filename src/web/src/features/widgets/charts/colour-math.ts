@@ -39,6 +39,18 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 /**
+ * The CIE L* lightness of a colour — 0 at black, 100 at white. Perceptual,
+ * so a sequential ramp's spread is read on this scale rather than on sRGB.
+ *
+ * @example
+ * cieLightness("#0072b2"); // 46
+ */
+export function cieLightness(hex: string): number {
+  const y = relativeLuminance(hex);
+  return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y;
+}
+
+/**
  * `hex` with its HSL lightness raised by `amount` (0…1), clamped at white.
  * Keeps the hue and saturation, so a brand accent brightens into itself
  * rather than into a different family.
@@ -84,6 +96,25 @@ export function liftToContrast(
   let lifted = hex;
   for (let step = 0; step < 50; step++) {
     if (contrastRatio(lifted, surface) >= floor) return lifted;
+    if (lifted === "#ffffff") return lifted;
+    lifted = lighten(lifted, 0.02);
+  }
+  return lifted;
+}
+
+/**
+ * The first of `hex` and its 2%-lighter steps whose CIE L* reaches
+ * `target`, or white when the lightest step cannot. A ramp's bright end is
+ * a pale tint of the accent, so the scale grades over its whole lightness
+ * range instead of collapsing into one step.
+ *
+ * @example
+ * liftToLightness("#0072b2", 91); // "#d5f1ff"
+ */
+export function liftToLightness(hex: string, target: number): string {
+  let lifted = hex;
+  for (let step = 0; step < 50; step++) {
+    if (cieLightness(lifted) >= target) return lifted;
     if (lifted === "#ffffff") return lifted;
     lifted = lighten(lifted, 0.02);
   }

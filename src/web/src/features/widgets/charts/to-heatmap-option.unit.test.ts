@@ -7,6 +7,7 @@ import {
 } from "./series-chart.fixture";
 import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { toHeatmap } from "./to-heatmap";
+import { cieLightness } from "./colour-math";
 import { toHeatmapOption } from "./to-heatmap-option";
 import type { ChartTokens } from "./types";
 
@@ -80,7 +81,9 @@ describe("toHeatmapOption", () => {
       .visualMap as {
       inRange?: { color?: unknown };
     };
-    expect(visualMap.inRange?.color).toEqual(["#0072b2", "#0fa9ff"]);
+    const [low, high] = visualMap.inRange?.color as [string, string];
+    expect(low).toBe("#0072b2");
+    expect(cieLightness(high)).toBeGreaterThanOrEqual(91);
   });
 
   it("expands a lone colorScale color to [surface, color] per mode", () => {
@@ -93,7 +96,8 @@ describe("toHeatmapOption", () => {
       DARK_CHART_TOKENS,
     ).visualMap as { inRange?: { color?: unknown } };
     expect(light.inRange?.color).toEqual(["#ffffff", "#f59e0b"]);
-    expect(dark.inRange?.color).toEqual(["#f59e0b", "#f9c163"]);
+    const [, darkHigh] = dark.inRange?.color as [string, string];
+    expect(cieLightness(darkHigh)).toBeGreaterThanOrEqual(91);
   });
 
   it("passes a multi-color colorScale through verbatim", () => {
@@ -111,7 +115,9 @@ describe("toHeatmapOption", () => {
       inRange?: { color?: unknown };
     };
 
-    expect(visualMap.inRange?.color).toEqual(["#60a5fa", "#b9d7fd"]);
+    const [low, high] = visualMap.inRange?.color as [string, string];
+    expect(low).toBe("#60a5fa");
+    expect(cieLightness(high)).toBeGreaterThanOrEqual(91);
   });
 
   it("draws a multi-colour theme scale as written when colorScale is empty", () => {

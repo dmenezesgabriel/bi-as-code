@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { colorRamp } from "./chart-colour-ramp";
 import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import type { ChartTokens } from "./types";
-import { contrastRatio, relativeLuminance } from "./colour-math";
+import { cieLightness, contrastRatio, relativeLuminance } from "./colour-math";
 
 /**
  * The sequential ramp's invariants across arbitrary accents: one colour is
@@ -82,14 +82,17 @@ describe("colorRamp invariants", () => {
             `${accent} → ${low}`,
           ).toBeGreaterThanOrEqual(3);
         }
-        expect(relativeLuminance(high)).toBeGreaterThanOrEqual(
-          relativeLuminance(low),
-        );
-        // A useful ramp: the bright end only collapses onto the dim one at
-        // the white ceiling.
+        expect(cieLightness(high)).toBeGreaterThanOrEqual(cieLightness(low));
+        // A pale accent already sits near the top, so the floor-to-top
+        // spread can only be asked of an accent that starts dark.
         if (low !== "#ffffff") {
           expect(relativeLuminance(high)).toBeGreaterThan(
             relativeLuminance(low),
+          );
+        }
+        if (cieLightness(low) <= 51) {
+          expect(cieLightness(high) - cieLightness(low)).toBeGreaterThanOrEqual(
+            40,
           );
         }
       }),
