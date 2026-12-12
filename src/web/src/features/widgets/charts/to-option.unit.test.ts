@@ -612,6 +612,26 @@ describe("describeChart", () => {
       "candlestick chart of open, high, low, close by day, with volume from shares",
     );
   });
+  it("names a combo's measures, its x and the ones on a second axis", () => {
+    const combo = {
+      data: "quarters",
+      x: "quarter",
+      measures: [
+        { y: "revenue", mark: "bar" },
+        { y: "margin", mark: "line", axis: "y2" },
+      ],
+    } as const;
+
+    expect(describeChart("combo", combo)).toBe(
+      "combo chart of revenue, margin by quarter, margin on the second axis",
+    );
+    expect(
+      describeChart("combo", {
+        ...combo,
+        measures: [{ y: "revenue", mark: "bar" }],
+      }),
+    ).toBe("combo chart of revenue by quarter");
+  });
   it("names a treemap's parent level and a sankey's two endpoints", () => {
     expect(
       describeChart("treemap", {

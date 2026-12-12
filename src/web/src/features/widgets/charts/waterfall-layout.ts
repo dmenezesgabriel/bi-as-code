@@ -1,3 +1,4 @@
+import { BAR_MAX_WIDTH_PX } from "./to-option";
 import type { WaterfallStep } from "./types";
 
 /**
@@ -12,12 +13,11 @@ import type { WaterfallStep } from "./types";
 
 /**
  * A bar takes this share of its category slot, so the connector between two
- * bars always has visible length. The cap matches the bar family's own
- * `barMaxWidth` (`to-option.ts`): a three-bar bridge on a wide page must not
- * turn into slabs.
+ * bars always has visible length. The cap is the chart family's own
+ * `barMaxWidth` (`BAR_MAX_WIDTH_PX`): a three-bar bridge on a wide page must
+ * not turn into slabs.
  */
 export const BAR_WIDTH_RATIO = 0.68;
-export const BAR_MAX_WIDTH_PX = 60;
 
 /** A zero change still draws a hairline at its running-total level. */
 export const MIN_BAR_HEIGHT_PX = 1;

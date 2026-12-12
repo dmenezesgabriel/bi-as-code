@@ -841,6 +841,55 @@ export interface CandlestickChartProps extends CandlestickSpec {
 }
 
 /**
+ * The mark one combo measure draws. `area` is a filled line; `scatter`
+ * draws its points without a connecting line.
+ */
+export type ComboMark = "bar" | "line" | "area" | "scatter";
+
+/**
+ * One measure a combo draws: the result column (`y`), the mark it paints,
+ * the value axis it reads (`y1` unless `axis="y2"`), and the format code
+ * its tooltip row and its axis ticks read. The record is named rather than
+ * a positional tuple so a mark and its axis cannot silently swap.
+ */
+export interface ComboMeasure {
+  readonly y: string;
+  readonly mark: ComboMark;
+  readonly axis?: "y1" | "y2";
+  readonly fmt?: string;
+}
+
+/** The column bindings a combo resolves against result rows. */
+export interface ComboSpec {
+  readonly x: string;
+  readonly measures: readonly ComboMeasure[];
+}
+
+/**
+ * `<ComboChart>`'s prop surface: the shared x and the measure list plus the
+ * card chrome every chart carries. There is no `y`/`series`: a combo draws
+ * exactly the measures it declares, each on its own mark and axis, and it
+ * groups by nothing — `measures` replaces both. `fmt` lives on the measure,
+ * so a two-axis chart carries one unit per axis instead of one `yFmt` that
+ * would format both. This is the one series-family chart with no `color` or
+ * `seriesColors`: its marks are told apart by shape, not paint.
+ */
+export interface ComboChartProps extends ComboSpec {
+  readonly data: string;
+  readonly filters?: FilterIds;
+  readonly select?: "crossfilter";
+  readonly xFmt?: string;
+  readonly legend?: boolean;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly xTitle?: string;
+  readonly yTitle?: string;
+  readonly y2Title?: string;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}
+
+/**
  * How one waterfall bar relates to the running total: a rise adds to it, a
  * fall subtracts from it, and a total stands on its own from zero.
  */

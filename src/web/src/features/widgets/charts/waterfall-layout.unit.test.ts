@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { BAR_MAX_WIDTH_PX } from "./to-option";
 import {
-  BAR_MAX_WIDTH_PX,
   BAR_WIDTH_RATIO,
   CONNECTOR_ALPHA,
   CONNECTOR_WIDTH_PX,
