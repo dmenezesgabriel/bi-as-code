@@ -38,8 +38,12 @@ export const SPARSE_ROWS: Row[] = DAILY_ROWS.filter(
 
 /** One day a month over 2025 and 2026: two calendars, each with cells. */
 export const TWO_YEAR_ROWS: Row[] = [
-  { order_date: day(12, 1), channel: "Direct", orders: 4 },
-  { order_date: day(12, 25), channel: "Direct", orders: 1 },
+  { order_date: new Date(Date.UTC(2025, 11, 1)), channel: "Direct", orders: 4 },
+  {
+    order_date: new Date(Date.UTC(2025, 11, 25)),
+    channel: "Direct",
+    orders: 1,
+  },
   { order_date: day(1, 1), channel: "Marketplace", orders: 7 },
   { order_date: day(6, 15), channel: "Direct", orders: 2 },
 ];
