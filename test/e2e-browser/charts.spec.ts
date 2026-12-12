@@ -8,8 +8,7 @@ import {
   testBadRefs,
   workerPosts,
 } from "./dev-server.fixture.js";
-import { cieLightness } from "../../src/web/src/features/widgets/charts/colour-math.js";
-import { contrastRatio, paintedRgb, readRootToken } from "./contrast.js";
+import { contrastRatio, lstar, paintedRgb, readRootToken } from "./contrast.js";
 import {
   axisLabels,
   chartHosts,
@@ -322,7 +321,9 @@ test("the calendar's dark ramp keeps a data cell off the surface", async ({
   const card = await readRootToken(page, "--card");
   expect(await contrastRatio(page, low!, card)).toBeGreaterThanOrEqual(3);
   // …and the ramp grades instead of collapsing: at least 40 L* points.
-  expect(cieLightness(high!) - cieLightness(low!)).toBeGreaterThanOrEqual(40);
+  expect(
+    (await lstar(page, high!)) - (await lstar(page, low!)),
+  ).toBeGreaterThanOrEqual(40);
 
   expect(errors).toEqual([]);
 });
