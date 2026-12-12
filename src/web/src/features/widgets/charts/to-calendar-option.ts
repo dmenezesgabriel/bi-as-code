@@ -1,5 +1,5 @@
 import type { FormatRange } from "../value/types";
-import { numericRange } from "../value/numeric-range";
+import { axisValueRange } from "./value-range";
 import { CALENDAR_DEFAULT_HEIGHT } from "./chart-height";
 import { colorRamp } from "./chart-colour-ramp";
 import {
@@ -47,7 +47,10 @@ export function toCalendarOption(
   const band = bandHeight(height, model.years.length, legend);
   const cell = cellHeight(band);
   const top = (index: number): number => bandTop(index, band, cell);
-  const span = numericRange([model.min, model.max]);
+  // The sibling charts' default: a measure whose values are all whole prints
+  // whole, so a count of orders reads as a count and a fraction keeps its
+  // decimals.
+  const span = axisValueRange(model.days.map((entry) => entry.value));
   probeFormat(props.valueFmt, model.days[0]?.value ?? 0);
   return {
     baseOption: {

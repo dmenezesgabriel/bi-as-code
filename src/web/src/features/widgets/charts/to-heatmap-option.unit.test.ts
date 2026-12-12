@@ -75,12 +75,12 @@ describe("toHeatmapOption", () => {
     expect(visualMap.inRange?.color).toEqual(["#ffffff", "#0072b2"]);
   });
 
-  it("re-anchors the default ramp on the dark surface in dark mode", () => {
+  it("runs from a visible dim accent to a bright one on a dark surface", () => {
     const visualMap = option(PROPS, TREND_ROWS, DARK_CHART_TOKENS)
       .visualMap as {
       inRange?: { color?: unknown };
     };
-    expect(visualMap.inRange?.color).toEqual(["#0c0a09", "#0072b2"]);
+    expect(visualMap.inRange?.color).toEqual(["#0072b2", "#0fa9ff"]);
   });
 
   it("expands a lone colorScale color to [surface, color] per mode", () => {
@@ -93,7 +93,7 @@ describe("toHeatmapOption", () => {
       DARK_CHART_TOKENS,
     ).visualMap as { inRange?: { color?: unknown } };
     expect(light.inRange?.color).toEqual(["#ffffff", "#f59e0b"]);
-    expect(dark.inRange?.color).toEqual(["#0c0a09", "#f59e0b"]);
+    expect(dark.inRange?.color).toEqual(["#f59e0b", "#f9c163"]);
   });
 
   it("passes a multi-color colorScale through verbatim", () => {
@@ -111,7 +111,7 @@ describe("toHeatmapOption", () => {
       inRange?: { color?: unknown };
     };
 
-    expect(visualMap.inRange?.color).toEqual(["#0c0a09", "#60a5fa"]);
+    expect(visualMap.inRange?.color).toEqual(["#60a5fa", "#b9d7fd"]);
   });
 
   it("draws a multi-colour theme scale as written when colorScale is empty", () => {

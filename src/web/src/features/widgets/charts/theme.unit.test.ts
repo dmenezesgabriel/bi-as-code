@@ -46,6 +46,7 @@ const LIGHT_SHEET: Record<string, string> = {
   "--chart-axis": "#a1a1a1",
   "--border": "#e7e5e4",
   "--background": "#ffffff",
+  "--card": "#ffffff",
   "--popover": "#ffffff",
   "--popover-border": "#e7e5e4",
   "--chart-label-inside": "#ffffff",

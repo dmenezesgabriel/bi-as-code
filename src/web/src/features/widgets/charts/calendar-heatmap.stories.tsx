@@ -137,15 +137,15 @@ export const TitleAndSubtitle: Story = {
     expectHeading(canvas, "Orders per day", "The trading quarter"),
 };
 
-/** The dark theme re-anchors the ramp on the dark surface. */
+/** The dark theme runs the ramp from the accent to a lighter one. */
 export const Dark: Story = {
   decorators: [withThemeMode("dark"), ...DAILY],
   play: async ({ canvasElement }) => {
     await expectDarkTheme(canvasElement);
     const option = await appliedOption<CalendarOptionProbe>(canvasElement);
     expect(option.visualMap?.[0]?.inRange?.color).toEqual([
-      "#0c0a09",
       "#0072b2",
+      "#0fa9ff",
     ]);
   },
 };

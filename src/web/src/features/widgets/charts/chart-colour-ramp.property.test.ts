@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import fc from "fast-check";
+import { colorRamp } from "./chart-colour-ramp";
+import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
+import type { ChartTokens } from "./types";
+import { contrastRatio, relativeLuminance } from "./colour-math";
+
+/**
+ * The sequential ramp's invariants across arbitrary accents: one colour is
+ * always exactly two stops, a light surface keeps the surface-anchored
+ * ramp, a dark surface's low stop clears the WCAG 1.4.11 graphical floor
+ * against the card, and the top stop is never darker than the bottom one.
+ */
+
+const hexArb = fc
+  .tuple(
+    fc.integer({ min: 0, max: 255 }),
+    fc.integer({ min: 0, max: 255 }),
+    fc.integer({ min: 0, max: 255 }),
+  )
+  .map(
+    ([r, g, b]) =>
+      `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`,
+  );
+
+const tokensFor = (mode: "light" | "dark"): ChartTokens =>
+  mode === "light" ? LIGHT_CHART_TOKENS : DARK_CHART_TOKENS;
+
+describe("colorRamp invariants", () => {
+  it("turns any one accent into exactly two stops", () => {
+    fc.assert(
+      fc.property(hexArb, (accent) => {
+        for (const mode of ["light", "dark"] as const) {
+          // Act
+          const stops = colorRamp(accent, tokensFor(mode));
+
+          // Assert
+          expect(stops).toHaveLength(2);
+        }
+      }),
+    );
+  });
+
+  it("anchors a light surface on the background, accent on top", () => {
+    fc.assert(
+      fc.property(hexArb, (accent) => {
+        // Act
+        const stops = colorRamp(accent, LIGHT_CHART_TOKENS);
+
+        // Assert
+        expect(stops).toEqual([LIGHT_CHART_TOKENS.background, accent]);
+      }),
+    );
+  });
+
+  it("clears the visibility floor at a dark surface's low stop", () => {
+    fc.assert(
+      fc.property(hexArb, (accent) => {
+        // Act
+        const stops = colorRamp(accent, DARK_CHART_TOKENS);
+        const [low, high] = stops as [string, string];
+
+        // Assert
+        // A lift that reaches white is the most it can do; every other
+        // stop — including the accent left as it is — clears the floor.
+        const liftable = low !== "#ffffff";
+        if (liftable) {
+          expect(
+            contrastRatio(low, DARK_CHART_TOKENS.card),
+            `${accent} → ${low}`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+        expect(relativeLuminance(high)).toBeGreaterThanOrEqual(
+          relativeLuminance(low),
+        );
+        // A useful ramp: the bright end only collapses onto the dim one at
+        // the white ceiling.
+        if (low !== "#ffffff") {
+          expect(relativeLuminance(high)).toBeGreaterThan(
+            relativeLuminance(low),
+          );
+        }
+      }),
+    );
+  });
+
+  it("passes a multi-stop scale through untouched in either mode", () => {
+    fc.assert(
+      fc.property(fc.array(hexArb, { minLength: 2, maxLength: 5 }), (stops) => {
+        expect(colorRamp(stops, DARK_CHART_TOKENS)).toEqual(stops);
+        expect(colorRamp(stops, LIGHT_CHART_TOKENS)).toEqual(stops);
+      }),
+    );
+  });
+});

@@ -180,8 +180,10 @@ export interface ChartTokens {
   readonly axis: string;
   /** Split lines and heatmap cell borders. */
   readonly border: string;
-  /** The page surface behind the chart — the heatmap ramp's zero end. */
+  /** The page surface behind the chart — a light ramp's zero end. */
   readonly background: string;
+  /** The card surface a widget sits on — the surface a ramp's floor is measured against. */
+  readonly card: string;
   readonly popover: string;
   readonly popoverBorder: string;
   /** A label inside a mark sits on the series fill, not on the page. */

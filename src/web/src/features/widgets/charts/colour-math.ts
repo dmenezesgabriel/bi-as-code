@@ -1,0 +1,157 @@
+/** One `#rrggbb` colour's channels, 0–255 each. */
+export type Rgb = readonly [red: number, green: number, blue: number];
+
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
+/** Whether `value` is a `#rrggbb` colour the maths below can read. */
+export function isHexColour(value: string): boolean {
+  return HEX_COLOUR.test(value);
+}
+
+/**
+ * The WCAG 2.2 relative luminance of a `#rrggbb` colour — 0 for black, 1
+ * for white. zrender can parse hex but not `oklch()` (ADR-0014), so every
+ * chart colour is hex and the maths stays exact.
+ *
+ * @example
+ * relativeLuminance("#ffffff"); // 1
+ */
+export function relativeLuminance(hex: string): number {
+  const [red, green, blue] = channels(hex);
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+}
+
+/**
+ * The WCAG 2.2 contrast ratio of two `#rrggbb` colours, 1…21 — 3 is the
+ * floor for a graphical object that carries information (SC 1.4.11).
+ *
+ * @example
+ * contrastRatio("#000000", "#ffffff"); // 21
+ */
+export function contrastRatio(a: string, b: string): number {
+  const [lighter, darker] = [relativeLuminance(a), relativeLuminance(b)].sort(
+    (left, right) => right - left,
+  ) as [number, number];
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/**
+ * `hex` with its HSL lightness raised by `amount` (0…1), clamped at white.
+ * Keeps the hue and saturation, so a brand accent brightens into itself
+ * rather than into a different family.
+ *
+ * @example
+ * lighten("#0072b2", 0.18); // "#0fa9ff"
+ */
+export function lighten(hex: string, amount: number): string {
+  const [red, green, blue] = channels(hex).map((value) => value / 255) as [
+    number,
+    number,
+    number,
+  ];
+  const [hue, saturation, lightness] = toHsl(red, green, blue);
+  const lifted = Math.min(1, lightness + amount);
+  if (saturation === 0) return fromRgb(lifted, lifted, lifted);
+  const chroma =
+    lifted < 0.5
+      ? lifted * (1 + saturation)
+      : lifted + saturation - lifted * saturation;
+  const base = 2 * lifted - chroma;
+  return fromRgb(
+    hueToRgb(base, chroma, hue + 1 / 3),
+    hueToRgb(base, chroma, hue),
+    hueToRgb(base, chroma, hue - 1 / 3),
+  );
+}
+
+/**
+ * The first of `hex` and its 2%-lighter steps that clears `floor` against
+ * `surface`, or white when even the lightest step cannot. A dark accent on
+ * a dark surface lifts until a cell carrying data is distinguishable from
+ * the card.
+ *
+ * @example
+ * liftToContrast("#172554", "#1c1917", 3); // "#3661cb"
+ */
+export function liftToContrast(
+  hex: string,
+  surface: string,
+  floor: number,
+): string {
+  let lifted = hex;
+  for (let step = 0; step < 50; step++) {
+    if (contrastRatio(lifted, surface) >= floor) return lifted;
+    if (lifted === "#ffffff") return lifted;
+    lifted = lighten(lifted, 0.02);
+  }
+  return lifted;
+}
+
+/** The three channels of a `#rrggbb` colour, or an error naming the value. */
+function channels(hex: string): Rgb {
+  if (!HEX_COLOUR.test(hex)) {
+    throw new Error(
+      `colour "${hex}" is not a #rrggbb colour — expected hex such as "#0072b2"`,
+    );
+  }
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
+/** One sRGB channel's linear-light value, per WCAG 2.2. */
+function linear(channel: number): number {
+  const c = channel / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function toHsl(
+  red: number,
+  green: number,
+  blue: number,
+): readonly [hue: number, saturation: number, lightness: number] {
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const lightness = (max + min) / 2;
+  if (max === min) return [0, 0, lightness];
+  const delta = max - min;
+  const saturation =
+    lightness > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+  return [hueOf(red, green, blue, delta), saturation, lightness];
+}
+
+/** The HSL hue, 0…1, of a colour whose largest channel is `max`. */
+function hueOf(
+  red: number,
+  green: number,
+  blue: number,
+  delta: number,
+): number {
+  if (red >= green && red >= blue) {
+    return ((green - blue) / delta + (green < blue ? 6 : 0)) / 6;
+  }
+  if (green >= blue) return ((blue - red) / delta + 2) / 6;
+  return ((red - green) / delta + 4) / 6;
+}
+
+function hueToRgb(base: number, chroma: number, hue: number): number {
+  let t = hue;
+  if (t < 0) t += 1;
+  if (t > 1) t -= 1;
+  if (t < 1 / 6) return base + (chroma - base) * 6 * t;
+  if (t < 1 / 2) return chroma;
+  if (t < 2 / 3) return base + (chroma - base) * (2 / 3 - t) * 6;
+  return base;
+}
+
+function fromRgb(red: number, green: number, blue: number): string {
+  return `#${[red, green, blue]
+    .map((value) =>
+      Math.round(Math.min(1, Math.max(0, value)) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}

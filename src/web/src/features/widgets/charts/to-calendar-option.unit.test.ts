@@ -158,6 +158,30 @@ describe("toCalendarOption", () => {
     expect(visualMap?.inRange?.color).toEqual(["#ffffff", "#f59e0b"]);
   });
 
+  it("prints a whole-count measure whole, with no format given", () => {
+    const opt = option();
+    expect(base(opt).visualMap?.text).toEqual(["5", "2"]);
+    const html = tooltipFormatter(base(opt))({ value: ["2026-07-07", 5] });
+    expect(html).toContain("orders: 5");
+    expect(html).not.toContain("5.00");
+  });
+
+  it("keeps a fractional measure's decimals", () => {
+    const fractional: CalendarModel = {
+      years: [2026],
+      days: [
+        { day: "2026-07-06", value: 0.8 },
+        { day: "2026-07-07", value: 55.9 },
+      ],
+      min: 0.8,
+      max: 55.9,
+    };
+    const opt = option({}, fractional);
+    expect(base(opt).visualMap?.text).toEqual(["55.9", "0.8"]);
+    const html = tooltipFormatter(base(opt))({ value: ["2026-07-06", 0.8] });
+    expect(html).toContain("orders: 0.8");
+  });
+
   it("formats the tooltip's day and value", () => {
     const opt = option({ valueFmt: "num0" });
     expect(base(opt).tooltip?.trigger).toBe("item");

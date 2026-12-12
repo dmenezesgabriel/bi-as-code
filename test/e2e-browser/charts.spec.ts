@@ -8,7 +8,7 @@ import {
   testBadRefs,
   workerPosts,
 } from "./dev-server.fixture.js";
-import { paintedRgb, readRootToken } from "./contrast.js";
+import { contrastRatio, paintedRgb, readRootToken } from "./contrast.js";
 import {
   axisLabels,
   chartHosts,
@@ -290,12 +290,37 @@ test("regional-orders draws the quarter as one calendar of 91 days", async ({
   expect(option.series[0]?.data?.at(-1)).toEqual(["2026-10-04", 4]);
   expect(option.visualMap?.[0]?.min).toBe(2);
   expect(option.visualMap?.[0]?.max).toBe(6);
+  // A count of orders reads as a count, the same default the table beside
+  // it gives: no decimals on the strip's ends.
+  expect(option.visualMap?.[0]?.text).toEqual(["6", "2"]);
 
-  // The item tooltip names the ISO day and the measure.
+  // The item tooltip names the ISO day and the measure, whole.
   await showTipAt(page, 2, 0);
   const tip = hosts.nth(2).locator("div", { hasText: "2026-07-06" });
   await expect(tip).toHaveCount(1);
-  await expect(tip).toContainText("orders:");
+  await expect(tip).toContainText("orders: 5");
+  await expect(tip).not.toContainText("5.00");
+
+  expect(errors).toEqual([]);
+});
+
+test("the calendar's dark ramp keeps a data cell off the surface", async ({
+  page,
+  biacDevMutable,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDevMutable.url}regional-orders`);
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(page.locator('[data-echarts-theme="dark"]')).toHaveCount(3);
+
+  const option = await optionAt(page, 2);
+  const [low, high] = option.visualMap?.[0]?.inRange?.color ?? [];
+  expect(low).toBeDefined();
+  // WCAG 2.2 SC 1.4.11: a day carrying data must not sink into the card an
+  // empty one shows, and the ramp still brightens with the measure.
+  const card = await readRootToken(page, "--card");
+  expect(await contrastRatio(page, low!, card)).toBeGreaterThanOrEqual(3);
+  expect(high).not.toBe(low);
 
   expect(errors).toEqual([]);
 });

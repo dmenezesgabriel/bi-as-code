@@ -97,7 +97,7 @@ A result spanning two years draws two calendars, one under the other. `height` s
 
 ### Colour scale
 
-`colorScale` sets the colours the cells run through. One CSS colour runs from the page background to that colour, so it reads in light and dark mode alike.
+`colorScale` sets the colours the cells run through. One CSS colour runs from the page background to that colour on a light surface; on a dark one it runs from that colour to a lighter version of it, so a cell with data never sinks into the surface beside an empty one.
 
 ```mdx echo
 <CalendarHeatmap

@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import {
+  contrastRatio,
+  liftToContrast,
+  lighten,
+  relativeLuminance,
+} from "./colour-math";
+
+describe("relativeLuminance", () => {
+  it("spans zero at black and one at white", () => {
+    expect(relativeLuminance("#000000")).toBe(0);
+    expect(relativeLuminance("#ffffff")).toBe(1);
+  });
+
+  it("measures the theme's first accent", () => {
+    expect(relativeLuminance("#0072b2")).toBeCloseTo(0.1525, 3);
+  });
+});
+
+describe("contrastRatio", () => {
+  it("is symmetric and 21 between black and white", () => {
+    expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
+    expect(contrastRatio("#ffffff", "#000000")).toBeCloseTo(21, 5);
+    expect(contrastRatio("#0072b2", "#1c1917")).toBe(
+      contrastRatio("#1c1917", "#0072b2"),
+    );
+  });
+
+  it("is one for a colour against itself", () => {
+    expect(contrastRatio("#1c1917", "#1c1917")).toBeCloseTo(1, 5);
+  });
+
+  it("names the offending value when a colour is not hex", () => {
+    expect(() => contrastRatio("rebeccapurple", "#ffffff")).toThrow(
+      '"rebeccapurple"',
+    );
+    expect(() => relativeLuminance("#abc")).toThrow("#abc");
+  });
+});
+
+describe("lighten", () => {
+  it("raises a colour's lightness and keeps its hue", () => {
+    expect(lighten("#0072b2", 0.18)).toBe("#0fa9ff");
+    expect(lighten("#0072b2", 0)).toBe("#0072b2");
+  });
+
+  it("clamps at white", () => {
+    expect(lighten("#f5f5f4", 0.5)).toBe("#ffffff");
+  });
+});
+
+describe("liftToContrast", () => {
+  it("leaves a colour that already clears the floor", () => {
+    expect(liftToContrast("#0072b2", "#1c1917", 3)).toBe("#0072b2");
+  });
+
+  it("lifts a dark accent until it clears the floor on the dark surface", () => {
+    const lifted = liftToContrast("#172554", "#1c1917", 3);
+    expect(contrastRatio(lifted, "#1c1917")).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(lifted, "#1c1917")).toBeLessThan(3.2);
+  });
+
+  it("stops at white when the surface leaves no room to clear the floor", () => {
+    expect(liftToContrast("#ffffff", "#ffffff", 3)).toBe("#ffffff");
+  });
+});

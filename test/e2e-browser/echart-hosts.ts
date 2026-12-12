@@ -72,7 +72,13 @@ export interface AppliedOption {
   radar?: { indicator?: { name?: string; max?: number }[] }[];
   /** A polar chart's angle axis; a category axis carries the angle names. */
   angleAxis?: { type?: string; data?: unknown[] }[];
-  visualMap?: { min?: number; max?: number; inRange?: { color?: string[] } }[];
+  visualMap?: {
+    min?: number;
+    max?: number;
+    /** The strip’s formatted ends, highest first. */
+    text?: unknown[];
+    inRange?: { color?: string[] };
+  }[];
   /** A calendar heatmap's grids, one per year; `range` is the year drawn. */
   calendar?: { range?: string; top?: number; cellSize?: unknown }[];
   /** The theme's text default, which every chart text inherits. */
