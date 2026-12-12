@@ -46,4 +46,14 @@ from quarters
 order by quarter
 ```
 
-<ComboChart data="quarterly_margin" x="quarter" measures={[{ y: "revenue", mark: "bar", fmt: "usd0k" }, { y: "margin", mark: "line", axis: "y2", fmt: "pct0" }]} title="Revenue and margin" subtitle="Quarterly revenue in thousands of dollars against the margin line on the right axis" yTitle="Revenue" y2Title="Margin" />
+<ComboChart data="quarterly_margin" x="quarter" measures={[{ y: "revenue", mark: "bar", fmt: "usd0k" }, { y: "margin", mark: "line", axis: "y2", fmt: "pct0" }]} title="Revenue and margin" subtitle="Quarterly revenue in thousands of dollars against the margin line on the right axis" yTitle="Revenue" y2Title="Margin" select="crossfilter" />
+
+The combo is its own picker: click a quarter in the chart and the table below
+keeps that quarter, while the chart itself still draws all four. Click the same
+bar again and every quarter returns.
+
+<Table data="quarterly_margin" filters="quarter">
+  <Column id="quarter" />
+  <Column id="revenue" fmt="usd0k" title="Revenue" />
+  <Column id="margin" fmt="pct0" title="Margin" />
+</Table>
