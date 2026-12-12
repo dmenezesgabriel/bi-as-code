@@ -31,8 +31,8 @@ import {
   LABEL_FONT_SIZE,
   LABEL_GAP_PX,
   MIN_BAR_HEIGHT_PX,
+  labelFits,
   labelPlacement,
-  labelsFit,
   measureLabelPx,
   requiredAxisFloor,
   resolveBarWidth,
@@ -112,7 +112,7 @@ export function toWaterfallOption(
   const range = axisValueRange(stepValues(model.steps));
   return {
     grid,
-    xAxis: xAxisOption(xProjection(model.steps), props),
+    xAxis: waterfallXAxis(model, props),
     yAxis: valueAxis(
       props,
       range,
@@ -173,6 +173,22 @@ function labelGrid(showLabels: boolean): Record<string, unknown> {
   const grid = gridOption(false);
   if (!showLabels) return grid;
   return { ...grid, top: Number(grid.top) + LABEL_FONT_SIZE + LABEL_GAP_PX };
+}
+
+/**
+ * The step axis. A bridge's stages are prose ("New customers"), and a phone
+ * width cannot paint six of them flat, so the axis asks for every name
+ * (`interval: 0`) and lets the width-aware fit wrap or turn them; every
+ * other chart keeps the engine's own thinning.
+ */
+function waterfallXAxis(
+  model: WaterfallModel,
+  props: WaterfallChartProps,
+): Record<string, unknown> {
+  const axis = xAxisOption(xProjection(model.steps), props);
+  if (axis.type !== "category") return axis;
+  const label = (axis.axisLabel ?? {}) as Record<string, unknown>;
+  return { ...axis, axisLabel: { ...label, interval: 0 } };
 }
 
 /**
@@ -292,7 +308,6 @@ function stepValueText(
  * so every rule stays testable without a canvas.
  */
 function waterfallRenderItem(drawing: WaterfallDrawing): RenderItem {
-  const widestLabelPx = widestLabel(drawing.labelTexts);
   return (params, api) => {
     const step = drawing.steps[params.dataIndex];
     if (step === undefined) return undefined;
@@ -303,18 +318,10 @@ function waterfallRenderItem(drawing: WaterfallDrawing): RenderItem {
       children: [
         barNode(step, drawing, bar),
         ...connectorNodes(drawing, next, bar, api),
-        ...labelNodes(drawing, step, params.dataIndex, bar, widestLabelPx),
+        ...labelNodes(drawing, step, params.dataIndex, bar),
       ],
     };
   };
-}
-
-/** The widest painted label, in the estimated px `waterfall-layout` measures. */
-function widestLabel(labels: readonly string[]): number {
-  return labels.reduce(
-    (widest, label) => Math.max(widest, measureLabelPx(label)),
-    0,
-  );
 }
 
 /** One bar's pixel box: its slot centre, its span and its capped width. */
@@ -386,25 +393,26 @@ function connectorNodes(
 
 /**
  * The value label at the bar's free end, above a rise or a total and below a
- * fall. Labels are all-or-nothing: hiding only the ones that collide reads as
- * missing data, so the whole row goes when the widest does not fit its slot.
+ * fall. Each label is decided on its own width against the slot: a bridge at
+ * a width where the short changes fit keeps their numbers and the totals
+ * lean on their tooltip, instead of the row going blank.
  */
 function labelNodes(
   drawing: WaterfallDrawing,
   step: WaterfallStep,
   index: number,
   bar: BarGeometry,
-  widestLabelPx: number,
 ): unknown[] {
   if (!drawing.showLabels) return [];
-  if (!labelsFit(widestLabelPx, bar.slotWidth)) return [];
+  const text = drawing.labelTexts[index] ?? "";
+  if (!labelFits(measureLabelPx(text), bar.slotWidth)) return [];
   const above = labelPlacement(step) === "above";
   return [
     {
       type: "text",
       silent: true,
       style: {
-        text: drawing.labelTexts[index] ?? "",
+        text,
         x: bar.centreX,
         y: above ? bar.top - LABEL_GAP_PX : bar.top + bar.height + LABEL_GAP_PX,
         align: "center",

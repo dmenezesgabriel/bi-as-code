@@ -8,8 +8,8 @@ import {
   LABEL_SIDE_PADDING_PX,
   MIN_BAR_HEIGHT_PX,
   belowLabelRoomPx,
+  labelFits,
   labelPlacement,
-  labelsFit,
   measureLabelPx,
   requiredAxisFloor,
   resolveBarWidth,
@@ -59,14 +59,14 @@ describe("measureLabelPx", () => {
   });
 });
 
-describe("labelsFit", () => {
-  it("keeps labels when the widest fits in one slot with side padding on each side", () => {
-    expect(labelsFit(40, 40 + 2 * LABEL_SIDE_PADDING_PX)).toBe(true);
-    expect(labelsFit(40, 40 + 2 * LABEL_SIDE_PADDING_PX - 1)).toBe(false);
+describe("labelFits", () => {
+  it("keeps a label that fits its slot with side padding on each side", () => {
+    expect(labelFits(40, 40 + 2 * LABEL_SIDE_PADDING_PX)).toBe(true);
+    expect(labelFits(40, 40 + 2 * LABEL_SIDE_PADDING_PX - 1)).toBe(false);
   });
 
-  it("hides labels before the chart has measured a slot", () => {
-    expect(labelsFit(10, 0)).toBe(false);
+  it("hides a label before the chart has measured a slot", () => {
+    expect(labelFits(10, 0)).toBe(false);
   });
 });
 

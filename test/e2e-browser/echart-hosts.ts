@@ -241,7 +241,12 @@ interface LabelledChart {
     getComponent(
       axis: string,
       index: number,
-    ): { axis: { scale: { getTicks(): { value: number }[] } } };
+    ): {
+      axis: {
+        scale: { getTicks(): { value: number }[] };
+        getViewLabels(): { formattedLabel: string }[];
+      };
+    };
   };
 }
 
@@ -354,39 +359,48 @@ export function bandFills(
 }
 
 /**
- * The tick texts chart host `hostIndex` paints on a value axis: the ticks
- * the live scale settled on, run through the applied `axisLabel.formatter`
- * — the canvas renderer leaves no DOM text to read them from. `axisIndex`
- * reads a chart's second value axis, where the index names it.
+ * The labels an axis shows on chart host `hostIndex`, in tick order. By
+ * default they are the ticks the live scale settled on, run through the
+ * applied `axisLabel.formatter`; `painted` reads the view labels the axis
+ * actually keeps after thinning, which is what a reader sees. The canvas
+ * renderer leaves no DOM text to read either from. `axisIndex` reads a
+ * chart's second value axis.
  *
  * @example
- * await axisTickTexts(page, 2, "yAxis");    // the left axis
- * await axisTickTexts(page, 2, "yAxis", 1); // the right axis
+ * await axisLabels(page, 2, "yAxis");                      // the left axis
+ * await axisLabels(page, 2, "yAxis", { axisIndex: 1 });    // the right axis
+ * await axisLabels(page, 0, "xAxis", { painted: true });   // ["Jan 5", "6"]
  */
-export function axisTickTexts(
+export function axisLabels(
   page: Page,
   hostIndex: number,
   axis: "xAxis" | "yAxis",
-  axisIndex = 0,
+  options: { readonly axisIndex?: number; readonly painted?: boolean } = {},
 ): Promise<string[]> {
+  const axisIndex = options.axisIndex ?? 0;
+  const painted = options.painted ?? false;
   return page.evaluate(
-    ([hi, name, ai]) => {
+    ([hi, name, ai, view]) => {
       const host = document.querySelectorAll<HTMLElement>(
         "[data-echarts-theme]",
       )[hi];
       const chart = (host as unknown as { echartsInstance?: LabelledChart })
         .echartsInstance;
       if (!chart) throw new Error(`chart host ${hi} has no echartsInstance`);
+      const component = chart.getModel().getComponent(name, ai);
+      if (view) {
+        return component.axis
+          .getViewLabels()
+          .map((label) => label.formattedLabel);
+      }
       const formatter = chart.getOption()[name]?.[ai]?.axisLabel?.formatter;
       if (!formatter)
         throw new Error(`chart host ${hi} ${name}[${ai}] has no formatter`);
-      const ticks = chart
-        .getModel()
-        .getComponent(name, ai)
-        .axis.scale.getTicks();
-      return ticks.map((tick, index) => formatter(tick.value, index));
+      return component.axis.scale
+        .getTicks()
+        .map((tick, index) => formatter(tick.value, index));
     },
-    [hostIndex, axis, axisIndex] as const,
+    [hostIndex, axis, axisIndex, painted] as const,
   );
 }
 

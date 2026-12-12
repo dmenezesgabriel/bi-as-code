@@ -26,7 +26,7 @@ A change whose `y` is not finite draws no bar: a bar at zero would claim "no cha
 
 Each bar paints one of three kinds: a rise paints `--positive`, a fall `--negative` and a total the first palette colour. `seriesColors` repaints them by the labels the key row reads — `Increase`, `Decrease` and `Total`. The bars are drawn as one custom series, so the engine's own legend has no entries for them; instead a text key row under the plot names the kinds the bridge actually contains, in Increase / Decrease / Total order, with swatches from the same colours.
 
-`labels` (default on) prints each bar's value at its free end — above a rise or a total, below a fall — and hides when the bar's slot is too narrow for the widest label, so labels never overlap. `connectors` (default on) draws a faint guide from each bar's end to the next bar's start. `yFmt` formats the axis ticks, the value labels and every tooltip figure.
+`labels` (default on) prints each bar's value at its free end — above a rise or a total, below a fall — and hides a label whose own slot is too narrow, so a label never overlaps its neighbour while the shorter ones keep their numbers. Every bar is named at any width: the axis wraps a long stage onto two lines, and turns the names bottom-up when even wrapped they cannot fit. `connectors` (default on) draws a faint guide from each bar's end to the next bar's start. `yFmt` formats the axis ticks, the value labels and every tooltip figure.
 
 Hovering a bar reads the kind in words (Increase, Decrease or Total, with "computed" on the closing bar the chart added), the change with its sign, and the running total after the bar.
 

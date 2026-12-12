@@ -30,6 +30,7 @@ import { useEffect, useRef, type ReactElement } from "react";
 import { cn } from "../../../lib/cn";
 import { useThemeMode } from "../../chrome/theme-mode";
 import { DEFAULT_CHART_HEIGHT } from "./chart-height";
+import { fitCategoryAxisLabels } from "./fit-category-axis-labels";
 import { fitTimeAxisLabels } from "./fit-time-axis-labels";
 import { chartTheme } from "./theme";
 import { useChartTokens } from "./use-chart-tokens";
@@ -111,8 +112,8 @@ function mountChart(
 
 /**
  * Replaces the instance's option wholesale (`notMerge` — a removed series
- * never lingers), fits the time-axis labels to the laid-out width, then
- * tells the widget the option landed.
+ * never lingers), fits the time and category axis labels to the laid-out
+ * width, then tells the widget the option landed.
  */
 function applyOption(
   instance: EChartsType,
@@ -121,16 +122,18 @@ function applyOption(
 ): void {
   instance.setOption(option, { notMerge: true });
   fitTimeAxisLabels(instance);
+  fitCategoryAxisLabels(instance);
   eventsRef.current?.optionApplied?.(instance);
 }
 
 /**
- * Re-lays the chart out at its host's current box and refits the time-axis
- * labels to that width.
+ * Re-lays the chart out at its host's current box and refits the time and
+ * category axis labels to that width.
  */
 function refitChart(chart: EChartsType): void {
   chart.resize();
   fitTimeAxisLabels(chart);
+  fitCategoryAxisLabels(chart);
 }
 
 /**

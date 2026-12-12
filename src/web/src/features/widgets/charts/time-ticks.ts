@@ -39,7 +39,10 @@ export function pinnedTimeTicks(
  * every k-th (the smallest stride whose labels fit the span, so the axis
  * keeps a steady calendar rhythm), the first and last always — they carry
  * the axis' range — then any label still touching one already kept is
- * dropped, since pinned dates need not sit evenly apart.
+ * dropped, since pinned dates need not sit evenly apart. A tick listed in
+ * `priorityTicks` (a month-named label) is kept ahead of the stride picks,
+ * so thinning never costs a span its month, but still gives way to a
+ * neighbour that would touch it.
  *
  * @example
  * thinTimeLabels([{ tick: 1, x: 0, width: 30 }, { tick: 2, x: 10, width: 30 }, { tick: 3, x: 90, width: 30 }])
@@ -47,11 +50,20 @@ export function pinnedTimeTicks(
  */
 export function thinTimeLabels(
   labels: readonly PlacedTimeLabel[],
+  priorityTicks: readonly number[] = [],
 ): readonly number[] {
   const sorted = [...labels].sort((a, b) => a.x - b.x);
   const candidates = strideCandidates(sorted);
   const last = sorted.length - 1;
-  const priority = [0, last, ...candidates.filter((i) => i > 0 && i < last)];
+  const priorities = priorityTicks
+    .map((tick) => sorted.findIndex((label) => label.tick === tick))
+    .filter((index) => index >= 0);
+  const priority = [
+    0,
+    last,
+    ...priorities,
+    ...candidates.filter((i) => i > 0 && i < last),
+  ];
   const kept: PlacedTimeLabel[] = [];
   for (const i of priority) {
     const label = sorted[i];

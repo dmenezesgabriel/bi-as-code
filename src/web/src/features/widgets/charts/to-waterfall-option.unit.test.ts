@@ -58,7 +58,10 @@ interface AxisProbe {
   readonly data?: readonly unknown[];
   readonly min?: number;
   readonly scale?: boolean;
-  readonly axisLabel?: { readonly formatter?: (value: unknown) => string };
+  readonly axisLabel?: {
+    readonly formatter?: (value: unknown) => string;
+    readonly interval?: number | string;
+  };
 }
 
 interface SeriesProbe {
@@ -198,6 +201,10 @@ describe("toWaterfallOption axes", () => {
 
     expect(xAxis?.type).toBe("category");
     expect(xAxis?.data).toEqual(["Opening", "New", "Churn", "Closing"]);
+  });
+
+  it("asks for every category name, so the fit can wrap or turn them", () => {
+    expect(probe().xAxis?.axisLabel?.interval).toBe(0);
   });
 
   it("draws a time x axis when the steps arrive as Date cells", () => {
@@ -416,8 +423,13 @@ describe("toWaterfallOption drawing", () => {
     expect(labels[0]?.style?.text).toBe("1,000");
   });
 
-  it("hides every label when the slot is too narrow for the widest", () => {
-    expect(nodesOfType(probe(), "text", fakeApi(20))).toHaveLength(0);
+  it("keeps the labels that fit their own slot and drops the ones that do not", () => {
+    const texts = nodesOfType(probe(), "text", fakeApi(34)).map(
+      (node) => node.style?.text,
+    );
+
+    // "+300" and "-200" fit a 34 px slot; the totals' "1,000"/"1,100" do not.
+    expect(texts).toEqual(["+300", "-200"]);
   });
 
   it("draws no label when labels are off", () => {

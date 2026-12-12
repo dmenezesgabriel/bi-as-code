@@ -73,20 +73,18 @@ export function measureLabelPx(
 }
 
 /**
- * Whether the widest label fits inside one category slot with air on both
- * sides. Labels are all-or-nothing: hiding only the ones that collide reads
- * as missing data, so the whole row of labels goes when one does not fit.
+ * Whether one value label fits inside one category slot with air on both
+ * sides. A label is decided on its own: at a width where the short changes
+ * fit but a total's longer figure does not, the changes keep their numbers
+ * and the total leans on its tooltip, rather than the whole row going.
  *
  * @example
- * labelsFit(40, 46) // true
+ * labelFits(40, 46) // true
  */
-export function labelsFit(
-  maxLabelWidthPx: number,
-  slotWidthPx: number,
-): boolean {
+export function labelFits(labelWidthPx: number, slotWidthPx: number): boolean {
   if (!Number.isFinite(slotWidthPx) || slotWidthPx <= 0) return false;
-  if (!Number.isFinite(maxLabelWidthPx)) return false;
-  return maxLabelWidthPx + 2 * LABEL_SIDE_PADDING_PX <= slotWidthPx;
+  if (!Number.isFinite(labelWidthPx)) return false;
+  return labelWidthPx + 2 * LABEL_SIDE_PADDING_PX <= slotWidthPx;
 }
 
 /**

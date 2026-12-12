@@ -2,6 +2,7 @@ import { formatValue } from "../value/format";
 import type { FormatRange } from "../value/types";
 import { toPercentageStack } from "./stack";
 import { pinnedTimeTicks } from "./time-ticks";
+import { timeTickLabels } from "./date-tick-labels";
 import type {
   CandlestickChartProps,
   ChartOption,
@@ -279,15 +280,23 @@ function wholeTickOption(
  * every tick shares a unit; a `category` axis only formats when the author
  * asked (its labels are already strings).
  */
+/**
+ * The x tick text: a value axis formats its numbers, a time axis names the
+ * month on its first tick and at every month change (a bare day everywhere
+ * else) unless the author set `xFmt`, and a category axis formats through
+ * `xFmt` when one is set. `undefined` leaves the engine's own labels.
+ */
 function xTickFormatter(
   model: { readonly xDomain: readonly unknown[]; readonly xType: XAxisKind },
   xFmt: string | undefined,
   xRange: FormatRange | undefined,
 ): ((value: unknown, index: number) => string) | undefined {
   if (model.xType === "value") return (v) => safeFormat(v, xFmt, xRange);
-  if (xFmt === undefined) return undefined;
-  if (model.xType === "time")
+  if (model.xType === "time") {
+    if (xFmt === undefined) return timeTickLabels(model.xDomain);
     return (v) => safeFormat(new Date(Number(v)), xFmt);
+  }
+  if (xFmt === undefined) return undefined;
   return (v) => safeFormat(v, xFmt);
 }
 

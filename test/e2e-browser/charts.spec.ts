@@ -10,7 +10,7 @@ import {
 } from "./dev-server.fixture.js";
 import { paintedRgb, readRootToken } from "./contrast.js";
 import {
-  axisTickTexts,
+  axisLabels,
   chartHosts,
   chartPaintAt,
   drawnCandles,
@@ -19,6 +19,7 @@ import {
   openQuarterlyReviewCharts,
   openWeeklyReviewCharts,
   optionAt,
+  paintedTexts,
   pointLabelTexts,
   readyCharts,
   seriesNames,
@@ -144,10 +145,10 @@ test("whole-number axes tick on whole numbers", async ({
 
   // Order counts and week numbers are whole: no `5.0`, no half-week tick.
   const wholeAxes = [
-    await axisTickTexts(page, 1, "xAxis"),
-    await axisTickTexts(page, 3, "xAxis"),
-    await axisTickTexts(page, 3, "yAxis"),
-    await axisTickTexts(page, 4, "xAxis"),
+    await axisLabels(page, 1, "xAxis"),
+    await axisLabels(page, 3, "xAxis"),
+    await axisLabels(page, 3, "yAxis"),
+    await axisLabels(page, 4, "xAxis"),
   ];
   for (const ticks of wholeAxes) {
     expect(ticks.length).toBeGreaterThan(2);
@@ -155,7 +156,7 @@ test("whole-number axes tick on whole numbers", async ({
   }
 
   // The 100% stack's axis is fractions of one and keeps its percent ticks.
-  const shares = await axisTickTexts(page, 4, "yAxis");
+  const shares = await axisLabels(page, 4, "yAxis");
   expect(shares.at(-1)).toBe("100%");
   expect(shares).toContain("20%");
 });
@@ -341,63 +342,65 @@ test("the radial charts' name texts stay inside their hosts at phone width", asy
     expect(names.length).toBeGreaterThanOrEqual(4);
     for (const box of painted.texts) {
       const where = `"${box.text}" on host ${hostIndex}`;
-      expect(box.left, `${where} starts at ${box.left}`).toBeGreaterThanOrEqual(
-        0,
-      );
-      expect(box.right, `${where} ends at ${box.right}`).toBeLessThanOrEqual(
-        painted.width,
-      );
+      expect(box.x, `${where} starts at ${box.x}`).toBeGreaterThanOrEqual(0);
+      expect(
+        box.x + box.width,
+        `${where} ends at ${box.x}`,
+      ).toBeLessThanOrEqual(painted.width);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test("the candle's date axis names its month and the bridge names every bar at phone width", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openQuarterlyReviewCharts(page, biacDev.url);
+
+  // The candle's ticks: the first names the month and the rest stay bare
+  // days, and at least three survive the fit at phone width — "5 9 15 23"
+  // gave a reader no month at all.
+  const ticks = await axisLabels(page, 0, "xAxis", { painted: true });
+  expect(ticks.length).toBeGreaterThanOrEqual(3);
+  expect(ticks[0]).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+  expect(ticks.slice(1).every((text) => /^\d{1,2}$/.test(text))).toBe(true);
+
+  // The bridge: every stage named inside the host, no two names overlapping
+  // — the engine's own thinning left four of six bars nameless here.
+  const bridge = await paintedTexts(page, 1);
+  const stageNames = [
+    "Q1 revenue",
+    "New customers",
+    "Expansion",
+    "Contraction",
+    "Churn",
+    "Q2 revenue",
+  ];
+  const named = bridge.texts
+    .filter((box) => stageNames.includes(box.text))
+    .sort((a, b) => a.x - b.x);
+  expect(named.map((box) => box.text)).toEqual(stageNames);
+  for (const [index, box] of named.entries()) {
+    expect(box.x, `"${box.text}" starts at ${box.x}`).toBeGreaterThanOrEqual(0);
+    expect(
+      box.x + box.width,
+      `"${box.text}" ends at ${box.x}`,
+    ).toBeLessThanOrEqual(bridge.width);
+    const next = named[index + 1];
+    if (next !== undefined) {
+      expect(
+        next.x,
+        `"${next.text}" starts at ${next.x}, after "${box.text}" ends at ${box.x + box.width}`,
+      ).toBeGreaterThanOrEqual(box.x + box.width);
     }
   }
   expect(errors).toEqual([]);
 });
 
 /** Every painted text's box on chart host `hostIndex`, in host pixels. */
-async function paintedTexts(page: Page, hostIndex: number) {
-  return page.evaluate((index) => {
-    interface PaintedText {
-      style?: { text?: string };
-      getBoundingRect(): {
-        clone(): {
-          applyTransform(transform: unknown): void;
-          x: number;
-          width: number;
-        };
-      };
-      getComputedTransform(): unknown;
-    }
-    const host = document.querySelectorAll<HTMLElement>("[data-echarts-theme]")[
-      index
-    ];
-    if (!host)
-      throw new Error(`the chart host ${index} is not in the document`);
-    const chart = (
-      host as unknown as {
-        echartsInstance?: {
-          getZr(): { storage: { getDisplayList(): PaintedText[] } };
-        };
-      }
-    ).echartsInstance;
-    if (!chart)
-      throw new Error(`the chart host ${index} has no echartsInstance`);
-    return {
-      width: host.clientWidth,
-      texts: chart
-        .getZr()
-        .storage.getDisplayList()
-        .filter((el) => el.style?.text)
-        .map((el) => {
-          const box = el.getBoundingRect().clone();
-          box.applyTransform(el.getComputedTransform());
-          return {
-            text: el.style?.text,
-            left: box.x,
-            right: box.x + box.width,
-          };
-        }),
-    };
-  }, hostIndex);
-}
 
 test("the theme toggle repaints every chart in the other palette", async ({
   page,
@@ -951,8 +954,8 @@ test("the quarterly review draws its candles over a volume band, its running-tot
   expect(combo.yAxis[1]?.position).toBe("right");
   expect(combo.yAxis[1]?.splitLine?.show).toBe(false);
   expect(combo.legend).toHaveLength(1);
-  const leftTicks = await axisTickTexts(page, 2, "yAxis");
-  const rightTicks = await axisTickTexts(page, 2, "yAxis", 1);
+  const leftTicks = await axisLabels(page, 2, "yAxis");
+  const rightTicks = await axisLabels(page, 2, "yAxis", { axisIndex: 1 });
   for (const tick of leftTicks) expect(tick).toContain("$");
   for (const tick of rightTicks) expect(tick).toMatch(/%$/);
   expect(rightTicks).not.toEqual(leftTicks);

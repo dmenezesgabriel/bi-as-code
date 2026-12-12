@@ -19,6 +19,23 @@ const CATEGORIES: SeriesModel = {
   ],
 };
 
+/** Three consecutive January days — a time axis a fit can pin every date on. */
+const TIME_DAYS: SeriesModel = {
+  xDomain: [5, 6, 7].map((day) => new Date(Date.UTC(2026, 0, day))),
+  xType: "time",
+  series: [
+    {
+      name: "orders",
+      data: [5, 6, 7].map((day) => [new Date(Date.UTC(2026, 0, day)), day]),
+    },
+  ],
+};
+
+/** The epoch ms of January `day`, 2026 — the value a time tick carries. */
+function at(day: number): number {
+  return Date.UTC(2026, 0, day);
+}
+
 const TWO_SERIES: SeriesModel = {
   xDomain: [1, 2, 3],
   xType: "value",
@@ -166,27 +183,21 @@ describe("toChartOption axes", () => {
   });
 
   it("formats time-axis ticks from epoch milliseconds as dates", () => {
-    const model: SeriesModel = {
-      xDomain: [
-        new Date(Date.UTC(2026, 0, 5)),
-        new Date(Date.UTC(2026, 0, 12)),
-      ],
-      xType: "time",
-      series: [
-        {
-          name: "orders",
-          data: [
-            [new Date(Date.UTC(2026, 0, 5)), 40],
-            [new Date(Date.UTC(2026, 0, 12)), 44],
-          ],
-        },
-      ],
-    };
-    const option = probe(model, { xFmt: "shortdate" });
-    const epochMs = new Date(Date.UTC(2026, 0, 5)).getTime();
-    expect(option.xAxis?.axisLabel?.formatter?.(epochMs as never, 0)).toBe(
+    const option = probe(TIME_DAYS, { xFmt: "shortdate" });
+
+    expect(option.xAxis?.axisLabel?.formatter?.(at(5) as never, 0)).toBe(
       "Jan 5/26",
     );
+  });
+
+  it("names the month on a time axis' first tick when no xFmt is bound", () => {
+    const formatter = probe(TIME_DAYS).xAxis?.axisLabel?.formatter;
+
+    expect([5, 6, 7].map((day) => formatter?.(at(day) as never, 0))).toEqual([
+      "Jan 5",
+      "6",
+      "7",
+    ]);
   });
 });
 
