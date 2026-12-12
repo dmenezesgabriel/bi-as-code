@@ -242,8 +242,8 @@ The chart families the references ship and `biac` does not. One slice per family
 | SL-080 | Pie, donut and funnel charts from a query, with legend toggle cross-filtering — demo entry: `bin/biac dev` → a page with a `pie` and a `funnel` block | shipped         |
 | SL-081 | Treemap and sankey charts from a query — demo entry: `bin/biac dev` → a page with a `treemap` and a `sankey` block                                    | shipped         |
 | SL-082 | Radar and polar charts from a query — demo entry: `bin/biac dev` → a page with a `radar` and a `polar` block                                          | shipped         |
-| SL-083 | Candlestick, waterfall and combo (bar plus line) charts from a query — demo entry: `bin/biac dev` → a page with each block                            | **open ← next** |
-| SL-084 | A calendar heatmap from a date column and a measure — demo entry: `bin/biac dev` → a page with a `calendar` block                                     | open            |
+| SL-083 | Candlestick, waterfall and combo (bar plus line) charts from a query — demo entry: `bin/biac dev` → a page with each block                            | shipped         |
+| SL-084 | A calendar heatmap from a date column and a measure — demo entry: `bin/biac dev` → a page with a `calendar` block                                     | **open ← next** |
 | SL-085 | Reference lines, areas and points drawn on a chart — demo entry: `bin/biac dev` → `/weekly-review` revenue chart with a target line                   | open            |
 | SL-086 | A map chart from a geo column or a GeoJSON file — demo entry: `bin/biac dev` → a page with a `map` block                                              | open            |
 
