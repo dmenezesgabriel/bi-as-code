@@ -138,6 +138,15 @@ describe("toHeatmapOption", () => {
     expect(visualMap.inRange?.color).toEqual(["#ffffff", "#f59e0b"]);
   });
 
+  it("prints a whole measure whole on the strip, with no format given", () => {
+    const whole = [
+      { week: 1, region: "North", orders: 4 },
+      { week: 2, region: "North", orders: 22 },
+    ];
+    const visualMap = option(PROPS, whole).visualMap as { text?: unknown[] };
+    expect(visualMap.text).toEqual(["22", "4"]);
+  });
+
   it("labels the strip ends with valueFmt and hides it on legend=false", () => {
     const shown = option({ ...PROPS, valueFmt: "usd0" }).visualMap as {
       show?: boolean;

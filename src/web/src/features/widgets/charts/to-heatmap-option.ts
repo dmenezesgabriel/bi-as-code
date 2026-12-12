@@ -15,6 +15,7 @@ import type {
   HeatmapModel,
 } from "./types";
 import { numericRange } from "../value/numeric-range";
+import { axisValueRange } from "./value-range";
 import { colorRamp } from "./chart-colour-ramp";
 
 /**
@@ -38,7 +39,8 @@ export function toHeatmapOption(
   const grid = gridOption(false) as { top: number; bottom: number };
   // The colour strip's ends, its ticks and the cell labels all read off one
   // scale, so they format against its span and share a unit.
-  const valueSpan = numericRange([model.min, model.max]);
+  // The family default: a measure whose values are all whole prints whole.
+  const valueSpan = axisValueRange([model.min, model.max]);
   return {
     grid: {
       ...grid,
