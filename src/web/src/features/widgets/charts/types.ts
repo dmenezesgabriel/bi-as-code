@@ -527,6 +527,36 @@ export interface CalendarSpec {
 }
 
 /**
+ * `<CalendarHeatmap>`'s prop surface — the shared chart props minus the
+ * bindings a calendar has no use for (two axes, series, stack, the colour
+ * palette, value labels, axis names and the category formats), plus `date`
+ * and `value` naming the result columns and `colorScale` steering the
+ * `visualMap` ramp. No `select`: a calendar cell publishes no gesture, and
+ * the model carries the ISO day rather than the fence's raw date cell.
+ */
+export interface CalendarHeatmapProps extends Omit<
+  SeriesChartProps,
+  | "x"
+  | "y"
+  | "series"
+  | "stacked"
+  | "color"
+  | "seriesColors"
+  | "select"
+  | "xFmt"
+  | "yFmt"
+  | "xTitle"
+  | "yTitle"
+  | "labels"
+  | "labelsFmt"
+> {
+  readonly date: string;
+  readonly value: string;
+  readonly valueFmt?: string;
+  readonly colorScale?: string | readonly string[];
+}
+
+/**
  * One category's share of a whole — a pie slice or one funnel stage.
  * `name` is the category's display key (`String(category)`, the legend
  * name); `category` keeps the raw cell so a published clause predicates the
