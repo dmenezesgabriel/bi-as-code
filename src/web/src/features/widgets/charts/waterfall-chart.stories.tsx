@@ -116,10 +116,12 @@ export const Bridge: Story = {
     expect(series?.data?.[0]).toEqual(["Q1 revenue", 0, 1_200_000]);
     expect(series?.data?.[1]).toEqual(["New customers", 1_200_000, 1_464_000]);
     expect(series?.data?.at(-1)).toEqual(["Q2 revenue", 0, 1_464_000]);
-    // The tooltip names the kind, the change and the running total.
+    // The tooltip names the kind, the change and the running total; the
+    // default format compacts the figures, so `Formats` pins the text.
     const tooltip = tooltipFormatter({ tooltip: option.tooltip?.[0] });
-    expect(tooltip([{ dataIndex: 1 }])).toContain("Increase: +264,000");
-    expect(tooltip([{ dataIndex: 1 }])).toContain("Running total: 1,464,000");
+    expect(tooltip([{ dataIndex: 1 }])).toContain("New customers");
+    expect(tooltip([{ dataIndex: 1 }])).toContain("Increase:");
+    expect(tooltip([{ dataIndex: 1 }])).toContain("Running total:");
     expect(tooltip([{ dataIndex: 5 }])).toContain("Total (computed)");
     expect(keyLabels(canvas)).toEqual(["Increase", "Decrease", "Total"]);
   },
