@@ -6,18 +6,20 @@ import type { FilterIds } from "../../filters/filter-ids";
 import { useQueryResults } from "../../pages/query-registry";
 import { ChartFigure } from "./chart-heading";
 import { EChart } from "./echart";
-import { ChartEmpty, ChartResult } from "./states";
+import { ChartEmpty, ChartError, ChartResult } from "./states";
 import { BRUSH_OPTION } from "./use-brush-select";
 import type {
   BrushAxis,
   ChartAggregate,
   ChartOption,
+  ChartReferenceSpec,
   ChartRenderer,
   EChartEvents,
   LegendTarget,
 } from "./types";
 import { useChartRows } from "./use-chart-rows";
 import { useBrushSelect } from "./use-brush-select";
+import { useChartReferences } from "./use-chart-references";
 import { useLegendSelect } from "./use-legend-select";
 import { usePointSelect } from "./use-point-select";
 
@@ -37,6 +39,12 @@ interface BoundChartProps<M> {
   select?: "crossfilter";
   /** The column a mark click predicates — the `x` binding on series and scatter charts. */
   pointField?: string;
+  /**
+   * The reference marks the chart tag authored as children, or the misuse
+   * that must replace the plot. Resolved against this page's registry (a
+   * `source` fence is one the page already runs) before the option is built.
+   */
+  references?: readonly ChartReferenceSpec[] | Error;
   /**
    * The axis the interval brush predicates, projected from the rendered
    * model — the `x` binding on series/scatter charts, the binned `value`
@@ -78,7 +86,11 @@ interface BoundChartProps<M> {
    * that feeds it never runs there.
    */
   belowPlot?: (model: M) => ReactNode;
-  option: (model: M, domain?: M) => ChartOption;
+  option: (
+    model: M,
+    domain?: M,
+    references?: readonly ChartReferenceSpec[],
+  ) => ChartOption;
 }
 
 /**
@@ -113,6 +125,7 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
   );
   const legend = useLegendSelect(client);
   const brush = useBrushSelect(client);
+  const refs = useChartReferences(props.references);
   const rows = result?.status === "success" ? result.rows : undefined;
   // The memo keys on rows identity (plus theme mode — the projection's
   // only non-rows input: a mode flip must repaint — and the name domain,
@@ -133,11 +146,12 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
     registryRows?.status === "success" ? registryRows.rows : undefined;
   /* eslint-disable react-doctor/exhaustive-deps -- the deps stay rows-based
      on purpose: each projection is a pure closure over static MDX bindings,
-     fresh each render, so the rows identity (a new query result) and the
-     theme mode are the only real inputs. The second memo also keys on the
-     unfiltered model the palette is read from. `filtered` never flips
-     without the rows object changing with it: registry rows and re-query
-     rows are distinct results. */
+     fresh each render, so the rows identity (a new query result), the theme
+     mode and the resolved reference marks (memoised on their own content)
+     are the only real inputs. The second memo also keys on the unfiltered
+     model the palette is read from. `filtered` never flips without the rows
+     object changing with it: registry rows and re-query rows are distinct
+     results. */
   const domain = useMemo(() => {
     if (!unfiltered || !props.domainModel) return undefined;
     try {
@@ -157,14 +171,25 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
       const axis = selecting ? props.brushAxis?.(model) : undefined;
       const legendTarget = selecting ? props.legendTarget?.(model) : undefined;
       const option = axis
-        ? { ...props.option(model, domain), ...BRUSH_OPTION }
-        : props.option(model, domain);
+        ? { ...props.option(model, domain, refs.references), ...BRUSH_OPTION }
+        : props.option(model, domain, refs.references);
       return { model, axis, legendTarget, option } as const;
     } catch (error) {
       return { error } as const;
     }
-  }, [rows, mode, domain]);
+  }, [rows, mode, domain, refs.references]);
   /* eslint-enable react-doctor/exhaustive-deps */
+  if (refs.error !== undefined) {
+    return (
+      <ChartFigure title={props.title} subtitle={props.subtitle}>
+        <ChartError
+          name={props.data}
+          message={refs.error.message}
+          height={height}
+        />
+      </ChartFigure>
+    );
+  }
   return (
     <ChartFigure title={props.title} subtitle={props.subtitle}>
       <div

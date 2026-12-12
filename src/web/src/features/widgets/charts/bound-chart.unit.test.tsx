@@ -296,3 +296,58 @@ describe("<BoundChart> below-plot slot", () => {
     }
   });
 });
+
+describe("BoundChart reference marks", () => {
+  const BLOCK = { name: "q", sql: "select 1 as n" };
+
+  it("renders an authored carrier mistake in the chart's alert face", async () => {
+    renderWithRegistry(
+      <BoundChart<string>
+        data="q"
+        references={new Error("only accepts <ReferenceLine> children")}
+        model={() => "model"}
+        option={() => ({})}
+      />,
+      { db: FakeDuckDb.withRows([{ n: 1 }]), blocks: [BLOCK] },
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("only accepts <ReferenceLine> children");
+  });
+
+  it("names a source fence that the page does not declare", async () => {
+    renderWithRegistry(
+      <BoundChart<string>
+        data="q"
+        references={[{ kind: "line", source: "nowhere", y: "target" }]}
+        model={() => "model"}
+        option={() => ({})}
+      />,
+      { db: FakeDuckDb.withRows([{ n: 1 }]), blocks: [BLOCK] },
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      'data="nowhere": no sql fence on this page declares this name',
+    );
+  });
+
+  it("hands the resolved marks to the option builder", async () => {
+    const seen: (readonly string[] | undefined)[] = [];
+    renderWithRegistry(
+      <BoundChart<string>
+        data="q"
+        references={[{ kind: "line", y: 5 }]}
+        model={() => "model"}
+        option={(_model, _domain, references) => {
+          seen.push(references?.map((spec) => spec.kind));
+          return {};
+        }}
+      />,
+      { db: FakeDuckDb.withRows([{ n: 1 }]), blocks: [BLOCK] },
+    );
+
+    await screen.findByText("0 rows").catch(() => undefined);
+    expect(seen.at(-1)).toEqual(["line"]);
+  });
+});
