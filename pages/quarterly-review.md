@@ -6,6 +6,7 @@ cards: true
 sql:
   prices: data/share-prices.csv
   bridge: data/revenue-bridge.csv
+  quarters: data/quarterly-margin.csv
 ---
 
 # Quarterly review
@@ -34,3 +35,15 @@ order by bridge_order
 ```
 
 <WaterfallChart data="revenue_bridge" x="stage" y="amount" barType="kind" totalLabel="Q2 revenue" yFmt="num0k" title="Revenue bridge" subtitle="From Q1 revenue to Q2 revenue, in thousands of dollars" />
+
+Revenue and the margin it earned, quarter by quarter. The bars read the left
+axis in dollars; the margin line reads its own axis on the right in percent,
+so the two units never share a tick.
+
+```sql quarterly_margin
+select quarter, revenue, margin
+from quarters
+order by quarter
+```
+
+<ComboChart data="quarterly_margin" x="quarter" measures={[{ y: "revenue", mark: "bar", fmt: "usd0k" }, { y: "margin", mark: "line", axis: "y2", fmt: "pct0" }]} title="Revenue and margin" subtitle="Quarterly revenue in thousands of dollars against the margin line on the right axis" yTitle="Revenue" y2Title="Margin" />

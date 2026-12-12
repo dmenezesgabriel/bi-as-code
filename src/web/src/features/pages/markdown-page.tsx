@@ -14,6 +14,7 @@ import { TableFilter } from "../widgets/table/table-filter";
 import { AreaChart } from "../widgets/charts/area-chart";
 import { BarChart } from "../widgets/charts/bar-chart";
 import { CandlestickChart } from "../widgets/charts/candlestick-chart";
+import { ComboChart } from "../widgets/charts/combo-chart";
 import { LineChart } from "../widgets/charts/line-chart";
 import { FunnelChart } from "../widgets/charts/funnel-chart";
 import { Heatmap } from "../widgets/charts/heatmap-chart";
@@ -120,6 +121,7 @@ const mdxComponents: MdxComponentMap = {
   Sparkline,
   BarChart: withCard(BarChart),
   CandlestickChart: withCard(CandlestickChart),
+  ComboChart: withCard(ComboChart),
   LineChart: withCard(LineChart),
   AreaChart: withCard(AreaChart),
   ScatterChart: withCard(ScatterChart),
