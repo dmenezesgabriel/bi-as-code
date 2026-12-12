@@ -120,9 +120,20 @@ export function probeFormat(fmt: string | undefined, sample: unknown): void {
 export function chartChromeOption(
   color: string | undefined,
   legend: boolean,
+  names?: readonly string[],
 ): Record<string, unknown> {
   return {
-    ...(legend ? { legend: { top: 0 } } : {}),
+    // `names` pins the legend to the data series: a chart with reference
+    // overlays has dataless series echarts would otherwise collect as items
+    // no selection can map back to a value.
+    ...(legend
+      ? {
+          legend: {
+            top: 0,
+            ...(names === undefined ? {} : { data: [...names] }),
+          },
+        }
+      : {}),
     ...(color !== undefined ? { color: [color] } : {}),
   };
 }

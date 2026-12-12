@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { FormatError } from "../value/types";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
-import { referenceOverlay } from "./references-option";
+import {
+  referenceOverlay,
+  referenceTimeExtent,
+  referenceValueExtent,
+  referenceXExtent,
+} from "./references-option";
 import type { ChartReferenceLineSpec, ChartTokens, XAxisKind } from "./types";
 
 interface LineMarkProbe {
@@ -382,5 +387,48 @@ describe("referenceOverlay mixed marks", () => {
     expect(built.series[0]).toHaveProperty("markPoint");
     expect(built.series[1]).toHaveProperty("markArea");
     expect(built.series[2]).toHaveProperty("markLine");
+  });
+});
+
+describe("reference axis extents", () => {
+  it("never narrows the data's extent", () => {
+    const extent = referenceValueExtent([1200]);
+
+    expect(extent.min?.({ min: 0, max: 1000 })).toBe(0);
+    expect(extent.max?.({ min: 0, max: 1000 })).toBe(1200);
+  });
+
+  it("lowers the floor for a negative reference", () => {
+    const extent = referenceValueExtent([-50]);
+
+    expect(extent.min?.({ min: 0, max: 1000 })).toBe(-50);
+    expect(extent.max?.({ min: 0, max: 1000 })).toBe(1000);
+  });
+
+  it("adds no callbacks when there is nothing to include", () => {
+    expect(referenceValueExtent([])).toEqual({});
+    expect(referenceTimeExtent([])).toEqual({});
+    expect(referenceTimeExtent(["not a date"])).toEqual({});
+  });
+
+  it("parses a Date and a date string onto the time axis", () => {
+    const extent = referenceTimeExtent([
+      new Date(Date.UTC(2026, 0, 1)),
+      "2026-02-01",
+    ]);
+
+    const data = {
+      min: Date.UTC(2026, 1, 15),
+      max: Date.UTC(2026, 2, 1),
+    };
+    expect(extent.min?.(data)).toBe(Date.UTC(2026, 0, 1));
+    expect(extent.max?.(data)).toBe(data.max);
+  });
+
+  it("leaves a category axis alone — it cannot place an absent category", () => {
+    expect(referenceXExtent(["beyond"], "category")).toEqual({});
+    expect(referenceXExtent([1200], "value").max?.({ min: 0, max: 1000 })).toBe(
+      1200,
+    );
   });
 });

@@ -340,3 +340,75 @@ function numericValues(spec: ChartReferenceLineSpec): {
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
+
+/**
+ * An axis's `min`/`max` callbacks: each reads the extent echarts computed
+ * from the data and returns the wider one. They can only ever widen — a
+ * reference inside the data's span leaves the axis exactly as it was, so a
+ * chart with annotations keeps the ticks it would have had.
+ */
+export interface AxisExtent {
+  readonly min?: (extent: {
+    readonly min: number;
+    readonly max: number;
+  }) => number;
+  readonly max?: (extent: {
+    readonly min: number;
+    readonly max: number;
+  }) => number;
+}
+
+/**
+ * The value-axis extent a set of reference values needs — a target above the
+ * data reaches the top of the plot instead of being dropped by echarts'
+ * `containData` filter.
+ *
+ * @example
+ * referenceValueExtent([1200]).max?.({ min: 0, max: 1000 }) // 1200
+ */
+export function referenceValueExtent(values: readonly number[]): AxisExtent {
+  if (values.length === 0) return {};
+  return {
+    min: (extent) => Math.min(extent.min, ...values),
+    max: (extent) => Math.max(extent.max, ...values),
+  };
+}
+
+/**
+ * The time-axis extent a set of dates needs: a Date, an epoch number or an
+ * ISO date string is read on the UTC clock; anything unparseable is ignored.
+ */
+export function referenceTimeExtent(values: readonly unknown[]): AxisExtent {
+  const stamps = values
+    .map(toEpoch)
+    .filter((stamp): stamp is number => stamp !== undefined);
+  return referenceValueExtent(stamps);
+}
+
+/**
+ * The x-axis extent for the axis kind a chart draws: a value axis widens over
+ * numeric references, a time axis over parsed dates, and a category axis over
+ * nothing — a category outside the ordinal domain has no pixel to sit on.
+ */
+export function referenceXExtent(
+  values: readonly unknown[],
+  xType: XAxisKind,
+): AxisExtent {
+  if (xType === "category") return {};
+  if (xType === "time") return referenceTimeExtent(values);
+  return referenceValueExtent(values.filter(isFiniteNumber));
+}
+
+/** One reference x value as epoch millis, or undefined when it is not a date. */
+function toEpoch(value: unknown): number | undefined {
+  if (value instanceof Date) {
+    const stamp = value.getTime();
+    return Number.isFinite(stamp) ? stamp : undefined;
+  }
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value !== "string") return undefined;
+  const stamp = Date.parse(value);
+  return Number.isFinite(stamp) ? stamp : undefined;
+}

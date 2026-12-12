@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { FormatError } from "../value/types";
-import { describeChart, toChartOption } from "./to-option";
+import { chartChromeOption, describeChart, toChartOption } from "./to-option";
 import type { PieChartProps, SeriesChartProps, SeriesModel } from "./types";
 
 const CATEGORIES: SeriesModel = {
@@ -723,5 +723,21 @@ describe("toChartOption validation", () => {
 
   it("rejects a date fmt against numeric y values", () => {
     expect(() => probe(CATEGORIES, { yFmt: "hms" })).toThrow(FormatError);
+  });
+});
+
+describe("chartChromeOption legend data", () => {
+  it("pins the legend to the given names when references add overlay series", () => {
+    expect(
+      chartChromeOption(undefined, true, ["North", "South"]),
+    ).toMatchObject({ legend: { top: 0, data: ["North", "South"] } });
+  });
+
+  it("keeps echarts' collected names when no names are given", () => {
+    expect(chartChromeOption(undefined, true)).toEqual({ legend: { top: 0 } });
+  });
+
+  it("draws no legend at all when the legend is off", () => {
+    expect(chartChromeOption(undefined, false, ["North"])).toEqual({});
   });
 });
