@@ -15,6 +15,7 @@ import type {
   HeatmapModel,
 } from "./types";
 import { numericRange } from "../value/numeric-range";
+import { colorRamp } from "./chart-colour-ramp";
 
 /**
  * Assembles the `setOption` payload for a heatmap model: two category axes
@@ -160,24 +161,6 @@ function seriesOption(
       : {}),
     itemStyle: { borderWidth: 0.5, borderColor: border },
   };
-}
-
-/**
- * The `inRange` ramp: the widget's `colorScale`, or when that is unset or
- * empty the theme's `--chart-scale` (by default one blue stop, so the
- * "no data" end blends into the page). One color → `[surface, color]`,
- * reading as a gradient anchored on the surface rather than a flat fill;
- * two or more → verbatim. Evidence's `getBackgroundAdjustedColorScale`
- * semantics, resolved against the mode's chart tokens.
- */
-function colorRamp(
-  scale: string | readonly string[] | undefined,
-  tokens: ChartTokens,
-): readonly string[] {
-  const own = scale === undefined ? [] : [scale].flat();
-  const colors = own.length === 0 ? tokens.scale : own;
-  if (colors.length === 1) return [tokens.background, colors[0]!];
-  return colors;
 }
 
 /**
