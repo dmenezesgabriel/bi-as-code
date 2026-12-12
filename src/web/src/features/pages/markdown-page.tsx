@@ -13,6 +13,8 @@ import { Table } from "../widgets/table/table";
 import { TableFilter } from "../widgets/table/table-filter";
 import { AreaChart } from "../widgets/charts/area-chart";
 import { BarChart } from "../widgets/charts/bar-chart";
+import { CandlestickChart } from "../widgets/charts/candlestick-chart";
+import { ComboChart } from "../widgets/charts/combo-chart";
 import { LineChart } from "../widgets/charts/line-chart";
 import { FunnelChart } from "../widgets/charts/funnel-chart";
 import { Heatmap } from "../widgets/charts/heatmap-chart";
@@ -20,6 +22,7 @@ import { Histogram } from "../widgets/charts/histogram-chart";
 import { PieChart } from "../widgets/charts/pie-chart";
 import { PolarChart } from "../widgets/charts/polar-chart";
 import { RadarChart } from "../widgets/charts/radar-chart";
+import { WaterfallChart } from "../widgets/charts/waterfall-chart";
 import { SankeyChart } from "../widgets/charts/sankey-chart";
 import { ScatterChart } from "../widgets/charts/scatter-chart";
 import { Treemap } from "../widgets/charts/treemap";
@@ -78,7 +81,7 @@ import { useDocumentTitle } from "./use-document-title";
  * emitted by the compile step; the widgets (`Table` with its `Column` carrier, `BigValue`, `Value`, `Delta`, `Sparkline`,
  * `BarChart`, `LineChart`, `AreaChart`, `ScatterChart`, `Histogram`,
  * `Heatmap`, `PieChart`, `FunnelChart`, `Treemap`, `SankeyChart`,
- * `RadarChart`) resolve
+ * `RadarChart`, `PolarChart`, `CandlestickChart`) resolve
  * `data` against that same
  * registry; the input widgets
  * (`Dropdown`, `MultiSelect`, `Slider`, `ButtonGroup`, `TextInput`,
@@ -117,6 +120,8 @@ const mdxComponents: MdxComponentMap = {
   Delta,
   Sparkline,
   BarChart: withCard(BarChart),
+  CandlestickChart: withCard(CandlestickChart),
+  ComboChart: withCard(ComboChart),
   LineChart: withCard(LineChart),
   AreaChart: withCard(AreaChart),
   ScatterChart: withCard(ScatterChart),
@@ -128,6 +133,7 @@ const mdxComponents: MdxComponentMap = {
   SankeyChart: withCard(SankeyChart),
   RadarChart: withCard(RadarChart),
   PolarChart: withCard(PolarChart),
+  WaterfallChart: withCard(WaterfallChart),
   Dropdown,
   MultiSelect,
   Slider,

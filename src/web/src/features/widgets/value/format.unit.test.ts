@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatValue, unformattedText } from "./format";
+import { formatMonthDay, formatValue, unformattedText } from "./format";
 import { FormatError, type FormatRange } from "./types";
 
 // 2025-03-01 15:04:05 UTC — a DuckDB cell's wall-clock arrives encoded as
@@ -94,6 +94,20 @@ describe("formatValue — date presets", () => {
     expect(formatValue(new Date(Date.UTC(2025, 2, 1, 3, 4, 5)), "hms")).toBe(
       "3:04:05 AM",
     );
+  });
+});
+
+describe("formatMonthDay", () => {
+  it("names the month and day a date axis ticks on", () => {
+    expect(formatMonthDay(DATE)).toBe("Mar 1");
+  });
+
+  it("adds the year only when the caller asks for it", () => {
+    expect(formatMonthDay(DATE, true)).toBe("Mar 1, 2025");
+  });
+
+  it("reads the UTC calendar day, whatever the viewer's zone", () => {
+    expect(formatMonthDay(new Date(Date.UTC(2025, 0, 1)))).toBe("Jan 1");
   });
 });
 

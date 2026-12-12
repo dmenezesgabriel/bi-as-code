@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { QueryResult } from "../../pages/types";
-import { ColumnError, FormatError } from "../value/types";
+import { ColumnError, FormatError, LabelError } from "../value/types";
 import { ChartEmpty, ChartError, ChartLoading, ChartResult } from "./states";
 
 const SUCCESS: QueryResult = { status: "success", rows: [{ a: 1 }] };
@@ -77,7 +77,7 @@ describe("<ChartResult>", () => {
     expect(screen.getByTestId("body")).toHaveTextContent("1");
   });
 
-  it("renders ColumnError and FormatError from the projection as alerts", () => {
+  it("renders ColumnError, FormatError and LabelError from the projection as alerts", () => {
     const { rerender } = render(
       <ChartResult name="orders" result={SUCCESS} height={300}>
         {() => {
@@ -97,6 +97,17 @@ describe("<ChartResult>", () => {
       </ChartResult>,
     );
     expect(screen.getByRole("alert")).toHaveTextContent("fmt=");
+
+    rerender(
+      <ChartResult name="orders" result={SUCCESS} height={300}>
+        {() => {
+          throw new LabelError({ label: "Start", available: ["Opening"] });
+        }}
+      </ChartResult>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      'label "Start" matches no row',
+    );
   });
 
   it("rethrows errors that are not author-facing", () => {

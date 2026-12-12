@@ -6,7 +6,7 @@ import {
 } from "../../../components/skeleton";
 import type { Row } from "../../data/types";
 import type { QueryResult } from "../../pages/types";
-import { ColumnError, FormatError } from "../value/types";
+import { ColumnError, FormatError, LabelError } from "../value/types";
 
 /**
  * The non-success faces of a series chart, each sized to the chart's
@@ -101,7 +101,11 @@ export function ChartResult({
   try {
     return <>{children(result.rows)}</>;
   } catch (error) {
-    if (error instanceof ColumnError || error instanceof FormatError) {
+    if (
+      error instanceof ColumnError ||
+      error instanceof FormatError ||
+      error instanceof LabelError
+    ) {
       return <ChartError name={name} message={error.message} height={height} />;
     }
     throw error;

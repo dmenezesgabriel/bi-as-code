@@ -18,5 +18,8 @@ export default {
     penguins: "data/penguins.csv",
     weather: "data/seattle-weather.csv",
     checkout: "data/checkout-stages.csv",
+    prices: "data/share-prices.csv",
+    bridge: "data/revenue-bridge.csv",
+    quarters: "data/quarterly-margin.csv",
   },
 };

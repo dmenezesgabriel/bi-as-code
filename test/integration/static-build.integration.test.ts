@@ -20,19 +20,22 @@ import {
 const PAGE_MARKER = "static-build-marker-7f3a";
 const CSV = "id,region,amount\n1,West,10\n2,East,20\n";
 
-// The SPA entry's budget, checked after every build. Measured 2026-12-11
-// at 181,727 bytes raw / 58,102 gzip with the vendor chunks below; the
-// ceilings leave room for feature work without letting a library land back
-// in the entry unnoticed.
+// The SPA entry's budget, checked after every build. Measured 2026-12-12
+// at 193,702 bytes raw / 61,757 gzip with the vendor chunks below
+// (181,727 / 58,102 on 2026-12-11, before the candle, bridge and combo
+// options joined the entry); the ceilings leave room for feature work
+// without letting a library land back in the entry unnoticed.
 const ENTRY_RAW_BUDGET = 350_000;
 const ENTRY_GZIP_BUDGET = 120_000;
 // Entry plus every vendor chunk a page loads up front: the whole initial
 // JS graph. A static vendor split moves bytes out of the entry, so this is
 // what keeps the total honest until route-level loading owns it. Measured
-// 2026-12-11 at 1,737,097 with every chart family the widget map registers —
-// the ceiling is that graph plus room for the next family, not slack for a
-// library, which would add hundreds of kB.
-const INITIAL_JS_BUDGET = 1_747_000;
+// 2026-12-12 at 1,779,810 with every chart family the widget map registers
+// (1,777,503 on 2026-12-11, the waterfall's `custom` renderer included,
+// which cost +27,303 over the 1,750,200 before it) — the ceiling is that
+// graph plus room for the next family, not slack for a library, which
+// would add hundreds of kB.
+const INITIAL_JS_BUDGET = 1_790_000;
 const VENDOR_CHUNKS = ["echarts", "duckdb", "react-vendor", "ui-vendor"];
 const PARQUET_STUB = Buffer.from([0x50, 0x41, 0x52, 0x31, 0xde, 0xad]);
 

@@ -19,6 +19,23 @@ const CATEGORIES: SeriesModel = {
   ],
 };
 
+/** Three consecutive January days — a time axis a fit can pin every date on. */
+const TIME_DAYS: SeriesModel = {
+  xDomain: [5, 6, 7].map((day) => new Date(Date.UTC(2026, 0, day))),
+  xType: "time",
+  series: [
+    {
+      name: "orders",
+      data: [5, 6, 7].map((day) => [new Date(Date.UTC(2026, 0, day)), day]),
+    },
+  ],
+};
+
+/** The epoch ms of January `day`, 2026 — the value a time tick carries. */
+function at(day: number): number {
+  return Date.UTC(2026, 0, day);
+}
+
 const TWO_SERIES: SeriesModel = {
   xDomain: [1, 2, 3],
   xType: "value",
@@ -110,6 +127,7 @@ interface TooltipParam {
 interface OptionProbe {
   grid?: {
     top?: number;
+    right?: number;
     outerBoundsMode?: string;
     outerBoundsContain?: string;
   };
@@ -165,27 +183,21 @@ describe("toChartOption axes", () => {
   });
 
   it("formats time-axis ticks from epoch milliseconds as dates", () => {
-    const model: SeriesModel = {
-      xDomain: [
-        new Date(Date.UTC(2026, 0, 5)),
-        new Date(Date.UTC(2026, 0, 12)),
-      ],
-      xType: "time",
-      series: [
-        {
-          name: "orders",
-          data: [
-            [new Date(Date.UTC(2026, 0, 5)), 40],
-            [new Date(Date.UTC(2026, 0, 12)), 44],
-          ],
-        },
-      ],
-    };
-    const option = probe(model, { xFmt: "shortdate" });
-    const epochMs = new Date(Date.UTC(2026, 0, 5)).getTime();
-    expect(option.xAxis?.axisLabel?.formatter?.(epochMs as never, 0)).toBe(
+    const option = probe(TIME_DAYS, { xFmt: "shortdate" });
+
+    expect(option.xAxis?.axisLabel?.formatter?.(at(5) as never, 0)).toBe(
       "Jan 5/26",
     );
+  });
+
+  it("names the month on a time axis' first tick when no xFmt is bound", () => {
+    const formatter = probe(TIME_DAYS).xAxis?.axisLabel?.formatter;
+
+    expect([5, 6, 7].map((day) => formatter?.(at(day) as never, 0))).toEqual([
+      "Jan 5",
+      "6",
+      "7",
+    ]);
   });
 });
 
@@ -531,6 +543,10 @@ describe("toChartOption legend, title and aria", () => {
     expect(probe(TWO_SERIES, { title: "Revenue" }).grid?.top).toBe(36);
   });
 
+  it("leaves the default right margin for a chart with one value axis", () => {
+    expect(probe(TWO_SERIES).grid?.right).toBe(16);
+  });
+
   it("keeps axis titles inside the canvas, not only the tick labels", () => {
     const grid = probe(CATEGORIES, {
       xTitle: "Region",
@@ -589,6 +605,43 @@ describe("describeChart", () => {
     expect(describeChart("radar", { ...SHARE, series: "region" })).toBe(
       "radar chart of orders by channel, split by region",
     );
+  });
+  it("names a candlestick's four legs, its x and the volume column", () => {
+    const candle = {
+      data: "share_price",
+      x: "day",
+      open: "open",
+      high: "high",
+      low: "low",
+      close: "close",
+    } as const;
+
+    expect(describeChart("candlestick", candle)).toBe(
+      "candlestick chart of open, high, low, close by day",
+    );
+    expect(describeChart("candlestick", { ...candle, volume: "shares" })).toBe(
+      "candlestick chart of open, high, low, close by day, with volume from shares",
+    );
+  });
+  it("names a combo's measures, its x and the ones on a second axis", () => {
+    const combo = {
+      data: "quarters",
+      x: "quarter",
+      measures: [
+        { y: "revenue", mark: "bar" },
+        { y: "margin", mark: "line", axis: "y2" },
+      ],
+    } as const;
+
+    expect(describeChart("combo", combo)).toBe(
+      "combo chart of revenue, margin by quarter, margin on the second axis",
+    );
+    expect(
+      describeChart("combo", {
+        ...combo,
+        measures: [{ y: "revenue", mark: "bar" }],
+      }),
+    ).toBe("combo chart of revenue by quarter");
   });
   it("names a treemap's parent level and a sankey's two endpoints", () => {
     expect(

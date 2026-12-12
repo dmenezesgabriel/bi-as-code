@@ -42,13 +42,28 @@ export interface AppliedOption {
     /** A polar bar's frame; `"polar"` draws it on the angle ring. */
     coordinateSystem?: string;
     /** The colour a series owns, keyed by the name it draws. */
-    itemStyle?: { color?: string };
+    itemStyle?: {
+      color?: string;
+      /** A candlestick's down body; `color` is the up body. */
+      color0?: string;
+      borderColor?: string;
+      borderColor0?: string;
+    };
+    /** Which value axis the series reads; a volume band sits on axis 1. */
+    yAxisIndex?: number;
+    /** A custom series' off-grid drawing: a label above a bar must not clip. */
+    clip?: boolean;
   }[];
   xAxis: { type?: string; name?: string; data?: unknown[] }[];
   yAxis: {
     max?: number;
+    min?: number;
     name?: string;
     data?: unknown[];
+    /** `"right"` on the second value axis; absent draws the left one. */
+    position?: string;
+    /** A scaled axis fills the grid instead of anchoring at zero. */
+    scale?: boolean;
     axisLabel?: { show?: boolean };
     splitLine?: { show?: boolean };
   }[];
@@ -226,7 +241,12 @@ interface LabelledChart {
     getComponent(
       axis: string,
       index: number,
-    ): { axis: { scale: { getTicks(): { value: number }[] } } };
+    ): {
+      axis: {
+        scale: { getTicks(): { value: number }[] };
+        getViewLabels(): { formattedLabel: string }[];
+      };
+    };
   };
 }
 
@@ -243,6 +263,40 @@ export function seriesNames(
   return (series?.data ?? []).map(
     (item) => (item as { name?: unknown } | null)?.name,
   );
+}
+
+/** One candle as drawn, its legs named rather than left positional. */
+export interface DrawnCandle {
+  x: unknown;
+  open: number;
+  close: number;
+  low: number;
+  high: number;
+}
+
+/**
+ * The candles a candlestick series draws, read through echarts' own
+ * `[x, open, close, low, high]` tuple order. This is the only place that
+ * order is spelled, so a spec asserts the legs' values — a swapped body
+ * fails on `open`/`close`, not on a shape every order satisfies.
+ *
+ * @example
+ * drawnCandles((await optionAt(page, 0)).series[0])[0]
+ * // { x: 2026-01-05, open: 96.2, close: 98.8, low: 95.1, high: 99.4 }
+ */
+export function drawnCandles(
+  series: AppliedOption["series"][number] | undefined,
+): DrawnCandle[] {
+  return (series?.data ?? []).map((item) => {
+    const tuple = item as readonly unknown[];
+    return {
+      x: tuple[0],
+      open: Number(tuple[1]),
+      close: Number(tuple[2]),
+      low: Number(tuple[3]),
+      high: Number(tuple[4]),
+    };
+  });
 }
 
 /**
@@ -305,33 +359,48 @@ export function bandFills(
 }
 
 /**
- * The tick texts chart host `hostIndex` paints on a value axis: the ticks
- * the live scale settled on, run through the applied `axisLabel.formatter`
- * — the canvas renderer leaves no DOM text to read them from.
+ * The labels an axis shows on chart host `hostIndex`, in tick order. By
+ * default they are the ticks the live scale settled on, run through the
+ * applied `axisLabel.formatter`; `painted` reads the view labels the axis
+ * actually keeps after thinning, which is what a reader sees. The canvas
+ * renderer leaves no DOM text to read either from. `axisIndex` reads a
+ * chart's second value axis.
+ *
+ * @example
+ * await axisLabels(page, 2, "yAxis");                      // the left axis
+ * await axisLabels(page, 2, "yAxis", { axisIndex: 1 });    // the right axis
+ * await axisLabels(page, 0, "xAxis", { painted: true });   // ["Jan 5", "6"]
  */
-export function axisTickTexts(
+export function axisLabels(
   page: Page,
   hostIndex: number,
   axis: "xAxis" | "yAxis",
+  options: { readonly axisIndex?: number; readonly painted?: boolean } = {},
 ): Promise<string[]> {
+  const axisIndex = options.axisIndex ?? 0;
+  const painted = options.painted ?? false;
   return page.evaluate(
-    ([hi, name]) => {
+    ([hi, name, ai, view]) => {
       const host = document.querySelectorAll<HTMLElement>(
         "[data-echarts-theme]",
       )[hi];
       const chart = (host as unknown as { echartsInstance?: LabelledChart })
         .echartsInstance;
       if (!chart) throw new Error(`chart host ${hi} has no echartsInstance`);
-      const formatter = chart.getOption()[name]?.[0]?.axisLabel?.formatter;
+      const component = chart.getModel().getComponent(name, ai);
+      if (view) {
+        return component.axis
+          .getViewLabels()
+          .map((label) => label.formattedLabel);
+      }
+      const formatter = chart.getOption()[name]?.[ai]?.axisLabel?.formatter;
       if (!formatter)
-        throw new Error(`chart host ${hi} ${name} has no formatter`);
-      const ticks = chart
-        .getModel()
-        .getComponent(name, 0)
-        .axis.scale.getTicks();
-      return ticks.map((tick, index) => formatter(tick.value, index));
+        throw new Error(`chart host ${hi} ${name}[${ai}] has no formatter`);
+      return component.axis.scale
+        .getTicks()
+        .map((tick, index) => formatter(tick.value, index));
     },
-    [hostIndex, axis] as const,
+    [hostIndex, axis, axisIndex, painted] as const,
   );
 }
 
@@ -501,6 +570,21 @@ export function pointLabelTexts(
 /** How many charts `pages/weekly-review.md` draws. */
 export const WEEKLY_REVIEW_CHART_COUNT = 8;
 
+/** How many charts `pages/quarterly-review.md` draws: the candles, the bridge and the combo. */
+const QUARTERLY_REVIEW_CHART_COUNT = 3;
+
+/**
+ * Opens quarterly-review on the dev server at `url` and waits for its three
+ * charts' first finished paint.
+ */
+export async function openQuarterlyReviewCharts(
+  page: Page,
+  url: string,
+): Promise<void> {
+  await page.goto(`${url}quarterly-review`);
+  await expect(readyCharts(page)).toHaveCount(QUARTERLY_REVIEW_CHART_COUNT);
+}
+
 /** The orders dashboard's charts: the region bar, the weekly line, the donut, the funnel, the session treemap, the channel flow, the checkout radar, the checkout ring and the sessions bar. */
 const ORDERS_DASHBOARD_CHART_COUNT = 9;
 
@@ -618,11 +702,31 @@ export interface DrawnBar {
 }
 
 /**
- * Every bar of series 0 on chart host `index`, in bin order, as drawn — a
- * brush's out-of-brush visual and the hover states change what is on
- * screen without touching the applied option.
+ * One rectangle series 0 drew, in the host's pixels: its box, its fill and
+ * the states it holds. A `custom` series lays its geometry out in
+ * `renderItem`, so the applied option carries no bars and the drawn shapes
+ * are the evidence.
  */
-export function drawnBars(page: Page, index: number): Promise<DrawnBar[]> {
+export interface DrawnRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fill: string;
+  states: string[];
+}
+
+/**
+ * Every rectangle series 0 of chart host `index` draws, in draw order — a
+ * bar's slot, a histogram's bin, or a `custom` series' own geometry. `fill`
+ * is the style the render pass wrote, canonicalised through a canvas so a
+ * state transition's `rgba(0,114,178,1)` and the visual's `#0072b2` read
+ * back in one spelling; compare it against a theme token with `paintedRgb`.
+ *
+ * @example
+ * const bars = await seriesRects(page, 1); // a waterfall's six bars
+ */
+export function seriesRects(page: Page, index: number): Promise<DrawnRect[]> {
   return page.evaluate((i) => {
     const host = document.querySelectorAll<HTMLElement>("[data-echarts-theme]")[
       i
@@ -636,7 +740,13 @@ export function drawnBars(page: Page, index: number): Promise<DrawnBar[]> {
               traverse(
                 visit: (el: {
                   type: string;
-                  style: { fill: string };
+                  shape?: {
+                    x?: number;
+                    y?: number;
+                    width?: number;
+                    height?: number;
+                  };
+                  style?: { fill?: unknown };
                   currentStates: string[];
                 }) => void,
               ): void;
@@ -646,22 +756,44 @@ export function drawnBars(page: Page, index: number): Promise<DrawnBar[]> {
       }
     ).echartsInstance;
     if (!chart) throw new Error(`chart host ${i} has no echartsInstance`);
-    // A state transition leaves `rgba(0,114,178,1)` where the visual wrote
-    // `#0072b2`; the canvas reads both back in one canonical spelling.
     const canonical = document.createElement("canvas").getContext("2d");
     if (!canonical) throw new Error("no 2d context to normalise bar fills");
     const series = chart.getModel().getSeriesByIndex(0);
-    const bars: { fill: string; states: string[] }[] = [];
+    const rects: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      fill: string;
+      states: string[];
+    }[] = [];
     chart.getViewOfSeriesModel(series).group.traverse((el) => {
-      if (el.type !== "rect") return;
-      canonical.fillStyle = el.style.fill;
-      bars.push({
+      if (el.type !== "rect" || el.shape === undefined) return;
+      canonical.fillStyle = String(el.style?.fill);
+      rects.push({
+        x: Number(el.shape.x),
+        y: Number(el.shape.y),
+        width: Number(el.shape.width),
+        height: Number(el.shape.height),
         fill: String(canonical.fillStyle),
         states: [...el.currentStates],
       });
     });
-    return bars;
+    return rects;
   }, index);
+}
+
+/**
+ * Every bar of series 0 on chart host `index`, in bin order, as drawn — a
+ * brush's out-of-brush visual and the hover states change what is on
+ * screen without touching the applied option.
+ */
+export async function drawnBars(
+  page: Page,
+  index: number,
+): Promise<DrawnBar[]> {
+  const rects = await seriesRects(page, index);
+  return rects.map(({ fill, states }) => ({ fill, states }));
 }
 
 /**

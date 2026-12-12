@@ -142,6 +142,27 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
     ],
   },
   {
+    route: "/components/candlestick-chart",
+    file: "pages/components/candlestick-chart.md",
+    drawn: [{ tag: /<CandlestickChart\b/g, live: charts }],
+  },
+  {
+    route: "/components/waterfall-chart",
+    file: "pages/components/waterfall-chart.md",
+    drawn: [{ tag: /<WaterfallChart\b/g, live: charts }],
+  },
+  {
+    route: "/components/combo-chart",
+    file: "pages/components/combo-chart.md",
+    // The filter example pairs the combo with a MultiSelect, the
+    // cross-filter example with a table of the rows the selection narrows.
+    drawn: [
+      { tag: /<ComboChart\b/g, live: charts },
+      { tag: /<MultiSelect\b/g, live: comboboxes },
+      { tag: /<Table\b/g, live: resultTables },
+    ],
+  },
+  {
     route: "/layout/callout",
     file: "pages/layout/callout.md",
     drawn: [

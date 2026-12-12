@@ -1,4 +1,5 @@
 import type { EChartsType } from "echarts/core";
+import { isMonthLabel } from "./date-tick-labels";
 import { thinTimeLabels } from "./time-ticks";
 import type { PlacedTimeLabel } from "./types";
 
@@ -47,7 +48,7 @@ export function fitTimeAxisLabels(chart: EChartsType): void {
   if (pinned === undefined || pinned.length <= 2 || chart.getWidth() <= 0)
     return;
   if (shownTicks(chart)?.length !== pinned.length) showLabelsAt(chart, pinned);
-  const kept = thinTimeLabels(placedLabels(chart));
+  const kept = thinTimeLabels(placedLabels(chart), monthLabels(chart));
   if (kept.length !== pinned.length) showLabelsAt(chart, kept);
 }
 
@@ -68,6 +69,21 @@ function pinnedTicks(chart: EChartsType): readonly number[] | undefined {
 
 function shownTicks(chart: EChartsType): readonly number[] | undefined {
   return xAxisOption(chart)?.axisLabel?.customValues;
+}
+
+/**
+ * The ticks whose labels spell a month out: a span that loses its month
+ * anchor reads as bare days, so the fit keeps these ahead of its stride.
+ */
+function monthLabels(chart: EChartsType): readonly number[] {
+  const axis = (chart as unknown as ChartInternals)
+    .getModel()
+    .getComponent("xAxis", 0)?.axis;
+  if (axis?.type !== "time") return [];
+  return axis
+    .getViewLabels()
+    .filter((label) => isMonthLabel(label.formattedLabel))
+    .map((label) => label.tick.value);
 }
 
 function showLabelsAt(chart: EChartsType, ticks: readonly number[]): void {

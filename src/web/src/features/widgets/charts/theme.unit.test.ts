@@ -49,6 +49,8 @@ const LIGHT_SHEET: Record<string, string> = {
   "--popover": "#ffffff",
   "--popover-border": "#e7e5e4",
   "--chart-label-inside": "#ffffff",
+  "--positive": LIGHT_CHART_TOKENS.positive,
+  "--negative": LIGHT_CHART_TOKENS.negative,
   ...Object.fromEntries(
     LIGHT_CHART_TOKENS.series.map((color, i) => [`--chart-${i + 1}`, color]),
   ),

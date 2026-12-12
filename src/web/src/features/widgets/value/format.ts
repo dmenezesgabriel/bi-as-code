@@ -305,6 +305,15 @@ const MONTH_LONG = new Intl.DateTimeFormat(LOCALE, {
   timeZone: UTC,
   month: "long",
 });
+const MONTH_DAY = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: UTC,
+  month: "short",
+  day: "numeric",
+});
+const YEAR = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: UTC,
+  year: "numeric",
+});
 // Longest-first alternation so `mmmm`/`mmm`/`mm`/`m` can't shadow each other.
 const DATE_TOKENS = /mmmm|mmm|mm|m|yyyy|yy|dd|d|MM|SS|TT|h/g;
 
@@ -328,6 +337,19 @@ function formatDate(date: Date, pattern: string): string {
     TT: parts.get("dayPeriod") ?? "",
   };
   return pattern.replace(DATE_TOKENS, (token) => tokens[token] ?? token);
+}
+
+/**
+ * The month and day a date axis ticks on — "Jan 5" — with the year only when
+ * the caller asks, so an axis inside one year never spells one out. Read on
+ * the UTC clock like every date preset.
+ *
+ * @example
+ * formatMonthDay(new Date(Date.UTC(2026, 0, 5)));      // "Jan 5"
+ * formatMonthDay(new Date(Date.UTC(2026, 0, 5)), true); // "Jan 5, 2026"
+ */
+export function formatMonthDay(date: Date, withYear = false): string {
+  return MONTH_DAY.format(date) + (withYear ? `, ${YEAR.format(date)}` : "");
 }
 
 /**

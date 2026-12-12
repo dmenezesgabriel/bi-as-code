@@ -73,6 +73,30 @@ export class ColumnError extends Error {
   }
 }
 
+/**
+ * A prop naming a label the result has no row for — `totals=["Start"]` on a
+ * waterfall whose bars are not named `Start`. Rendered inline as `role=alert`
+ * naming the label and the labels the rows do carry, so a typo cannot
+ * silently turn a total into a change.
+ */
+export class LabelError extends Error {
+  /** The label the author wrote. */
+  readonly label: string;
+  /** Every label the result rows carry. */
+  readonly available: readonly string[];
+
+  constructor(failure: { label: string; available: readonly string[] }) {
+    const labels =
+      failure.available.length === 0
+        ? "(no labels)"
+        : failure.available.join(", ");
+    super(`label "${failure.label}" matches no row — labels: ${labels}`);
+    this.name = "LabelError";
+    this.label = failure.label;
+    this.available = failure.available;
+  }
+}
+
 /** Sign status of a delta value against its neutral range. */
 export type DeltaStatus = "positive" | "negative" | "neutral";
 

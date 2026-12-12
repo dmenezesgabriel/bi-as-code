@@ -102,4 +102,24 @@ describe("thinTimeLabels", () => {
 
     expect(kept).toEqual([0, 1, 3]);
   });
+
+  it("keeps a month-named label the stride would have dropped", () => {
+    const labels = evenLabels(13, 25, 30);
+    const monthTick = labels[5]?.tick;
+
+    const kept = thinTimeLabels(labels, [monthTick!]);
+
+    expect(kept).toEqual([0, 2, 5, 8, 10, 12]);
+  });
+
+  it("drops a month-named label that touches one already kept", () => {
+    const labels = evenLabels(13, 5, 40);
+    const ticks = [labels[1], labels[12]].flatMap((label) =>
+      label === undefined ? [] : [label.tick],
+    );
+
+    const kept = thinTimeLabels(labels, ticks);
+
+    expect(kept).toEqual([0, 12]);
+  });
 });

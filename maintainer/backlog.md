@@ -242,8 +242,8 @@ The chart families the references ship and `biac` does not. One slice per family
 | SL-080 | Pie, donut and funnel charts from a query, with legend toggle cross-filtering — demo entry: `bin/biac dev` → a page with a `pie` and a `funnel` block | shipped         |
 | SL-081 | Treemap and sankey charts from a query — demo entry: `bin/biac dev` → a page with a `treemap` and a `sankey` block                                    | shipped         |
 | SL-082 | Radar and polar charts from a query — demo entry: `bin/biac dev` → a page with a `radar` and a `polar` block                                          | shipped         |
-| SL-083 | Candlestick, waterfall and combo (bar plus line) charts from a query — demo entry: `bin/biac dev` → a page with each block                            | **open ← next** |
-| SL-084 | A calendar heatmap from a date column and a measure — demo entry: `bin/biac dev` → a page with a `calendar` block                                     | open            |
+| SL-083 | Candlestick, waterfall and combo (bar plus line) charts from a query — demo entry: `bin/biac dev` → a page with each block                            | shipped         |
+| SL-084 | A calendar heatmap from a date column and a measure — demo entry: `bin/biac dev` → a page with a `calendar` block                                     | **open ← next** |
 | SL-085 | Reference lines, areas and points drawn on a chart — demo entry: `bin/biac dev` → `/weekly-review` revenue chart with a target line                   | open            |
 | SL-086 | A map chart from a geo column or a GeoJSON file — demo entry: `bin/biac dev` → a page with a `map` block                                              | open            |
 
@@ -292,6 +292,17 @@ The chrome's motion, decided once: one duration and ease for every transition, p
 | Id     | Slice                                                                                                                                                                                                                    | State   |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | SL-097 | One motion rhythm across the chrome: a single duration and ease token, popups that enter and leave, press and row feedback, and one reduce-motion stop — demo entry: `bin/biac dev` → any page's language menu and table | shipped |
+
+## Phase 19 — Hardening for locked-down deployments
+
+What a deployer behind a load balancer and a security review asks of `biac serve` and the shell.
+
+| Id     | Slice                                                                                                                                                                                                                                                                                                                                                                                                                | State |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| SL-098 | `biac serve` answers `GET /health` with `200` without credentials, so one load-balancer health check (path `/health`, matcher `200`) serves both the auth-on and auth-off topologies and `docs/pages/ship/deploy-on-aws.md` drops its matcher-401 workaround — demo entry: `BIAC_BASIC_USER` set, `bin/biac serve`, then `curl -i /health` returns `200` and `curl -i /` returns `401`                               | open  |
+| SL-099 | A route chunk that fails to load after a proxy session expired makes the page reload once instead of showing "This page failed to render", with a once-only guard so a persistent failure still shows the error face (ADR-0031 records the degraded behaviour today) — demo entry: `bin/biac preview`, delete one chunk file, navigate to its route, the page reloads once and a second failure shows the error face | open  |
+| SL-100 | `biac serve` appends response headers named in the environment (a Content-Security-Policy being the case that matters), and the deploy guide gives a policy measured to let the shell, echarts and duckdb-wasm run with a clean console — demo entry: set the variable, `bin/biac serve`, `curl -I` shows the header and a page renders with 0 console errors                                                        | open  |
+| SL-101 | Conditional on a measurement: with outbound network blocked, a page reading a `.parquet` file either renders (close the slice as a measured no-op with one docs sentence) or the build vendors the extension the wasm reader fetches and the runtime loads it same-origin — demo entry: `bin/biac preview` with outbound blocked, a page reading a `.parquet` file renders                                           | open  |
 
 ## Known debt
 

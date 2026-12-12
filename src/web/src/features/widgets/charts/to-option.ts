@@ -2,11 +2,14 @@ import { formatValue } from "../value/format";
 import type { FormatRange } from "../value/types";
 import { toPercentageStack } from "./stack";
 import { pinnedTimeTicks } from "./time-ticks";
+import { timeTickLabels } from "./date-tick-labels";
 import type {
+  CandlestickChartProps,
   ChartOption,
   ChartSeries,
   ChartTokens,
   CategoryShareChartProps,
+  ComboChartProps,
   HeatmapChartProps,
   HistogramChartProps,
   SankeyChartProps,
@@ -16,6 +19,7 @@ import type {
   StackedMode,
   TreemapChartProps,
   RadialChartProps,
+  WaterfallChartProps,
   XAxisKind,
 } from "./types";
 import { axisValueRange, seriesValueRange } from "./value-range";
@@ -167,8 +171,16 @@ export function safeFormat(
   }
 }
 
-/** The grid starts under the legend when one is on. */
-export function gridOption(legend: boolean): Record<string, unknown> {
+/**
+ * The grid starts under the legend when one is on. `rightReservePx` is the
+ * room the caller keeps on the right edge — a chart with a second value axis
+ * passes `SECOND_AXIS_RESERVE_PX`; the 16 px default keeps every one-axis
+ * chart's plot unchanged.
+ */
+export function gridOption(
+  legend: boolean,
+  rightReservePx = 16,
+): Record<string, unknown> {
   const top = legend ? 36 : 8;
   // The grid shrinks until the axis labels *and* axis names fit the rect
   // (echarts 6 `outerBounds`; 'axisLabel' alone let an end-anchored y title
@@ -176,7 +188,7 @@ export function gridOption(legend: boolean): Record<string, unknown> {
   return {
     top,
     left: 8,
-    right: 16,
+    right: rightReservePx,
     bottom: 8,
     outerBoundsMode: "same",
     outerBoundsContain: "all",
@@ -185,7 +197,7 @@ export function gridOption(legend: boolean): Record<string, unknown> {
 
 export function xAxisOption(
   model: { readonly xDomain: readonly unknown[]; readonly xType: XAxisKind },
-  props: SeriesChartProps,
+  props: { readonly xFmt?: string; readonly xTitle?: string },
 ): Record<string, unknown> {
   const xRange =
     model.xType === "value" ? axisValueRange(model.xDomain) : undefined;
@@ -268,15 +280,23 @@ function wholeTickOption(
  * every tick shares a unit; a `category` axis only formats when the author
  * asked (its labels are already strings).
  */
+/**
+ * The x tick text: a value axis formats its numbers, a time axis names the
+ * month on its first tick and at every month change (a bare day everywhere
+ * else) unless the author set `xFmt`, and a category axis formats through
+ * `xFmt` when one is set. `undefined` leaves the engine's own labels.
+ */
 function xTickFormatter(
   model: { readonly xDomain: readonly unknown[]; readonly xType: XAxisKind },
   xFmt: string | undefined,
   xRange: FormatRange | undefined,
 ): ((value: unknown, index: number) => string) | undefined {
   if (model.xType === "value") return (v) => safeFormat(v, xFmt, xRange);
-  if (xFmt === undefined) return undefined;
-  if (model.xType === "time")
+  if (model.xType === "time") {
+    if (xFmt === undefined) return timeTickLabels(model.xDomain);
     return (v) => safeFormat(new Date(Number(v)), xFmt);
+  }
+  if (xFmt === undefined) return undefined;
   return (v) => safeFormat(v, xFmt);
 }
 
@@ -336,6 +356,15 @@ function withoutValueReadout(
   };
 }
 
+/**
+ * The bar width cap every cartesian bar chart shares: a banded bar wider
+ * than this reads as a block, not a measure.
+ */
+export const BAR_MAX_WIDTH_PX = 60;
+
+/** The point size a line marker or a scatter mark draws at. */
+export const MARK_SYMBOL_SIZE_PX = 9;
+
 function seriesOption(
   series: ChartSeries,
   type: SeriesChartType,
@@ -353,11 +382,11 @@ function seriesOption(
     data: series.data.map((point) => [...point]),
     ...(props.stacked ? { stack: "total" } : {}),
     ...(type === "area" ? { areaStyle: {} } : {}),
-    ...(type === "bar" ? { barMaxWidth: 60 } : {}),
+    ...(type === "bar" ? { barMaxWidth: BAR_MAX_WIDTH_PX } : {}),
     ...(props.seriesColors?.[series.name] !== undefined
       ? { color: props.seriesColors[series.name] }
       : {}),
-    ...(lineLike ? lineOption(props.labels === true) : {}),
+    ...(lineLike ? lineMarkOption(props.labels === true) : {}),
     ...(props.labels ? labelOption(type, props, labelRange, tokens) : {}),
     emphasis: {
       focus: "series",
@@ -375,10 +404,10 @@ function seriesOption(
  * visibility to symbol opacity — so opacity comes back to 1 and the dot is
  * hidden by a zero `symbolSize` instead.
  */
-function lineOption(labeled: boolean): Record<string, unknown> {
+export function lineMarkOption(labeled: boolean): Record<string, unknown> {
   return {
     symbol: "circle",
-    symbolSize: labeled ? 0 : 9,
+    symbolSize: labeled ? 0 : MARK_SYMBOL_SIZE_PX,
     showSymbol: true,
     triggerEvent: true,
     lineStyle: { width: 1.75 },
@@ -437,27 +466,53 @@ function tooltipHtml(
   props: SeriesChartProps,
   percentage: boolean,
 ): string {
+  return axisTooltipHtml(params, props.xFmt, (param) =>
+    seriesTooltipValue(param, props.yFmt, percentage),
+  );
+}
+
+/** One series point's tooltip text — the value, and its share on a 100% stack. */
+function seriesTooltipValue(
+  param: TooltipParam,
+  yFmt: string | undefined,
+  percentage: boolean,
+): string {
+  const [, y, raw] = pointTuple(param);
+  const shown = safeFormat(raw ?? y, yFmt);
+  if (!percentage || typeof y !== "number") return shown;
+  return `${safeFormat(y, "pct0")} (${shown})`;
+}
+
+/**
+ * Assembles an axis tooltip's HTML: the hovered period as the title, then
+ * one row per param, each the engine's marker, the series name and the text
+ * the caller renders for that param. The one place a tooltip's escaping and
+ * line breaks live, so no chart kind re-derives them.
+ *
+ * @example
+ * axisTooltipHtml(params, props.xFmt, (p) => safeFormat(pointTuple(p)[1], "usd0"))
+ */
+export function axisTooltipHtml(
+  params: TooltipParam | readonly TooltipParam[],
+  titleFormat: string | undefined,
+  valueOf: (param: TooltipParam) => string,
+): string {
   const list = Array.isArray(params) ? params : [params];
   const first = list[0];
   if (first === undefined) return "";
-  const title = escapeHtml(safeFormat(pointTuple(first)[0], props.xFmt));
-  const rows = list.map((p) => {
-    const [, y, raw] = pointTuple(p);
-    const shown = safeFormat(raw ?? y, props.yFmt);
-    const text =
-      percentage && typeof y === "number"
-        ? `${safeFormat(y, "pct0")} (${shown})`
-        : shown;
-    return `${p.marker ?? ""} ${escapeHtml(p.seriesName)}: ${escapeHtml(text)}`;
-  });
-  return `${title}<br/>${rows.join("<br/>")}`;
+  const title = escapeHtml(safeFormat(pointTuple(first)[0], titleFormat));
+  const rows = list.map(
+    (param) =>
+      `${param.marker ?? ""} ${escapeHtml(param.seriesName)}: ${escapeHtml(valueOf(param))}`,
+  );
+  return [title, ...rows].join("<br/>");
 }
 
 /**
  * The `[x, y, rawY?]` tuple behind a tooltip param. `param.value` carries it
  * for array-typed series data; fall back to `data`, then to the axis pair.
  */
-function pointTuple(param: TooltipParam): readonly unknown[] {
+export function pointTuple(param: TooltipParam): readonly unknown[] {
   const v = param.value ?? param.data;
   if (Array.isArray(v)) return v;
   return [param.axisValue, v];
@@ -474,7 +529,10 @@ type ChartKind =
   | "treemap"
   | "sankey"
   | "radar"
-  | "polar";
+  | "polar"
+  | "candlestick"
+  | "waterfall"
+  | "combo";
 
 /** Every column-binding shape a chart tag declares. */
 type ChartBindings =
@@ -484,7 +542,10 @@ type ChartBindings =
   | CategoryShareChartProps
   | TreemapChartProps
   | SankeyChartProps
-  | RadialChartProps;
+  | RadialChartProps
+  | CandlestickChartProps
+  | WaterfallChartProps
+  | ComboChartProps;
 
 export function describeChart(type: ChartKind, props: ChartBindings): string {
   const split =
@@ -506,8 +567,33 @@ export function describeChart(type: ChartKind, props: ChartBindings): string {
     return `heatmap chart of ${props.value} by ${props.x} and ${props.y}`;
   }
   if ("value" in props) return `histogram chart of ${props.value}${split}`;
+  // A candle binds four legs and no `y` — name each leg, then the volume the
+  // overlay band reads when one is bound.
+  if ("open" in props) return describeCandleChart(props);
+  // A combo binds its measures, not one `y` — name every measure and the
+  // ones that read the second axis.
+  if ("measures" in props) return describeComboChart(props);
   const ys = Array.isArray(props.y) ? props.y.join(", ") : props.y;
   return `${type} chart of ${ys} by ${props.x}${split}`;
+}
+
+/** A candlestick's four legs, its x and the volume column it overlays. */
+function describeCandleChart(props: CandlestickChartProps): string {
+  const legs = [props.open, props.high, props.low, props.close].join(", ");
+  const volume =
+    props.volume === undefined ? "" : `, with volume from ${props.volume}`;
+  return `candlestick chart of ${legs} by ${props.x}${volume}`;
+}
+
+/** A combo's measures, its x, and which measures read the second axis. */
+function describeComboChart(props: ComboChartProps): string {
+  const measures = props.measures.map((measure) => measure.y).join(", ");
+  const second = props.measures
+    .filter((measure) => measure.axis === "y2")
+    .map((measure) => measure.y);
+  const suffix =
+    second.length === 0 ? "" : `, ${second.join(", ")} on the second axis`;
+  return `combo chart of ${measures} by ${props.x}${suffix}`;
 }
 
 /**

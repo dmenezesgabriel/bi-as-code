@@ -3,6 +3,7 @@ import {
   collectConsoleErrors,
   expect,
   instrumentWorkerPosts,
+  resultTables,
   test,
   workerPosts,
 } from "./dev-server.fixture.js";
@@ -17,6 +18,7 @@ import {
   fillsByName,
   legendItemPoint,
   openOrdersDashboardCharts,
+  openQuarterlyReviewCharts,
   openWeeklyReviewCharts,
   optionAt,
   seriesFills,
@@ -273,6 +275,43 @@ test("a scatter legend toggle cross-filters the region consumers while the scatt
   await expect(page.getByText("Page 1 of 4 · 39 rows")).toHaveCount(2);
   await expect(table).toContainText("· 355 rows");
   expect((await optionAt(page, 1)).legend[0]?.selected?.North).toBe(true);
+
+  expect(errors).toEqual([]);
+});
+
+test("a combo bar click cross-filters the quarter table while the combo holds its measures", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await openQuarterlyReviewCharts(page, biacDev.url);
+  const posts = await workerPosts(page);
+  const rows = resultTables(page).first().locator("tbody tr");
+
+  // Baseline: four quarters in the chart, four rows in the table sharing
+  // its fence.
+  expect((await optionAt(page, 2)).series[0]?.data).toHaveLength(4);
+  await expect(rows).toHaveCount(4);
+
+  // Click the Q1 bar: the combo publishes `quarter = Q1` — the clause skips
+  // the publishing chart, so all four bars stay — and the table declaring
+  // `filters="quarter"` re-queries to the one quarter.
+  await chartHosts(page).nth(2).scrollIntoViewIfNeeded();
+  const firstQuarter = await chartPoint(page, 2, [0, 600_000]);
+  await page.mouse.click(firstQuarter.x, firstQuarter.y);
+
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Q1");
+  expect((await optionAt(page, 2)).series[0]?.data).toHaveLength(4);
+
+  // Session state — the URL stays bare — and the consumer's re-query did
+  // reach the worker.
+  await expect(page).toHaveURL(/quarterly-review$/);
+  expect(await workerPosts(page)).toBeGreaterThan(posts);
+
+  // Clicking the same bar again clears: the table re-queries unfiltered.
+  await page.mouse.click(firstQuarter.x, firstQuarter.y);
+  await expect(rows).toHaveCount(4);
 
   expect(errors).toEqual([]);
 });

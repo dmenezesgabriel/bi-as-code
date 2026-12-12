@@ -186,6 +186,10 @@ export interface ChartTokens {
   readonly popoverBorder: string;
   /** A label inside a mark sits on the series fill, not on the page. */
   readonly labelInside: string;
+  /** A rise — an up candle's body and a positive delta. */
+  readonly positive: string;
+  /** A fall — a down candle's body and a negative delta. */
+  readonly negative: string;
   /** The categorical palette; series pick colours by index. */
   readonly series: readonly string[];
   /**
@@ -772,4 +776,191 @@ export interface RadarChartProps extends RadialChartProps {
  */
 export interface PolarChartProps extends RadialChartProps {
   readonly stack?: boolean;
+}
+
+/**
+ * One OHLC candle for one x position. The legs stay a named record rather
+ * than ECharts' `[x, open, close, low, high]` tuple: the tuple's order is a
+ * silent swap (`open`↔`close` inverts every candle), so exactly one module
+ * converts this record to the tuple, and a tooltip reads the record. `x` is
+ * the raw result cell, a `Date` included, so the axis can choose `time`.
+ * `volume` is `undefined` when the spec binds no column, the column's cell is
+ * non-finite, or the row has none — the candle still draws.
+ */
+export interface Candle {
+  readonly x: unknown;
+  readonly open: number;
+  readonly high: number;
+  readonly low: number;
+  readonly close: number;
+  readonly volume?: number;
+}
+
+/**
+ * The candles a candlestick chart draws, in the query's order. One candle per
+ * row: a repeated x draws twice, because the fence's `group by` owns
+ * aggregation. A row drops out entirely when its x is null (no axis position)
+ * or any leg is not a finite number — a candle with one leg missing would lie
+ * about the range, and reading the leg as `0` would invent a price.
+ */
+export interface CandlestickModel {
+  readonly candles: readonly Candle[];
+}
+
+/** The column bindings a candlestick resolves against result rows. */
+export interface CandlestickSpec {
+  readonly x: string;
+  readonly open: string;
+  readonly high: string;
+  readonly low: string;
+  readonly close: string;
+  readonly volume?: string;
+}
+
+/**
+ * `<CandlestickChart>`'s prop surface: the OHLC bindings plus the card chrome
+ * every chart carries. `volumeFmt` formats the volume band's ticks and tooltip
+ * row (defaulting to whole numbers); `upColor`/`downColor` repaint the candle
+ * bodies, defaulting to the page's `--positive`/`--negative` so a rise reads
+ * the same here as in a table's delta.
+ */
+export interface CandlestickChartProps extends CandlestickSpec {
+  readonly data: string;
+  readonly filters?: FilterIds;
+  readonly xFmt?: string;
+  readonly yFmt?: string;
+  readonly volumeFmt?: string;
+  readonly upColor?: string;
+  readonly downColor?: string;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly xTitle?: string;
+  readonly yTitle?: string;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}
+
+/**
+ * The mark one combo measure draws. `area` is a filled line; `scatter`
+ * draws its points without a connecting line.
+ */
+export type ComboMark = "bar" | "line" | "area" | "scatter";
+
+/**
+ * One measure a combo draws: the result column (`y`), the mark it paints,
+ * the value axis it reads (`y1` unless `axis="y2"`), and the format code
+ * its tooltip row and its axis ticks read. The record is named rather than
+ * a positional tuple so a mark and its axis cannot silently swap.
+ */
+export interface ComboMeasure {
+  readonly y: string;
+  readonly mark: ComboMark;
+  readonly axis?: "y1" | "y2";
+  readonly fmt?: string;
+}
+
+/** The column bindings a combo resolves against result rows. */
+export interface ComboSpec {
+  readonly x: string;
+  readonly measures: readonly ComboMeasure[];
+}
+
+/**
+ * `<ComboChart>`'s prop surface: the shared x and the measure list plus the
+ * card chrome every chart carries. There is no `y`/`series`: a combo draws
+ * exactly the measures it declares, each on its own mark and axis, and it
+ * groups by nothing — `measures` replaces both. `fmt` lives on the measure,
+ * so a two-axis chart carries one unit per axis instead of one `yFmt` that
+ * would format both. This is the one series-family chart with no `color` or
+ * `seriesColors`: its marks are told apart by shape, not paint.
+ */
+export interface ComboChartProps extends ComboSpec {
+  readonly data: string;
+  readonly filters?: FilterIds;
+  readonly select?: "crossfilter";
+  readonly xFmt?: string;
+  readonly legend?: boolean;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly xTitle?: string;
+  readonly yTitle?: string;
+  readonly y2Title?: string;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
+}
+
+/**
+ * How one waterfall bar relates to the running total: a rise adds to it, a
+ * fall subtracts from it, and a total stands on its own from zero.
+ */
+export type WaterfallBarKind = "increase" | "decrease" | "total";
+
+/**
+ * One bar of a waterfall bridge, already positioned against the running
+ * total. `x` is the raw result cell (the bar's label); the axis formats it,
+ * so the model never carries a formatted string. `value` is the change for an
+ * increase/decrease and the absolute figure for a total, while `start`/`end`
+ * are the running total on either side of the bar — a total always spans
+ * `0..value`. `isComputedTotal` marks the bar the chart appended itself, so a
+ * tooltip can say it did not come from the query.
+ */
+export interface WaterfallStep {
+  readonly x: unknown;
+  readonly kind: WaterfallBarKind;
+  readonly value: number;
+  readonly start: number;
+  readonly end: number;
+  readonly isComputedTotal: boolean;
+}
+
+/**
+ * The bars a waterfall chart draws, in the query's order. The fence owns the
+ * rows and their order; this only computes the running total, and a row that
+ * cannot draw honestly (no x, or a change with no finite value) is absent
+ * rather than drawn as a zero.
+ */
+export interface WaterfallModel {
+  readonly steps: readonly WaterfallStep[];
+}
+
+/**
+ * The column bindings and bridge rules a waterfall resolves against result
+ * rows. `barType` names a column whose `total`/`subtotal` value marks a row as
+ * a total; `totals` names the same rows by their x cell's text when the query
+ * has no marker column. `total` appends a closing bar (default on) labelled
+ * `totalLabel` unless the last row is already a total.
+ */
+export interface WaterfallSpec {
+  readonly x: string;
+  readonly y: string;
+  readonly barType?: string;
+  readonly totals?: readonly string[];
+  readonly total?: boolean;
+  readonly totalLabel?: string;
+}
+
+/**
+ * `<WaterfallChart>`'s prop surface: the bridge rules plus the card chrome
+ * every chart carries. `labels` prints each bar's value at its free end
+ * (default on) and asks the axis for the room a below-bar label needs;
+ * `connectors` draws the guide from each bar's end to the next (default on).
+ * `seriesColors` repaints the kinds by the label they read — `Increase`,
+ * `Decrease`, `Total` — defaulting to `--positive`, `--negative` and the
+ * first palette colour. There is no `select`: a bar spans two running
+ * totals, not the `[x, y]` tuple a point click predicates.
+ */
+export interface WaterfallChartProps extends WaterfallSpec {
+  readonly data: string;
+  readonly filters?: FilterIds;
+  readonly xFmt?: string;
+  readonly yFmt?: string;
+  readonly labels?: boolean;
+  readonly connectors?: boolean;
+  readonly seriesColors?: Readonly<Record<string, string>>;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly xTitle?: string;
+  readonly yTitle?: string;
+  readonly height?: number;
+  readonly renderer?: ChartRenderer;
 }

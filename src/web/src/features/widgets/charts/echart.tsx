@@ -2,6 +2,8 @@ import * as echarts from "echarts/core";
 import type { EChartsType } from "echarts/core";
 import {
   BarChart,
+  CandlestickChart,
+  CustomChart,
   FunnelChart,
   HeatmapChart,
   LineChart,
@@ -27,6 +29,8 @@ import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
 import { useEffect, useRef, type ReactElement } from "react";
 import { cn } from "../../../lib/cn";
 import { useThemeMode } from "../../chrome/theme-mode";
+import { DEFAULT_CHART_HEIGHT } from "./chart-height";
+import { fitCategoryAxisLabels } from "./fit-category-axis-labels";
 import { fitTimeAxisLabels } from "./fit-time-axis-labels";
 import { chartTheme } from "./theme";
 import { useChartTokens } from "./use-chart-tokens";
@@ -46,6 +50,8 @@ import type {
 // the bundle to what cartesian charts need instead of the full engine.
 echarts.use([
   BarChart,
+  CandlestickChart,
+  CustomChart,
   LineChart,
   ScatterChart,
   HeatmapChart,
@@ -67,13 +73,6 @@ echarts.use([
   CanvasRenderer,
   SVGRenderer,
 ]);
-
-/**
- * The host height when the author doesn't set one — also the height the
- * chart widgets size their loading/error/empty faces to, so a state's box
- * reserves the pixels the canvas would claim.
- */
-export const DEFAULT_CHART_HEIGHT = 300;
 
 /**
  * Mounts an echarts instance on a host that has a real box: the ready
@@ -113,8 +112,8 @@ function mountChart(
 
 /**
  * Replaces the instance's option wholesale (`notMerge` — a removed series
- * never lingers), fits the time-axis labels to the laid-out width, then
- * tells the widget the option landed.
+ * never lingers), fits the time and category axis labels to the laid-out
+ * width, then tells the widget the option landed.
  */
 function applyOption(
   instance: EChartsType,
@@ -123,16 +122,18 @@ function applyOption(
 ): void {
   instance.setOption(option, { notMerge: true });
   fitTimeAxisLabels(instance);
+  fitCategoryAxisLabels(instance);
   eventsRef.current?.optionApplied?.(instance);
 }
 
 /**
- * Re-lays the chart out at its host's current box and refits the time-axis
- * labels to that width.
+ * Re-lays the chart out at its host's current box and refits the time and
+ * category axis labels to that width.
  */
 function refitChart(chart: EChartsType): void {
   chart.resize();
   fitTimeAxisLabels(chart);
+  fitCategoryAxisLabels(chart);
 }
 
 /**

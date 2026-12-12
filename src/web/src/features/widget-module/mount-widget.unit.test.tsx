@@ -26,6 +26,8 @@ const FAKE_TOKENS: Record<string, string> = {
   "--popover": "#ffffff",
   "--popover-border": "#e7e5e4",
   "--chart-label-inside": "#ffffff",
+  "--positive": "#00784f",
+  "--negative": "#c10007",
   "--chart-1": "#0072b2",
   "--chart-2": "#d55e00",
   "--chart-3": "#009e73",

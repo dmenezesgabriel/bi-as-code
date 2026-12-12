@@ -8,18 +8,22 @@ import {
   testBadRefs,
   workerPosts,
 } from "./dev-server.fixture.js";
-import { readRootToken } from "./contrast.js";
+import { paintedRgb, readRootToken } from "./contrast.js";
 import {
-  axisTickTexts,
+  axisLabels,
   chartHosts,
   chartPaintAt,
+  drawnCandles,
   expectSankeyLabelsIntact,
   openOrdersDashboardCharts,
+  openQuarterlyReviewCharts,
   openWeeklyReviewCharts,
   optionAt,
+  paintedTexts,
   pointLabelTexts,
   readyCharts,
   seriesNames,
+  seriesRects,
   showTipAt,
   WEEKLY_REVIEW_CHART_COUNT,
 } from "./echart-hosts.js";
@@ -141,10 +145,10 @@ test("whole-number axes tick on whole numbers", async ({
 
   // Order counts and week numbers are whole: no `5.0`, no half-week tick.
   const wholeAxes = [
-    await axisTickTexts(page, 1, "xAxis"),
-    await axisTickTexts(page, 3, "xAxis"),
-    await axisTickTexts(page, 3, "yAxis"),
-    await axisTickTexts(page, 4, "xAxis"),
+    await axisLabels(page, 1, "xAxis"),
+    await axisLabels(page, 3, "xAxis"),
+    await axisLabels(page, 3, "yAxis"),
+    await axisLabels(page, 4, "xAxis"),
   ];
   for (const ticks of wholeAxes) {
     expect(ticks.length).toBeGreaterThan(2);
@@ -152,7 +156,7 @@ test("whole-number axes tick on whole numbers", async ({
   }
 
   // The 100% stack's axis is fractions of one and keeps its percent ticks.
-  const shares = await axisTickTexts(page, 4, "yAxis");
+  const shares = await axisLabels(page, 4, "yAxis");
   expect(shares.at(-1)).toBe("100%");
   expect(shares).toContain("20%");
 });
@@ -338,63 +342,65 @@ test("the radial charts' name texts stay inside their hosts at phone width", asy
     expect(names.length).toBeGreaterThanOrEqual(4);
     for (const box of painted.texts) {
       const where = `"${box.text}" on host ${hostIndex}`;
-      expect(box.left, `${where} starts at ${box.left}`).toBeGreaterThanOrEqual(
-        0,
-      );
-      expect(box.right, `${where} ends at ${box.right}`).toBeLessThanOrEqual(
-        painted.width,
-      );
+      expect(box.x, `${where} starts at ${box.x}`).toBeGreaterThanOrEqual(0);
+      expect(
+        box.x + box.width,
+        `${where} ends at ${box.x}`,
+      ).toBeLessThanOrEqual(painted.width);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test("the candle's date axis names its month and the bridge names every bar at phone width", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openQuarterlyReviewCharts(page, biacDev.url);
+
+  // The candle's ticks: the first names the month and the rest stay bare
+  // days, and at least three survive the fit at phone width — "5 9 15 23"
+  // gave a reader no month at all.
+  const ticks = await axisLabels(page, 0, "xAxis", { painted: true });
+  expect(ticks.length).toBeGreaterThanOrEqual(3);
+  expect(ticks[0]).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+  expect(ticks.slice(1).every((text) => /^\d{1,2}$/.test(text))).toBe(true);
+
+  // The bridge: every stage named inside the host, no two names overlapping
+  // — the engine's own thinning left four of six bars nameless here.
+  const bridge = await paintedTexts(page, 1);
+  const stageNames = [
+    "Q1 revenue",
+    "New customers",
+    "Expansion",
+    "Contraction",
+    "Churn",
+    "Q2 revenue",
+  ];
+  const named = bridge.texts
+    .filter((box) => stageNames.includes(box.text))
+    .sort((a, b) => a.x - b.x);
+  expect(named.map((box) => box.text)).toEqual(stageNames);
+  for (const [index, box] of named.entries()) {
+    expect(box.x, `"${box.text}" starts at ${box.x}`).toBeGreaterThanOrEqual(0);
+    expect(
+      box.x + box.width,
+      `"${box.text}" ends at ${box.x}`,
+    ).toBeLessThanOrEqual(bridge.width);
+    const next = named[index + 1];
+    if (next !== undefined) {
+      expect(
+        next.x,
+        `"${next.text}" starts at ${next.x}, after "${box.text}" ends at ${box.x + box.width}`,
+      ).toBeGreaterThanOrEqual(box.x + box.width);
     }
   }
   expect(errors).toEqual([]);
 });
 
 /** Every painted text's box on chart host `hostIndex`, in host pixels. */
-async function paintedTexts(page: Page, hostIndex: number) {
-  return page.evaluate((index) => {
-    interface PaintedText {
-      style?: { text?: string };
-      getBoundingRect(): {
-        clone(): {
-          applyTransform(transform: unknown): void;
-          x: number;
-          width: number;
-        };
-      };
-      getComputedTransform(): unknown;
-    }
-    const host = document.querySelectorAll<HTMLElement>("[data-echarts-theme]")[
-      index
-    ];
-    if (!host)
-      throw new Error(`the chart host ${index} is not in the document`);
-    const chart = (
-      host as unknown as {
-        echartsInstance?: {
-          getZr(): { storage: { getDisplayList(): PaintedText[] } };
-        };
-      }
-    ).echartsInstance;
-    if (!chart)
-      throw new Error(`the chart host ${index} has no echartsInstance`);
-    return {
-      width: host.clientWidth,
-      texts: chart
-        .getZr()
-        .storage.getDisplayList()
-        .filter((el) => el.style?.text)
-        .map((el) => {
-          const box = el.getBoundingRect().clone();
-          box.applyTransform(el.getComputedTransform());
-          return {
-            text: el.style?.text,
-            left: box.x,
-            right: box.x + box.width,
-          };
-        }),
-    };
-  }, hostIndex);
-}
 
 test("the theme toggle repaints every chart in the other palette", async ({
   page,
@@ -801,6 +807,204 @@ test("the orders dashboard draws the channel donut, the checkout funnel, the ses
   await expectSankeyLabelsIntact(page, 5);
   await page.setViewportSize({ width: 375, height: 812 });
   await expectSankeyLabelsIntact(page, 5);
+
+  expect(errors).toEqual([]);
+});
+
+/** A candle's x as the ISO day it names, whatever echarts kept (Date or epoch ms). */
+function isoDay(x: unknown): string {
+  return new Date(x as string | number | Date).toISOString().slice(0, 10);
+}
+
+test("the quarterly review draws its candles over a volume band, its running-total bridge and its two-axis combo from their fences", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await openQuarterlyReviewCharts(page, biacDev.url);
+  const hosts = chartHosts(page);
+
+  // The aria description names each chart's own bindings — four legs and the
+  // volume column, the bridge's measure and stage, the combo's two measures
+  // and the one on the second axis.
+  await expect(hosts.nth(0)).toHaveAttribute("role", "img");
+  await expect(hosts.nth(0)).toHaveAttribute(
+    "aria-label",
+    "candlestick chart of open, high, low, close by day, with volume from shares",
+  );
+  await expect(hosts.nth(1)).toHaveAttribute(
+    "aria-label",
+    "waterfall chart of amount by stage",
+  );
+  await expect(hosts.nth(2)).toHaveAttribute(
+    "aria-label",
+    "combo chart of revenue, margin by quarter, margin on the second axis",
+  );
+
+  // The candles: one per trading day on a time axis, the tuple in echarts'
+  // `[x, open, close, low, high]` order. Reading the legs by name through
+  // `drawnCandles` is what makes a swapped body fail here.
+  const candles = await optionAt(page, 0);
+  expect(candles.xAxis[0]?.type).toBe("time");
+  const drawn = drawnCandles(candles.series[0]);
+  expect(drawn).toHaveLength(15);
+  const { x: firstDay, ...firstLegs } = drawn[0]!;
+  expect(firstLegs).toEqual({
+    open: 96.2,
+    close: 98.8,
+    low: 95.1,
+    high: 99.4,
+  });
+  expect(isoDay(firstDay)).toBe("2026-01-05");
+  const lastCandle = drawn[14]!;
+  expect(isoDay(lastCandle.x)).toBe("2026-01-23");
+  expect({
+    open: lastCandle.open,
+    close: lastCandle.close,
+    low: lastCandle.low,
+    high: lastCandle.high,
+  }).toEqual({ open: 105.1, close: 103.9, low: 103.4, high: 106.4 });
+
+  // Up candles paint the positive token and down candles the negative one —
+  // the canvas cannot inherit CSS, so the option carries the resolved hexes.
+  const up = await readRootToken(page, "--positive");
+  const down = await readRootToken(page, "--negative");
+  expect(candles.series[0]?.itemStyle?.color).toBe(up);
+  expect(candles.series[0]?.itemStyle?.color0).toBe(down);
+  expect(candles.series[0]?.itemStyle?.borderColor).toBe(up);
+  expect(candles.series[0]?.itemStyle?.borderColor0).toBe(down);
+
+  // The volume band: a bar series on the second value axis, which sits on
+  // the right without gridlines and tops out at three times the busiest day
+  // (5,890,000 shares) so the band fills the plot's bottom third. The price
+  // axis is scaled, so the candles fill the grid instead of flattening at 0.
+  const volume = candles.series[1];
+  expect(volume?.type).toBe("bar");
+  expect(volume?.yAxisIndex).toBe(1);
+  expect(volume?.data).toHaveLength(15);
+  expect(candles.yAxis[0]?.scale).toBe(true);
+  expect(candles.yAxis[1]?.position).toBe("right");
+  expect(candles.yAxis[1]?.splitLine?.show).toBe(false);
+  expect(candles.yAxis[1]?.max).toBe(17_670_000);
+
+  // The bridge: one custom series, because a change bar spans two running
+  // totals and no native mark draws that. The datum is `[stage, start, end]`
+  // in query order, and the four changes walk 1,200,000 to the 1,464,000 the
+  // chart appends as its own closing total — a bar the query never returned.
+  const waterfall = await optionAt(page, 1);
+  const bridge = waterfall.series[0];
+  expect(bridge?.type).toBe("custom");
+  expect(bridge?.clip).toBe(false);
+  expect(bridge?.data).toEqual([
+    ["Q1 revenue", 0, 1_200_000],
+    ["New customers", 1_200_000, 1_464_000],
+    ["Expansion", 1_464_000, 1_596_000],
+    ["Contraction", 1_596_000, 1_548_000],
+    ["Churn", 1_548_000, 1_464_000],
+    ["Q2 revenue", 0, 1_464_000],
+  ]);
+
+  // The rendered bars: the renderItem drew one rect per step, all one slot
+  // wide, coloured by kind — the opening and closing totals in the palette's
+  // first colour, the rises in the positive token and the falls in the
+  // negative one. The taller closing total sits higher on the same scale.
+  const rects = await seriesRects(page, 1);
+  expect(rects).toHaveLength(6);
+  const widths = new Set(rects.map((rect) => Math.round(rect.width)));
+  expect(widths.size).toBe(1);
+  expect([...widths][0]).toBeGreaterThan(0);
+  const colours = {
+    total: await paintedRgb(page, await readRootToken(page, "--chart-1")),
+    increase: await paintedRgb(page, up),
+    decrease: await paintedRgb(page, down),
+  };
+  expect(
+    await Promise.all(rects.map((rect) => paintedRgb(page, rect.fill))),
+  ).toEqual([
+    colours.total,
+    colours.increase,
+    colours.increase,
+    colours.decrease,
+    colours.decrease,
+    colours.total,
+  ]);
+  expect(rects[5]!.y).toBeLessThan(rects[0]!.y);
+  expect(rects[5]!.height / rects[0]!.height).toBeCloseTo(1.464 / 1.2, 1);
+
+  // The key row under the plot names the three kinds the bridge drew, in
+  // Increase / Decrease / Total order — outside the canvas, so the page's
+  // own text, search and tests can read it.
+  await expect(
+    page.getByRole("figure", { name: "Revenue bridge" }).getByRole("listitem"),
+  ).toHaveText(["Increase", "Decrease", "Total"]);
+
+  // The combo: the bar measure on the left axis and the line on the right
+  // one, each axis ticking in its own unit — thousands of dollars on the
+  // left, percent on the right — over one shared quarter band.
+  const combo = await optionAt(page, 2);
+  expect(combo.series.map((series) => series.name)).toEqual([
+    "revenue",
+    "margin",
+  ]);
+  expect(combo.series.map((series) => series.type)).toEqual(["bar", "line"]);
+  expect(combo.series.map((series) => series.yAxisIndex)).toEqual([0, 1]);
+  expect(combo.series[0]?.data).toHaveLength(4);
+  expect(combo.xAxis[0]?.data).toEqual(["Q1", "Q2", "Q3", "Q4"]);
+  expect(combo.yAxis).toHaveLength(2);
+  expect(combo.yAxis[1]?.position).toBe("right");
+  expect(combo.yAxis[1]?.splitLine?.show).toBe(false);
+  expect(combo.legend).toHaveLength(1);
+  const leftTicks = await axisLabels(page, 2, "yAxis");
+  const rightTicks = await axisLabels(page, 2, "yAxis", { axisIndex: 1 });
+  for (const tick of leftTicks) expect(tick).toContain("$");
+  for (const tick of rightTicks) expect(tick).toMatch(/%$/);
+  expect(rightTicks).not.toEqual(leftTicks);
+
+  expect(errors).toEqual([]);
+});
+
+test("the quarterly review's tooltips name the candle's legs, the bridge's kind and the combo's measures", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await openQuarterlyReviewCharts(page, biacDev.url);
+  const hosts = chartHosts(page);
+
+  // A candle's tooltip reads the projected record, never the tuple: the day
+  // as its title, then the four legs and the day's traded shares.
+  await showTipAt(page, 0, 0);
+  const candleTip = hosts.nth(0).locator("div", { hasText: "Open:" });
+  await expect(candleTip).toHaveCount(1);
+  await expect(candleTip).toContainText("High:");
+  await expect(candleTip).toContainText("Low:");
+  await expect(candleTip).toContainText("Close:");
+  await expect(candleTip).toContainText("Volume:");
+  await expect(candleTip).toContainText("2026-01-05");
+
+  // A change bar names its kind, its change with a sign, and the running
+  // total it lands on, both through the page's `num0k` format.
+  await showTipAt(page, 1, 1);
+  const increaseTip = hosts.nth(1).locator("div", { hasText: "Increase:" });
+  await expect(increaseTip).toHaveCount(1);
+  await expect(increaseTip).toContainText("+264k");
+  await expect(increaseTip).toContainText("Running total: 1,464k");
+
+  // The closing bar the chart appended says so, because it came from the
+  // running total rather than from the query.
+  await showTipAt(page, 1, 5);
+  const closingTip = hosts.nth(1).locator("div", {
+    hasText: "Total (computed):",
+  });
+  await expect(closingTip).toHaveCount(1);
+  await expect(closingTip).toContainText("1,464k");
+
+  // The combo's axis tooltip lists the measures by name, so a two-axis
+  // chart never leaves the reader guessing which line is which.
+  await showTipAt(page, 2, 1);
+  const comboTip = hosts.nth(2).locator("div", { hasText: "revenue:" });
+  await expect(comboTip).toHaveCount(1);
+  await expect(comboTip).toContainText("margin:");
 
   expect(errors).toEqual([]);
 });
