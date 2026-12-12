@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { BoundChart } from "./bound-chart";
+import { CALENDAR_DEFAULT_HEIGHT } from "./chart-height";
 import { chartFrameProps } from "./frame-props";
 import { toCalendar } from "./to-calendar";
 import { toCalendarOption } from "./to-calendar-option";
@@ -19,22 +20,23 @@ import { useChartTokens } from "./use-chart-tokens";
  * column or fmt names it on the error face. Weeks start Sunday.
  *
  * @example
- * <CalendarHeatmap data="daily_orders" date="order_date" value="orders" height={170} />
+ * <CalendarHeatmap data="daily_orders" date="order_date" value="orders" />
  */
 export function CalendarHeatmap({
   renderer,
   ...props
 }: CalendarHeatmapProps): ReactElement {
   const tokens = useChartTokens();
+  const height = props.height ?? CALENDAR_DEFAULT_HEIGHT;
   return (
     <BoundChart
-      {...chartFrameProps(props)}
+      {...chartFrameProps({ ...props, height })}
       renderer={renderer}
       model={(rows) =>
         toCalendar(rows, { date: props.date, value: props.value })
       }
       isEmpty={(model) => model.days.length === 0}
-      option={(model) => toCalendarOption(model, props, tokens)}
+      option={(model) => toCalendarOption(model, { ...props, height }, tokens)}
     />
   );
 }

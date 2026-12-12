@@ -62,6 +62,20 @@ describe("<CalendarHeatmap>", () => {
     expect(option.visualMap?.[0]?.max).toBe(9);
   });
 
+  it("reserves the calendar's own 170 px when the author sets no height", async () => {
+    renderWithRegistry(<CalendarHeatmap {...PROPS} renderer="svg" />, {
+      db: dbWith(DAILY_ROWS),
+      blocks: [DAILY_ORDERS],
+    });
+
+    const host = await readyHost(document, 15000);
+    expect(host).toHaveStyle({ height: "170px" });
+    const option = await appliedOption<CalendarOptionProbe>(document);
+    // 170 px minus the 38 px strip: a 132 px band, 15 px cells, 3 px of
+    // slack split above and below the grid (24 + 1.5).
+    expect(option.calendar?.[0]?.top).toBe(25.5);
+  });
+
   it("draws one calendar per year when the rows span two", async () => {
     const rows = [
       { order_date: "2025-12-31", orders: 1 },

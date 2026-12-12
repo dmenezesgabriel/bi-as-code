@@ -21,6 +21,7 @@ import {
   LegendComponent,
   PolarComponent,
   RadarComponent,
+  TimelineComponent,
   ToolboxComponent,
   TooltipComponent,
   VisualMapComponent,
@@ -69,6 +70,9 @@ echarts.use([
   VisualMapComponent,
   CalendarComponent,
   BrushComponent,
+  // ECharts' `media` queries ride the option manager the timeline component
+  // registers, so a responsive option is unbuildable without it.
+  TimelineComponent,
   RadarComponent,
   PolarComponent,
   ToolboxComponent,

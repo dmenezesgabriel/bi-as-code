@@ -1,6 +1,6 @@
 import type { FormatRange } from "../value/types";
 import { numericRange } from "../value/numeric-range";
-import { DEFAULT_CHART_HEIGHT } from "./chart-height";
+import { CALENDAR_DEFAULT_HEIGHT } from "./chart-height";
 import { colorRamp } from "./chart-colour-ramp";
 import {
   describeChart,
@@ -42,7 +42,7 @@ export function toCalendarOption(
   props: CalendarHeatmapProps,
   tokens: ChartTokens,
 ): ChartOption {
-  const height = props.height ?? DEFAULT_CHART_HEIGHT;
+  const height = props.height ?? CALENDAR_DEFAULT_HEIGHT;
   const legend = props.legend ?? true;
   const band = bandHeight(height, model.years.length, legend);
   const cell = cellHeight(band);
