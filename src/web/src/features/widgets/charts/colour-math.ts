@@ -1,17 +1,20 @@
 /** One `#rrggbb` colour's channels, 0–255 each. */
-export type Rgb = readonly [red: number, green: number, blue: number];
+type Rgb = readonly [red: number, green: number, blue: number];
 
-const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+// The built stylesheet minifies `#ffffff` to `#fff`, so both CSS shorthand
+// forms reach the chart tokens at runtime — the dev stylesheet only shows the
+// long one.
+const HEX_COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-/** Whether `value` is a `#rrggbb` colour the maths below can read. */
+/** Whether `value` is a `#rgb` or `#rrggbb` colour the maths below can read. */
 export function isHexColour(value: string): boolean {
   return HEX_COLOUR.test(value);
 }
 
 /**
- * The WCAG 2.2 relative luminance of a `#rrggbb` colour — 0 for black, 1
- * for white. zrender can parse hex but not `oklch()` (ADR-0014), so every
- * chart colour is hex and the maths stays exact.
+ * The WCAG 2.2 relative luminance of a `#rgb` or `#rrggbb` colour — 0 for
+ * black, 1 for white. zrender can parse hex but not `oklch()` (ADR-0014), so
+ * every chart colour is hex and the maths stays exact.
  *
  * @example
  * relativeLuminance("#ffffff"); // 1
@@ -91,13 +94,17 @@ export function liftToContrast(
 function channels(hex: string): Rgb {
   if (!HEX_COLOUR.test(hex)) {
     throw new Error(
-      `colour "${hex}" is not a #rrggbb colour — expected hex such as "#0072b2"`,
+      `colour "${hex}" is not a #rgb or #rrggbb colour — expected hex such as "#0072b2" or "#07b"`,
     );
   }
+  const long =
+    hex.length === 4
+      ? `#${[...hex.slice(1)].map((nibble) => nibble + nibble).join("")}`
+      : hex;
   return [
-    Number.parseInt(hex.slice(1, 3), 16),
-    Number.parseInt(hex.slice(3, 5), 16),
-    Number.parseInt(hex.slice(5, 7), 16),
+    Number.parseInt(long.slice(1, 3), 16),
+    Number.parseInt(long.slice(3, 5), 16),
+    Number.parseInt(long.slice(5, 7), 16),
   ];
 }
 

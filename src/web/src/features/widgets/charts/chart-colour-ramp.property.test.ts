@@ -23,13 +23,25 @@ const hexArb = fc
       `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`,
   );
 
+/** A shorthand `#rgb` form of some generators' accents — what a built
+ * stylesheet hands over. */
+const shorthandArb = fc
+  .tuple(
+    fc.integer({ min: 0, max: 15 }),
+    fc.integer({ min: 0, max: 15 }),
+    fc.integer({ min: 0, max: 15 }),
+  )
+  .map(([r, g, b]) => `#${[r, g, b].map((v) => v.toString(16)).join("")}`);
+
+const anyHexArb = fc.oneof(hexArb, shorthandArb);
+
 const tokensFor = (mode: "light" | "dark"): ChartTokens =>
   mode === "light" ? LIGHT_CHART_TOKENS : DARK_CHART_TOKENS;
 
 describe("colorRamp invariants", () => {
   it("turns any one accent into exactly two stops", () => {
     fc.assert(
-      fc.property(hexArb, (accent) => {
+      fc.property(anyHexArb, (accent) => {
         for (const mode of ["light", "dark"] as const) {
           // Act
           const stops = colorRamp(accent, tokensFor(mode));
@@ -43,7 +55,7 @@ describe("colorRamp invariants", () => {
 
   it("anchors a light surface on the background, accent on top", () => {
     fc.assert(
-      fc.property(hexArb, (accent) => {
+      fc.property(anyHexArb, (accent) => {
         // Act
         const stops = colorRamp(accent, LIGHT_CHART_TOKENS);
 
@@ -55,7 +67,7 @@ describe("colorRamp invariants", () => {
 
   it("clears the visibility floor at a dark surface's low stop", () => {
     fc.assert(
-      fc.property(hexArb, (accent) => {
+      fc.property(anyHexArb, (accent) => {
         // Act
         const stops = colorRamp(accent, DARK_CHART_TOKENS);
         const [low, high] = stops as [string, string];

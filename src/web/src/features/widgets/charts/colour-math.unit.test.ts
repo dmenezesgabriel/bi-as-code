@@ -15,6 +15,15 @@ describe("relativeLuminance", () => {
   it("measures the theme's first accent", () => {
     expect(relativeLuminance("#0072b2")).toBeCloseTo(0.1525, 3);
   });
+
+  it("reads the shorthand hex the built stylesheet emits", () => {
+    expect(relativeLuminance("#fff")).toBe(1);
+    expect(relativeLuminance("#000")).toBe(0);
+    expect(relativeLuminance("#07b")).toBeCloseTo(
+      relativeLuminance("#0077bb"),
+      10,
+    );
+  });
 });
 
 describe("contrastRatio", () => {
@@ -34,7 +43,7 @@ describe("contrastRatio", () => {
     expect(() => contrastRatio("rebeccapurple", "#ffffff")).toThrow(
       '"rebeccapurple"',
     );
-    expect(() => relativeLuminance("#abc")).toThrow("#abc");
+    expect(() => relativeLuminance("#abcd")).toThrow("#abcd");
   });
 });
 
