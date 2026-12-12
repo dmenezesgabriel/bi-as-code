@@ -13,6 +13,7 @@ import { Table } from "../widgets/table/table";
 import { TableFilter } from "../widgets/table/table-filter";
 import { AreaChart } from "../widgets/charts/area-chart";
 import { BarChart } from "../widgets/charts/bar-chart";
+import { CalendarHeatmap } from "../widgets/charts/calendar-heatmap";
 import { CandlestickChart } from "../widgets/charts/candlestick-chart";
 import { ComboChart } from "../widgets/charts/combo-chart";
 import { LineChart } from "../widgets/charts/line-chart";
@@ -80,7 +81,7 @@ import { useDocumentTitle } from "./use-document-title";
  * pairs named sql fences with their query results, the tokens having been
  * emitted by the compile step; the widgets (`Table` with its `Column` carrier, `BigValue`, `Value`, `Delta`, `Sparkline`,
  * `BarChart`, `LineChart`, `AreaChart`, `ScatterChart`, `Histogram`,
- * `Heatmap`, `PieChart`, `FunnelChart`, `Treemap`, `SankeyChart`,
+ * `Heatmap`, `CalendarHeatmap`, `PieChart`, `FunnelChart`, `Treemap`, `SankeyChart`,
  * `RadarChart`, `PolarChart`, `CandlestickChart`) resolve
  * `data` against that same
  * registry; the input widgets
@@ -127,6 +128,7 @@ const mdxComponents: MdxComponentMap = {
   ScatterChart: withCard(ScatterChart),
   Histogram: withCard(Histogram),
   Heatmap: withCard(Heatmap),
+  CalendarHeatmap: withCard(CalendarHeatmap),
   PieChart: withCard(PieChart),
   FunnelChart: withCard(FunnelChart),
   Treemap: withCard(Treemap),

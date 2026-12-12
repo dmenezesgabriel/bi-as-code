@@ -16,6 +16,7 @@ import {
 import {
   AriaComponent,
   BrushComponent,
+  CalendarComponent,
   GridComponent,
   LegendComponent,
   PolarComponent,
@@ -66,6 +67,7 @@ echarts.use([
   AriaComponent,
   LabelLayout,
   VisualMapComponent,
+  CalendarComponent,
   BrushComponent,
   RadarComponent,
   PolarComponent,
