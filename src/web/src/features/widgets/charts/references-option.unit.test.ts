@@ -29,6 +29,8 @@ interface LineMarkProbe {
       readonly formatter?: () => string;
       readonly color?: string;
       readonly backgroundColor?: string;
+      readonly position?: string;
+      readonly rotate?: number;
     };
     readonly emphasis?: { readonly disabled?: boolean };
   };
@@ -90,6 +92,10 @@ describe("referenceOverlay lines", () => {
     expect(mark.markLine?.label?.color).toBe(
       LIGHT_CHART_TOKENS.mutedForeground,
     );
+    // Under the end, level: a target at the axis top would clip a label
+    // above it and a vertical line's would read sideways.
+    expect(mark.markLine?.label?.position).toBe("insideEndBottom");
+    expect(mark.markLine?.label?.rotate).toBe(0);
   });
 
   it("keeps an explicit colour and style", () => {

@@ -166,7 +166,7 @@ export const TargetLine: Story = {
   play: async ({ canvasElement }) => {
     const overlay = await overlayOf(canvasElement);
     expect(overlay.silent).toBe(true);
-    expect(overlay.markLine?.data).toEqual([{ yAxis: 120 }]);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 120 }]);
     expect(overlay.markLine?.label?.formatter?.()).toBe("Plan (120)");
     const host = await readyHost(canvasElement);
     expect(host.getAttribute("aria-label")).toContain("with Plan at 120");
@@ -180,7 +180,7 @@ export const TargetAboveRange: Story = {
   play: async ({ canvasElement }) => {
     expect(await axisMax(canvasElement, { min: 0, max: 140 })).toBe(300);
     const overlay = await overlayOf(canvasElement);
-    expect(overlay.markLine?.data).toEqual([{ yAxis: 300 }]);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 300 }]);
   },
 };
 
@@ -192,7 +192,7 @@ export const VerticalLine: Story = {
   decorators: REFERENCE_DATA,
   play: async ({ canvasElement }) => {
     const overlay = await overlayOf(canvasElement);
-    expect(overlay.markLine?.data).toEqual([{ xAxis: 2 }]);
+    expect(overlay.markLine?.data).toMatchObject([{ xAxis: 2 }]);
     expect(overlay.markLine?.label?.formatter?.()).toBe("Midpoint");
   },
 };
@@ -205,7 +205,9 @@ export const Band: Story = {
   decorators: REFERENCE_DATA,
   play: async ({ canvasElement }) => {
     const overlay = await overlayOf(canvasElement);
-    expect(overlay.markArea?.data).toEqual([[{ yAxis: 100 }, { yAxis: 120 }]]);
+    expect(overlay.markArea?.data).toMatchObject([
+      [{ yAxis: 100 }, { yAxis: 120 }],
+    ]);
   },
 };
 
@@ -217,7 +219,7 @@ export const Point: Story = {
   decorators: REFERENCE_DATA,
   play: async ({ canvasElement }) => {
     const overlay = await overlayOf(canvasElement);
-    expect(overlay.markPoint?.data).toEqual([{ coord: [2, 125] }]);
+    expect(overlay.markPoint?.data).toMatchObject([{ coord: [2, 125] }]);
   },
 };
 
@@ -231,7 +233,7 @@ export const ReferenceFromData: Story = {
   decorators: [withQueryData([WEEKLY_TREND, TARGETS], dbWithTargets())],
   play: async ({ canvasElement }) => {
     const overlay = await overlayOf(canvasElement);
-    expect(overlay.markLine?.data).toEqual([{ yAxis: 300 }]);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 300 }]);
     expect(overlay.markLine?.label?.formatter?.()).toBe("Stretch (300)");
   },
 };

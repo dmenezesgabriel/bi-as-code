@@ -126,7 +126,11 @@ function drawLine(
       },
       label: {
         show: text !== "",
-        position: "insideEndTop",
+        // Under the line's end, inside the plot: a target at the axis's top
+        // would clip a label placed above it, and a vertical line would read
+        // sideways if the engine aligned the text to the line.
+        position: "insideEndBottom",
+        rotate: 0,
         formatter: () => text,
         color,
         backgroundColor: context.tokens.card,

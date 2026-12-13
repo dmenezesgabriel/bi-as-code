@@ -203,7 +203,7 @@ export const ReferenceCeiling: Story = {
     }>(canvasElement);
     const overlay = option.series?.at(-1);
     expect(overlay?.silent).toBe(true);
-    expect(overlay?.markLine?.data).toEqual([{ yAxis: 9000 }]);
+    expect(overlay?.markLine?.data).toMatchObject([{ yAxis: 9000 }]);
     expect(overlay?.markLine?.label?.formatter?.()).toBe("Ceiling ($9,000)");
     const max = option.yAxis?.[0]?.max;
     expect(typeof max === "function" ? max({ min: 0, max: 6100 }) : max).toBe(

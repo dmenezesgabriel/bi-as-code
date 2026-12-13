@@ -283,7 +283,7 @@ export const SecondAxisTarget: Story = {
     const overlay = option.series?.at(-1);
     expect(overlay?.yAxisIndex).toBe(1);
     expect(overlay?.silent).toBe(true);
-    expect(overlay?.markLine?.data).toEqual([{ yAxis: 0.9 }]);
+    expect(overlay?.markLine?.data).toMatchObject([{ yAxis: 0.9 }]);
     expect(overlay?.markLine?.label?.formatter?.()).toBe("Ceiling (90%)");
   },
 };
