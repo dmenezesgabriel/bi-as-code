@@ -100,9 +100,10 @@ export async function chartPoint(
   page: Page,
   hostIndex: number,
   value: [number, number],
+  finder: Record<string, number> = { xAxisIndex: 0, yAxisIndex: 0 },
 ): Promise<PagePoint> {
   return page.evaluate(
-    ([hi, v]) => {
+    ([hi, v, f]) => {
       const host = document.querySelectorAll<HTMLElement>(
         "[data-echarts-theme]",
       )[hi];
@@ -115,13 +116,13 @@ export async function chartPoint(
         }
       ).echartsInstance;
       if (!chart) throw new Error(`chart host ${hi} has no echartsInstance`);
-      const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, v);
+      const [x, y] = chart.convertToPixel(f, v);
       if (x === undefined || y === undefined)
         throw new Error(`convertToPixel returned no point for ${String(v)}`);
       const rect = host.getBoundingClientRect();
       return { x: rect.left + x, y: rect.top + y };
     },
-    [hostIndex, value] as const,
+    [hostIndex, value, finder] as const,
   );
 }
 

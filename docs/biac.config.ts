@@ -21,5 +21,7 @@ export default {
     prices: "data/share-prices.csv",
     bridge: "data/revenue-bridge.csv",
     quarters: "data/quarterly-margin.csv",
+    countries: "data/country-revenue.csv",
+    cities: "data/city-orders.csv",
   },
 };
