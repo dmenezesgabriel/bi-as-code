@@ -295,6 +295,16 @@ A chart with more than one series shows a legend. `legend={false}` hides it; the
 
 Give each chart both `select` and `filters` and the selections run both ways; a chart is never narrowed by its own selection.
 
+### Reference marks
+
+A target line, a band or a point draws inside an area chart too: the three reference tags are children of the chart, exactly as on the [line chart page](/components/line-chart#reference-marks).
+
+```mdx echo
+<AreaChart data="monthly_rain" x="month" y="precipitation_mm">
+  <ReferenceArea yMin={50} yMax={100} label="Wet months" />
+</AreaChart>
+```
+
 ## Props
 
 | Prop           | Type                   | Default                           | What it does                                                          |

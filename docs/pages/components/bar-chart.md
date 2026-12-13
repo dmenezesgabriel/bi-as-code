@@ -275,6 +275,16 @@ A chart with more than one series shows a legend. `legend={false}` hides it; the
 
 Give each chart both `select` and `filters` and the selections run both ways; a chart is never narrowed by its own selection.
 
+### Reference marks
+
+A target line, a band or a point draws inside a bar chart too: the three reference tags are children of the chart, exactly as on the [line chart page](/components/line-chart#reference-marks).
+
+```mdx echo
+<BarChart data="species_count" x="species" y="penguins">
+  <ReferenceLine y={150} label="Target" fmt="num0" />
+</BarChart>
+```
+
 ## Props
 
 | Prop           | Type                   | Default                           | What it does                                                          |

@@ -164,6 +164,23 @@ Each axis takes the `fmt` of the first measure on it with a [format code](/compo
 <Table data="quarter_totals" filters="quarter" />
 ```
 
+### Reference marks
+
+A target line, a band or a point draws inside a combo chart too; `axis="y2"` puts a line on the right axis, labelled in that axis’s format. Each tag is documented on the [line chart page](/components/line-chart#reference-marks).
+
+```mdx echo
+<ComboChart
+  data="quarterly_margin"
+  x="quarter"
+  measures={[
+    { y: "revenue", mark: "bar", fmt: "usd0" },
+    { y: "margin", mark: "line", axis: "y2", fmt: "pct0" },
+  ]}
+>
+  <ReferenceLine y={0.9} axis="y2" label="Margin ceiling" />
+</ComboChart>
+```
+
 ## Props
 
 | Prop       | Type                  | Default                           | What it does                                                       |
