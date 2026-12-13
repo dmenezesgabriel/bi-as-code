@@ -1,4 +1,5 @@
 import { formatValue } from "../value/format";
+import { axisValueRange } from "./value-range";
 import type { FormatRange } from "../value/types";
 import type {
   ChartReferenceAreaSpec,
@@ -358,61 +359,107 @@ function isFiniteNumber(value: unknown): value is number {
 }
 
 /**
- * An axis's `min`/`max` callbacks: each reads the extent echarts computed
- * from the data and returns the wider one. They can only ever widen — a
- * reference inside the data's span leaves the axis exactly as it was, so a
- * chart with annotations keeps the ticks it would have had.
+ * The axis bounds a reference mark asks for: only the ends a mark pushes
+ * past the data, rounded to a step the axis can tick. An empty object means
+ * the mark sits inside the data's extent and the axis must not change.
  */
 export interface AxisExtent {
-  readonly min?: (extent: {
-    readonly min: number;
-    readonly max: number;
-  }) => number;
-  readonly max?: (extent: {
-    readonly min: number;
-    readonly max: number;
-  }) => number;
+  readonly min?: number;
+  readonly max?: number;
 }
 
 /**
- * The value-axis extent a set of reference values needs — a target above the
- * data reaches the top of the plot instead of being dropped by echarts'
- * `containData` filter.
+ * The value-axis bounds a set of mark values needs. A mark inside the data's
+ * range leaves the axis alone — its ticks, ends and baseline stay exactly as
+ * the unmarked chart drew them; a mark above or below widens that end to the
+ * next round tick so the top label is never an odd figure.
  *
  * @example
- * referenceValueExtent([1200]).max?.({ min: 0, max: 1000 }) // 1200
+ * referenceValueExtent([1200], { min: 0, max: 1000 }) // { max: 1500 }
  */
-export function referenceValueExtent(values: readonly number[]): AxisExtent {
-  if (values.length === 0) return {};
+export function referenceValueExtent(
+  values: readonly number[],
+  range: FormatRange | undefined,
+): AxisExtent {
+  const finite = values.filter(isFiniteNumber);
+  if (finite.length === 0 || range === undefined) return {};
+  const high = Math.max(...finite);
+  const low = Math.min(...finite);
+  const above = high > range.max;
+  const below = low < range.min;
+  if (!above && !below) return {};
+  const step = axisStep(Math.max(high, range.max) - Math.min(low, range.min));
   return {
-    min: (extent) => Math.min(extent.min, ...values),
-    max: (extent) => Math.max(extent.max, ...values),
+    ...(below ? { min: roundTo(low, step, Math.floor) } : {}),
+    ...(above ? { max: roundTo(high, step, Math.ceil) } : {}),
   };
 }
 
 /**
- * The time-axis extent a set of dates needs: a Date, an epoch number or an
- * ISO date string is read on the UTC clock; anything unparseable is ignored.
+ * The time-axis bounds a set of mark dates needs: a Date, an epoch or an ISO
+ * string, compared against the drawn domain. An inside date leaves the axis
+ * alone; an outside one becomes the new end, exactly on its day.
  */
-export function referenceTimeExtent(values: readonly unknown[]): AxisExtent {
+export function referenceTimeExtent(
+  values: readonly unknown[],
+  domain: readonly unknown[],
+): AxisExtent {
   const stamps = values
     .map(toEpoch)
     .filter((stamp): stamp is number => stamp !== undefined);
-  return referenceValueExtent(stamps);
+  const drawn = domain
+    .map(toEpoch)
+    .filter((stamp): stamp is number => stamp !== undefined);
+  if (stamps.length === 0 || drawn.length === 0) return {};
+  const low = Math.min(...stamps);
+  const high = Math.max(...stamps);
+  const floor = Math.min(...drawn);
+  const ceiling = Math.max(...drawn);
+  return {
+    ...(low < floor ? { min: low } : {}),
+    ...(high > ceiling ? { max: high } : {}),
+  };
 }
 
 /**
- * The x-axis extent for the axis kind a chart draws: a value axis widens over
- * numeric references, a time axis over parsed dates, and a category axis over
- * nothing — a category outside the ordinal domain has no pixel to sit on.
+ * The x-axis bounds for the axis kind a chart draws: a category axis cannot
+ * place an absent category, a time axis compares dates, and a value axis
+ * widens over numbers the same way the y axis does.
  */
 export function referenceXExtent(
   values: readonly unknown[],
   xType: XAxisKind,
+  domain: readonly unknown[],
 ): AxisExtent {
   if (xType === "category") return {};
-  if (xType === "time") return referenceTimeExtent(values);
-  return referenceValueExtent(values.filter(isFiniteNumber));
+  if (xType === "time") return referenceTimeExtent(values, domain);
+  return referenceValueExtent(
+    values.filter(isFiniteNumber),
+    axisValueRange(domain),
+  );
+}
+
+/**
+ * The round step an axis of this span reads in — the largest 1, 2 or 5 times
+ * a power of ten that keeps the axis near echarts' five intervals.
+ */
+function axisStep(span: number): number {
+  const raw = span / 5;
+  if (raw <= 0) return 1;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  for (const factor of [1, 2, 5, 10]) {
+    if (factor * magnitude >= raw) return factor * magnitude;
+  }
+  return 10 * magnitude;
+}
+
+/** `value` rounded away from zero to a multiple of `step`, float-cleaned. */
+function roundTo(
+  value: number,
+  step: number,
+  round: (value: number) => number,
+): number {
+  return Number((round(value / step) * step).toPrecision(12));
 }
 
 /** One reference x value as epoch millis, or undefined when it is not a date. */

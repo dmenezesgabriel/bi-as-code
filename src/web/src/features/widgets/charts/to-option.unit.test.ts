@@ -756,6 +756,7 @@ interface ReferenceSeriesProbe {
 
 interface ReferenceOptionProbe {
   readonly aria?: { readonly label?: { readonly description?: string } };
+  readonly xAxis?: Record<string, unknown>;
   readonly legend?: {
     readonly top?: number;
     readonly data?: readonly string[];
@@ -808,19 +809,32 @@ describe("toChartOption reference marks", () => {
       [{ kind: "line", y: 9000 }],
     ) as ReferenceOptionProbe;
 
-    expect(resolvedMax(option.yAxis?.max, { min: 0, max: 44 })).toBe(9000);
+    expect(resolvedMax(option.yAxis?.max, { min: 0, max: 44 })).toBe(10000);
   });
 
-  it("leaves the axis as the data made it when every mark is inside", () => {
+  it("leaves the axis option untouched when every mark is inside", () => {
     const option = toChartOption(
       TWO_SERIES,
       "line",
       PROPS,
       LIGHT_CHART_TOKENS,
-      [{ kind: "line", y: 20 }],
+      [{ kind: "line", y: 30 }],
     ) as ReferenceOptionProbe;
 
-    expect(resolvedMax(option.yAxis?.max, { min: 0, max: 44 })).toBe(44);
+    expect(option.yAxis?.max).toBeUndefined();
+
+    const unmarked = toChartOption(
+      TWO_SERIES,
+      "line",
+      PROPS,
+      LIGHT_CHART_TOKENS,
+    ) as ReferenceOptionProbe;
+    // Formatters are new closures each build; every other axis value must
+    // match the unmarked chart's, so no tick or end moved.
+    const axisShape = (axis: unknown): unknown =>
+      JSON.parse(JSON.stringify(axis)) as unknown;
+    expect(axisShape(option.yAxis)).toEqual(axisShape(unmarked.yAxis));
+    expect(axisShape(option.xAxis)).toEqual(axisShape(unmarked.xAxis));
   });
 
   it("reads a 100% stack's reference as a share labelled in percent", () => {

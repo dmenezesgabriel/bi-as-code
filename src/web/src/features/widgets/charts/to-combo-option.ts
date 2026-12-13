@@ -83,25 +83,30 @@ export function toComboOption(
   const byName = seriesByName(model);
   const left = props.measures.filter((measure) => measure.axis !== "y2");
   const right = props.measures.filter((measure) => measure.axis === "y2");
+  const leftRange = axisRange(left, byName);
+  const rightRange = axisRange(right, byName);
   const marks = referenceOverlay(references, {
     tokens,
     xType: model.xType,
     yFmt: firstFormat(left),
     y2Fmt: firstFormat(right),
-    yRange: axisRange(left, byName),
-    y2Range: axisRange(right, byName),
+    yRange: leftRange,
+    y2Range: rightRange,
     xFmt: props.xFmt,
     xRange: model.xType === "value" ? axisValueRange(model.xDomain) : undefined,
   });
   const axes = comboAxes(model, props, second).map((axis, index) => ({
     ...axis,
-    ...referenceValueExtent(index === 0 ? marks.yValues : marks.y2Values),
+    ...referenceValueExtent(
+      index === 0 ? marks.yValues : marks.y2Values,
+      index === 0 ? leftRange : rightRange,
+    ),
   }));
   return {
     grid: gridOption(legend, second ? SECOND_AXIS_RESERVE_PX : undefined),
     xAxis: {
       ...xAxisOption(model, props),
-      ...referenceXExtent(marks.xValues, model.xType),
+      ...referenceXExtent(marks.xValues, model.xType, model.xDomain),
     },
     yAxis: axes,
     series: [...measureSeries(model, props.measures), ...marks.series],

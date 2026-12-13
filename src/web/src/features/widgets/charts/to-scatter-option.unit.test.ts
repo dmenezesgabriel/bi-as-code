@@ -345,6 +345,6 @@ describe("toScatterOption reference marks", () => {
       typeof yAxis.max === "function"
         ? yAxis.max({ min: 0, max: 6100 })
         : yAxis.max;
-    expect(max).toBe(9000);
+    expect(max).toBe(10000);
   });
 });

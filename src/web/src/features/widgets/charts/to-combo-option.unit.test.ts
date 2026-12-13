@@ -313,7 +313,7 @@ describe("toComboOption reference marks", () => {
     const second = option.yAxis?.[1]?.max;
     const max =
       typeof second === "function" ? second({ min: 0, max: 0.35 }) : second;
-    expect(max).toBeCloseTo(0.9, 6);
+    expect(max).toBeCloseTo(1, 6);
   });
 
   it("pins the legend to the measures, never to an overlay", () => {

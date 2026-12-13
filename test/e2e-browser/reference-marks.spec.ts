@@ -1,5 +1,9 @@
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
-import { readyCharts, WEEKLY_REVIEW_CHART_COUNT } from "./echart-hosts.js";
+import {
+  axisLabels,
+  readyCharts,
+  WEEKLY_REVIEW_CHART_COUNT,
+} from "./echart-hosts.js";
 
 interface RevenueMark {
   readonly type?: string;
@@ -74,6 +78,24 @@ test("the revenue chart draws its plan line as a silent annotation", async ({
     "line chart of revenue by week, with Weekly plan at $1,200",
   );
 
+  // The plan line sits inside the data's extent, so the value axis must read
+  // exactly as the unmarked chart does: round ticks, never the raw extremes.
+  const hostIndex = await page.evaluate(() =>
+    [...document.querySelectorAll("[data-echarts-theme]")].findIndex((el) =>
+      el.getAttribute("aria-label")?.includes("revenue by week"),
+    ),
+  );
+  const labels = await axisLabels(page, hostIndex, "yAxis", { painted: true });
+  const values = labels.map((label) => Number(label.replace(/[^0-9.-]/g, "")));
+  expect(values.length).toBeGreaterThan(1);
+  const step = values[1]! - values[0]!;
+  expect(step).toBeGreaterThan(0);
+  // echarts' own nice interval is 1, 2, 3 or 5 times a power of ten.
+  const leadingDigit = Math.round(step / 10 ** Math.floor(Math.log10(step)));
+  expect([1, 2, 3, 5]).toContain(leadingDigit);
+  for (const value of values) expect(value % step).toBe(0);
+  expect(values.at(-1)).toBeGreaterThanOrEqual(1200);
+
   const mark = await revenueMark(page);
   expect(mark).toMatchObject({
     type: "line",
@@ -82,6 +104,7 @@ test("the revenue chart draws its plan line as a silent annotation", async ({
     text: "Weekly plan ($1,200)",
     legends: 0,
   });
-  expect(mark.max).toBeGreaterThanOrEqual(1200);
+  // The inside mark authors no bound: the axis stays echarts' own extent.
+  expect(mark.max).toBeUndefined();
   expect(errors).toEqual([]);
 });

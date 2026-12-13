@@ -195,8 +195,9 @@ export const ReferenceCeiling: Story = {
     expect(overlay.silent).toBe(true);
     expect(overlay.markLine?.data).toMatchObject([{ yAxis: 9000 }]);
     expect(overlay.markLine?.label?.formatter?.()).toBe("Ceiling ($9,000)");
+    // 9,000 over a 3,700…6,100 span rounds up to the next 2,000 step.
     expect(await appliedAxisMax(canvasElement, { min: 0, max: 6100 })).toBe(
-      9000,
+      10000,
     );
   },
 };

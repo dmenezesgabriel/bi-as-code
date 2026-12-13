@@ -397,44 +397,58 @@ describe("referenceOverlay mixed marks", () => {
 });
 
 describe("reference axis extents", () => {
-  it("never narrows the data's extent", () => {
-    const extent = referenceValueExtent([1200]);
-
-    expect(extent.min?.({ min: 0, max: 1000 })).toBe(0);
-    expect(extent.max?.({ min: 0, max: 1000 })).toBe(1200);
+  it("changes nothing when every mark sits inside the data's extent", () => {
+    expect(referenceValueExtent([1200], { min: 0, max: 1430 })).toEqual({});
+    expect(referenceValueExtent([900, 1100], { min: 900, max: 1100 })).toEqual(
+      {},
+    );
   });
 
-  it("lowers the floor for a negative reference", () => {
-    const extent = referenceValueExtent([-50]);
+  it("raises a too-high mark to a round ceiling the axis can tick", () => {
+    const extent = referenceValueExtent([1200], { min: 0, max: 1000 });
 
-    expect(extent.min?.({ min: 0, max: 1000 })).toBe(-50);
-    expect(extent.max?.({ min: 0, max: 1000 })).toBe(1000);
+    expect(extent).toEqual({ max: 1500 });
   });
 
-  it("adds no callbacks when there is nothing to include", () => {
-    expect(referenceValueExtent([])).toEqual({});
-    expect(referenceTimeExtent([])).toEqual({});
-    expect(referenceTimeExtent(["not a date"])).toEqual({});
+  it("lowers a too-low mark to a round floor, keeping zero the floor", () => {
+    expect(referenceValueExtent([-150], { min: 0, max: 100 })).toEqual({
+      min: -150,
+    });
+    expect(referenceValueExtent([-950], { min: 0, max: 100 })).toEqual({
+      min: -1000,
+    });
   });
 
-  it("parses a Date and a date string onto the time axis", () => {
-    const extent = referenceTimeExtent([
+  it("widens both ends when marks sit below and above the data", () => {
+    const extent = referenceValueExtent([-50, 300], { min: 0, max: 100 });
+
+    // span 350/5 = 70 -> step 100, so floor(-50) = -100 and ceil(300) = 300.
+    expect(extent).toEqual({ min: -100, max: 300 });
+  });
+
+  it("adds no extent when there is nothing to include or no data span", () => {
+    expect(referenceValueExtent([], { min: 0, max: 100 })).toEqual({});
+    expect(referenceValueExtent([1200], undefined)).toEqual({});
+  });
+
+  it("returns a Date's epoch on a time axis only when it falls outside", () => {
+    const domain = [
       new Date(Date.UTC(2026, 0, 1)),
-      "2026-02-01",
-    ]);
+      new Date(Date.UTC(2026, 2, 1)),
+    ];
 
-    const data = {
-      min: Date.UTC(2026, 1, 15),
-      max: Date.UTC(2026, 2, 1),
-    };
-    expect(extent.min?.(data)).toBe(Date.UTC(2026, 0, 1));
-    expect(extent.max?.(data)).toBe(data.max);
+    expect(
+      referenceTimeExtent([new Date(Date.UTC(2026, 1, 1))], domain),
+    ).toEqual({});
+    expect(
+      referenceTimeExtent([new Date(Date.UTC(2026, 3, 1))], domain),
+    ).toEqual({ max: Date.UTC(2026, 3, 1) });
   });
 
   it("leaves a category axis alone — it cannot place an absent category", () => {
-    expect(referenceXExtent(["beyond"], "category")).toEqual({});
-    expect(referenceXExtent([1200], "value").max?.({ min: 0, max: 1000 })).toBe(
-      1200,
-    );
+    expect(referenceXExtent(["beyond"], "category", ["a", "b"])).toEqual({});
+    expect(referenceXExtent([1200], "value", [0, 1000])).toEqual({
+      max: 1500,
+    });
   });
 });

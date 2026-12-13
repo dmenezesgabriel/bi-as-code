@@ -76,11 +76,11 @@ export function toScatterOption(
     grid: gridOption(legend),
     xAxis: {
       ...xAxisOption(model, props),
-      ...referenceXExtent(marks.xValues, model.xType),
+      ...referenceXExtent(marks.xValues, model.xType, model.xDomain),
     },
     yAxis: {
       ...yAxisOption(props, false, yRange),
-      ...referenceValueExtent(marks.yValues),
+      ...referenceValueExtent(marks.yValues, yRange),
     },
     series: [
       ...model.series.map((s) =>

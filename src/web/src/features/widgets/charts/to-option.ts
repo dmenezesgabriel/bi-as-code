@@ -94,11 +94,14 @@ export function toChartOption(
     grid: gridOption(legend),
     xAxis: {
       ...xAxisOption(model, props),
-      ...referenceXExtent(marks.xValues, model.xType),
+      ...referenceXExtent(marks.xValues, model.xType, model.xDomain),
     },
     yAxis: {
       ...(labelsAsAxis ? withoutValueReadout(yAxis) : yAxis),
-      ...referenceValueExtent(marks.yValues),
+      ...referenceValueExtent(
+        marks.yValues,
+        percentage ? { min: 0, max: 1 } : yRange,
+      ),
     },
     series: [
       ...series.map((s) => seriesOption(s, type, props, labelRange, tokens)),

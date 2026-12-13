@@ -328,6 +328,7 @@ export const TargetLine: Story = {
     expect(overlay.silent).toBe(true);
     expect(overlay.markLine?.data).toMatchObject([{ yAxis: 7000 }]);
     expect(overlay.markLine?.label?.formatter?.()).toBe("Stretch ($7,000)");
+    // 7,000 over a 3,700…6,100 span is already a 1,000 step's multiple.
     expect(await appliedAxisMax(canvasElement, { min: 0, max: 6100 })).toBe(
       7000,
     );
