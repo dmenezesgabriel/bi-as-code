@@ -94,7 +94,7 @@ order by orders desc
 
 ### Colour scale
 
-`colorScale` sets the colours the regions run through. One CSS colour runs from the page background to that colour on a light surface; on a dark one it runs from that colour to a lighter version of it, so a region with a small value never sinks into the surface beside an empty one.
+`colorScale` sets the colours the regions run through. One CSS colour becomes a ramp that clears WCAG's 3:1 graphical floor at both ends: on a light surface from a visible tint of it to the colour (or a darker version, when the colour sits too close to the page surface to grade), on a dark one from the colour to a lighter version. The page background stays the empty state, so a region with a small value never reads as one with no row.
 
 ```mdx echo
 <Map
@@ -217,26 +217,26 @@ A map that took the wheel by default would swallow the page's scroll, so `roam` 
 
 ## Props
 
-| Prop         | Type                  | Default                  | What it does                                                            |
-| ------------ | --------------------- | ------------------------ | ----------------------------------------------------------------------- |
-| `data`       | string                | required                 | The name of a ` ```sql ` fence on the page                              |
-| `geojson`    | string                | required                 | A project-relative GeoJSON path, e.g. `data/world.geojson`              |
-| `id`         | string                | none                     | Choropleth: the column whose cells name the shapes                      |
-| `value`      | string                | none                     | The numeric column that colours regions or points                       |
-| `lat`        | string                | none                     | Points: the numeric latitude column                                     |
-| `lon`        | string                | none                     | Points: the numeric longitude column                                    |
-| `feature`    | string                | `name`                   | The GeoJSON property a row's id matches                                 |
-| `valueFmt`   | string                | auto-scaled number       | A [format code](/components/value#format-codes) for the values          |
-| `colorScale` | string or string\[\]  | the theme's scale colour | One colour to run to from the background, or the colours to run through |
-| `legend`     | boolean               | `true`                   | Show the colour strip                                                   |
-| `title`      | string                | none                     | The map's heading                                                       |
-| `subtitle`   | string                | none                     | A line under the title                                                  |
-| `height`     | number                | `300`                    | The map's height in pixels                                              |
-| `roam`       | boolean               | `false`                  | Let the wheel zoom and a drag pan                                       |
-| `zoom`       | number                | fit the shapes           | The initial zoom scale                                                  |
-| `select`     | `"crossfilter"`       | none                     | Publish region clicks as clauses on the `id` column                     |
-| `renderer`   | `"canvas"` or `"svg"` | `"canvas"`               | How the map is drawn                                                    |
-| `filters`    | string or string\[\]  | none                     | Page filter ids whose selections narrow the query                       |
+| Prop         | Type                  | Default                  | What it does                                                                                   |
+| ------------ | --------------------- | ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `data`       | string                | required                 | The name of a ` ```sql ` fence on the page                                                     |
+| `geojson`    | string                | required                 | A project-relative GeoJSON path, e.g. `data/world.geojson`                                     |
+| `id`         | string                | none                     | Choropleth: the column whose cells name the shapes                                             |
+| `value`      | string                | none                     | The numeric column that colours regions or points                                              |
+| `lat`        | string                | none                     | Points: the numeric latitude column                                                            |
+| `lon`        | string                | none                     | Points: the numeric longitude column                                                           |
+| `feature`    | string                | `name`                   | The GeoJSON property a row's id matches                                                        |
+| `valueFmt`   | string                | auto-scaled number       | A [format code](/components/value#format-codes) for the values                                 |
+| `colorScale` | string or string\[\]  | the theme's scale colour | One colour to ramp from a visible tint to (or a darker version), or the colours to run through |
+| `legend`     | boolean               | `true`                   | Show the colour strip                                                                          |
+| `title`      | string                | none                     | The map's heading                                                                              |
+| `subtitle`   | string                | none                     | A line under the title                                                                         |
+| `height`     | number                | `300`                    | The map's height in pixels                                                                     |
+| `roam`       | boolean               | `false`                  | Let the wheel zoom and a drag pan                                                              |
+| `zoom`       | number                | fit the shapes           | The initial zoom scale                                                                         |
+| `select`     | `"crossfilter"`       | none                     | Publish region clicks as clauses on the `id` column                                            |
+| `renderer`   | `"canvas"` or `"svg"` | `"canvas"`               | How the map is drawn                                                                           |
+| `filters`    | string or string\[\]  | none                     | Page filter ids whose selections narrow the query                                              |
 
 ## Errors
 

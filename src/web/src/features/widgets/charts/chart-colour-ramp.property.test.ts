@@ -7,9 +7,10 @@ import { cieLightness, contrastRatio, relativeLuminance } from "./colour-math";
 
 /**
  * The sequential ramp's invariants across arbitrary accents: one colour is
- * always exactly two stops, a light surface keeps the surface-anchored
- * ramp, a dark surface's low stop clears the WCAG 1.4.11 graphical floor
- * against the card, and the top stop is never darker than the bottom one.
+ * always exactly two stops, a light surface's low stop clears the WCAG
+ * 1.4.11 graphical floor against the card (so a data-low cell never reads
+ * as an empty one), a dark surface's low stop does the same, and both ramps
+ * stay graded from end to end.
  */
 
 const hexArb = fc
@@ -53,14 +54,26 @@ describe("colorRamp invariants", () => {
     );
   });
 
-  it("anchors a light surface on the background, accent on top", () => {
+  it("clears the visibility floor at a light surface's low stop", () => {
     fc.assert(
       fc.property(anyHexArb, (accent) => {
         // Act
         const stops = colorRamp(accent, LIGHT_CHART_TOKENS);
+        const [low, high] = stops as [string, string];
 
         // Assert
-        expect(stops).toEqual([LIGHT_CHART_TOKENS.background, accent]);
+        // The page surface is the empty state, so the palest data stop must
+        // stay above the floor against the card; a pale accent sinks to it.
+        expect(
+          contrastRatio(low, LIGHT_CHART_TOKENS.card),
+          `${accent} → ${low}`,
+        ).toBeGreaterThanOrEqual(3);
+        // A scale with two equal stops reads as one colour: the darker end
+        // is pushed below the palest one when the accent sits too close.
+        expect(cieLightness(low)).toBeGreaterThan(cieLightness(high));
+        expect(cieLightness(low) - cieLightness(high)).toBeGreaterThanOrEqual(
+          29.5,
+        );
       }),
     );
   });

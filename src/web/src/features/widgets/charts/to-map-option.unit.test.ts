@@ -7,7 +7,7 @@ import {
   POINTS_PROPS,
 } from "./to-map-option.fixture";
 import { toMapOption } from "./to-map-option";
-import type { MapPointsModel, MapProps } from "./types";
+import type { MapAreaModel, MapPointsModel, MapProps } from "./types";
 
 /** The option as the loose recording bag a test reads it through. */
 type Probe = {
@@ -43,6 +43,7 @@ type Probe = {
     readonly max?: number;
     readonly dimension?: number;
     readonly text?: readonly string[];
+    readonly formatter?: (value: unknown) => string;
     readonly inRange?: { readonly color?: readonly string[] };
   };
   readonly aria?: { readonly label?: { readonly description?: string } };
@@ -84,6 +85,28 @@ describe("toMapOption — choropleth", () => {
     expect(option.visualMap?.max).toBe(30);
     expect(option.visualMap?.text).toEqual(["30", "10"]);
     expect(option.visualMap?.inRange?.color?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("scales each strip end by its own magnitude, so a 38k floor never reads 0.0M", () => {
+    // Arrange
+    const model: MapAreaModel = {
+      kind: "area",
+      regions: [
+        { id: "Nigeria", value: 38_000 },
+        { id: "United States of America", value: 1_204_000 },
+      ],
+      min: 38_000,
+      max: 1_204_000,
+    };
+
+    // Act
+    const option = probe(
+      toMapOption(model, "data/world.geojson", AREA_PROPS, LIGHT_CHART_TOKENS),
+    );
+
+    // Assert
+    expect(option.visualMap?.text).toEqual(["1.2M", "38k"]);
+    expect(option.visualMap?.formatter?.(300_000)).toBe("300k");
   });
 
   it("hides the strip and gives the map the whole host when legend is false", () => {

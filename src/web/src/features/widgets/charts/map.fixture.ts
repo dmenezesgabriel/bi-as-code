@@ -65,10 +65,13 @@ export const ORDERS_BY_CITY: SqlBlock = {
   sql: "select city, lat, lon, orders from cities",
 };
 
-/** Two cities, one with no orders — the drop, not a zero. */
+/**
+ * Three cities inside the fixture shapes' own bounds, so a story paints the
+ * dots — plus one at a latitude no projection can place, which is dropped.
+ */
 export const CITY_ROWS: Row[] = [
-  { city: "São Paulo", lat: -23.55, lon: -46.63, orders: 42 },
-  { city: "New York", lat: 40.71, lon: -74.0, orders: 18 },
+  { city: "São Paulo", lat: 4, lon: 4, orders: 42 },
+  { city: "New York", lat: 5, lon: 16, orders: 18 },
   { city: "Nowhere", lat: 91, lon: 0, orders: 7 },
 ];
 

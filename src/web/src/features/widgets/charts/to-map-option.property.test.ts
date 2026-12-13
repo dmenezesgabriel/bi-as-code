@@ -63,6 +63,7 @@ type AreaProbe = {
   readonly visualMap?: {
     readonly min?: number;
     readonly max?: number;
+    readonly text?: readonly string[];
     readonly inRange?: { readonly color?: readonly string[] };
   };
 };
@@ -101,6 +102,40 @@ describe("toMapOption invariants", () => {
           (option.visualMap?.inRange?.color ?? []).length,
         ).toBeGreaterThanOrEqual(2);
       }),
+    );
+  });
+
+  it("never labels a non-zero strip end as zero", () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 1, max: 1e9, noNaN: true }),
+        fc.double({ min: 0, max: 1e9, noNaN: true }),
+        (floor, spread) => {
+          // Arrange
+          const model: MapAreaModel = {
+            kind: "area",
+            regions: [
+              { id: "Low", value: floor },
+              { id: "High", value: floor + spread },
+            ],
+            min: floor,
+            max: floor + spread,
+          };
+
+          // Act
+          const option = toMapOption(
+            model,
+            "data/world.geojson",
+            AREA_PROPS,
+            LIGHT_CHART_TOKENS,
+          ) as AreaProbe;
+
+          // Assert
+          const low = option.visualMap?.text?.[1] ?? "";
+          const digits = low.replace(/[^0-9.]/g, "");
+          expect(Number(digits)).toBeGreaterThan(0);
+        },
+      ),
     );
   });
 

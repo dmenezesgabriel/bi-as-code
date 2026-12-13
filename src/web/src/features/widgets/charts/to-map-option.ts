@@ -136,9 +136,9 @@ function pointsOption(
             : [point.lon, point.lat, point.value],
         ),
         symbolSize: POINT_SIZE,
-        // The dot's edge keeps a near-surface fill readable: the ramp's low
-        // stop is a touch of the page colour, which is right for a cell
-        // beside another but would lose a 6 px dot on that same page.
+        // The dot's edge separates a 6 px disc from the shape it sits on,
+        // whose fill is the page surface: without it the low end of the ramp
+        // can blur into a large region.
         itemStyle: coloured
           ? { borderColor: tokens.mutedForeground, borderWidth: 0.5 }
           : { color: tokens.series[0] },
@@ -209,13 +209,27 @@ function mapVisualMap(
     bottom: 0,
     itemWidth: 10,
     textStyle: { fontSize: 11, color: tokens.mutedForeground },
-    text: [
-      safeFormat(max, props.valueFmt, span),
-      safeFormat(min, props.valueFmt, span),
-    ],
-    formatter: (value: unknown) => safeFormat(value, props.valueFmt, span),
+    text: [stripFormat(max, props, span), stripFormat(min, props, span)],
+    formatter: (value: unknown) => stripFormat(value, props, span),
     inRange: { color: colorRamp(props.colorScale, tokens) },
   };
+}
+
+/**
+ * A strip end or a hovered strip value, formatted by its own magnitude: the
+ * ends of a scale are read one at a time, so a 38k floor beside a 1.2M
+ * ceiling reads "38k", never the "0.0M" one shared unit would round it to.
+ */
+function stripFormat(
+  value: unknown,
+  props: MapProps,
+  span: FormatRange | undefined,
+): string {
+  const magnitude =
+    span !== undefined && typeof value === "number" && Number.isFinite(value)
+      ? { min: value, max: value, whole: span.whole }
+      : span;
+  return safeFormat(value, props.valueFmt, magnitude);
 }
 
 /** A region's tooltip: its feature name as the header, the measure under it. */

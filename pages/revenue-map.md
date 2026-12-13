@@ -8,6 +8,16 @@ sql:
 
 # Revenue by country
 
+```sql country_names
+select country
+from countries
+order by country
+```
+
+<FilterBar>
+  <Dropdown id="country" data="country_names" valueColumn="country" title="Country" />
+</FilterBar>
+
 Every order ships somewhere. This page fills a world map with the quarter's
 revenue per country and places the cities the orders came from, from two flat
 files and one GeoJSON document in `data/`.
@@ -33,12 +43,12 @@ order by revenue desc
   select="crossfilter"
   title="Revenue by country"
   subtitle="Quarter to date, US dollars"
-  height={420}
+  height={360}
 />
 
 Click a country to narrow the page to it; the table below reads the same
-filter, so it lists only the country you picked. Click the country again to
-clear it.
+filter, so it lists only the country you picked. Clear it from the filter bar
+above, or click the country again.
 
 ```sql country_revenue
 select country, revenue

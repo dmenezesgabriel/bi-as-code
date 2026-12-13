@@ -144,7 +144,7 @@ describe("toCalendarOption", () => {
     const visualMap = base(option()).visualMap;
     expect(visualMap?.min).toBe(2);
     expect(visualMap?.max).toBe(5);
-    expect(visualMap?.inRange?.color).toEqual(["#ffffff", "#0072b2"]);
+    expect(visualMap?.inRange?.color).toEqual(["#009cee", "#004b76"]);
   });
 
   it("labels the strip ends with valueFmt and hides it on legend=false", () => {
@@ -153,9 +153,9 @@ describe("toCalendarOption", () => {
     expect(base(option({ legend: false })).visualMap?.show).toBe(false);
   });
 
-  it("expands a lone colorScale colour to [surface, colour]", () => {
+  it("expands a lone colorScale colour into a floor-clearing ramp", () => {
     const visualMap = base(option({ colorScale: "#f59e0b" })).visualMap;
-    expect(visualMap?.inRange?.color).toEqual(["#ffffff", "#f59e0b"]);
+    expect(visualMap?.inRange?.color).toEqual(["#c4800a", "#563a04"]);
   });
 
   it("prints a whole-count measure whole, with no format given", () => {

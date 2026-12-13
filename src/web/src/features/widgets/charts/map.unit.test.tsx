@@ -225,8 +225,8 @@ describe("<Map> point layer", () => {
     expect(option.geo?.[0]?.map).toBe(MAP_SOURCE);
     expect(option.series?.[0]?.type).toBe("scatter");
     expect(option.series?.[0]?.data).toEqual([
-      [-46.63, -23.55, 42],
-      [-74, 40.71, 18],
+      [4, 4, 42],
+      [16, 5, 18],
     ]);
   });
 
@@ -243,8 +243,8 @@ describe("<Map> point layer", () => {
     // Assert
     await readyHost(document, 15000);
     expect(appliedOption().series?.[0]?.data).toEqual([
-      [-46.63, -23.55],
-      [-74, 40.71],
+      [4, 4],
+      [16, 5],
     ]);
   });
 });

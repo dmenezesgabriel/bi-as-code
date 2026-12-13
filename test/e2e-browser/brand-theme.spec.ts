@@ -2,7 +2,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { rewriteUntilServerLogs } from "../lib/write-until-logged.js";
-import { effectiveBackground, paintedRgb, readRootToken } from "./contrast.js";
+import {
+  effectiveBackground,
+  paintedRgb,
+  readRootToken,
+  contrastRatio,
+} from "./contrast.js";
 import {
   type BiacDev,
   collectConsoleErrors,
@@ -18,7 +23,7 @@ import {
 } from "./echart-hosts.js";
 
 // `defaultSeries2` is styles.css's `--chart-2`: a one-colour palette
-// replaces series 1 only. A one-colour scale ramps from the background.
+// replaces series 1 only. A one-colour scale ramps from a floor-clearing tint.
 const BRAND = {
   light: {
     primary: "#154886",
@@ -227,8 +232,14 @@ for (const colorScheme of ["light", "dark"] as const) {
       );
       const ramp = await heatmapRamp(page);
       if (colorScheme === "light") {
-        // A light surface runs from the brand's page background to its scale.
-        expect(ramp).toEqual([brand.background, brand.scaleEnd]);
+        // A light surface runs from the palest tint of the brand scale that
+        // clears the graphical floor to the scale itself, so the page
+        // background stays the empty state.
+        expect(ramp?.[1]).toBe(brand.scaleEnd);
+        expect(ramp?.[0]).not.toBe(brand.background);
+        expect(
+          await contrastRatio(page, ramp![0]!, brand.background),
+        ).toBeGreaterThanOrEqual(3);
       } else {
         // A dark surface runs from the brand's scale to a lighter step of it,
         // so a cell carrying data never sinks into the card beside it.

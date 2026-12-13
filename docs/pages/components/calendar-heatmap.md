@@ -97,7 +97,7 @@ A result spanning two years draws two calendars, one under the other. `height` s
 
 ### Colour scale
 
-`colorScale` sets the colours the cells run through. One CSS colour runs from the page background to that colour on a light surface; on a dark one it runs from that colour to a lighter version of it, so a cell with data never sinks into the surface beside an empty one.
+`colorScale` sets the colours the cells run through. One CSS colour becomes a ramp that clears WCAG's 3:1 graphical floor at both ends: on a light surface from a visible tint of it to the colour (or a darker version, when the colour sits too close to the page surface to grade), on a dark one from the colour to a lighter version. The page background stays the empty state, so a cell with data never reads as an empty one.
 
 ```mdx echo
 <CalendarHeatmap
@@ -185,19 +185,19 @@ A result spanning two years draws two calendars, one under the other. `height` s
 
 ## Props
 
-| Prop         | Type                  | Default                  | What it does                                                                 |
-| ------------ | --------------------- | ------------------------ | ---------------------------------------------------------------------------- |
-| `data`       | string                | required                 | The name of a ` ```sql ` fence on the page                                   |
-| `date`       | string                | required                 | The column whose values place each day                                       |
-| `value`      | string                | required                 | The numeric column that colours each day                                     |
-| `valueFmt`   | string                | auto-scaled number       | A [format code](/components/value#format-codes) for the values and the strip |
-| `colorScale` | string or string\[\]  | the theme's scale colour | One colour to run to from the background, or the colours to run through      |
-| `title`      | string                | none                     | The chart's heading                                                          |
-| `subtitle`   | string                | none                     | A line under the title                                                       |
-| `legend`     | boolean               | `true`                   | Show the colour strip                                                        |
-| `height`     | number                | `170`                    | The chart's height in pixels, split across the years                         |
-| `renderer`   | `"canvas"` or `"svg"` | `"canvas"`               | How the chart is drawn                                                       |
-| `filters`    | string or string\[\]  | none                     | Page filter ids whose selections narrow the query                            |
+| Prop         | Type                  | Default                  | What it does                                                                                   |
+| ------------ | --------------------- | ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `data`       | string                | required                 | The name of a ` ```sql ` fence on the page                                                     |
+| `date`       | string                | required                 | The column whose values place each day                                                         |
+| `value`      | string                | required                 | The numeric column that colours each day                                                       |
+| `valueFmt`   | string                | auto-scaled number       | A [format code](/components/value#format-codes) for the values and the strip                   |
+| `colorScale` | string or string\[\]  | the theme's scale colour | One colour to ramp from a visible tint to (or a darker version), or the colours to run through |
+| `title`      | string                | none                     | The chart's heading                                                                            |
+| `subtitle`   | string                | none                     | A line under the title                                                                         |
+| `legend`     | boolean               | `true`                   | Show the colour strip                                                                          |
+| `height`     | number                | `170`                    | The chart's height in pixels, split across the years                                           |
+| `renderer`   | `"canvas"` or `"svg"` | `"canvas"`               | How the chart is drawn                                                                         |
+| `filters`    | string or string\[\]  | none                     | Page filter ids whose selections narrow the query                                              |
 
 ## Errors
 
