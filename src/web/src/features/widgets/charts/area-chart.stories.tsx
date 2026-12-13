@@ -5,11 +5,13 @@ import {
   withQueryData,
 } from "../../../../.storybook/decorators";
 import { AreaChart } from "./area-chart";
+import { ReferenceLine } from "./reference-tags";
 import {
   SPARSE_TREND_ROWS,
   TREND_ROWS,
   WEEKLY_TREND,
   appliedOption,
+  appliedReferenceOverlay,
   dbWith,
 } from "./series-chart.fixture";
 import {
@@ -36,6 +38,19 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const AreaFromQuery = SERIES_DOC_STORIES.FromQuery;
+
+/** A target over the areas: drawn above the stack, never part of it. */
+export const TargetLine: Story = {
+  args: { children: <ReferenceLine y={200} label="Stretch" fmt="num0" /> },
+  decorators: TREND_DATA,
+  play: async ({ canvasElement }) => {
+    const overlay = await appliedReferenceOverlay(canvasElement);
+    expect(overlay.silent).toBe(true);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 200 }]);
+    expect(overlay.markLine?.label?.formatter?.()).toBe("Stretch (200)");
+  },
+};
+
 export const SeveralMeasures = SERIES_DOC_STORIES.SeveralMeasures;
 
 /** `series` splits the points into one shaded area per region, with a legend. */

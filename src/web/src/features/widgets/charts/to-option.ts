@@ -1,5 +1,10 @@
 import { formatValue } from "../value/format";
 import type { FormatRange } from "../value/types";
+import {
+  referenceOverlay,
+  referenceValueExtent,
+  referenceXExtent,
+} from "./references-option";
 import { toPercentageStack } from "./stack";
 import { pinnedTimeTicks } from "./time-ticks";
 import { timeTickLabels } from "./date-tick-labels";
@@ -7,6 +12,7 @@ import type {
   CalendarHeatmapProps,
   CandlestickChartProps,
   ChartOption,
+  ChartReferenceSpec,
   ChartSeries,
   ChartTokens,
   CategoryShareChartProps,
@@ -61,6 +67,7 @@ export function toChartOption(
   type: SeriesChartType,
   props: SeriesChartProps,
   tokens: ChartTokens,
+  references?: readonly ChartReferenceSpec[],
 ): ChartOption {
   assertFormats(model, props);
   const percentage = props.stacked === "100%";
@@ -71,12 +78,40 @@ export function toChartOption(
   const yAxis = yAxisOption(props, percentage, yRange);
   const labelRange =
     labelsAsAxis && yRange ? { ...yRange, standalone: true } : yRange;
+  const xRange =
+    model.xType === "value" ? axisValueRange(model.xDomain) : undefined;
+  // A 100% stack's axis reads shares, so a reference there is a fraction
+  // labelled in percent; everywhere else it reads the value axis's own unit.
+  const marks = referenceOverlay(references, {
+    tokens,
+    xType: model.xType,
+    yFmt: percentage ? "pct0" : props.yFmt,
+    yRange: percentage ? undefined : yRange,
+    xFmt: props.xFmt,
+    xRange,
+  });
   return {
     grid: gridOption(legend),
-    xAxis: xAxisOption(model, props),
-    yAxis: labelsAsAxis ? withoutValueReadout(yAxis) : yAxis,
-    series: series.map((s) => seriesOption(s, type, props, labelRange, tokens)),
-    ...chartChromeOption(props.color, legend),
+    xAxis: {
+      ...xAxisOption(model, props),
+      ...referenceXExtent(marks.xValues, model.xType, model.xDomain),
+    },
+    yAxis: {
+      ...(labelsAsAxis ? withoutValueReadout(yAxis) : yAxis),
+      ...referenceValueExtent(
+        marks.yValues,
+        percentage ? { min: 0, max: 1 } : yRange,
+      ),
+    },
+    series: [
+      ...series.map((s) => seriesOption(s, type, props, labelRange, tokens)),
+      ...marks.series,
+    ],
+    ...chartChromeOption(
+      props.color,
+      legend,
+      marks.series.length === 0 ? undefined : series.map((s) => s.name),
+    ),
     tooltip: {
       trigger: "axis",
       formatter: (params: TooltipParam | readonly TooltipParam[]) =>
@@ -84,7 +119,7 @@ export function toChartOption(
     },
     aria: {
       enabled: true,
-      label: { description: describeChart(type, props) },
+      label: { description: describeChart(type, props) + marks.description },
     },
   };
 }
@@ -120,9 +155,20 @@ export function probeFormat(fmt: string | undefined, sample: unknown): void {
 export function chartChromeOption(
   color: string | undefined,
   legend: boolean,
+  names?: readonly string[],
 ): Record<string, unknown> {
   return {
-    ...(legend ? { legend: { top: 0 } } : {}),
+    // `names` pins the legend to the data series: a chart with reference
+    // overlays has dataless series echarts would otherwise collect as items
+    // no selection can map back to a value.
+    ...(legend
+      ? {
+          legend: {
+            top: 0,
+            ...(names === undefined ? {} : { data: [...names] }),
+          },
+        }
+      : {}),
     ...(color !== undefined ? { color: [color] } : {}),
   };
 }

@@ -1,4 +1,5 @@
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import type React from "react";
 import { describe, expect, it } from "vitest";
 import type { Row } from "../../data/types";
 import { FakeDuckDb } from "../../data/fake-duckdb";
@@ -294,5 +295,59 @@ describe("<BoundChart> below-plot slot", () => {
       ).toBeNull();
       cleanup();
     }
+  });
+});
+
+describe("BoundChart reference marks", () => {
+  const BLOCK = { name: "q", sql: "select 1 as n" };
+
+  /** The chart over one row, with the reference marks or misuse under test. */
+  function renderWithReferences(
+    references: React.ComponentProps<typeof BoundChart>["references"],
+  ): void {
+    renderWithRegistry(
+      <BoundChart<string>
+        data="q"
+        references={references}
+        model={() => "model"}
+        option={() => ({})}
+      />,
+      { db: FakeDuckDb.withRows([{ n: 1 }]), blocks: [BLOCK] },
+    );
+  }
+
+  it("renders an authored carrier mistake in the chart's alert face", async () => {
+    renderWithReferences(new Error("only accepts <ReferenceLine> children"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("only accepts <ReferenceLine> children");
+  });
+
+  it("names a source fence that the page does not declare", async () => {
+    renderWithReferences([{ kind: "line", source: "nowhere", y: "target" }]);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      'data="nowhere": no sql fence on this page declares this name',
+    );
+  });
+
+  it("hands the resolved marks to the option builder", async () => {
+    const seen: (readonly string[] | undefined)[] = [];
+    renderWithRegistry(
+      <BoundChart<string>
+        data="q"
+        references={[{ kind: "line", y: 5 }]}
+        model={() => "model"}
+        option={(_model, _domain, references) => {
+          seen.push(references?.map((spec) => spec.kind));
+          return {};
+        }}
+      />,
+      { db: FakeDuckDb.withRows([{ n: 1 }]), blocks: [BLOCK] },
+    );
+
+    await screen.findByText("0 rows").catch(() => undefined);
+    expect(seen.at(-1)).toEqual(["line"]);
   });
 });

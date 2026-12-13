@@ -10,6 +10,7 @@ import {
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import { Table } from "../table/table";
 import { ComboChart } from "./combo-chart";
+import { ReferenceLine } from "./reference-tags";
 import {
   COMBO_MEASURES,
   QUARTER_MARGIN,
@@ -20,6 +21,7 @@ import {
 } from "./combo-chart.fixture";
 import {
   appliedOption,
+  appliedReferenceOverlay,
   brushMarks,
   clickMark,
   crossfilterScene,
@@ -261,6 +263,22 @@ export const Dark: Story = {
 };
 
 /** `renderer="svg"` draws SVG instead of a canvas. */
+/** A target on the right axis reads the margin's format, not the revenue's. */
+export const SecondAxisTarget: Story = {
+  args: {
+    measures: COMBO_MEASURES,
+    children: <ReferenceLine y={0.9} axis="y2" label="Ceiling" />,
+  },
+  decorators: DATA,
+  play: async ({ canvasElement }) => {
+    const overlay = await appliedReferenceOverlay(canvasElement);
+    expect(overlay.yAxisIndex).toBe(1);
+    expect(overlay.silent).toBe(true);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 0.9 }]);
+    expect(overlay.markLine?.label?.formatter?.()).toBe("Ceiling (90%)");
+  },
+};
+
 export const SvgRenderer: Story = {
   args: { renderer: "svg" },
   decorators: DATA,

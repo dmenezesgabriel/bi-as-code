@@ -13,14 +13,20 @@ import {
   yAxisOption,
   type TooltipParam,
 } from "./to-option";
+import {
+  referenceOverlay,
+  referenceValueExtent,
+  referenceXExtent,
+} from "./references-option";
 import type {
   ChartOption,
+  ChartReferenceSpec,
   ChartTokens,
   ScatterChartProps,
   ScatterModel,
   ScatterSeries,
 } from "./types";
-import { seriesValueRange } from "./value-range";
+import { axisValueRange, seriesValueRange } from "./value-range";
 
 /**
  * Uniform point size when no `size` column is bound (or every bound cell is
@@ -51,27 +57,51 @@ export function toScatterOption(
   model: ScatterModel,
   props: ScatterChartProps,
   tokens: ChartTokens,
+  references?: readonly ChartReferenceSpec[],
 ): ChartOption {
   assertFormats(model, props);
   const legend = props.legend ?? model.series.length > 1;
   const maxSize = maxSizeValue(model.series);
   const yByName = new Map(model.series.map((s) => [s.name, s.y]));
   const yRange = seriesValueRange(model.series);
+  const marks = referenceOverlay(references, {
+    tokens,
+    xType: model.xType,
+    yFmt: props.yFmt,
+    xFmt: props.xFmt,
+    yRange,
+    xRange: model.xType === "value" ? axisValueRange(model.xDomain) : undefined,
+  });
   return {
     grid: gridOption(legend),
-    xAxis: xAxisOption(model, props),
-    yAxis: yAxisOption(props, false, yRange),
-    series: model.series.map((s) =>
-      seriesOption(s, props, maxSize, yRange, tokens),
+    xAxis: {
+      ...xAxisOption(model, props),
+      ...referenceXExtent(marks.xValues, model.xType, model.xDomain),
+    },
+    yAxis: {
+      ...yAxisOption(props, false, yRange),
+      ...referenceValueExtent(marks.yValues, yRange),
+    },
+    series: [
+      ...model.series.map((s) =>
+        seriesOption(s, props, maxSize, yRange, tokens),
+      ),
+      ...marks.series,
+    ],
+    ...chartChromeOption(
+      props.color,
+      legend,
+      marks.series.length === 0 ? undefined : model.series.map((s) => s.name),
     ),
-    ...chartChromeOption(props.color, legend),
     tooltip: {
       trigger: "item",
       formatter: (param: TooltipParam) => tooltipHtml(param, props, yByName),
     },
     aria: {
       enabled: true,
-      label: { description: describeChart("scatter", props) },
+      label: {
+        description: describeChart("scatter", props) + marks.description,
+      },
     },
   };
 }

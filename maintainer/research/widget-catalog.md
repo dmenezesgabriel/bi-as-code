@@ -43,7 +43,7 @@ Status vocabulary: `SL-NNN` backlog row · `later` deferred milestone · `—` n
 | `<ChordChart>`      | evidence `chord_chart`                        | later  |
 | `<CalendarHeatmap>` | evidence `calendar_heatmap`                   | SL-084 |
 | `<Map>`             | evidence `map`/`custom_map` · streamlit `map` | later  |
-| reference marks     | evidence `reference_line/area/point`          | later  |
+| reference marks     | evidence `reference_line/area/point`          | SL-085 |
 | custom spec         | evidence `custom_echart`                      | later  |
 
 ## Filter inputs

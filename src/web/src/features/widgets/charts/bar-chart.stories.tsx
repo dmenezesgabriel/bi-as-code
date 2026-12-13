@@ -10,12 +10,15 @@ import type { SqlBlock } from "../../pages/types";
 import { MultiSelect } from "../inputs/multi-select";
 import { Table } from "../table/table";
 import { BarChart } from "./bar-chart";
+import { ReferenceLine } from "./reference-tags";
 import {
   ORDERS_REGIONAL,
   REGIONAL_ROWS,
   TREND_ROWS,
   WEEKLY_TREND,
+  appliedAxisMax,
   appliedOption,
+  appliedReferenceOverlay,
   brushMarks,
   clickMark,
   crossfilterScene,
@@ -316,7 +319,22 @@ const REGIONAL_DATA = [withQueryData([ORDERS_REGIONAL], dbWith(REGIONAL_ROWS))];
 const TREND_DATA = [withQueryData([WEEKLY_TREND], dbWith(TREND_ROWS))];
 const TREND_ARGS = { data: "weekly_trend", x: "week", y: "orders" } as const;
 
-/** `data`, `x` and `y` are all a bar chart needs: one bar per row. */
+/** A target above every bar still draws: the value axis widens to include it. */
+export const TargetLine: Story = {
+  args: { children: <ReferenceLine y={7000} label="Stretch" fmt="usd0" /> },
+  decorators: REGIONAL_DATA,
+  play: async ({ canvasElement }) => {
+    const overlay = await appliedReferenceOverlay(canvasElement);
+    expect(overlay.silent).toBe(true);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 7000 }]);
+    expect(overlay.markLine?.label?.formatter?.()).toBe("Stretch ($7,000)");
+    // 7,000 over a 3,700…6,100 span is already a 1,000 step's multiple.
+    expect(await appliedAxisMax(canvasElement, { min: 0, max: 6100 })).toBe(
+      7000,
+    );
+  },
+};
+
 export const BarsFromQuery: Story = {
   decorators: REGIONAL_DATA,
   play: ({ canvasElement }) => expectSinglePlainSeries(canvasElement, 3),

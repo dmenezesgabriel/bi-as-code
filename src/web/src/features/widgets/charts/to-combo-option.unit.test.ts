@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import type { Row } from "../../data/types";
 import { ColumnError, FormatError } from "../value/types";
 import { SECOND_AXIS_RESERVE_PX } from "./second-axis";
@@ -66,7 +67,7 @@ function probe(
     x: props.x,
     measures: props.measures,
   });
-  return toComboOption(model, props) as ComboOptionProbe;
+  return toComboOption(model, props, LIGHT_CHART_TOKENS) as ComboOptionProbe;
 }
 
 function seriesAt(option: ComboOptionProbe, index: number): SeriesProbe {
@@ -165,7 +166,11 @@ describe("toComboOption", () => {
       x: "quarter",
       measures: [REVENUE, { y: "orders", mark: "bar" }],
     });
-    const option = toComboOption(model, ONE_MEASURE) as ComboOptionProbe;
+    const option = toComboOption(
+      model,
+      ONE_MEASURE,
+      LIGHT_CHART_TOKENS,
+    ) as ComboOptionProbe;
 
     expect(option.series).toHaveLength(1);
     expect(option.series?.[0]?.name).toBe("revenue");
@@ -250,10 +255,14 @@ describe("toComboOption", () => {
     const empty = toComboSeries([], { x: "quarter", measures: [REVENUE] });
 
     expect(() =>
-      toComboOption(empty, {
-        ...ONE_MEASURE,
-        measures: [{ ...REVENUE, fmt: "bogus" }],
-      }),
+      toComboOption(
+        empty,
+        {
+          ...ONE_MEASURE,
+          measures: [{ ...REVENUE, fmt: "bogus" }],
+        },
+        LIGHT_CHART_TOKENS,
+      ),
     ).toThrowError(FormatError);
   });
 
@@ -270,5 +279,55 @@ describe("toComboOption", () => {
     expect(probe(ONE_MEASURE).aria?.label?.description).toBe(
       "combo chart of revenue by quarter",
     );
+  });
+});
+
+interface ComboReferenceSeries {
+  readonly name?: string;
+  readonly yAxisIndex?: number;
+  readonly silent?: boolean;
+  readonly markLine?: {
+    readonly data?: readonly { readonly yAxis?: unknown }[];
+  };
+}
+
+interface ComboAxisExtent {
+  readonly max?: number | ((extent: { min: number; max: number }) => number);
+}
+
+describe("toComboOption reference marks", () => {
+  it("draws a y2 reference on the second axis and widens only that axis", () => {
+    const model = toComboSeries(QUARTERS, {
+      x: "quarter",
+      measures: TWO_AXES.measures,
+    });
+    const option = toComboOption(model, TWO_AXES, LIGHT_CHART_TOKENS, [
+      { kind: "line", y: 0.9, axis: "y2", label: "Ceiling" },
+    ]) as ComboOptionProbe & { yAxis?: readonly ComboAxisExtent[] };
+
+    const overlay = option.series?.at(-1) as ComboReferenceSeries;
+    expect(overlay.yAxisIndex).toBe(1);
+    expect(overlay.silent).toBe(true);
+    expect(overlay.markLine?.data).toEqual([{ yAxis: 0.9 }]);
+
+    const second = option.yAxis?.[1]?.max;
+    const max =
+      typeof second === "function" ? second({ min: 0, max: 0.35 }) : second;
+    expect(max).toBeCloseTo(1, 6);
+  });
+
+  it("pins the legend to the measures, never to an overlay", () => {
+    const model = toComboSeries(QUARTERS, {
+      x: "quarter",
+      measures: TWO_AXES.measures,
+    });
+    const option = toComboOption(
+      model,
+      { ...TWO_AXES, legend: true },
+      LIGHT_CHART_TOKENS,
+      [{ kind: "line", y: 1000 }],
+    ) as ComboOptionProbe;
+
+    expect(option.legend).toEqual({ top: 0, data: ["revenue", "margin"] });
   });
 });

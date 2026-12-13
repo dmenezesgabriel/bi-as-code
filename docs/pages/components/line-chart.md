@@ -264,6 +264,89 @@ A chart with more than one series shows a legend. `legend={false}` hides it; the
 
 Give each chart both `select` and `filters` and the selections run both ways; a chart is never narrowed by its own selection.
 
+## Reference marks
+
+A reference mark is an annotation, not a row: it draws on the plot, never enters the tooltip, the legend or a selection, and issues no query. Three tags draw one, as children of a line, bar, area, combo or scatter chart: `<ReferenceLine>` for a value, a date or a slope, `<ReferenceArea>` for a band and `<ReferencePoint>` for one coordinate.
+
+Each mark takes a `label`. A line and a point take `fmt` (a [format code](/components/value#format-codes)) for the value they print; without one the mark reads the axis's own `yFmt`/`xFmt` against the axis's range, so its label shares the ticks' unit.
+
+### A target line
+
+`y` draws a horizontal line at a value, and the label prints its text and the formatted value. A target the data never reaches still draws: the value axis widens to include it.
+
+```mdx echo
+<LineChart data="monthly_temps" x="month" y="avg_high_c" yFmt="num0">
+  <ReferenceLine y={25} label="Warm month" />
+</LineChart>
+```
+
+`style` (`solid`, `dashed` or `dotted`; dashed by default) and `color` style the line, and `hideValue` prints the label alone.
+
+### A vertical line
+
+`x` puts the line at a date or a category.
+
+```mdx echo
+<LineChart data="monthly_temps" x="month" y="avg_high_c">
+  <ReferenceLine x="2015-07-01" label="July" hideValue />
+</LineChart>
+```
+
+A date string on a time axis is parsed, and the axis widens if the date falls outside the data. A category the query never returns has no pixel to sit on, so nothing draws there.
+
+### A band
+
+`<ReferenceArea>` fills between the bounds it is given. An omitted bound runs to the plot's edge, so a y-only band spans the full width. The tint is the muted ink at 10%, so it reads as a region rather than another series.
+
+```mdx echo
+<LineChart data="monthly_temps" x="month" y="avg_high_c">
+  <ReferenceArea yMin={10} yMax={20} label="Mild" />
+</LineChart>
+```
+
+### A point
+
+`<ReferencePoint>` marks one coordinate with a dot and its label.
+
+```mdx echo
+<LineChart data="monthly_temps" x="month" y="avg_high_c">
+  <ReferencePoint x="2015-07-01" y={25} label="Peak" />
+</LineChart>
+```
+
+### Marks from another fence
+
+`data` names another ` ```sql ` fence on the page, and the coordinate props name its columns: one mark per row, at most 100. The fence already runs for the page, so a reference adds no query. A fence the page does not declare, or a column its rows do not return, shows the chart's alert.
+
+```sql targets echo
+select 25 as warm_c, 'Summer target' as label
+```
+
+```mdx echo
+<LineChart data="monthly_temps" x="month" y="avg_high_c" yFmt="num0">
+  <ReferenceLine data="targets" y="warm_c" label="label" />
+</LineChart>
+```
+
+### Reference props
+
+| Tag                | Prop                                            | Type    | What it does                                                    |
+| ------------------ | ----------------------------------------------- | ------- | --------------------------------------------------------------- |
+| `<ReferenceLine>`  | `x`, `y`, or all four of `x1`, `y1`, `x2`, `y2` | value   | Exactly one form: a vertical line, a horizontal line or a slope |
+| `<ReferenceLine>`  | `label`                                         | string  | Text the mark prints                                            |
+| `<ReferenceLine>`  | `fmt`                                           | string  | A format code for the value beside the label                    |
+| `<ReferenceLine>`  | `style`                                         | string  | `solid`, `dashed` (default) or `dotted`                         |
+| `<ReferenceLine>`  | `color`                                         | string  | A CSS colour for the line and its label                         |
+| `<ReferenceLine>`  | `axis`                                          | `"y2"`  | Read the right value axis (a combo chart with a second axis)    |
+| `<ReferenceLine>`  | `hideValue`                                     | boolean | Print the label with no value beside it                         |
+| `<ReferenceArea>`  | `xMin`, `xMax`, `yMin`, `yMax`                  | value   | The bounds to fill; any subset, omitted bounds run to the edge  |
+| `<ReferenceArea>`  | `label`                                         | string  | Text the band prints                                            |
+| `<ReferenceArea>`  | `color`                                         | string  | A CSS colour for the tint                                       |
+| `<ReferencePoint>` | `x`, `y`                                        | value   | The coordinate the dot marks                                    |
+| `<ReferencePoint>` | `label`                                         | string  | Text the point prints                                           |
+| `<ReferencePoint>` | `color`                                         | string  | A CSS colour for the dot                                        |
+| any                | `data`                                          | string  | Name a fence; the coordinate props then name its columns        |
+
 ## Props
 
 | Prop           | Type                   | Default                           | What it does                                                          |
@@ -291,4 +374,4 @@ Give each chart both `select` and `filters` and the selections run both ways; a 
 
 ## Errors
 
-A mistake in a line chart's markup shows as a message where the chart would be, and the rest of the page still renders. The message names the query and what is wrong: a `data` that names no fence on the page, an `x`, `y` or `series` the query does not return (with the columns it does return), or a format code the column cannot take. A query that returns no rows, such as one a filter narrows to nothing, shows "0 rows" in the chart's place, at the chart's height.
+A mistake in a line chart's markup shows as a message where the chart would be, and the rest of the page still renders. The message names the query and what is wrong: a `data` that names no fence on the page, an `x`, `y` or `series` the query does not return (with the columns it does return), or a format code the column cannot take. A reference mark that names no coordinate, a reference column its source rows do not return, or `axis="y2"` on a chart with no second axis names itself the same way. A query that returns no rows, such as one a filter narrows to nothing, shows "0 rows" in the chart's place, at the chart's height.

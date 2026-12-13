@@ -8,12 +8,15 @@ import {
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import { Table } from "../table/table";
 import { ScatterChart } from "./scatter-chart";
+import { ReferenceLine } from "./reference-tags";
 import {
   OPTS,
   OPTS_BY_ORDERS,
   ORDERS_REGIONAL,
   SCATTER_ROWS,
+  appliedAxisMax,
   appliedOption,
+  appliedReferenceOverlay,
   crossfilterScene,
   crossfilterTogglePlay,
   dbSelectable,
@@ -183,6 +186,22 @@ export const Height: Story = {
 };
 
 /** `renderer="svg"` draws SVG instead of a canvas. */
+/** A ceiling above every point widens the value axis so it stays drawn. */
+export const ReferenceCeiling: Story = {
+  args: { children: <ReferenceLine y={9000} label="Ceiling" fmt="usd0" /> },
+  decorators: SCATTER_DATA,
+  play: async ({ canvasElement }) => {
+    const overlay = await appliedReferenceOverlay(canvasElement);
+    expect(overlay.silent).toBe(true);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 9000 }]);
+    expect(overlay.markLine?.label?.formatter?.()).toBe("Ceiling ($9,000)");
+    // 9,000 over a 3,700…6,100 span rounds up to the next 2,000 step.
+    expect(await appliedAxisMax(canvasElement, { min: 0, max: 6100 })).toBe(
+      10000,
+    );
+  },
+};
+
 export const SvgRenderer: Story = {
   args: { renderer: "svg" },
   decorators: SCATTER_DATA,

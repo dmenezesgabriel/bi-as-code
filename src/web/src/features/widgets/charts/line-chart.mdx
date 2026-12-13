@@ -125,6 +125,59 @@ Give each chart both `select` and `filters` and the selections run both ways; a 
 
 <Canvas of={LineChartStories.SelectCrossfilter} />
 
+## Reference marks
+
+Three child tags annotate a chart without joining its data: `<ReferenceLine>`, `<ReferenceArea>` and `<ReferencePoint>`. A mark never enters the tooltip, the legend or a selection, and issues no query.
+
+### A target line
+
+`y` draws a horizontal line and labels it; a target above the data widens the value axis so it still draws.
+
+<Canvas of={LineChartStories.TargetLine} />
+
+### A vertical line
+
+`x` puts the line at a date or a category; `hideValue` prints the label alone.
+
+<Canvas of={LineChartStories.VerticalLine} />
+
+### A band
+
+`<ReferenceArea>` fills between the bounds it is given; a y-only band spans the plot's width.
+
+<Canvas of={LineChartStories.Band} />
+
+### A point
+
+`<ReferencePoint>` marks one coordinate with a dot and its label.
+
+<Canvas of={LineChartStories.Point} />
+
+### Marks from another fence
+
+`data` names another fence and the coordinate props name its columns: one mark per row, at most 100.
+
+<Canvas of={LineChartStories.ReferenceFromData} />
+
+### Reference props
+
+| Tag                | Prop                                            | Type    | What it does                                                    |
+| ------------------ | ----------------------------------------------- | ------- | --------------------------------------------------------------- |
+| `<ReferenceLine>`  | `x`, `y`, or all four of `x1`, `y1`, `x2`, `y2` | value   | Exactly one form: a vertical line, a horizontal line or a slope |
+| `<ReferenceLine>`  | `label`                                         | string  | Text the mark prints                                            |
+| `<ReferenceLine>`  | `fmt`                                           | string  | A format code for the value beside the label                    |
+| `<ReferenceLine>`  | `style`                                         | string  | `solid`, `dashed` (default) or `dotted`                         |
+| `<ReferenceLine>`  | `color`                                         | string  | A CSS colour for the line and its label                         |
+| `<ReferenceLine>`  | `axis`                                          | `"y2"`  | Read the right value axis (combo charts only)                   |
+| `<ReferenceLine>`  | `hideValue`                                     | boolean | Print the label with no value beside it                         |
+| `<ReferenceArea>`  | `xMin`, `xMax`, `yMin`, `yMax`                  | value   | The bounds to fill; omitted bounds run to the edge              |
+| `<ReferenceArea>`  | `label`                                         | string  | Text the band prints                                            |
+| `<ReferenceArea>`  | `color`                                         | string  | A CSS colour for the tint                                       |
+| `<ReferencePoint>` | `x`, `y`                                        | value   | The coordinate the dot marks                                    |
+| `<ReferencePoint>` | `label`                                         | string  | Text the point prints                                           |
+| `<ReferencePoint>` | `color`                                         | string  | A CSS colour for the dot                                        |
+| any                | `data`                                          | string  | Name a fence; the coordinate props then name its columns        |
+
 ## Props
 
 | Prop           | Type                   | Default                           | What it does                                                          |

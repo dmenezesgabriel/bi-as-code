@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { FormatError } from "../value/types";
-import { describeChart, toChartOption } from "./to-option";
+import { chartChromeOption, describeChart, toChartOption } from "./to-option";
 import type { PieChartProps, SeriesChartProps, SeriesModel } from "./types";
 
 const CATEGORIES: SeriesModel = {
@@ -723,5 +723,131 @@ describe("toChartOption validation", () => {
 
   it("rejects a date fmt against numeric y values", () => {
     expect(() => probe(CATEGORIES, { yFmt: "hms" })).toThrow(FormatError);
+  });
+});
+
+describe("chartChromeOption legend data", () => {
+  it("pins the legend to the given names when references add overlay series", () => {
+    expect(
+      chartChromeOption(undefined, true, ["North", "South"]),
+    ).toMatchObject({ legend: { top: 0, data: ["North", "South"] } });
+  });
+
+  it("keeps echarts' collected names when no names are given", () => {
+    expect(chartChromeOption(undefined, true)).toEqual({ legend: { top: 0 } });
+  });
+
+  it("draws no legend at all when the legend is off", () => {
+    expect(chartChromeOption(undefined, false, ["North"])).toEqual({});
+  });
+});
+
+interface ReferenceSeriesProbe {
+  readonly name?: string;
+  readonly type?: string;
+  readonly silent?: boolean;
+  readonly data?: readonly unknown[];
+  readonly yAxisIndex?: number;
+  readonly markLine?: {
+    readonly data?: readonly { readonly yAxis?: unknown }[];
+    readonly label?: { readonly formatter?: () => string };
+  };
+}
+
+interface ReferenceOptionProbe {
+  readonly aria?: { readonly label?: { readonly description?: string } };
+  readonly xAxis?: Record<string, unknown>;
+  readonly legend?: {
+    readonly top?: number;
+    readonly data?: readonly string[];
+  };
+  readonly yAxis?: {
+    readonly max?: number | ((extent: { min: number; max: number }) => number);
+  };
+  readonly series?: readonly ReferenceSeriesProbe[];
+}
+
+/** Calls an axis extent whether echarts stored the callback or its result. */
+function resolvedMax(
+  max: number | ((extent: { min: number; max: number }) => number) | undefined,
+  extent: { min: number; max: number },
+): number | undefined {
+  return typeof max === "function" ? max(extent) : max;
+}
+
+describe("toChartOption reference marks", () => {
+  it("appends a silent overlay and pins the legend to the data series", () => {
+    const option = toChartOption(
+      TWO_SERIES,
+      "line",
+      { ...PROPS, legend: true },
+      LIGHT_CHART_TOKENS,
+      [{ kind: "line", y: 1200, label: "Plan", fmt: "num0" }],
+    ) as ReferenceOptionProbe;
+
+    expect(option.legend).toEqual({ top: 0, data: ["North", "South"] });
+    expect(option.series).toHaveLength(3);
+    expect(option.series?.[2]).toMatchObject({
+      type: "line",
+      silent: true,
+      markLine: { data: [{ yAxis: 1200 }] },
+    });
+    expect(option.series?.[2]?.markLine?.label?.formatter?.()).toBe(
+      "Plan (1,200)",
+    );
+    expect(option.aria?.label?.description).toBe(
+      "line chart of revenue by region, with Plan at 1,200",
+    );
+  });
+
+  it("widens the value axis so a target above the data stays on the plot", () => {
+    const option = toChartOption(
+      TWO_SERIES,
+      "line",
+      PROPS,
+      LIGHT_CHART_TOKENS,
+      [{ kind: "line", y: 9000 }],
+    ) as ReferenceOptionProbe;
+
+    expect(resolvedMax(option.yAxis?.max, { min: 0, max: 44 })).toBe(10000);
+  });
+
+  it("leaves the axis option untouched when every mark is inside", () => {
+    const option = toChartOption(
+      TWO_SERIES,
+      "line",
+      PROPS,
+      LIGHT_CHART_TOKENS,
+      [{ kind: "line", y: 30 }],
+    ) as ReferenceOptionProbe;
+
+    expect(option.yAxis?.max).toBeUndefined();
+
+    const unmarked = toChartOption(
+      TWO_SERIES,
+      "line",
+      PROPS,
+      LIGHT_CHART_TOKENS,
+    ) as ReferenceOptionProbe;
+    // Formatters are new closures each build; every other axis value must
+    // match the unmarked chart's, so no tick or end moved.
+    const axisShape = (axis: unknown): unknown =>
+      JSON.parse(JSON.stringify(axis)) as unknown;
+    expect(axisShape(option.yAxis)).toEqual(axisShape(unmarked.yAxis));
+    expect(axisShape(option.xAxis)).toEqual(axisShape(unmarked.xAxis));
+  });
+
+  it("reads a 100% stack's reference as a share labelled in percent", () => {
+    const option = toChartOption(
+      RAW_STACK,
+      "line",
+      { ...PROPS, stacked: "100%" },
+      LIGHT_CHART_TOKENS,
+      [{ kind: "line", y: 0.8, label: "Goal" }],
+    ) as ReferenceOptionProbe;
+
+    expect(option.series?.[2]?.markLine?.label?.formatter?.()).toBe(
+      "Goal (80%)",
+    );
   });
 });

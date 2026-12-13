@@ -301,6 +301,16 @@ A chart with more than one series shows a legend. `legend={false}` hides it; the
 
 Give each chart both `select` and `filters` and the selections run both ways; a chart is never narrowed by its own selection.
 
+### Reference marks
+
+A target line, a band or a point draws inside a scatter chart too: the three reference tags are children of the chart, exactly as on the [line chart page](/components/line-chart#reference-marks).
+
+```mdx echo
+<ScatterChart data="daily_temperatures" x="temp_min" y="temp_max">
+  <ReferenceLine y={20} label="Warm day" fmt="num0" />
+</ScatterChart>
+```
+
 ## Props
 
 | Prop           | Type                   | Default                          | What it does                                                              |

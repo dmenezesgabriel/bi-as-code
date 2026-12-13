@@ -1,4 +1,5 @@
 import type { EChartsCoreOption, EChartsType } from "echarts/core";
+import type { ReactNode } from "react";
 import type { QueryShape } from "../../crossfilter/types";
 import type { Row } from "../../data/types";
 import type { FilterIds } from "../../filters/filter-ids";
@@ -297,6 +298,8 @@ export type StackedMode = boolean | "100%";
  */
 export interface SeriesChartProps {
   readonly data: string;
+  /** `<ReferenceLine>`/`<ReferenceArea>`/`<ReferencePoint>` marks to draw. */
+  readonly children?: ReactNode;
   readonly x: string;
   readonly y: string | readonly string[];
   readonly series?: string;
@@ -936,6 +939,8 @@ export interface ComboSpec {
  */
 export interface ComboChartProps extends ComboSpec {
   readonly data: string;
+  /** `<ReferenceLine>`/`<ReferenceArea>`/`<ReferencePoint>` marks to draw. */
+  readonly children?: ReactNode;
   readonly filters?: FilterIds;
   readonly select?: "crossfilter";
   readonly xFmt?: string;
@@ -1023,4 +1028,100 @@ export interface WaterfallChartProps extends WaterfallSpec {
   readonly yTitle?: string;
   readonly height?: number;
   readonly renderer?: ChartRenderer;
+}
+
+/** How a reference line is drawn — the flat style surface for an annotation. */
+export type ReferenceLineStyle = "solid" | "dashed" | "dotted";
+
+/**
+ * One reference line authored as a `<ReferenceLine>` child of a cartesian
+ * chart: exactly one of `y` (horizontal), `x` (vertical) or the sloped
+ * quartet `x1`/`y1`/`x2`/`y2`. With `source` set (the tag's `data`), the
+ * coordinate props name columns of that fence's rows and one line per row is
+ * drawn; without it they carry the value itself.
+ */
+export interface ChartReferenceLineSpec {
+  readonly kind: "line";
+  readonly source?: string;
+  readonly x?: unknown;
+  readonly y?: unknown;
+  readonly x1?: unknown;
+  readonly y1?: unknown;
+  readonly x2?: unknown;
+  readonly y2?: unknown;
+  readonly label?: string;
+  readonly fmt?: string;
+  readonly color?: string;
+  readonly style?: ReferenceLineStyle;
+  /** Which value axis the line reads — the right axis on a combo chart. */
+  readonly axis?: "y2";
+  /** Print the label's text alone, with no value beside it. */
+  readonly hideValue?: boolean;
+}
+
+/**
+ * One reference band: every bound given is drawn, every bound omitted
+ * extends to the plot's edge, so a y-only area is a horizontal band across
+ * the whole width.
+ */
+export interface ChartReferenceAreaSpec {
+  readonly kind: "area";
+  readonly source?: string;
+  readonly xMin?: unknown;
+  readonly xMax?: unknown;
+  readonly yMin?: unknown;
+  readonly yMax?: unknown;
+  readonly label?: string;
+  readonly color?: string;
+}
+
+/** One reference point at a data-space `[x, y]` coordinate. */
+export interface ChartReferencePointSpec {
+  readonly kind: "point";
+  readonly source?: string;
+  readonly x?: unknown;
+  readonly y?: unknown;
+  readonly label?: string;
+  readonly color?: string;
+}
+
+/** A reference mark a chart tag accepts as a child, before resolution. */
+export type ChartReferenceSpec =
+  ChartReferenceLineSpec | ChartReferenceAreaSpec | ChartReferencePointSpec;
+
+/** The `<ReferenceLine>` tag's prop surface (the authored form of a line spec). */
+export interface ReferenceLineProps {
+  readonly data?: string;
+  readonly x?: unknown;
+  readonly y?: unknown;
+  readonly x1?: unknown;
+  readonly y1?: unknown;
+  readonly x2?: unknown;
+  readonly y2?: unknown;
+  readonly label?: string;
+  readonly fmt?: string;
+  readonly color?: string;
+  readonly style?: ReferenceLineStyle;
+  readonly axis?: "y2";
+  readonly hideValue?: boolean;
+}
+
+/** The `<ReferenceArea>` tag's prop surface. */
+export interface ReferenceAreaProps {
+  readonly data?: string;
+  readonly xMin?: unknown;
+  readonly xMax?: unknown;
+  readonly yMin?: unknown;
+  readonly yMax?: unknown;
+  readonly label?: string;
+  readonly color?: string;
+}
+
+/** The `<ReferencePoint>` tag's prop surface. */
+export interface ReferencePointProps {
+  readonly data?: string;
+  readonly x?: unknown;
+  readonly y?: unknown;
+  readonly label?: string;
+  readonly color?: string;
 }
