@@ -26,7 +26,7 @@ function square(name: string, x: number, y: number): unknown {
 }
 
 /** The shape document behind every map fixture: three regions side by side. */
-export const REGION_SHAPES = {
+const REGION_SHAPES = {
   type: "FeatureCollection",
   features: [
     square("West", 0, 0),

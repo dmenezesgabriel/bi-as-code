@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { measureArb, toRow } from "./property-rows.fixture";
+import {
+  asNumber,
+  measureArb,
+  toRow,
+  type MeasureCell,
+} from "./property-rows.fixture";
 import { toMapPoints } from "./to-map-points";
 import type { MapPointsSpec } from "./types";
 
@@ -32,23 +37,6 @@ const pointRowArb: fc.Arbitrary<PointRow> = fc.record({
   orders: measureArb,
 });
 
-/** A cell the projection reads as a finite coordinate. */
-function expectedCoordinate(cell: unknown): number | undefined {
-  if (typeof cell === "number") {
-    return Number.isFinite(cell) ? cell : undefined;
-  }
-  if (typeof cell === "string" && cell.trim() !== "") {
-    const n = Number(cell);
-    return Number.isFinite(n) ? n : undefined;
-  }
-  return undefined;
-}
-
-function expectedValue(cell: unknown): number | undefined {
-  const n = expectedCoordinate(cell);
-  return n;
-}
-
 describe("toMapPoints invariants", () => {
   it("places every drawn point inside the projection, coloured when bound", () => {
     fc.assert(
@@ -63,14 +51,17 @@ describe("toMapPoints invariants", () => {
           expect(Math.abs(point.lon)).toBeLessThanOrEqual(180);
           expect(Number.isFinite(point.value)).toBe(true);
         }
-        const values = model.points.map((point) => point.value as number);
-        if (values.length === 0) {
-          expect(model.min).toBeNull();
-          expect(model.max).toBeNull();
-          return;
-        }
-        expect(model.min).toBe(Math.min(...values));
-        expect(model.max).toBe(Math.max(...values));
+        const values = model.points.flatMap((point) =>
+          point.value === null ? [] : [point.value],
+        );
+        // Uncoloured, or nothing placed: no span. Otherwise the span is
+        // exactly the values the layer paints.
+        expect(model.min).toBe(
+          values.length === 0 ? null : Math.min(...values),
+        );
+        expect(model.max).toBe(
+          values.length === 0 ? null : Math.max(...values),
+        );
       }),
     );
   });
@@ -80,12 +71,12 @@ describe("toMapPoints invariants", () => {
       fc.property(fc.array(pointRowArb), (rows) => {
         // Arrange
         const expected = rows.flatMap((row) => {
-          const lat = expectedCoordinate(row.lat);
-          const lon = expectedCoordinate(row.lon);
-          const value = expectedValue(row.orders);
-          if (lat === undefined || lon === undefined) return [];
+          const lat = asNumber(row.lat as MeasureCell);
+          const lon = asNumber(row.lon as MeasureCell);
+          const value = asNumber(row.orders as MeasureCell);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) return [];
           if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return [];
-          if (value === undefined) return [];
+          if (!Number.isFinite(value)) return [];
           return [{ lon, lat, value }];
         });
 

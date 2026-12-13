@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import {
+  asNumber,
   categoryCellArb,
   measureArb,
   toRow,
@@ -30,18 +31,6 @@ const areaRowArb: fc.Arbitrary<AreaRow> = fc.record({
   country: categoryCellArb,
   revenue: measureArb,
 });
-
-/** The value a generated row should contribute, by the documented rule. */
-function expectedValue(cell: MeasureCell): number | undefined {
-  if (typeof cell === "number") {
-    return Number.isFinite(cell) ? cell : undefined;
-  }
-  if (typeof cell === "string" && cell.trim() !== "") {
-    const n = Number(cell);
-    return Number.isFinite(n) ? n : undefined;
-  }
-  return undefined;
-}
 
 describe("toMapArea invariants", () => {
   it("draws only named features, once each, with a span around what it paints", () => {
@@ -77,7 +66,8 @@ describe("toMapArea invariants", () => {
         const expected = new Map<string, number>();
         for (const row of rows) {
           const name = row.country === null ? undefined : String(row.country);
-          const value = expectedValue(row.revenue);
+          const numeric = asNumber(row.revenue);
+          const value = Number.isFinite(numeric) ? numeric : undefined;
           if (name === undefined || name === "" || value === undefined)
             continue;
           if (!NAMES.has(name)) continue;

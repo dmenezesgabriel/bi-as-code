@@ -1,42 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
+import {
+  AREA_MODEL as AREA,
+  AREA_PROPS,
+  POINTS_MODEL as POINTS,
+  POINTS_PROPS,
+} from "./to-map-option.fixture";
 import { toMapOption } from "./to-map-option";
-import type { MapAreaModel, MapPointsModel, MapProps } from "./types";
-
-const AREA: MapAreaModel = {
-  kind: "area",
-  regions: [
-    { id: "West", value: 10 },
-    { id: "North", value: 30 },
-  ],
-  min: 10,
-  max: 30,
-};
-
-const POINTS: MapPointsModel = {
-  kind: "points",
-  points: [
-    { lon: -46.6, lat: -23.5, value: 40 },
-    { lon: -74, lat: 40.7, value: 10 },
-  ],
-  min: 10,
-  max: 40,
-};
-
-const AREA_PROPS: MapProps = {
-  data: "revenue",
-  geojson: "data/world.geojson",
-  id: "country",
-  value: "revenue",
-};
-
-const POINTS_PROPS: MapProps = {
-  data: "orders",
-  geojson: "data/world.geojson",
-  lat: "lat",
-  lon: "lon",
-  value: "orders",
-};
+import type { MapPointsModel, MapProps } from "./types";
 
 /** The option as the loose recording bag a test reads it through. */
 type Probe = {
@@ -46,7 +17,8 @@ type Probe = {
     readonly nameProperty?: string;
     readonly roam?: boolean;
     readonly zoom?: number;
-    readonly layoutSize?: string;
+    readonly left?: number;
+    readonly bottom?: number;
     readonly coordinateSystem?: string;
     readonly symbolSize?: number;
     readonly label?: { readonly show?: boolean };
@@ -62,7 +34,8 @@ type Probe = {
     readonly nameProperty?: string;
     readonly roam?: boolean;
     readonly zoom?: number;
-    readonly layoutSize?: string;
+    readonly left?: number;
+    readonly bottom?: number;
     readonly itemStyle?: { readonly areaColor?: string };
   };
   readonly visualMap?: {
@@ -126,7 +99,7 @@ describe("toMapOption — choropleth", () => {
 
     // Assert
     expect(option.visualMap).toBeUndefined();
-    expect(option.series?.[0]?.layoutSize).toBe("100%");
+    expect(option.series?.[0]?.bottom).toBe(8);
   });
 
   it("fits the map inside the host and leaves the strip's foot alone", () => {
@@ -136,7 +109,7 @@ describe("toMapOption — choropleth", () => {
     );
 
     // Assert
-    expect(option.series?.[0]).toMatchObject({ layoutSize: "88%" });
+    expect(option.series?.[0]).toMatchObject({ left: 8, bottom: 48 });
   });
 
   it("does not move unless the page asks: no roam, no zoom", () => {

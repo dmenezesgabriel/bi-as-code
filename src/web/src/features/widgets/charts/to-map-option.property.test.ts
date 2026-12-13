@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
+import { AREA_PROPS, POINTS_PROPS } from "./to-map-option.fixture";
 import { toMapOption } from "./to-map-option";
-import type { MapAreaModel, MapPointsModel, MapProps } from "./types";
+import type { MapAreaModel, MapPointsModel } from "./types";
 
 /**
  * The option builder's invariants over generated models: every painted
@@ -10,21 +11,6 @@ import type { MapAreaModel, MapPointsModel, MapProps } from "./types";
  * least two stops, the strip spans the model, and no coordinate leaves the
  * projection.
  */
-
-const AREA_PROPS: MapProps = {
-  data: "revenue",
-  geojson: "data/world.geojson",
-  id: "country",
-  value: "revenue",
-};
-
-const POINTS_PROPS: MapProps = {
-  data: "orders",
-  geojson: "data/world.geojson",
-  lat: "lat",
-  lon: "lon",
-  value: "orders",
-};
 
 const regionArb = fc
   .record({

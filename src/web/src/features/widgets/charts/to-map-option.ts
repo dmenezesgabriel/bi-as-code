@@ -18,9 +18,10 @@ import type {
 
 /** The dot a point layer draws, in px — the same size at every zoom. */
 const POINT_SIZE = 6;
-/** The room the colour strip keeps at the host's foot: the map gives it up. */
-const LEGEND_SIZE = "88%";
-const LEGEND_CENTER: readonly [string, string] = ["50%", "44%"];
+/** The room the colour strip keeps at the host's foot, in px. */
+const LEGEND_FOOT_PX = 48;
+/** The breathing room the shapes keep from the host's edges, in px. */
+const MAP_INSET_PX = 8;
 
 /**
  * Assembles the `setOption` payload for either map shape: a choropleth
@@ -57,15 +58,13 @@ function areaOption(
   const legend = props.legend ?? true;
   const span = axisValueRange(model.regions.map((region) => region.value));
   probeFormat(props.valueFmt, model.regions[0]?.value ?? 0);
-  const [layoutCenter, layoutSize] = layout(legend);
   return {
     series: [
       {
         type: "map",
         map: mapName,
         ...nameProperty(props),
-        layoutCenter,
-        layoutSize,
+        ...plotBox(legend),
         roam: props.roam ?? false,
         ...(props.zoom === undefined ? {} : { zoom: props.zoom }),
         data: model.regions.map(regionDatum),
@@ -109,17 +108,18 @@ function pointsOption(
     ? axisValueRange(model.points.map((point) => point.value))
     : undefined;
   probeFormat(props.valueFmt, model.points[0]?.value ?? 0);
-  const [layoutCenter, layoutSize] = layout(legend);
   return {
     geo: {
       map: mapName,
       ...nameProperty(props),
-      layoutCenter,
-      layoutSize,
+      ...plotBox(legend),
       roam: props.roam ?? false,
       ...(props.zoom === undefined ? {} : { zoom: props.zoom }),
       label: { show: false },
-      itemStyle: { areaColor: tokens.background, borderColor: tokens.border },
+      // The backdrop carries no data here, so its outline is what places a
+      // dot on a country: the axis grey reads where the cell border that
+      // suits a filled choropleth would not.
+      itemStyle: { areaColor: tokens.background, borderColor: tokens.axis },
       emphasis: {
         label: { show: false },
         itemStyle: { areaColor: tokens.background },
@@ -136,7 +136,12 @@ function pointsOption(
             : [point.lon, point.lat, point.value],
         ),
         symbolSize: POINT_SIZE,
-        ...(coloured ? {} : { itemStyle: { color: tokens.series[0] } }),
+        // The dot's edge keeps a near-surface fill readable: the ramp's low
+        // stop is a touch of the page colour, which is right for a cell
+        // beside another but would lose a 6 px dot on that same page.
+        itemStyle: coloured
+          ? { borderColor: tokens.mutedForeground, borderWidth: 0.5 }
+          : { color: tokens.series[0] },
         emphasis: { focus: "self", scale: 1.6 },
         animation: false,
       },
@@ -169,11 +174,19 @@ function nameProperty(props: MapProps): { readonly nameProperty?: string } {
 }
 
 /**
- * The map's box inside the host: a shaded map gives the colour strip the
- * foot; an unshaded one fills the whole host.
+ * The box the shapes fill: the host's width, inset at every edge, with the
+ * colour strip's foot reserved when it is shown. A rect rather than a
+ * `layoutSize` percentage — echarts measures that percentage against the
+ * host's shorter side, which draws a world map to a sliver of a wide chart.
  */
-function layout(legend: boolean): readonly [readonly [string, string], string] {
-  return legend ? [LEGEND_CENTER, LEGEND_SIZE] : [["50%", "50%"], "100%"];
+function plotBox(legend: boolean): Record<string, number> {
+  const foot = legend ? LEGEND_FOOT_PX : MAP_INSET_PX;
+  return {
+    left: MAP_INSET_PX,
+    right: MAP_INSET_PX,
+    top: MAP_INSET_PX,
+    bottom: foot,
+  };
 }
 
 /**
