@@ -321,3 +321,157 @@ describe("Filters.chartSelections", () => {
     expect(filters.chartSelections).toEqual([]);
   });
 });
+
+describe("Filters.scoped", () => {
+  it("holds the seeded value over the page's URL value", () => {
+    const filters = new Filters(new FakeFilterUrlPort("?region=West"));
+    const scope = filters.scoped({
+      region: { column: "region", initialValue: "North" },
+    });
+
+    expect(scope.ensure("region").value).toBe("North");
+    expect(filters.ensure("region").value).toBe("West");
+  });
+
+  it("publishes the seed as the scope's own clause on its own column", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const scope = filters.scoped({
+      by_region: { column: "region", initialValue: "North" },
+    });
+
+    expect(publishedPredicate(scope.ensure("by_region"))).toEqual({
+      sql: `"region" = ?`,
+      params: ["North"],
+    });
+  });
+
+  it("resolves an unseeded id to the page's own filter object", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const page = filters.ensure("q");
+    const scope = filters.scoped({
+      region: { column: "region", initialValue: "North" },
+    });
+
+    expect(scope.ensure("q")).toBe(page);
+    expect(scope.get("q")).toBe(page);
+    expect(scope.has("q")).toBe(true);
+  });
+
+  it("resolves an unseeded id to the page's own selection object", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const scope = filters.scoped({});
+
+    expect(scope.selection("q")).toBe(filters.selection("q"));
+  });
+
+  it("reports an id no level holds as absent", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const scope = filters.scoped({
+      region: { column: "region", initialValue: "North" },
+    });
+
+    expect(scope.has("nope")).toBe(false);
+    expect(scope.get("nope")).toBeUndefined();
+  });
+
+  it("fires a scope subscriber for a page change", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const scope = filters.scoped({});
+    const listener = vi.fn();
+    scope.subscribe(listener);
+
+    filters.ensure("q").value = "zzz";
+
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it("stops firing a scope subscriber once unsubscribed", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const scope = filters.scoped({});
+    const listener = vi.fn();
+    const unsubscribe = scope.subscribe(listener);
+    unsubscribe();
+
+    filters.ensure("q").value = "zzz";
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("forwards resetAll to the page and keeps the seed", () => {
+    const filters = new Filters(new FakeFilterUrlPort("?q=zzz"));
+    filters.ensure("q");
+    const scope = filters.scoped({
+      region: { column: "region", initialValue: "North" },
+    });
+
+    scope.resetAll();
+
+    expect(filters.ensure("q").value).toBeUndefined();
+    expect(scope.ensure("region").value).toBe("North");
+  });
+
+  it("binds the page's held params plus the seed", () => {
+    const filters = new Filters(new FakeFilterUrlPort("?q=zzz"));
+    filters.ensure("q");
+    const scope = filters.scoped({
+      region: { column: "region", initialValue: "North" },
+    });
+
+    expect(scope.heldParams()).toEqual({ q: "zzz", region: "North" });
+  });
+
+  it("omits a page param its seed leaves unheld", () => {
+    const filters = new Filters(new FakeFilterUrlPort("?q=zzz"));
+    filters.ensure("q");
+    const scope = filters.scoped({
+      region: { column: "region", initialValue: undefined },
+    });
+
+    expect(scope.heldParams()).toEqual({ q: "zzz" });
+  });
+
+  it("never writes the URL — neither the seed nor a later set", () => {
+    const port = new FakeFilterUrlPort("?q=zzz");
+    const scope = new Filters(port).scoped({
+      region: { column: "region", initialValue: "North" },
+    });
+
+    scope.ensure("region").value = "South";
+
+    expect(port.written).toEqual([]);
+  });
+
+  it("shares the page's coordinator", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+
+    expect(filters.scoped({}).coordinator).toBe(filters.coordinator);
+  });
+
+  it("names the page's chart selections, not the scope's own", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const scope = filters.scoped({});
+
+    expect(scope.chartSelections).toBe(filters.chartSelections);
+  });
+
+  it("removes an unseeded id on the page", () => {
+    const filters = new Filters(new FakeFilterUrlPort("?q=zzz"));
+    const scope = filters.scoped({});
+
+    scope.remove("q");
+
+    expect(filters.has("q")).toBe(false);
+  });
+
+  it("drops only the shadow when the shadowed id is removed", () => {
+    const filters = new Filters(new FakeFilterUrlPort("?region=West"));
+    const scope = filters.scoped({
+      region: { column: "region", initialValue: "North" },
+    });
+
+    scope.remove("region");
+
+    expect(scope.has("region")).toBe(false);
+    expect(filters.ensure("region").value).toBe("West");
+  });
+});

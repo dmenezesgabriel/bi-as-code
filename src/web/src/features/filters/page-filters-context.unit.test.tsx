@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { useEffect } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { FakeFilterUrlPort } from "./fake-url-port";
-import { FiltersProvider, usePageFilters } from "./page-filters-context";
+import {
+  FiltersProvider,
+  ScopedFiltersProvider,
+  usePageFilters,
+} from "./page-filters-context";
 import { usePageFilter } from "./use-page-filter";
 import type { Filters } from "./filters";
 
@@ -121,5 +125,89 @@ describe("FiltersProvider onHeldParamsChange", () => {
     rerender(tree("b"));
 
     expect(filters?.get("island")?.value).toBe("Dream");
+  });
+});
+
+/** Reads one filter's value from whichever collection the subtree sees. */
+function ValueProbe({
+  id,
+  onValue,
+}: {
+  id: string;
+  onValue: (value: unknown) => void;
+}) {
+  const filters = usePageFilters();
+  useEffect(() => {
+    onValue(filters?.ensure(id).value);
+  }, [filters, id, onValue]);
+  return null;
+}
+
+describe("ScopedFiltersProvider", () => {
+  it("holds a seed over the page's URL value inside the subtree only", () => {
+    const values: unknown[] = [];
+    render(
+      <FiltersProvider port={new FakeFilterUrlPort("?region=West")}>
+        <ScopedFiltersProvider
+          seeds={{ region: { column: "region", initialValue: "North" } }}
+        >
+          <ValueProbe id="region" onValue={(value) => values.push(value)} />
+        </ScopedFiltersProvider>
+        <ValueProbe id="region" onValue={(value) => values.push(value)} />
+      </FiltersProvider>,
+    );
+
+    expect(values).toEqual(["North", "West"]);
+  });
+
+  it("keeps one scope across a re-render with an equal seed set", () => {
+    const seen: (Filters | undefined)[] = [];
+    const tree = () => (
+      <FiltersProvider port={new FakeFilterUrlPort("")}>
+        <ScopedFiltersProvider
+          seeds={{ region: { column: "region", initialValue: "North" } }}
+        >
+          <Probe onFilters={(filters) => seen.push(filters)} />
+        </ScopedFiltersProvider>
+      </FiltersProvider>
+    );
+    const { rerender } = render(tree());
+
+    rerender(tree());
+
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toBe(seen[0]);
+    expect(seen[1]).not.toBeUndefined();
+  });
+
+  it("builds a new scope when a seed value changes", () => {
+    const values: unknown[] = [];
+    const tree = (initialValue: string) => (
+      <FiltersProvider port={new FakeFilterUrlPort("")}>
+        <ScopedFiltersProvider
+          seeds={{ region: { column: "region", initialValue } }}
+        >
+          <ValueProbe id="region" onValue={(value) => values.push(value)} />
+        </ScopedFiltersProvider>
+      </FiltersProvider>
+    );
+    const { rerender } = render(tree("North"));
+
+    rerender(tree("South"));
+
+    expect(values).toEqual(["North", "South"]);
+  });
+
+  it("renders its children without a collection outside a page provider", () => {
+    const seen: (Filters | undefined)[] = [];
+    render(
+      <ScopedFiltersProvider
+        seeds={{ region: { column: "region", initialValue: "North" } }}
+      >
+        <Probe onFilters={(filters) => seen.push(filters)} />
+      </ScopedFiltersProvider>,
+    );
+
+    expect(seen).toEqual([undefined]);
   });
 });

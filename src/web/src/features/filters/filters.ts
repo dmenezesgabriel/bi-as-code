@@ -3,6 +3,7 @@ import type { Selection } from "../crossfilter/selection";
 import { Filter, type FilterOptions } from "./filter";
 import { describeClause } from "./filter-display";
 import type { FilterUrlPort } from "./filter-url-port";
+import { scopedUrlPort } from "./scoped-url-port";
 import { decodeSearchParam } from "./search-param-value";
 
 /** The one chart-sourced clause a page-level clear can drop, as the bar names it. */
@@ -15,22 +16,42 @@ export interface ChartSelectionEntry {
 }
 
 /**
+ * One id a scope shadows: the value it holds there, and the column that
+ * value narrows. Both are explicit — a scope whose column defaulted to its
+ * id would hide a typo behind a working filter.
+ */
+export interface FilterSeed {
+  /** Predicate column the seeded value narrows on. */
+  readonly column: string;
+  /** The value the scope holds, whatever the page URL says for the id. */
+  readonly initialValue: unknown;
+}
+
+/**
  * A page's named filters — the port of evidence's `Filters` collection —
  * and the page's cross-filter `Coordinator`: each `Filter` owns the
  * `Selection` it publishes into, and `coordinator` brokers every
  * `filters=[...]` consumer's re-query. Page-scoped: each page mounts its
- * own collection, seeded from the URL.
+ * own collection, seeded from the URL. A `scoped` collection is a subtree's
+ * window onto the page's: it shadows the ids it seeds and falls through to
+ * its parent for every other one, sharing the parent's coordinator.
  */
 export class Filters {
   readonly #filters = new Map<string, Filter>();
   readonly #port: FilterUrlPort;
   readonly #coordinator: Coordinator;
+  readonly #parent: Filters | undefined;
   readonly #listeners = new Set<() => void>();
   #chartSelections: readonly ChartSelectionEntry[] = [];
 
-  constructor(port: FilterUrlPort, coordinator = new Coordinator()) {
+  constructor(
+    port: FilterUrlPort,
+    coordinator = new Coordinator(),
+    parent?: Filters,
+  ) {
     this.#port = port;
     this.#coordinator = coordinator;
+    this.#parent = parent;
   }
 
   /** The page's cross-filter coordinator — clients connect through it. */
@@ -39,12 +60,41 @@ export class Filters {
   }
 
   /**
+   * A child collection for one subtree: the seeded ids hold the scope's own
+   * values — over the URL's, without ever writing it — and every other id
+   * resolves to the page's own filter, so a widget inside the subtree
+   * re-queries under the page filters plus the seed. Scopes nest: the
+   * nearest seed wins.
+   *
+   * @example
+   * const west = filters.scoped({ by_region: { column: "region", initialValue: "West" } });
+   * west.selection("q"); // the page's own selection for "q"
+   */
+  scoped(seeds: Readonly<Record<string, FilterSeed>>): Filters {
+    const ids = Object.keys(seeds);
+    const child = new Filters(
+      scopedUrlPort(this.#port, ids),
+      this.#coordinator,
+      this,
+    );
+    for (const id of ids) {
+      const seed = seeds[id]!;
+      child.#create(id, {
+        column: seed.column,
+        initialValue: seed.initialValue,
+      });
+    }
+    return child;
+  }
+
+  /**
    * Create the filter, or configure the existing one — "ensure exists",
    * never "reset to this value" (evidence's collision rule), so a value
    * restored from the URL survives a second consumer's `ensure`. Provided
    * `opts` still apply to the existing filter, so an input mounting after
    * a consumer's bare `ensure` lands its codec and predicate column
-   * without waiting for remount order.
+   * without waiting for remount order. A scoped collection hands
+   * unseeded ids to its parent.
    *
    * @example
    * filters.ensure("region").value; // "West" when the URL has ?region=West
@@ -56,17 +106,8 @@ export class Filters {
       filter.configure(opts);
       return filter;
     }
-    const filter = new Filter<Value>(
-      id,
-      { ...opts, column: opts?.column ?? id },
-      this.#port,
-    );
-    this.#filters.set(id, filter);
-    filter.subscribe(() => this.#notify());
-    // A chart publishes into this filter's selection; the bar's indicator
-    // listens here too, so a chart clause re-renders it.
-    filter.selection.subscribe(() => this.#notify());
-    return filter;
+    if (this.#parent) return this.#parent.ensure(id, opts);
+    return this.#create(id, opts);
   }
 
   /**
@@ -74,45 +115,60 @@ export class Filters {
    * decoded from its URL-param form, so a value the URL does not hold
    * (an `initialValue`, a `setDefault` seed) binds exactly as it would
    * once written there. A cleared filter binds nothing. Evidence's inline
-   * SQL reads each input's `.value` the same way.
+   * SQL reads each input's `.value` the same way. A scope binds its seeds
+   * over the page's params.
    *
    * @example
    * filters.ensure("span", { initialValue: "last 7 days" });
    * filters.heldParams(); // → { span: "last 7 days" }
    */
   heldParams(): Readonly<Record<string, unknown>> {
-    const params: Record<string, unknown> = {};
+    const params: Record<string, unknown> = { ...this.#parent?.heldParams() };
     for (const [id, filter] of this.#filters) {
       const serialized = filter.serializedValue;
       if (serialized) params[id] = decodeSearchParam(serialized);
+      else delete params[id];
     }
     return params;
   }
 
-  /** Re-reads every filter from the URL after an in-app navigation. */
+  /**
+   * Re-reads every filter this collection owns from the URL after an
+   * in-app navigation — the page's, when scoped, plus the shadows, whose
+   * port hides their param so they fall back to their seed.
+   */
   syncFromUrl() {
     for (const filter of this.#filters.values()) filter.syncFromUrl();
+    this.#parent?.syncFromUrl();
   }
 
   /**
    * Fires on any filter's value change and on any chart clause published
-   * into a filter's selection. Both change what a page-level bar shows.
+   * into a filter's selection. Both change what a page-level bar shows. A
+   * scope's listeners also hear every page change.
    */
   subscribe(listener: () => void): () => void {
     this.#listeners.add(listener);
-    return () => this.#listeners.delete(listener);
+    const detachParent = this.#parent?.subscribe(listener);
+    return () => {
+      this.#listeners.delete(listener);
+      detachParent?.();
+    };
   }
 
   /**
    * Every chart-sourced clause on the page, in filter order — what a
    * cross-filter indicator names. The filter's own value clause is left
    * out: the bar's chips already name it. The array is cached between
-   * notifications, so it can be read through `useSyncExternalStore`.
+   * notifications, so it can be read through `useSyncExternalStore`. A
+   * scope names the page's clauses: the bar is page-level, and a clause a
+   * chart publishes inside one iteration stays there.
    *
    * @example
    * filters.chartSelections[0]?.text; // "region = West"
    */
   get chartSelections(): readonly ChartSelectionEntry[] {
+    if (this.#parent) return this.#parent.chartSelections;
     return this.#chartSelections;
   }
 
@@ -120,12 +176,17 @@ export class Filters {
    * Clears the page: every held value (deleting its URL param) and every
    * selection, chart clauses included. A `selectFirst`/`defaultTopN`
    * filter re-seeds its authored default on the next reconcile rather than
-   * leaving the page unfiltered.
+   * leaving the page unfiltered. A scope's seeds are derived from the data,
+   * not a reader's pick, so a clear leaves them where they are.
    *
    * @example
    * filters.resetAll(); // URL and chart selections empty
    */
   resetAll() {
+    if (this.#parent) {
+      this.#parent.resetAll();
+      return;
+    }
     for (const filter of this.#filters.values()) {
       filter.value = undefined;
       filter.selection.reset();
@@ -143,23 +204,42 @@ export class Filters {
   }
 
   get(id: string): Filter | undefined {
-    return this.#filters.get(id);
+    return this.#filters.get(id) ?? this.#parent?.get(id);
   }
 
   has(id: string): boolean {
-    return this.#filters.has(id);
+    return this.#filters.has(id) || this.#parent?.has(id) === true;
   }
 
   /** Clears the value first — deleting the URL param — then drops the filter. */
   remove(id: string) {
     const filter = this.#filters.get(id);
-    if (filter) filter.value = undefined;
+    if (!filter) {
+      this.#parent?.remove(id);
+      return;
+    }
+    filter.value = undefined;
     this.#filters.delete(id);
   }
 
   #notify() {
-    this.#chartSelections = this.#readChartSelections();
+    if (!this.#parent) this.#chartSelections = this.#readChartSelections();
     for (const listener of this.#listeners) listener();
+  }
+
+  /** The filter this collection owns — never the parent's, see `scoped`. */
+  #create<Value>(id: string, opts?: FilterOptions<Value>): Filter<Value> {
+    const filter = new Filter<Value>(
+      id,
+      { ...opts, column: opts?.column ?? id },
+      this.#port,
+    );
+    this.#filters.set(id, filter);
+    filter.subscribe(() => this.#notify());
+    // A chart publishes into this filter's selection; the bar's indicator
+    // listens here too, so a chart clause re-renders it.
+    filter.selection.subscribe(() => this.#notify());
+    return filter;
   }
 
   #readChartSelections(): readonly ChartSelectionEntry[] {
