@@ -576,7 +576,7 @@ export function pointLabelTexts(
 }
 
 /** How many charts `pages/weekly-review.md` draws. */
-export const WEEKLY_REVIEW_CHART_COUNT = 8;
+export const WEEKLY_REVIEW_CHART_COUNT = 9;
 
 /** How many charts `pages/quarterly-review.md` draws: the candles, the bridge and the combo. */
 const QUARTERLY_REVIEW_CHART_COUNT = 3;
