@@ -10,6 +10,7 @@ import type { SqlBlock } from "../../pages/types";
 import { MultiSelect } from "../inputs/multi-select";
 import { Table } from "../table/table";
 import { BarChart } from "./bar-chart";
+import { ReferenceLine } from "./reference-tags";
 import {
   ORDERS_REGIONAL,
   REGIONAL_ROWS,
@@ -313,6 +314,34 @@ export const MonthlyTimeAxisNarrow: Story = {
 };
 
 const REGIONAL_DATA = [withQueryData([ORDERS_REGIONAL], dbWith(REGIONAL_ROWS))];
+
+/** A target above every bar still draws: the value axis widens to include it. */
+export const TargetLine: Story = {
+  args: { children: <ReferenceLine y={7000} label="Stretch" fmt="usd0" /> },
+  decorators: REGIONAL_DATA,
+  play: async ({ canvasElement }) => {
+    const option = await appliedOption<{
+      series?: readonly {
+        silent?: boolean;
+        markLine?: {
+          data?: readonly unknown[];
+          label?: { formatter?: () => string };
+        };
+      }[];
+      yAxis?: readonly {
+        max?: number | ((extent: { min: number; max: number }) => number);
+      }[];
+    }>(canvasElement);
+    const overlay = option.series?.at(-1);
+    expect(overlay?.silent).toBe(true);
+    expect(overlay?.markLine?.data).toMatchObject([{ yAxis: 7000 }]);
+    expect(overlay?.markLine?.label?.formatter?.()).toBe("Stretch ($7,000)");
+    const max = option.yAxis?.[0]?.max;
+    expect(typeof max === "function" ? max({ min: 0, max: 6100 }) : max).toBe(
+      7000,
+    );
+  },
+};
 const TREND_DATA = [withQueryData([WEEKLY_TREND], dbWith(TREND_ROWS))];
 const TREND_ARGS = { data: "weekly_trend", x: "week", y: "orders" } as const;
 
