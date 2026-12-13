@@ -22,6 +22,11 @@ import { Heatmap } from "../widgets/charts/heatmap-chart";
 import { Histogram } from "../widgets/charts/histogram-chart";
 import { PieChart } from "../widgets/charts/pie-chart";
 import { PolarChart } from "../widgets/charts/polar-chart";
+import {
+  ReferenceArea,
+  ReferenceLine,
+  ReferencePoint,
+} from "../widgets/charts/reference-tags";
 import { RadarChart } from "../widgets/charts/radar-chart";
 import { WaterfallChart } from "../widgets/charts/waterfall-chart";
 import { SankeyChart } from "../widgets/charts/sankey-chart";
@@ -124,6 +129,9 @@ const mdxComponents: MdxComponentMap = {
   CandlestickChart: withCard(CandlestickChart),
   ComboChart: withCard(ComboChart),
   LineChart: withCard(LineChart),
+  ReferenceLine,
+  ReferenceArea,
+  ReferencePoint,
   AreaChart: withCard(AreaChart),
   ScatterChart: withCard(ScatterChart),
   Histogram: withCard(Histogram),

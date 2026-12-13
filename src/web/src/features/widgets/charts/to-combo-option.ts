@@ -19,9 +19,16 @@ import {
   type TooltipParam,
 } from "./to-option";
 import { toSeries } from "./to-series";
+import {
+  referenceOverlay,
+  referenceValueExtent,
+  referenceXExtent,
+} from "./references-option";
 import type {
   ChartOption,
+  ChartReferenceSpec,
   ChartSeries,
+  ChartTokens,
   ComboChartProps,
   ComboMark,
   ComboMeasure,
@@ -29,7 +36,7 @@ import type {
   SeriesChartType,
   SeriesModel,
 } from "./types";
-import { seriesValueRange } from "./value-range";
+import { axisValueRange, seriesValueRange } from "./value-range";
 
 /**
  * Projects result rows into the `SeriesModel` a combo draws: one series per
@@ -67,16 +74,42 @@ export function toComboSeries(
 export function toComboOption(
   model: SeriesModel,
   props: ComboChartProps,
+  tokens: ChartTokens,
+  references?: readonly ChartReferenceSpec[],
 ): ChartOption {
   assertFormats(model, props);
   const legend = props.legend ?? props.measures.length > 1;
   const second = hasSecondAxis(props.measures);
+  const byName = seriesByName(model);
+  const left = props.measures.filter((measure) => measure.axis !== "y2");
+  const right = props.measures.filter((measure) => measure.axis === "y2");
+  const marks = referenceOverlay(references, {
+    tokens,
+    xType: model.xType,
+    yFmt: firstFormat(left),
+    y2Fmt: firstFormat(right),
+    yRange: axisRange(left, byName),
+    y2Range: axisRange(right, byName),
+    xFmt: props.xFmt,
+    xRange: model.xType === "value" ? axisValueRange(model.xDomain) : undefined,
+  });
+  const axes = comboAxes(model, props, second).map((axis, index) => ({
+    ...axis,
+    ...referenceValueExtent(index === 0 ? marks.yValues : marks.y2Values),
+  }));
   return {
     grid: gridOption(legend, second ? SECOND_AXIS_RESERVE_PX : undefined),
-    xAxis: xAxisOption(model, props),
-    yAxis: comboAxes(model, props, second),
-    series: measureSeries(model, props.measures),
-    ...chartChromeOption(undefined, legend),
+    xAxis: {
+      ...xAxisOption(model, props),
+      ...referenceXExtent(marks.xValues, model.xType),
+    },
+    yAxis: axes,
+    series: [...measureSeries(model, props.measures), ...marks.series],
+    ...chartChromeOption(
+      undefined,
+      legend,
+      marks.series.length === 0 ? undefined : model.series.map((s) => s.name),
+    ),
     tooltip: {
       trigger: "axis",
       formatter: (params: TooltipParam | readonly TooltipParam[]) =>
@@ -84,7 +117,9 @@ export function toComboOption(
     },
     aria: {
       enabled: true,
-      label: { description: describeChart("combo", props) },
+      label: {
+        description: describeChart("combo", props) + marks.description,
+      },
     },
   };
 }

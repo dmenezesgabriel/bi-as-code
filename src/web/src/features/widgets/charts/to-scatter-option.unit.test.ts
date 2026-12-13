@@ -317,3 +317,34 @@ describe("toScatterOption one unit per axis", () => {
     expect(xAxis.axisLabel?.formatter?.(5, 0)).toBe("5.0");
   });
 });
+
+describe("toScatterOption reference marks", () => {
+  it("appends a silent overlay and widens the value axis", () => {
+    const model = toScatterSeries(SCATTER_ROWS, {
+      x: "orders",
+      y: "revenue",
+    });
+    const option = toScatterOption(model, PROPS, LIGHT_CHART_TOKENS, [
+      { kind: "line", y: 9000, label: "Ceiling" },
+    ]);
+    const series = option.series as {
+      silent?: boolean;
+      type?: string;
+      markLine?: { data?: readonly { yAxis?: unknown }[] };
+    }[];
+    expect(series).toHaveLength(model.series.length + 1);
+    expect(series.at(-1)).toMatchObject({
+      silent: true,
+      markLine: { data: [{ yAxis: 9000 }] },
+    });
+
+    const yAxis = option.yAxis as {
+      max?: number | ((extent: { min: number; max: number }) => number);
+    };
+    const max =
+      typeof yAxis.max === "function"
+        ? yAxis.max({ min: 0, max: 6100 })
+        : yAxis.max;
+    expect(max).toBe(9000);
+  });
+});

@@ -1,4 +1,5 @@
 import type { EChartsCoreOption, EChartsType } from "echarts/core";
+import type { ReactNode } from "react";
 import type { QueryShape } from "../../crossfilter/types";
 import type { Row } from "../../data/types";
 import type { FilterIds } from "../../filters/filter-ids";
@@ -297,6 +298,8 @@ export type StackedMode = boolean | "100%";
  */
 export interface SeriesChartProps {
   readonly data: string;
+  /** `<ReferenceLine>`/`<ReferenceArea>`/`<ReferencePoint>` marks to draw. */
+  readonly children?: ReactNode;
   readonly x: string;
   readonly y: string | readonly string[];
   readonly series?: string;
@@ -936,6 +939,8 @@ export interface ComboSpec {
  */
 export interface ComboChartProps extends ComboSpec {
   readonly data: string;
+  /** `<ReferenceLine>`/`<ReferenceArea>`/`<ReferencePoint>` marks to draw. */
+  readonly children?: ReactNode;
   readonly filters?: FilterIds;
   readonly select?: "crossfilter";
   readonly xFmt?: string;

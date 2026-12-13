@@ -255,6 +255,10 @@ order by week
 Weekly revenue as a line <Sparkline data="weekly_revenue" /> and as
 bars <Sparkline data="weekly_revenue" type="bar" />.
 
+<LineChart data="weekly_revenue" x="week" y="revenue" title="Weekly revenue" subtitle="Sum of order amounts, US dollars" yFmt="usd0">
+  <ReferenceLine y={1200} label="Weekly plan" />
+</LineChart>
+
 Returns and cancellations stayed inside their normal band — nothing in
 the trend suggests the growth is being bought at the cost of order
 quality.

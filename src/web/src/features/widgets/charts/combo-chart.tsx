@@ -1,9 +1,11 @@
 import type { ReactElement } from "react";
 import { BoundChart } from "./bound-chart";
 import { chartFrameProps } from "./frame-props";
+import { collectChartReferences } from "./collect-chart-references";
 import { toComboSeries, toComboOption } from "./to-combo-option";
 import type { ComboChartProps, ComboSpec } from "./types";
 import { seriesBrushAxis } from "./use-brush-select";
+import { useChartTokens } from "./use-chart-tokens";
 
 /**
  * The `<ComboChart>` MDX widget: several measures of mixed mark types bound
@@ -27,16 +29,24 @@ import { seriesBrushAxis } from "./use-brush-select";
  */
 export function ComboChart({
   renderer,
+  children,
   ...props
 }: ComboChartProps): ReactElement {
+  const tokens = useChartTokens();
+  const references = collectChartReferences(children, {
+    secondAxis: props.measures.some((measure) => measure.axis === "y2"),
+  });
   return (
     <BoundChart
       {...chartFrameProps(props)}
+      references={references}
       select={props.select}
       pointField={props.x}
       renderer={renderer}
       model={(rows) => toComboSeries(rows, comboSpec(props))}
-      option={(model) => toComboOption(model, props)}
+      option={(model, _domain, marks) =>
+        toComboOption(model, props, tokens, marks)
+      }
       brushAxis={(model) =>
         seriesBrushAxis(model.xType, props.x, model.xDomain)
       }

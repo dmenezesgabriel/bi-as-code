@@ -8,6 +8,7 @@ import {
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
 import { Table } from "../table/table";
 import { ScatterChart } from "./scatter-chart";
+import { ReferenceLine } from "./reference-tags";
 import {
   OPTS,
   OPTS_BY_ORDERS,
@@ -183,6 +184,34 @@ export const Height: Story = {
 };
 
 /** `renderer="svg"` draws SVG instead of a canvas. */
+/** A ceiling above every point widens the value axis so it stays drawn. */
+export const ReferenceCeiling: Story = {
+  args: { children: <ReferenceLine y={9000} label="Ceiling" fmt="usd0" /> },
+  decorators: SCATTER_DATA,
+  play: async ({ canvasElement }) => {
+    const option = await appliedOption<{
+      yAxis?: readonly {
+        max?: number | ((extent: { min: number; max: number }) => number);
+      }[];
+      series?: readonly {
+        silent?: boolean;
+        markLine?: {
+          data?: readonly unknown[];
+          label?: { formatter?: () => string };
+        };
+      }[];
+    }>(canvasElement);
+    const overlay = option.series?.at(-1);
+    expect(overlay?.silent).toBe(true);
+    expect(overlay?.markLine?.data).toEqual([{ yAxis: 9000 }]);
+    expect(overlay?.markLine?.label?.formatter?.()).toBe("Ceiling ($9,000)");
+    const max = option.yAxis?.[0]?.max;
+    expect(typeof max === "function" ? max({ min: 0, max: 6100 }) : max).toBe(
+      9000,
+    );
+  },
+};
+
 export const SvgRenderer: Story = {
   args: { renderer: "svg" },
   decorators: SCATTER_DATA,

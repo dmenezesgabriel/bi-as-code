@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import type { Row } from "../../data/types";
+import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { toComboOption, toComboSeries } from "./to-combo-option";
 import type { ComboChartProps, ComboMark, ComboMeasure } from "./types";
 
@@ -50,7 +51,7 @@ function props(measures: readonly ComboMeasure[]): ComboChartProps {
 function optionFor(rows: readonly Row[], measures: readonly ComboMeasure[]) {
   const p = props(measures);
   const model = toComboSeries(rows, { x: p.x, measures });
-  return { model, option: toComboOption(model, p) };
+  return { model, option: toComboOption(model, p, LIGHT_CHART_TOKENS) };
 }
 
 interface SeriesProbe {

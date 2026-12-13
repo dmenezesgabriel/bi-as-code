@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { BoundChart } from "./bound-chart";
+import { collectChartReferences } from "./collect-chart-references";
 import { chartFrameProps } from "./frame-props";
 import { toScatterOption } from "./to-scatter-option";
 import { toScatterSeries } from "./to-scatter-series";
@@ -25,9 +26,11 @@ export function ScatterChart({
   ...props
 }: ScatterChartProps): ReactElement {
   const tokens = useChartTokens();
+  const references = collectChartReferences(props.children);
   return (
     <BoundChart
       {...chartFrameProps(props)}
+      references={references}
       select={props.select}
       pointField={props.x}
       renderer={renderer}
@@ -39,7 +42,9 @@ export function ScatterChart({
           size: props.size,
         })
       }
-      option={(model) => toScatterOption(model, props, tokens)}
+      option={(model, _domain, marks) =>
+        toScatterOption(model, props, tokens, marks)
+      }
       brushAxis={(model) =>
         seriesBrushAxis(model.xType, props.x, model.xDomain)
       }

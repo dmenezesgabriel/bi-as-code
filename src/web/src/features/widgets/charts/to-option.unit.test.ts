@@ -741,3 +741,99 @@ describe("chartChromeOption legend data", () => {
     expect(chartChromeOption(undefined, false, ["North"])).toEqual({});
   });
 });
+
+interface ReferenceSeriesProbe {
+  readonly name?: string;
+  readonly type?: string;
+  readonly silent?: boolean;
+  readonly data?: readonly unknown[];
+  readonly yAxisIndex?: number;
+  readonly markLine?: {
+    readonly data?: readonly { readonly yAxis?: unknown }[];
+    readonly label?: { readonly formatter?: () => string };
+  };
+}
+
+interface ReferenceOptionProbe {
+  readonly aria?: { readonly label?: { readonly description?: string } };
+  readonly legend?: {
+    readonly top?: number;
+    readonly data?: readonly string[];
+  };
+  readonly yAxis?: {
+    readonly max?: number | ((extent: { min: number; max: number }) => number);
+  };
+  readonly series?: readonly ReferenceSeriesProbe[];
+}
+
+/** Calls an axis extent whether echarts stored the callback or its result. */
+function resolvedMax(
+  max: number | ((extent: { min: number; max: number }) => number) | undefined,
+  extent: { min: number; max: number },
+): number | undefined {
+  return typeof max === "function" ? max(extent) : max;
+}
+
+describe("toChartOption reference marks", () => {
+  it("appends a silent overlay and pins the legend to the data series", () => {
+    const option = toChartOption(
+      TWO_SERIES,
+      "line",
+      { ...PROPS, legend: true },
+      LIGHT_CHART_TOKENS,
+      [{ kind: "line", y: 1200, label: "Plan", fmt: "num0" }],
+    ) as ReferenceOptionProbe;
+
+    expect(option.legend).toEqual({ top: 0, data: ["North", "South"] });
+    expect(option.series).toHaveLength(3);
+    expect(option.series?.[2]).toMatchObject({
+      type: "line",
+      silent: true,
+      markLine: { data: [{ yAxis: 1200 }] },
+    });
+    expect(option.series?.[2]?.markLine?.label?.formatter?.()).toBe(
+      "Plan (1,200)",
+    );
+    expect(option.aria?.label?.description).toBe(
+      "line chart of revenue by region, with Plan at 1,200",
+    );
+  });
+
+  it("widens the value axis so a target above the data stays on the plot", () => {
+    const option = toChartOption(
+      TWO_SERIES,
+      "line",
+      PROPS,
+      LIGHT_CHART_TOKENS,
+      [{ kind: "line", y: 9000 }],
+    ) as ReferenceOptionProbe;
+
+    expect(resolvedMax(option.yAxis?.max, { min: 0, max: 44 })).toBe(9000);
+  });
+
+  it("leaves the axis as the data made it when every mark is inside", () => {
+    const option = toChartOption(
+      TWO_SERIES,
+      "line",
+      PROPS,
+      LIGHT_CHART_TOKENS,
+      [{ kind: "line", y: 20 }],
+    ) as ReferenceOptionProbe;
+
+    expect(resolvedMax(option.yAxis?.max, { min: 0, max: 44 })).toBe(44);
+  });
+
+  it("reads a 100% stack's reference as a share labelled in percent", () => {
+    const option = toChartOption(
+      RAW_STACK,
+      "line",
+      { ...PROPS, stacked: "100%" },
+      LIGHT_CHART_TOKENS,
+      [{ kind: "line", y: 0.8, label: "Goal" }],
+    ) as ReferenceOptionProbe;
+
+    expect(option.series?.[2]?.markLine?.label?.formatter?.()).toBe(
+      "Goal (80%)",
+    );
+  });
+});
