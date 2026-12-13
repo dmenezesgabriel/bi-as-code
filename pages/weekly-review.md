@@ -294,6 +294,33 @@ reading part of a pattern rather than noise.
   <Column id="share" fmt="pct1" title="Share of week" />
 </Table>
 
+## {$translations.by_region}
+
+The same weekly revenue, once per region. The repeat reads the distinct
+regions of `region_week` under the page's Region filter, and each section's
+chart is narrowed to its own region's weeks by the filter the repeat holds —
+one section per region, not one chart with a legend to read.
+
+<Repeat
+data="region_week"
+column="region"
+id="by_region"
+filters="region"
+title="{value}"
+
+>
+
+<LineChart
+data="region_week"
+x="week"
+y="revenue"
+filters={["by_region"]}
+yFmt="usd0"
+title="Weekly revenue"
+subtitle="Sum of order amounts, US dollars"
+/>
+</Repeat>
+
 ## {$translations.takeaways}
 
 - West growth is volume-led and concentrated — watch the top five

@@ -3,6 +3,7 @@ import type { InterpolatedQuery } from "../../pages/interpolate";
 import type { FilterPredicate } from "../../crossfilter/types";
 import {
   compareRepeatValues,
+  iterationKey,
   iterationValues,
   repeatTitle,
   valuesShape,
@@ -74,6 +75,22 @@ describe("iterationValues", () => {
   it("yields nothing when no row holds the column", () => {
     expect(iterationValues([])).toEqual([]);
     expect(iterationValues([null, undefined])).toEqual([]);
+  });
+});
+
+describe("iterationKey", () => {
+  it("tells values apart whose display forms collide", () => {
+    const early = new Date("2024-03-05T10:00:00.001Z");
+    const late = new Date("2024-03-05T10:00:00.500Z");
+
+    expect(String(early)).toBe(String(late));
+    expect(iterationKey(early)).not.toBe(iterationKey(late));
+    expect(iterationKey("1")).not.toBe(iterationKey(1));
+  });
+
+  it("is stable for the same value", () => {
+    expect(iterationKey(3)).toBe(iterationKey(3));
+    expect(iterationKey(null)).toBe(iterationKey(null));
   });
 });
 

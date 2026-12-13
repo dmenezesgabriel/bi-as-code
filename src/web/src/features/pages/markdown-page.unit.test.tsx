@@ -582,6 +582,29 @@ describe("MarkdownPage", () => {
     expect(alert).toHaveTextContent('no query named "orders"');
   });
 
+  it("renders the repeat block through the component map", async () => {
+    renderPage(
+      compiledPage({
+        default: ({ components }) => {
+          const RepeatWidget = components?.Repeat;
+          return RepeatWidget ? (
+            <RepeatWidget data="orders" column="region" id="by_region">
+              <p>one region's section</p>
+            </RepeatWidget>
+          ) : (
+            <p>widget missing</p>
+          );
+        },
+      }),
+    );
+
+    // No query registry on this page: the repeat has no values to iterate and
+    // names the missing query, which is the path a registered `<Repeat>` takes.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'no query named "orders"',
+    );
+  });
+
   it("hides the toc when its layout sets table_of_contents: false", async () => {
     renderPage(
       compiledPage({

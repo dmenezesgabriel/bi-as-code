@@ -11,6 +11,7 @@ en:
   row_check: Row check
   row_check_title: The search found rows
   row_check_empty: No region matches your search
+  by_region: By region
   trend_lines: Trend lines
   takeaways: Takeaways
   ordered: Ordered
@@ -34,6 +35,7 @@ fr:
   row_check: Vérification des lignes
   row_check_title: La recherche a trouvé des lignes
   row_check_empty: Aucune région ne correspond à votre recherche
+  by_region: Par région
   trend_lines: Tendances
   takeaways: À retenir
   ordered: Commandé

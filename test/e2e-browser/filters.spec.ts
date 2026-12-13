@@ -25,8 +25,10 @@ test("?region=West narrows the filter-declaring widgets while their fences stay 
 }) => {
   const errors = collectConsoleErrors(page);
   await page.goto(`${biacDev.url}weekly-review?region=West`);
+  // The repeat reads the same page filter, so its three charts collapse to
+  // West's one.
   await expect(page.locator("[data-echarts-ready]")).toHaveCount(
-    WEEKLY_REVIEW_CHART_COUNT,
+    WEEKLY_REVIEW_CHART_COUNT - 2,
   );
 
   const results = resultTables(page);

@@ -42,18 +42,25 @@ test("weekly-review titles its charts in text above the plot", async ({
   await openWeeklyReviewCharts(page, biacDev.url);
 
   for (const [title, subtitle] of WEEKLY_REVIEW_TITLES) {
-    const figure = page.getByRole("figure", { name: title });
-    await expect(figure.getByText(subtitle, { exact: true })).toBeVisible();
-    const host = figure.locator("[data-echarts-theme]");
-    const subtitleBox = await figure.getByText(subtitle).boundingBox();
-    const hostBox = await host.boundingBox();
-    expect(subtitleBox!.y + subtitleBox!.height).toBeLessThanOrEqual(
-      hostBox!.y,
-    );
+    // "Weekly revenue" titles the authored trend chart and the three charts
+    // the **By region** repeat draws, so every figure carrying a title is
+    // held to the same placement rule.
+    for (const figure of await page
+      .getByRole("figure", { name: title })
+      .all()) {
+      await expect(figure.getByText(subtitle, { exact: true })).toBeVisible();
+      const host = figure.locator("[data-echarts-theme]");
+      const subtitleBox = await figure.getByText(subtitle).boundingBox();
+      const hostBox = await host.boundingBox();
+      expect(subtitleBox!.y + subtitleBox!.height).toBeLessThanOrEqual(
+        hostBox!.y,
+      );
+    }
   }
-  // The trend charts carry no title, so no figure wraps them.
+  // The trend charts carry no title, so no figure wraps them; the repeat adds
+  // one titled figure per region beside the authored five.
   await expect(page.getByRole("figure")).toHaveCount(
-    WEEKLY_REVIEW_TITLES.length,
+    WEEKLY_REVIEW_TITLES.length + 3,
   );
   await expect(chartHosts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT);
   expect(await canvasTitles(page)).toEqual([]);
@@ -78,6 +85,7 @@ test("chart titles stay out of the page's table of contents", async ({
     "Row check",
     "Trend lines",
     "Quarter detail",
+    "By region",
     "Takeaways",
   ]);
 });

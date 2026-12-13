@@ -25,6 +25,7 @@ const EN_HEADINGS = [
   "Order size",
   "Row check",
   "Trend lines",
+  "By region",
   "Takeaways",
 ];
 const FR_HEADINGS = [
@@ -35,6 +36,7 @@ const FR_HEADINGS = [
   "Taille des commandes",
   "Vérification des lignes",
   "Tendances",
+  "Par région",
   "À retenir",
 ];
 

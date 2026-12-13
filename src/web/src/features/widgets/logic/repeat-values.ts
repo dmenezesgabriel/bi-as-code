@@ -85,6 +85,19 @@ export function repeatTitle(template: string, value: unknown): string {
 }
 
 /**
+ * A repeat iteration's React key: the value's identity, so two sections whose
+ * labels print the same (`"1"` and `"01"`, two instants inside one second)
+ * stay two sections, and narrowing the page filter keeps the section whose
+ * value survived rather than remounting whatever moved into its position.
+ *
+ * @example
+ * <RepeatedSection key={iterationKey(value)} … />;
+ */
+export function iterationKey(value: unknown): string {
+  return valueKey(value);
+}
+
+/**
  * The iterations a `<Repeat>` renders: the distinct `column` values of the
  * `name` fence, narrowed by the `filters` ids. With nothing narrowing the
  * fence, the registry's own rows supply the values and no second query runs;

@@ -49,3 +49,18 @@ export interface ChainHandle {
   readonly resolution: Resolution;
   readonly report: (index: number, outcome: BranchOutcome) => void;
 }
+
+/**
+ * Props of `<Repeat>` — one section per distinct non-null value of `column`
+ * in `data`'s rows, each section holding the filter `id` at that value and
+ * labelled by `title` with `{value}` substituted (the value alone when
+ * `title` is absent). `filters` narrows which values the fence yields.
+ */
+export interface RepeatProps {
+  readonly data?: string;
+  readonly column?: string;
+  readonly id?: string;
+  readonly filters?: FilterIds;
+  readonly title?: string;
+  readonly children?: ReactNode;
+}

@@ -41,3 +41,44 @@ export function countingDbByFence(
     return fence === undefined ? null : [{ match_count: counts[fence] }];
   });
 }
+
+/** The fence a repeat reads: one row per region and week. */
+export const REGION_WEEK: SqlBlock = {
+  name: "region_week",
+  sql: "select * from region_week",
+};
+
+/** The rows the repeat fixture reads: one per region and week. */
+const REGION_ROWS: Row[] = [
+  { region: "North", week: 1, revenue: 480 },
+  { region: "North", week: 2, revenue: 512 },
+  { region: "South", week: 1, revenue: 370 },
+  { region: "South", week: 2, revenue: 366 },
+  { region: "West", week: 1, revenue: 610 },
+  { region: "West", week: 2, revenue: 704 },
+];
+
+/** The distinct `region` values `REGION_ROWS` yields, in the comparator's order. */
+export const REGIONS: readonly string[] = ["North", "South", "West"];
+
+/**
+ * A fake whose distinct-value query answers the fence's region values —
+ * narrowed by the predicate's bound pick — and whose fence query answers one
+ * region's rows once an iteration's clause binds. Keyed on params because the
+ * wrapped sql is identical across iterations.
+ *
+ * @example
+ * decorators: [withQueryData([REGION_WEEK], regionWeekDb())]
+ */
+export function regionWeekDb(): FakeDuckDb {
+  return FakeDuckDb.withRowsWhen(REGION_ROWS, (sql, params) => {
+    const picked = params[0];
+    if (sql.includes("as value")) {
+      return REGIONS.filter(
+        (value) => picked === undefined || value === picked,
+      ).map((value) => ({ value }));
+    }
+    if (picked === undefined) return null;
+    return REGION_ROWS.filter((row) => row.region === picked);
+  });
+}

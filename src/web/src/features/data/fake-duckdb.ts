@@ -41,18 +41,21 @@ export class FakeDuckDb implements DuckDbService {
   }
 
   /**
-   * A fake whose queries return `rows` unless `when(sql)` supplies that
-   * query's own rows — the filtered-widget stories' shape: the wrapped
-   * query (`… where region = ?`) returns the filtered rows, the plain one
-   * the full set.
+   * A fake whose queries return `rows` unless `when` supplies that query's
+   * own rows — the filtered-widget stories' shape: the wrapped query
+   * (`… where region = ?`) returns the filtered rows, the plain one the full
+   * set. `when` reads the bound params too, since a wrapped sql is identical
+   * across filter values.
    *
    * @example
-   * FakeDuckDb.withRowsWhen(ALL, (sql) =>
-   *   sql.includes('where "region" = ?') ? WEST : null);
+   * FakeDuckDb.withRowsWhen(ALL, (sql, params) =>
+   *   sql.includes('where "region" = ?')
+   *     ? ALL.filter((row) => row.region === params[0])
+   *     : null);
    */
   static withRowsWhen(
     rows: Row[],
-    when: (sql: string) => Row[] | null,
+    when: (sql: string, params: readonly unknown[]) => Row[] | null,
   ): FakeDuckDb {
     const db = new FakeDuckDb();
     db.rows = rows;

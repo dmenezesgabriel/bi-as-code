@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { formatFilterValue } from "../../filters/filter-display";
 import {
   compareRepeatValues,
+  iterationKey,
   iterationValues,
   repeatTitle,
 } from "./repeat-values";
@@ -111,6 +112,14 @@ describe("repeat value invariants", () => {
         );
 
         expect(compareRepeatValues(a, c)).toBeLessThanOrEqual(0);
+      }),
+    );
+  });
+
+  it("gives two cells one iteration key exactly when they are the same value", () => {
+    fc.assert(
+      fc.property(cellArb, cellArb, (a, b) => {
+        expect(iterationKey(a) === iterationKey(b)).toBe(sameValue(a, b));
       }),
     );
   });

@@ -657,7 +657,9 @@ test("?region=West narrows the filter-declaring charts while the trend charts st
 }) => {
   const errors = collectConsoleErrors(page);
   await page.goto(`${biacDevMutable.url}weekly-review?region=West`);
-  await expect(readyCharts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT);
+  // The repeat's values query reads the same page filter, so only West's
+  // iteration stays — two of its three charts go with the other regions.
+  await expect(readyCharts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT - 2);
 
   // Bar: the wrapped `orders` read — one region, one bar.
   const bar = await optionAt(page, 0);

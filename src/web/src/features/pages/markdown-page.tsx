@@ -48,6 +48,7 @@ import { Details } from "../widgets/markdown/details";
 import { Conditional } from "../widgets/logic/conditional";
 import { Else } from "../widgets/logic/else-branches";
 import { ElseIf, If } from "../widgets/logic/if";
+import { Repeat } from "../widgets/logic/repeat";
 import { LineBreak } from "../widgets/markdown/line-break";
 import { Note } from "../widgets/markdown/note";
 import { Row } from "../widgets/markdown/row";
@@ -101,7 +102,8 @@ import { useDocumentTitle } from "./use-document-title";
  * widgets (`Callout`, `Note`, `LineBreak`, `Details`, `Tabs`, `Tab`,
  * `Accordion`, `AccordionItem`, `Row`, `Stack`) render prose chrome, and
  * the logic blocks (`Conditional` with `If`/`ElseIf`/`Else`) branch a
- * section on a fence's row count.
+ * section on a fence's row count or a filter's value, while `Repeat`
+ * repeats a section once per distinct value of a column.
  * The charts, `Table` and `BigValue` are wrapped once in `withCard`, so a
  * page with `cards` on puts each on its own card without remounting it.
  * Kept unexported so the map doesn't trip the Fast Refresh rule
@@ -174,6 +176,7 @@ const mdxComponents: MdxComponentMap = {
   If,
   ElseIf,
   Else,
+  Repeat,
 };
 
 /**
