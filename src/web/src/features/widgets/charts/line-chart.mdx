@@ -161,22 +161,22 @@ Three child tags annotate a chart without joining its data: `<ReferenceLine>`, `
 
 ### Reference props
 
-| Tag              | Prop                                       | Type    | What it does                                                   |
-| ---------------- | ------------------------------------------ | ------- | -------------------------------------------------------------- |
-| `<ReferenceLine>` | `x`, `y`, or all four of `x1`, `y1`, `x2`, `y2` | value | Exactly one form: a vertical line, a horizontal line or a slope |
-| `<ReferenceLine>` | `label`                                  | string  | Text the mark prints                                           |
-| `<ReferenceLine>` | `fmt`                                    | string  | A format code for the value beside the label                   |
-| `<ReferenceLine>` | `style`                                  | string  | `solid`, `dashed` (default) or `dotted`                        |
-| `<ReferenceLine>` | `color`                                  | string  | A CSS colour for the line and its label                        |
-| `<ReferenceLine>` | `axis`                                   | `"y2"`  | Read the right value axis (combo charts only)                  |
-| `<ReferenceLine>` | `hideValue`                              | boolean | Print the label with no value beside it                        |
-| `<ReferenceArea>` | `xMin`, `xMax`, `yMin`, `yMax`           | value   | The bounds to fill; omitted bounds run to the edge             |
-| `<ReferenceArea>` | `label`                                  | string  | Text the band prints                                           |
-| `<ReferenceArea>` | `color`                                  | string  | A CSS colour for the tint                                      |
-| `<ReferencePoint>` | `x`, `y`                                | value   | The coordinate the dot marks                                   |
-| `<ReferencePoint>` | `label`                                  | string  | Text the point prints                                          |
-| `<ReferencePoint>` | `color`                                  | string  | A CSS colour for the dot                                       |
-| any              | `data`                                   | string  | Name a fence; the coordinate props then name its columns       |
+| Tag                | Prop                                            | Type    | What it does                                                    |
+| ------------------ | ----------------------------------------------- | ------- | --------------------------------------------------------------- |
+| `<ReferenceLine>`  | `x`, `y`, or all four of `x1`, `y1`, `x2`, `y2` | value   | Exactly one form: a vertical line, a horizontal line or a slope |
+| `<ReferenceLine>`  | `label`                                         | string  | Text the mark prints                                            |
+| `<ReferenceLine>`  | `fmt`                                           | string  | A format code for the value beside the label                    |
+| `<ReferenceLine>`  | `style`                                         | string  | `solid`, `dashed` (default) or `dotted`                         |
+| `<ReferenceLine>`  | `color`                                         | string  | A CSS colour for the line and its label                         |
+| `<ReferenceLine>`  | `axis`                                          | `"y2"`  | Read the right value axis (combo charts only)                   |
+| `<ReferenceLine>`  | `hideValue`                                     | boolean | Print the label with no value beside it                         |
+| `<ReferenceArea>`  | `xMin`, `xMax`, `yMin`, `yMax`                  | value   | The bounds to fill; omitted bounds run to the edge              |
+| `<ReferenceArea>`  | `label`                                         | string  | Text the band prints                                            |
+| `<ReferenceArea>`  | `color`                                         | string  | A CSS colour for the tint                                       |
+| `<ReferencePoint>` | `x`, `y`                                        | value   | The coordinate the dot marks                                    |
+| `<ReferencePoint>` | `label`                                         | string  | Text the point prints                                           |
+| `<ReferencePoint>` | `color`                                         | string  | A CSS colour for the dot                                        |
+| any                | `data`                                          | string  | Name a fence; the coordinate props then name its columns        |
 
 ## Props
 
