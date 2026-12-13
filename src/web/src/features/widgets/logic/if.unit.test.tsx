@@ -1,22 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeDuckDb } from "../../data/fake-duckdb";
-import type { Row } from "../../data/types";
-import type { SqlBlock } from "../../pages/types";
 import { renderWithRegistry } from "../value/registry-harness";
 import { Conditional } from "./conditional";
 import { Else } from "./else-branches";
 import { If } from "./if";
-
-const ORDERS: SqlBlock = { name: "orders", sql: "select * from orders" };
-const ALL_ORDERS: Row[] = [{ region: "West" }, { region: "North" }];
-
-/** A fake answering every row-count query with `count` rows. */
-function countingFake(count: number): FakeDuckDb {
-  return FakeDuckDb.withRowsWhen(ALL_ORDERS, (sql) =>
-    sql.includes("match_count") ? [{ match_count: count }] : null,
-  );
-}
+import { countingDb, ORDERS } from "./logic.fixture";
 
 /** Mounts one `<If>` inside its `<Conditional>` as a page compiles it. */
 function mountIf(props: {
@@ -36,13 +25,13 @@ function mountIf(props: {
         <p>unmatched</p>
       </Else>
     </Conditional>,
-    { db: db ?? countingFake(0), blocks: [ORDERS], url },
+    { db: db ?? countingDb(0), blocks: [ORDERS], url },
   );
 }
 
 describe("If", () => {
   it("renders its content for condition=has_rows when the count found rows", async () => {
-    mountIf({ filters: ["region"], db: countingFake(2), url: "?region=West" });
+    mountIf({ filters: ["region"], db: countingDb(2), url: "?region=West" });
 
     expect(await screen.findByText("matched")).toBeVisible();
   });
@@ -50,7 +39,7 @@ describe("If", () => {
   it("renders nothing for condition=has_rows when the count found no rows", async () => {
     mountIf({
       filters: ["region"],
-      db: countingFake(0),
+      db: countingDb(0),
       url: "?region=Atlantis",
     });
 
@@ -62,7 +51,7 @@ describe("If", () => {
     mountIf({
       condition: "no_rows",
       filters: ["region"],
-      db: countingFake(0),
+      db: countingDb(0),
       url: "?region=Atlantis",
     });
 
@@ -73,7 +62,7 @@ describe("If", () => {
     mountIf({
       condition: "no_rows",
       filters: ["region"],
-      db: countingFake(2),
+      db: countingDb(2),
       url: "?region=West",
     });
 
@@ -115,7 +104,7 @@ describe("If", () => {
   });
 
   it("fails the chain naming the branch when its data names no fence", async () => {
-    mountIf({ data: "nope", db: countingFake(0) });
+    mountIf({ data: "nope", db: countingDb(0) });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       'no query named "nope"',

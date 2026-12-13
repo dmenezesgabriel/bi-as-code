@@ -205,6 +205,23 @@ title="Filter orders"
   filters={["region", "amount", "ordered", "q", "orders_filter"]}
 />
 
+## {$translations.row_check}
+
+<Conditional>
+  <If data="order_detail" filters={["q"]}>
+    <Callout type="info" title={$translations.row_check_title}>
+      Every order in the table above comes from a region your search matches.
+      Type a region the data does not hold and this note says so instead.
+    </Callout>
+  </If>
+  <Else>
+    <Callout type="warning" title={$translations.row_check_empty}>
+      No region matches your search, so the table above has no rows to show.
+      Clear the region search box to bring them back.
+    </Callout>
+  </Else>
+</Conditional>
+
 ## {$translations.trend_lines}
 
 Weekly volume has climbed in four of the last five weeks. The shape is a

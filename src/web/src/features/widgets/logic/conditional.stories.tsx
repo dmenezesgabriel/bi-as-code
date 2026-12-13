@@ -1,9 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
-import { FakeDuckDb } from "../../data/fake-duckdb";
-import type { Row } from "../../data/types";
 import { FakeFilterUrlPort } from "../../filters/fake-url-port";
-import type { SqlBlock } from "../../pages/types";
 import {
   failingData,
   pendingData,
@@ -15,38 +12,23 @@ import { expectErrorAlert } from "../state-plays.fixture";
 import { Conditional } from "./conditional";
 import { Else } from "./else-branches";
 import { ElseIf, If } from "./if";
+import { countingDb, countingDbByFence, KPI, ORDERS } from "./logic.fixture";
 import type { ConditionalProps } from "./types";
 
-const ORDERS: SqlBlock = { name: "orders", sql: "select * from orders" };
-const KPI: SqlBlock = { name: "kpi", sql: "select * from kpi" };
-const ALL_ROWS: Row[] = [{ region: "West" }, { region: "North" }];
-
-/** A fake whose row counts are `counts` per fence, named by its `from (…)`. */
-function countingDb(counts: Readonly<Record<string, number>>): FakeDuckDb {
-  return FakeDuckDb.withRowsWhen(ALL_ROWS, (sql) => {
-    if (!sql.includes("match_count")) return null;
-    const fence = Object.keys(counts).find((name) =>
-      sql.includes(`from (select * from ${name})`),
-    );
-    return fence === undefined ? null : [{ match_count: counts[fence] }];
-  });
-}
-
-/** Matched when the search narrows the fence to one row. */
-const matched = (
-  <>
-    <If data="orders" filters={["region"]}>
-      <Callout type="info" title="Rows match">
-        The search found orders in this region.
-      </Callout>
-    </If>
-    <Else>
-      <Callout type="warning" title="No rows">
-        No region matches your search.
-      </Callout>
-    </Else>
-  </>
-);
+/** Matched when the search narrows the fence to one row. Siblings in an
+ * array, the way MDX compiles authored children. */
+const matched = [
+  <If key="if" data="orders" filters={["region"]}>
+    <Callout type="info" title="Rows match">
+      The search found orders in this region.
+    </Callout>
+  </If>,
+  <Else key="else">
+    <Callout type="warning" title="No rows">
+      No region matches your search.
+    </Callout>
+  </Else>,
+];
 
 const meta = {
   title: "Widgets/Conditional",
@@ -60,7 +42,7 @@ type Story = StoryObj<typeof meta>;
 /** The branch whose count found rows wins; `<Else>` never renders. */
 export const Matched: Story = {
   decorators: [
-    withQueryData([ORDERS], countingDb({ orders: 1 })),
+    withQueryData([ORDERS], countingDb(1)),
     withPageFilters(new FakeFilterUrlPort("?region=West")),
   ],
   play: async ({ canvas }) => {
@@ -72,7 +54,7 @@ export const Matched: Story = {
 /** A count of zero falls through to `<Else>`. */
 export const Unmatched: Story = {
   decorators: [
-    withQueryData([ORDERS], countingDb({ orders: 0 })),
+    withQueryData([ORDERS], countingDb(0)),
     withPageFilters(new FakeFilterUrlPort("?region=Atlantis")),
   ],
   play: async ({ canvas }) => {
@@ -84,24 +66,22 @@ export const Unmatched: Story = {
 /** An unmatched `<If>` hands the chain to the `<ElseIf>` whose count found rows. */
 export const ElseIfBranch: Story = {
   args: {
-    children: (
-      <>
-        <If data="orders" filters={["region"]}>
-          <Callout title="Orders">Orders in the region.</Callout>
-        </If>
-        <ElseIf data="kpi" filters={["region"]}>
-          <Callout title="KPI">Only the KPI has rows.</Callout>
-        </ElseIf>
-        <Else>
-          <Callout type="warning" title="No rows">
-            Nothing matched.
-          </Callout>
-        </Else>
-      </>
-    ),
+    children: [
+      <If key="if" data="orders" filters={["region"]}>
+        <Callout title="Orders">Orders in the region.</Callout>
+      </If>,
+      <ElseIf key="else-if" data="kpi" filters={["region"]}>
+        <Callout title="KPI">Only the KPI has rows.</Callout>
+      </ElseIf>,
+      <Else key="else">
+        <Callout type="warning" title="No rows">
+          Nothing matched.
+        </Callout>
+      </Else>,
+    ],
   },
   decorators: [
-    withQueryData([ORDERS, KPI], countingDb({ orders: 0, kpi: 3 })),
+    withQueryData([ORDERS, KPI], countingDbByFence({ orders: 0, kpi: 3 })),
     withPageFilters(new FakeFilterUrlPort("?region=West")),
   ],
   play: async ({ canvas }) => {
@@ -123,7 +103,7 @@ export const NoBranchMatches: Story = {
     ),
   },
   decorators: [
-    withQueryData([ORDERS], countingDb({ orders: 0 })),
+    withQueryData([ORDERS], countingDb(0)),
     withPageFilters(new FakeFilterUrlPort("?region=Atlantis")),
   ],
   play: async ({ canvas }) => {
@@ -164,14 +144,14 @@ export const NoBranches: Story = {
 /** A child that is not a branch is reported at the position it sits in. */
 export const ChildNotABranch: Story = {
   args: {
-    children: (
-      <>
-        <If data="orders">
-          <Callout title="Rows">Rows match.</Callout>
-        </If>
-        <Callout title="Prose">A callout is not a branch.</Callout>
-      </>
-    ),
+    children: [
+      <If key="if" data="orders">
+        <Callout title="Rows">Rows match.</Callout>
+      </If>,
+      <Callout key="callout" title="Prose">
+        A callout is not a branch.
+      </Callout>,
+    ],
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("alert")).toHaveTextContent(

@@ -557,6 +557,31 @@ describe("MarkdownPage", () => {
     ).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("renders the logic blocks through the component map", async () => {
+    renderPage(
+      compiledPage({
+        default: ({ components }) => {
+          const ConditionalWidget = components?.Conditional;
+          const IfWidget = components?.If;
+          const ElseWidget = components?.Else;
+          return ConditionalWidget && IfWidget && ElseWidget ? (
+            <ConditionalWidget>
+              <IfWidget data="orders">rows</IfWidget>
+              <ElseWidget>none</ElseWidget>
+            </ConditionalWidget>
+          ) : (
+            <p>widget missing</p>
+          );
+        },
+      }),
+    );
+
+    // No query registry on this page: the branch counts nothing and says so,
+    // which is exactly the path a registered `<If>` takes.
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent('no query named "orders"');
+  });
+
   it("hides the toc when its layout sets table_of_contents: false", async () => {
     renderPage(
       compiledPage({

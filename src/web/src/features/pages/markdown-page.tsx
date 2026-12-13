@@ -45,6 +45,9 @@ import { Toggle } from "../widgets/inputs/toggle";
 import { Accordion, AccordionItem } from "../widgets/markdown/accordion";
 import { Callout } from "../widgets/markdown/callout";
 import { Details } from "../widgets/markdown/details";
+import { Conditional } from "../widgets/logic/conditional";
+import { Else } from "../widgets/logic/else-branches";
+import { ElseIf, If } from "../widgets/logic/if";
 import { LineBreak } from "../widgets/markdown/line-break";
 import { Note } from "../widgets/markdown/note";
 import { Row } from "../widgets/markdown/row";
@@ -96,7 +99,9 @@ import { useDocumentTitle } from "./use-document-title";
  * consumers declare, and `FilterBar` is their presentational sticky
  * container; the markdown
  * widgets (`Callout`, `Note`, `LineBreak`, `Details`, `Tabs`, `Tab`,
- * `Accordion`, `AccordionItem`, `Row`, `Stack`) render prose chrome.
+ * `Accordion`, `AccordionItem`, `Row`, `Stack`) render prose chrome, and
+ * the logic blocks (`Conditional` with `If`/`ElseIf`/`Else`) branch a
+ * section on a fence's row count.
  * The charts, `Table` and `BigValue` are wrapped once in `withCard`, so a
  * page with `cards` on puts each on its own card without remounting it.
  * Kept unexported so the map doesn't trip the Fast Refresh rule
@@ -165,6 +170,10 @@ const mdxComponents: MdxComponentMap = {
   AccordionItem,
   Row,
   Stack,
+  Conditional,
+  If,
+  ElseIf,
+  Else,
 };
 
 /**
