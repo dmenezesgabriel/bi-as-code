@@ -1,4 +1,4 @@
-# bi-as-code's loop (opencode, opencode-go/deepseek-v4.1-flash at high effort, falling back to Devin's deepseek-v4-1-flash-1017-high on a limit; both read images), run by the autopilot CLI: `autopilot run` from this directory.
+# bi-as-code's loop (opencode, opencode-go/deepseek-v4.1-flash at high effort, falling back on a limit to Devin's deepseek-v4-1-flash-1017-high and then to alibaba-token-plan/deepseek-v4.1-flash-1017; all read images), run by the autopilot CLI: `autopilot run` from this directory.
 # Modeled on jupydroid's autopilot.yaml (opencode-go main pool, Devin fallback pool) with bi-as-code's backlog path (`maintainer/backlog.md`), `devjob` preflight wrapper, and browser/vite leftover checks.
 # claude stays declared so `autopilot use --harness claude` keeps sonnet at high effort (never the default — reserved for the orchestrator).
 # Note: `finish.checks` runs `doc-drift-check` through the local overlay `.agents/autopilot/doc-framework.yaml` (find-doc-drift at error severity on the committed tree), so a drift error is fixed inside the session that caused it. The `session:` guard closes every Playwright session the agent leaves open. Ship review stays with the orchestrator: the shared `~/.local/bin/autopilot-review-ship.mts` hardcodes `docs/backlog.md` while bi-as-code uses `maintainer/backlog.md`, so the overlay adds no review handler.
@@ -65,3 +65,8 @@ limits:
           effort: high,
         }
       - { harness: devin, model: deepseek-v4-1-flash-1017-high }
+      - {
+          harness: opencode,
+          model: alibaba-token-plan/deepseek-v4.1-flash-1017,
+          effort: high,
+        }
