@@ -237,24 +237,24 @@ Phase 10 gave a table its download; a reader also narrows, shapes and pivots it.
 
 The chart families the references ship and `biac` does not. One slice per family, each with a Storybook story per state; a family that no reference has is dropped in its PRD with the reason.
 
-| Id     | Slice                                                                                                                                                 | State           |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| SL-080 | Pie, donut and funnel charts from a query, with legend toggle cross-filtering — demo entry: `bin/biac dev` → a page with a `pie` and a `funnel` block | shipped         |
-| SL-081 | Treemap and sankey charts from a query — demo entry: `bin/biac dev` → a page with a `treemap` and a `sankey` block                                    | shipped         |
-| SL-082 | Radar and polar charts from a query — demo entry: `bin/biac dev` → a page with a `radar` and a `polar` block                                          | shipped         |
-| SL-083 | Candlestick, waterfall and combo (bar plus line) charts from a query — demo entry: `bin/biac dev` → a page with each block                            | shipped         |
-| SL-084 | A calendar heatmap from a date column and a measure — demo entry: `bin/biac dev` → a page with a `calendar` block                                     | shipped         |
-| SL-085 | Reference lines, areas and points drawn on a chart — demo entry: `bin/biac dev` → `/weekly-review` revenue chart with a target line                   | shipped         |
-| SL-086 | A map chart from a geo column or a GeoJSON file — demo entry: `bin/biac dev` → a page with a `map` block                                              | **open ← next** |
+| Id     | Slice                                                                                                                                                 | State   |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| SL-080 | Pie, donut and funnel charts from a query, with legend toggle cross-filtering — demo entry: `bin/biac dev` → a page with a `pie` and a `funnel` block | shipped |
+| SL-081 | Treemap and sankey charts from a query — demo entry: `bin/biac dev` → a page with a `treemap` and a `sankey` block                                    | shipped |
+| SL-082 | Radar and polar charts from a query — demo entry: `bin/biac dev` → a page with a `radar` and a `polar` block                                          | shipped |
+| SL-083 | Candlestick, waterfall and combo (bar plus line) charts from a query — demo entry: `bin/biac dev` → a page with each block                            | shipped |
+| SL-084 | A calendar heatmap from a date column and a measure — demo entry: `bin/biac dev` → a page with a `calendar` block                                     | shipped |
+| SL-085 | Reference lines, areas and points drawn on a chart — demo entry: `bin/biac dev` → `/weekly-review` revenue chart with a target line                   | shipped |
+| SL-086 | A map chart from a geo column or a GeoJSON file — demo entry: `bin/biac dev` → a page with a `map` block                                              | shipped |
 
 ## Phase 14 — Templating
 
 Pages that branch and repeat on their data.
 
-| Id     | Slice                                                                                                                                                                                | State |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
-| SL-087 | `<If>` and `<Repeat>` blocks show or repeat content from a query result or a filter value — demo entry: `bin/biac dev` → a page with both blocks                                     | open  |
-| SL-088 | `<Partial>` includes one page fragment from another file, and an edit to the fragment refreshes the including page under `bin/biac dev` — demo entry: a page that includes a partial | open  |
+| Id     | Slice                                                                                                                                                                                | State           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
+| SL-087 | `<If>` and `<Repeat>` blocks show or repeat content from a query result or a filter value — demo entry: `bin/biac dev` → a page with both blocks                                     | **open ← next** |
+| SL-088 | `<Partial>` includes one page fragment from another file, and an edit to the fragment refreshes the including page under `bin/biac dev` — demo entry: a page that includes a partial | open            |
 
 ## Phase 15 — Connectors
 
