@@ -1,13 +1,12 @@
 import type { ReactElement } from "react";
 import { BoundChart } from "./bound-chart";
+import { cartesianInteractionProps } from "./chart-interactions";
 import { collectChartReferences } from "./collect-chart-references";
 import { chartFrameProps } from "./frame-props";
 import { toScatterOption } from "./to-scatter-option";
 import { toScatterSeries } from "./to-scatter-series";
-import type { ScatterChartProps } from "./types";
-import { seriesBrushAxis } from "./use-brush-select";
+import type { ScatterChartProps, ScatterModel } from "./types";
 import { useChartTokens } from "./use-chart-tokens";
-import { legendSelectTarget } from "./use-legend-select";
 
 /**
  * The `<ScatterChart>` MDX widget: a correlation plot bound to a named
@@ -42,13 +41,9 @@ export function ScatterChart({
           size: props.size,
         })
       }
-      option={(model, _domain, marks) =>
-        toScatterOption(model, props, tokens, marks)
-      }
-      brushAxis={(model) =>
-        seriesBrushAxis(model.xType, props.x, model.xDomain)
-      }
-      legendTarget={(model) => legendSelectTarget(props, model.seriesValues)}
+      {...cartesianInteractionProps(props, (model: ScatterModel, marks) =>
+        toScatterOption(model, props, tokens, marks),
+      )}
     />
   );
 }

@@ -10,7 +10,9 @@ import { ReferenceArea, ReferenceLine, ReferencePoint } from "./reference-tags";
 import {
   TREND_ROWS,
   WEEKLY_TREND,
+  appliedAxisMax,
   appliedOption,
+  appliedReferenceOverlay,
   dbWith,
   readyHost,
 } from "./series-chart.fixture";
@@ -122,49 +124,12 @@ function dbWithTargets(): FakeDuckDb {
   );
 }
 
-interface ReferenceSeriesProbe {
-  readonly type?: string;
-  readonly silent?: boolean;
-  readonly yAxisIndex?: number;
-  readonly markLine?: {
-    readonly data?: readonly unknown[];
-    readonly label?: { readonly formatter?: () => string };
-  };
-  readonly markArea?: { readonly data?: readonly unknown[] };
-  readonly markPoint?: { readonly data?: readonly unknown[] };
-}
-
-interface ReferenceOptionProbe {
-  readonly series?: readonly ReferenceSeriesProbe[];
-  readonly yAxis?: readonly {
-    readonly max?: number | ((extent: { min: number; max: number }) => number);
-  }[];
-}
-
-/** The applied option's reference overlay — the last series a mark adds. */
-async function overlayOf(root: ParentNode): Promise<ReferenceSeriesProbe> {
-  const option = await appliedOption<ReferenceOptionProbe>(root);
-  const overlay = option.series?.at(-1);
-  if (overlay === undefined) throw new Error("no series in the applied option");
-  return overlay;
-}
-
-/** The first value axis's resolved maximum, callback or result. */
-async function axisMax(
-  root: ParentNode,
-  extent: { min: number; max: number },
-): Promise<number | undefined> {
-  const option = await appliedOption<ReferenceOptionProbe>(root);
-  const max = option.yAxis?.[0]?.max;
-  return typeof max === "function" ? max(extent) : max;
-}
-
 /** A horizontal target inside the data's range. */
 export const TargetLine: Story = {
   args: { children: <ReferenceLine y={120} label="Plan" fmt="num0" /> },
   decorators: REFERENCE_DATA,
   play: async ({ canvasElement }) => {
-    const overlay = await overlayOf(canvasElement);
+    const overlay = await appliedReferenceOverlay(canvasElement);
     expect(overlay.silent).toBe(true);
     expect(overlay.markLine?.data).toMatchObject([{ yAxis: 120 }]);
     expect(overlay.markLine?.label?.formatter?.()).toBe("Plan (120)");
@@ -178,8 +143,8 @@ export const TargetAboveRange: Story = {
   args: { children: <ReferenceLine y={300} label="Stretch" fmt="num0" /> },
   decorators: REFERENCE_DATA,
   play: async ({ canvasElement }) => {
-    expect(await axisMax(canvasElement, { min: 0, max: 140 })).toBe(300);
-    const overlay = await overlayOf(canvasElement);
+    expect(await appliedAxisMax(canvasElement, { min: 0, max: 140 })).toBe(300);
+    const overlay = await appliedReferenceOverlay(canvasElement);
     expect(overlay.markLine?.data).toMatchObject([{ yAxis: 300 }]);
   },
 };
@@ -191,7 +156,7 @@ export const VerticalLine: Story = {
   },
   decorators: REFERENCE_DATA,
   play: async ({ canvasElement }) => {
-    const overlay = await overlayOf(canvasElement);
+    const overlay = await appliedReferenceOverlay(canvasElement);
     expect(overlay.markLine?.data).toMatchObject([{ xAxis: 2 }]);
     expect(overlay.markLine?.label?.formatter?.()).toBe("Midpoint");
   },
@@ -204,7 +169,7 @@ export const Band: Story = {
   },
   decorators: REFERENCE_DATA,
   play: async ({ canvasElement }) => {
-    const overlay = await overlayOf(canvasElement);
+    const overlay = await appliedReferenceOverlay(canvasElement);
     expect(overlay.markArea?.data).toMatchObject([
       [{ yAxis: 100 }, { yAxis: 120 }],
     ]);
@@ -218,7 +183,7 @@ export const Point: Story = {
   },
   decorators: REFERENCE_DATA,
   play: async ({ canvasElement }) => {
-    const overlay = await overlayOf(canvasElement);
+    const overlay = await appliedReferenceOverlay(canvasElement);
     expect(overlay.markPoint?.data).toMatchObject([{ coord: [2, 125] }]);
   },
 };
@@ -232,7 +197,7 @@ export const ReferenceFromData: Story = {
   },
   decorators: [withQueryData([WEEKLY_TREND, TARGETS], dbWithTargets())],
   play: async ({ canvasElement }) => {
-    const overlay = await overlayOf(canvasElement);
+    const overlay = await appliedReferenceOverlay(canvasElement);
     expect(overlay.markLine?.data).toMatchObject([{ yAxis: 300 }]);
     expect(overlay.markLine?.label?.formatter?.()).toBe("Stretch (300)");
   },

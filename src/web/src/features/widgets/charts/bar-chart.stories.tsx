@@ -16,7 +16,9 @@ import {
   REGIONAL_ROWS,
   TREND_ROWS,
   WEEKLY_TREND,
+  appliedAxisMax,
   appliedOption,
+  appliedReferenceOverlay,
   brushMarks,
   clickMark,
   crossfilterScene,
@@ -314,38 +316,24 @@ export const MonthlyTimeAxisNarrow: Story = {
 };
 
 const REGIONAL_DATA = [withQueryData([ORDERS_REGIONAL], dbWith(REGIONAL_ROWS))];
+const TREND_DATA = [withQueryData([WEEKLY_TREND], dbWith(TREND_ROWS))];
+const TREND_ARGS = { data: "weekly_trend", x: "week", y: "orders" } as const;
 
 /** A target above every bar still draws: the value axis widens to include it. */
 export const TargetLine: Story = {
   args: { children: <ReferenceLine y={7000} label="Stretch" fmt="usd0" /> },
   decorators: REGIONAL_DATA,
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{
-      series?: readonly {
-        silent?: boolean;
-        markLine?: {
-          data?: readonly unknown[];
-          label?: { formatter?: () => string };
-        };
-      }[];
-      yAxis?: readonly {
-        max?: number | ((extent: { min: number; max: number }) => number);
-      }[];
-    }>(canvasElement);
-    const overlay = option.series?.at(-1);
-    expect(overlay?.silent).toBe(true);
-    expect(overlay?.markLine?.data).toMatchObject([{ yAxis: 7000 }]);
-    expect(overlay?.markLine?.label?.formatter?.()).toBe("Stretch ($7,000)");
-    const max = option.yAxis?.[0]?.max;
-    expect(typeof max === "function" ? max({ min: 0, max: 6100 }) : max).toBe(
+    const overlay = await appliedReferenceOverlay(canvasElement);
+    expect(overlay.silent).toBe(true);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 7000 }]);
+    expect(overlay.markLine?.label?.formatter?.()).toBe("Stretch ($7,000)");
+    expect(await appliedAxisMax(canvasElement, { min: 0, max: 6100 })).toBe(
       7000,
     );
   },
 };
-const TREND_DATA = [withQueryData([WEEKLY_TREND], dbWith(TREND_ROWS))];
-const TREND_ARGS = { data: "weekly_trend", x: "week", y: "orders" } as const;
 
-/** `data`, `x` and `y` are all a bar chart needs: one bar per row. */
 export const BarsFromQuery: Story = {
   decorators: REGIONAL_DATA,
   play: ({ canvasElement }) => expectSinglePlainSeries(canvasElement, 3),

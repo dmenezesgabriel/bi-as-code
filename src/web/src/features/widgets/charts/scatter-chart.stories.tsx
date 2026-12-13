@@ -14,7 +14,9 @@ import {
   OPTS_BY_ORDERS,
   ORDERS_REGIONAL,
   SCATTER_ROWS,
+  appliedAxisMax,
   appliedOption,
+  appliedReferenceOverlay,
   crossfilterScene,
   crossfilterTogglePlay,
   dbSelectable,
@@ -189,24 +191,11 @@ export const ReferenceCeiling: Story = {
   args: { children: <ReferenceLine y={9000} label="Ceiling" fmt="usd0" /> },
   decorators: SCATTER_DATA,
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{
-      yAxis?: readonly {
-        max?: number | ((extent: { min: number; max: number }) => number);
-      }[];
-      series?: readonly {
-        silent?: boolean;
-        markLine?: {
-          data?: readonly unknown[];
-          label?: { formatter?: () => string };
-        };
-      }[];
-    }>(canvasElement);
-    const overlay = option.series?.at(-1);
-    expect(overlay?.silent).toBe(true);
-    expect(overlay?.markLine?.data).toMatchObject([{ yAxis: 9000 }]);
-    expect(overlay?.markLine?.label?.formatter?.()).toBe("Ceiling ($9,000)");
-    const max = option.yAxis?.[0]?.max;
-    expect(typeof max === "function" ? max({ min: 0, max: 6100 }) : max).toBe(
+    const overlay = await appliedReferenceOverlay(canvasElement);
+    expect(overlay.silent).toBe(true);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 9000 }]);
+    expect(overlay.markLine?.label?.formatter?.()).toBe("Ceiling ($9,000)");
+    expect(await appliedAxisMax(canvasElement, { min: 0, max: 6100 })).toBe(
       9000,
     );
   },

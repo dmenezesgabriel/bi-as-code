@@ -180,6 +180,52 @@ export async function appliedOption<T>(
   return option as unknown as T;
 }
 
+/** One reference overlay series as echarts applies it. */
+export interface ReferenceOverlayProbe {
+  readonly type?: string;
+  readonly silent?: boolean;
+  readonly yAxisIndex?: number;
+  readonly markLine?: {
+    readonly data?: readonly unknown[];
+    readonly label?: { readonly formatter?: () => string };
+  };
+  readonly markArea?: { readonly data?: readonly unknown[] };
+  readonly markPoint?: { readonly data?: readonly unknown[] };
+}
+
+/**
+ * The applied reference overlay — the last series a mark appends. Shared by
+ * every chart story that draws one, so each story asserts only its own mark.
+ *
+ * @example
+ * const overlay = await appliedReferenceOverlay(canvasElement);
+ * expect(overlay.markLine?.data).toMatchObject([{ yAxis: 120 }]);
+ */
+export async function appliedReferenceOverlay(
+  root: ParentNode,
+): Promise<ReferenceOverlayProbe> {
+  const option = await appliedOption<{
+    readonly series?: readonly ReferenceOverlayProbe[];
+  }>(root);
+  const overlay = option.series?.at(-1);
+  if (overlay === undefined) throw new Error("no series in the applied option");
+  return overlay;
+}
+
+/** The first value axis' resolved maximum, callback or result. */
+export async function appliedAxisMax(
+  root: ParentNode,
+  extent: { min: number; max: number },
+): Promise<number | undefined> {
+  const option = await appliedOption<{
+    readonly yAxis?: readonly {
+      readonly max?: number | ((value: { min: number; max: number }) => number);
+    }[];
+  }>(root);
+  const max = option.yAxis?.[0]?.max;
+  return typeof max === "function" ? max(extent) : max;
+}
+
 /**
  * Extracts the tooltip formatter from an assembled chart option — option
  * builders type it loosely, so tests narrow it to a callable here.

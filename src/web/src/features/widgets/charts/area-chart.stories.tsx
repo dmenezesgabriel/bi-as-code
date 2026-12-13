@@ -11,6 +11,7 @@ import {
   TREND_ROWS,
   WEEKLY_TREND,
   appliedOption,
+  appliedReferenceOverlay,
   dbWith,
 } from "./series-chart.fixture";
 import {
@@ -43,21 +44,13 @@ export const TargetLine: Story = {
   args: { children: <ReferenceLine y={200} label="Stretch" fmt="num0" /> },
   decorators: TREND_DATA,
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{
-      series?: readonly {
-        silent?: boolean;
-        markLine?: {
-          data?: readonly unknown[];
-          label?: { formatter?: () => string };
-        };
-      }[];
-    }>(canvasElement);
-    const overlay = option.series?.at(-1);
-    expect(overlay?.silent).toBe(true);
-    expect(overlay?.markLine?.data).toMatchObject([{ yAxis: 200 }]);
-    expect(overlay?.markLine?.label?.formatter?.()).toBe("Stretch (200)");
+    const overlay = await appliedReferenceOverlay(canvasElement);
+    expect(overlay.silent).toBe(true);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 200 }]);
+    expect(overlay.markLine?.label?.formatter?.()).toBe("Stretch (200)");
   },
 };
+
 export const SeveralMeasures = SERIES_DOC_STORIES.SeveralMeasures;
 
 /** `series` splits the points into one shaded area per region, with a legend. */

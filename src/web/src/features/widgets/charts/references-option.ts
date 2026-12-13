@@ -107,38 +107,24 @@ function drawLine(
   const second = spec.axis === "y2";
   const color = spec.color ?? context.tokens.mutedForeground;
   const text = lineText(spec, context);
-  const series = {
-    type: "line",
-    name: "",
-    silent: true,
-    data: [],
-    ...(second ? { yAxisIndex: 1 } : {}),
-    markLine: {
-      silent: true,
-      animation: false,
-      symbol: "none",
-      emphasis: { disabled: true },
-      data: lineData(spec),
-      lineStyle: {
-        color,
-        width: REFERENCE_LINE_WIDTH_PX,
-        type: spec.style ?? "dashed",
-      },
-      label: {
-        show: text !== "",
-        // Under the line's end, inside the plot: a target at the axis's top
-        // would clip a label placed above it, and a vertical line would read
-        // sideways if the engine aligned the text to the line.
-        position: "insideEndBottom",
-        rotate: 0,
-        formatter: () => text,
-        color,
-        backgroundColor: context.tokens.card,
-        padding: [2, 4],
-        borderRadius: 3,
+  const series = overlaySeries(
+    {
+      markLine: {
+        silent: true,
+        animation: false,
+        symbol: "none",
+        emphasis: { disabled: true },
+        data: lineData(spec),
+        lineStyle: {
+          color,
+          width: REFERENCE_LINE_WIDTH_PX,
+          type: spec.style ?? "dashed",
+        },
+        label: markLabel(text, color, context, "insideEndBottom"),
       },
     },
-  };
+    second,
+  );
   const values = numericValues(spec);
   return {
     series: [series],
@@ -160,11 +146,7 @@ function drawArea(
 ): DrawnReference {
   const color = spec.color ?? context.tokens.mutedForeground;
   const label = spec.label ?? "";
-  const series = {
-    type: "line",
-    name: "",
-    silent: true,
-    data: [],
+  const series = overlaySeries({
     markArea: {
       silent: true,
       animation: false,
@@ -178,13 +160,55 @@ function drawArea(
         color: context.tokens.mutedForeground,
       },
     },
-  };
+  });
   return {
     series: [series],
     yValues: [spec.yMin, spec.yMax].filter(isFiniteNumber),
     y2Values: [],
     xValues: [spec.xMin, spec.xMax].filter(isSet),
     phrase: label,
+  };
+}
+
+/**
+ * A card-backed label for a mark: shown only when it has text, and never
+ * rotated — a line's label sits under its end, inside the plot, so a target
+ * at the axis's top cannot clip it.
+ */
+function markLabel(
+  text: string,
+  color: string,
+  context: ReferenceOptionContext,
+  position: string,
+): Record<string, unknown> {
+  return {
+    show: text !== "",
+    position,
+    rotate: 0,
+    formatter: () => text,
+    color,
+    backgroundColor: context.tokens.card,
+    padding: [2, 4],
+    borderRadius: 3,
+  };
+}
+
+/**
+ * The dataless silent series a mark rides: no datum, no pointer gesture, no
+ * legend item — the chart only draws what the mark declares. `second` binds
+ * the right value axis on a two-axis chart.
+ */
+function overlaySeries(
+  mark: Record<string, unknown>,
+  second = false,
+): Record<string, unknown> {
+  return {
+    type: "line",
+    name: "",
+    silent: true,
+    data: [],
+    ...(second ? { yAxisIndex: 1 } : {}),
+    ...mark,
   };
 }
 
@@ -207,11 +231,7 @@ function drawPoint(
 ): DrawnReference {
   const color = spec.color ?? context.tokens.mutedForeground;
   const label = spec.label ?? "";
-  const series = {
-    type: "line",
-    name: "",
-    silent: true,
-    data: [],
+  const series = overlaySeries({
     markPoint: {
       silent: true,
       animation: false,
@@ -220,17 +240,9 @@ function drawPoint(
       symbolSize: REFERENCE_POINT_SIZE_PX,
       data: [{ coord: [spec.x, spec.y] }],
       itemStyle: { color },
-      label: {
-        show: label !== "",
-        position: "top",
-        formatter: () => label,
-        color: context.tokens.mutedForeground,
-        backgroundColor: context.tokens.card,
-        padding: [2, 4],
-        borderRadius: 3,
-      },
+      label: markLabel(label, context.tokens.mutedForeground, context, "top"),
     },
-  };
+  });
   return {
     series: [series],
     yValues: isFiniteNumber(spec.y) ? [spec.y] : [],

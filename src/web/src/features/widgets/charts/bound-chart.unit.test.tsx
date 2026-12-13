@@ -1,4 +1,5 @@
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import type React from "react";
 import { describe, expect, it } from "vitest";
 import type { Row } from "../../data/types";
 import { FakeDuckDb } from "../../data/fake-duckdb";
@@ -300,31 +301,30 @@ describe("<BoundChart> below-plot slot", () => {
 describe("BoundChart reference marks", () => {
   const BLOCK = { name: "q", sql: "select 1 as n" };
 
-  it("renders an authored carrier mistake in the chart's alert face", async () => {
+  /** The chart over one row, with the reference marks or misuse under test. */
+  function renderWithReferences(
+    references: React.ComponentProps<typeof BoundChart>["references"],
+  ): void {
     renderWithRegistry(
       <BoundChart<string>
         data="q"
-        references={new Error("only accepts <ReferenceLine> children")}
+        references={references}
         model={() => "model"}
         option={() => ({})}
       />,
       { db: FakeDuckDb.withRows([{ n: 1 }]), blocks: [BLOCK] },
     );
+  }
+
+  it("renders an authored carrier mistake in the chart's alert face", async () => {
+    renderWithReferences(new Error("only accepts <ReferenceLine> children"));
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("only accepts <ReferenceLine> children");
   });
 
   it("names a source fence that the page does not declare", async () => {
-    renderWithRegistry(
-      <BoundChart<string>
-        data="q"
-        references={[{ kind: "line", source: "nowhere", y: "target" }]}
-        model={() => "model"}
-        option={() => ({})}
-      />,
-      { db: FakeDuckDb.withRows([{ n: 1 }]), blocks: [BLOCK] },
-    );
+    renderWithReferences([{ kind: "line", source: "nowhere", y: "target" }]);
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(

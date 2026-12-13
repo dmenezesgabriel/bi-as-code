@@ -21,6 +21,7 @@ import {
 } from "./combo-chart.fixture";
 import {
   appliedOption,
+  appliedReferenceOverlay,
   brushMarks,
   clickMark,
   crossfilterScene,
@@ -270,21 +271,11 @@ export const SecondAxisTarget: Story = {
   },
   decorators: DATA,
   play: async ({ canvasElement }) => {
-    const option = await appliedOption<{
-      series?: readonly {
-        yAxisIndex?: number;
-        silent?: boolean;
-        markLine?: {
-          data?: readonly unknown[];
-          label?: { formatter?: () => string };
-        };
-      }[];
-    }>(canvasElement);
-    const overlay = option.series?.at(-1);
-    expect(overlay?.yAxisIndex).toBe(1);
-    expect(overlay?.silent).toBe(true);
-    expect(overlay?.markLine?.data).toMatchObject([{ yAxis: 0.9 }]);
-    expect(overlay?.markLine?.label?.formatter?.()).toBe("Ceiling (90%)");
+    const overlay = await appliedReferenceOverlay(canvasElement);
+    expect(overlay.yAxisIndex).toBe(1);
+    expect(overlay.silent).toBe(true);
+    expect(overlay.markLine?.data).toMatchObject([{ yAxis: 0.9 }]);
+    expect(overlay.markLine?.label?.formatter?.()).toBe("Ceiling (90%)");
   },
 };
 

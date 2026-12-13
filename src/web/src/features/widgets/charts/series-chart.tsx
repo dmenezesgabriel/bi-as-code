@@ -1,13 +1,12 @@
 import type { ReactElement } from "react";
 import { BoundChart } from "./bound-chart";
+import { cartesianInteractionProps } from "./chart-interactions";
 import { collectChartReferences } from "./collect-chart-references";
 import { chartFrameProps } from "./frame-props";
 import { toChartOption } from "./to-option";
 import { toSeries } from "./to-series";
-import type { SeriesChartWidgetProps } from "./types";
-import { seriesBrushAxis } from "./use-brush-select";
+import type { SeriesChartWidgetProps, SeriesModel } from "./types";
 import { useChartTokens } from "./use-chart-tokens";
-import { legendSelectTarget } from "./use-legend-select";
 
 /**
  * The shared body of `<BarChart>`/`<LineChart>`/`<AreaChart>`: `data` names a
@@ -48,13 +47,9 @@ export function SeriesChart({
           type,
         )
       }
-      option={(model, _domain, marks) =>
-        toChartOption(model, type, props, tokens, marks)
-      }
-      brushAxis={(model) =>
-        seriesBrushAxis(model.xType, props.x, model.xDomain)
-      }
-      legendTarget={(model) => legendSelectTarget(props, model.seriesValues)}
+      {...cartesianInteractionProps(props, (model: SeriesModel, marks) =>
+        toChartOption(model, type, props, tokens, marks),
+      )}
     />
   );
 }
