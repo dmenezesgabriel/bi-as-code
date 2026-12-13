@@ -1,14 +1,11 @@
-import { render, waitFor } from "@testing-library/react";
+import { waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { describe, expect, it } from "vitest";
 import { FakeDuckDb } from "../data/fake-duckdb";
-import { DuckDbProvider } from "../data/runtime";
 import type { Row } from "../data/types";
-import { QueryRegistryProvider } from "../pages/query-registry";
 import type { SqlBlock } from "../pages/types";
-import { FakeFilterUrlPort } from "./fake-url-port";
 import type { FilterIds } from "./filter-ids";
-import { FiltersProvider } from "./page-filters-context";
+import { renderWithPageFilters } from "./page-filters.fixture";
 import { countShape, useRowCount } from "./row-count";
 
 const ORDERS: SqlBlock = { name: "orders", sql: "select * from orders" };
@@ -16,9 +13,8 @@ const ALL_ROWS: Row[] = [{ region: "West" }, { region: "North" }];
 const COUNTED = `select count(*) as match_count from (select * from orders) where "region" = ?`;
 
 /**
- * Mounts `useRowCount` exactly as a compiled page would: the registry over a
- * fake runtime, inside the page's `FiltersProvider` seeded through the URL.
- * Every read the hook reports is pushed into `reads` for the assertions.
+ * Mounts `useRowCount` exactly as a compiled page would, pushing every read
+ * the hook reports into `reads` for the assertions.
  */
 function renderRowCount({
   db = FakeDuckDb.withRows(ALL_ROWS),
@@ -37,15 +33,12 @@ function renderRowCount({
     }, [read]);
     return null;
   }
-  render(
-    <DuckDbProvider db={db}>
-      <QueryRegistryProvider sqlBlocks={[ORDERS]} sqlTables={{}} params={{}}>
-        <FiltersProvider port={new FakeFilterUrlPort(url)}>
-          <ReadProbe />
-        </FiltersProvider>
-      </QueryRegistryProvider>
-    </DuckDbProvider>,
-  );
+  renderWithPageFilters({
+    db,
+    sqlBlocks: [ORDERS],
+    url,
+    children: <ReadProbe />,
+  });
   return { db, latest: () => reads[reads.length - 1] };
 }
 
