@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.9.0...v0.10.0) (2026-12-13)
+
+
+### Features
+
+* **web:** add a map chart from GeoJSON or coordinates ([#68](https://github.com/dmenezesgabriel/bi-as-code/issues/68)) ([737c405](https://github.com/dmenezesgabriel/bi-as-code/commit/737c4054fc4de8c3899ff6ad24e342953df43648))
+
 ## [0.9.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.8.0...v0.9.0) (2026-12-13)
 
 
