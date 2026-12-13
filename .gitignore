@@ -10,3 +10,7 @@ storybook-static/
 build/
 .biac/
 /.autopilot-run/
+
+# Python bytecode from the in-repo doc-framework skills' unit tests
+__pycache__/
+*.pyc
