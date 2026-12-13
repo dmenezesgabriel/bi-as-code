@@ -25,6 +25,15 @@ order by orders desc
   <MultiSelect id="channel" data="channel_mix" valueColumn="channel" title="Channel" />
 </FilterBar>
 
+<Conditional>
+  <If filter="channel" condition="no_value">
+    <Callout type="info" title="Pick a channel">
+      The breakdown below follows the channels you pick above. With nothing
+      picked it covers every channel.
+    </Callout>
+  </If>
+</Conditional>
+
 <Table data="channel_mix" filters="channel" />
 
 The button group and the multi-select share the `?channel=` filter — picks

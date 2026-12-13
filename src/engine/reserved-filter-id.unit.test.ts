@@ -77,6 +77,52 @@ describe("an input's id", () => {
   });
 });
 
+describe("a branch's or a repeat's filter", () => {
+  it.each([
+    ["a repeat's own id", '<Repeat data="orders" column="region" id="edit" />'],
+    ["an if's filter", '<If filter="edit">rows</If>'],
+    [
+      "a repeat's filter",
+      '<Repeat data="orders" column="region" filter="edit" />',
+    ],
+  ])("rejects the editor's key on %s", async (_case, markdown) => {
+    await expect(compileBody(`${markdown}\n`)).rejects.toThrow(
+      'Reserved filter id "edit" on <',
+    );
+  });
+
+  it("rejects the language key naming the attribute it sits on", async () => {
+    const markdown = '<Repeat data="orders" column="region" filter="lang" />\n';
+
+    await expect(compileBody(markdown)).rejects.toThrow(
+      'Reserved filter id "lang" on <Repeat filter> — "lang" chooses the page language; choose another id',
+    );
+  });
+
+  it("points at the filter attribute, not the tag", async () => {
+    const markdown = '<If filter="lang">rows</If>\n';
+
+    const failure = await failureOf(markdown);
+
+    expect(failure).toMatchObject({ line: 1, column: 5 });
+  });
+
+  it.each([
+    ["a page filter id", '<If filter="channel">rows</If>\n'],
+    [
+      "a repeat id",
+      '<Repeat data="orders" column="region" id="by_region" />\n',
+    ],
+    [
+      "a repeat's page filter",
+      '<Repeat data="x" column="region" filter="channel" />\n',
+    ],
+    ["a filter the compiler cannot read", "<If filter={chosen}>rows</If>\n"],
+  ])("accepts %s", async (_case, markdown) => {
+    await expect(compileBody(markdown)).resolves.toBeDefined();
+  });
+});
+
 describe("a widget's filters", () => {
   it.each([
     ["a string", '<Table data="orders" filters="edit" />\n'],

@@ -20,12 +20,20 @@ const RESERVED_SEARCH_KEYS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * The tags whose `id` is a filter id. Other tags use `id` for something
- * else (`<Column id>` names a column), so the check goes by tag. The tags
- * themselves are registered in `src/web/src/features/pages/markdown-page.tsx`;
- * a new input belongs in both places.
+ * The attributes that name a page filter id: a singular `filter` names the
+ * one filter a tag reads, `filters` the ids a widget re-queries under.
  */
-const FILTER_INPUT_TAGS: ReadonlySet<string> = new Set([
+const FILTER_ATTRIBUTES: ReadonlySet<string> = new Set(["filter", "filters"]);
+
+/**
+ * The tags whose `id` is a filter id — every input's own filter, plus
+ * `<Repeat>`'s, which narrows each iteration. Other tags use `id` for
+ * something else (`<Column id>` names a column), so the check goes by tag.
+ * The tags themselves are registered in
+ * `src/web/src/features/pages/markdown-page.tsx`; a new input belongs in
+ * both places.
+ */
+const FILTER_ID_TAGS: ReadonlySet<string> = new Set([
   "Dropdown",
   "MultiSelect",
   "Slider",
@@ -34,13 +42,15 @@ const FILTER_INPUT_TAGS: ReadonlySet<string> = new Set([
   "Search",
   "Toggle",
   "DateRange",
+  "Repeat",
 ]);
 
 /**
  * Remark plugin that fails a page naming a filter with a URL key the app
- * owns — as an input's `id` or in any tag's `filters` — at the position
- * of the attribute that does it. Only ids written as literals are read: an
- * id computed by an expression is not known until the page runs.
+ * owns — as an input's or a repeat's `id`, or in a tag's `filter`/`filters`
+ * — at the position of the attribute that does it. Only ids written as
+ * literals are read: an id computed by an expression is not known until the
+ * page runs.
  *
  * @example
  * await compile('<TextInput id="edit" />', {
@@ -82,9 +92,9 @@ function namesFilterIds(
   tagName: string | null,
   attribute: MdxJsxAttribute,
 ): boolean {
-  if (attribute.name === "filters") return true;
+  if (FILTER_ATTRIBUTES.has(attribute.name)) return true;
   if (attribute.name !== "id" || tagName === null) return false;
-  return FILTER_INPUT_TAGS.has(tagName);
+  return FILTER_ID_TAGS.has(tagName);
 }
 
 /**

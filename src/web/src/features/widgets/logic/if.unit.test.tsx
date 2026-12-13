@@ -10,15 +10,23 @@ import { countingDb, ORDERS } from "./logic.fixture";
 /** Mounts one `<If>` inside its `<Conditional>` as a page compiles it. */
 function mountIf(props: {
   data?: string;
+  filter?: string;
   filters?: string[];
-  condition?: "has_rows" | "no_rows" | "nonsense";
+  condition?: string;
   db?: FakeDuckDb;
   url?: string;
 }) {
-  const { data = "orders", filters, condition, db, url } = props;
+  const { filter, filters, condition, db, url } = props;
+  // A filter branch names no fence: `data` defaults only for the count source.
+  const data = filter === undefined ? (props.data ?? "orders") : props.data;
   return renderWithRegistry(
     <Conditional>
-      <If data={data} filters={filters as never} condition={condition as never}>
+      <If
+        data={data}
+        filter={filter}
+        filters={filters as never}
+        condition={condition as never}
+      >
         <p>matched</p>
       </If>
       <Else>
@@ -117,5 +125,68 @@ describe("If", () => {
     expect(screen.queryByText("matched")).toBeNull();
     expect(screen.queryByText("unmatched")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("If filter", () => {
+  /** A branch reading `channel` instead of counting a fence. */
+  const filterBranch = (condition: string, url: string) =>
+    mountIf({ filter: "channel", data: undefined, condition, url });
+
+  it("renders its content for condition=has_value when the filter holds a pick", () => {
+    filterBranch("has_value", "?channel=Direct");
+
+    expect(screen.getByText("matched")).toBeVisible();
+  });
+
+  it("renders nothing for condition=has_value when the filter holds nothing", () => {
+    filterBranch("has_value", "?region=West");
+
+    expect(screen.getByText("unmatched")).toBeVisible();
+    expect(screen.queryByText("matched")).toBeNull();
+  });
+
+  it("renders its content for condition=no_value when the filter holds nothing", () => {
+    filterBranch("no_value", "?region=West");
+
+    expect(screen.getByText("matched")).toBeVisible();
+  });
+
+  it("renders nothing for condition=no_value when the filter holds a pick", () => {
+    filterBranch("no_value", "?channel=Direct");
+
+    expect(screen.getByText("unmatched")).toBeVisible();
+    expect(screen.queryByText("matched")).toBeNull();
+  });
+
+  it("reports a row condition on a filter branch as the wrong pair", () => {
+    filterBranch("has_rows", "?channel=Direct");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      'condition="has_rows" on a filter is not one of has_value, no_value',
+    );
+  });
+
+  it("reports both sources as a misuse", () => {
+    mountIf({ filter: "channel", data: "orders", url: "?channel=Direct" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "<If> takes either a data prop or a filter prop, not both",
+    );
+  });
+
+  it("names the filter source when neither source is given", () => {
+    renderWithRegistry(
+      <Conditional>
+        <If data={undefined} condition="has_value">
+          child
+        </If>
+      </Conditional>,
+      { blocks: [] },
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "<If> requires a data prop naming a query, or a filter prop naming a filter",
+    );
   });
 });

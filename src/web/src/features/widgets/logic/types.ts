@@ -7,16 +7,25 @@ export interface ConditionalProps {
   readonly children?: ReactNode;
 }
 
-/** The two questions a branch asks of its count. */
-export type BranchCondition = "has_rows" | "no_rows";
+/** The two questions a branch asks of a fence's row count. */
+export type RowCondition = "has_rows" | "no_rows";
+
+/** The two questions a branch asks of a filter's value. */
+export type FilterCondition = "has_value" | "no_value";
+
+/** Every condition a branch accepts; which pair is legal follows its source. */
+export type BranchCondition = RowCondition | FilterCondition;
 
 /**
- * Props of `<If>` and `<ElseIf>` — one count of `data`'s rows under the
- * `filters` ids, asked as `condition`. `branchIndex` is placed by
- * `<Conditional>`, which owns the chain; MDX never authors it.
+ * Props of `<If>` and `<ElseIf>` — one question about one source, asked as
+ * `condition`: either a count of `data`'s rows under the `filters` ids, or
+ * the value held by the `filter` id. Exactly one source is required.
+ * `branchIndex` is placed by `<Conditional>`, which owns the chain; MDX
+ * never authors it.
  */
 export interface BranchProps {
   readonly data?: string;
+  readonly filter?: string;
   readonly filters?: FilterIds;
   readonly condition?: BranchCondition;
   readonly children?: ReactNode;

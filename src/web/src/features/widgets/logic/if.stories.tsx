@@ -59,6 +59,68 @@ export const NoRows: Story = {
   },
 };
 
+/** A filter source with a pick held shows its children, no query involved. */
+export const FilterHoldsValue: Story = {
+  args: {
+    data: undefined,
+    filter: "channel",
+    filters: undefined,
+    condition: "has_value",
+    children: <Callout title="Channel">Showing your pick.</Callout>,
+  },
+  render: inChain,
+  decorators: [withPageFilters(new FakeFilterUrlPort("?channel=Direct"))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Channel")).toBeVisible();
+  },
+};
+
+/** `no_value` is the companion half: the reader picked nothing yet. */
+export const FilterEmpty: Story = {
+  args: {
+    data: undefined,
+    filter: "channel",
+    filters: undefined,
+    condition: "no_value",
+    children: <Callout title="Pick a channel">Nothing picked yet.</Callout>,
+  },
+  render: inChain,
+  decorators: [withPageFilters(new FakeFilterUrlPort(""))],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Pick a channel")).toBeVisible();
+  },
+};
+
+/** The two condition families are not interchangeable: a row question on a
+ * filter names the pair that answers it. */
+export const RowConditionOnFilter: Story = {
+  args: {
+    data: undefined,
+    filter: "channel",
+    filters: undefined,
+    condition: "has_rows" as never,
+  },
+  render: inChain,
+  decorators: [withPageFilters(new FakeFilterUrlPort("?channel=Direct"))],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent(
+      'condition="has_rows" on a filter is not one of has_value, no_value',
+    );
+  },
+};
+
+/** Both sources at once is a misuse; the branch says so instead of guessing. */
+export const BothSources: Story = {
+  args: { filter: "channel" },
+  render: inChain,
+  decorators: [withPageFilters(new FakeFilterUrlPort("?channel=Direct"))],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent(
+      "<If> takes either a data prop or a filter prop, not both",
+    );
+  },
+};
+
 /** MDX props bypass the type system: an unknown condition lists the two it accepts. */
 export const WrongCondition: Story = {
   args: { condition: "has_data" as never },
