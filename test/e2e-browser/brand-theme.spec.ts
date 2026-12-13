@@ -225,10 +225,16 @@ for (const colorScheme of ["light", "dark"] as const) {
       expect(await paintedRgb(page, surface)).toEqual(
         await paintedRgb(page, brand.background),
       );
-      expect(await heatmapRamp(page)).toEqual([
-        brand.background,
-        brand.scaleEnd,
-      ]);
+      const ramp = await heatmapRamp(page);
+      if (colorScheme === "light") {
+        // A light surface runs from the brand's page background to its scale.
+        expect(ramp).toEqual([brand.background, brand.scaleEnd]);
+      } else {
+        // A dark surface runs from the brand's scale to a lighter step of it,
+        // so a cell carrying data never sinks into the card beside it.
+        expect(ramp?.[0]).toBe(brand.scaleEnd);
+        expect(ramp?.[1]).not.toBe(brand.scaleEnd);
+      }
       const palette = (await optionAt(page, 0)).color;
       expect(palette?.slice(0, 2)).toEqual([
         brand.series1,

@@ -83,6 +83,15 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
     drawn: [{ tag: /<Heatmap\b/g, live: charts }],
   },
   {
+    route: "/components/calendar-heatmap",
+    file: "pages/components/calendar-heatmap.md",
+    // The filter example pairs the calendar with a Dropdown.
+    drawn: [
+      { tag: /<CalendarHeatmap\b/g, live: charts },
+      { tag: /<Dropdown\b/g, live: comboboxes },
+    ],
+  },
+  {
     route: "/components/pie-chart",
     file: "pages/components/pie-chart.md",
     // The filter example pairs the ring with a MultiSelect, the

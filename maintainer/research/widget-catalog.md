@@ -41,7 +41,7 @@ Status vocabulary: `SL-NNN` backlog row · `later` deferred milestone · `—` n
 | `<WaterfallChart>`  | evidence `waterfall_chart`                    | SL-083 |
 | `<BubbleChart>`     | evidence `bubble_chart`                       | later  |
 | `<ChordChart>`      | evidence `chord_chart`                        | later  |
-| `<CalendarHeatmap>` | evidence `calendar_heatmap`                   | later  |
+| `<CalendarHeatmap>` | evidence `calendar_heatmap`                   | SL-084 |
 | `<Map>`             | evidence `map`/`custom_map` · streamlit `map` | later  |
 | reference marks     | evidence `reference_line/area/point`          | later  |
 | custom spec         | evidence `custom_echart`                      | later  |

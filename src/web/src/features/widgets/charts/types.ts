@@ -180,8 +180,10 @@ export interface ChartTokens {
   readonly axis: string;
   /** Split lines and heatmap cell borders. */
   readonly border: string;
-  /** The page surface behind the chart — the heatmap ramp's zero end. */
+  /** The page surface behind the chart — a light ramp's zero end. */
   readonly background: string;
+  /** The card surface a widget sits on — the surface a ramp's floor is measured against. */
+  readonly card: string;
   readonly popover: string;
   readonly popoverBorder: string;
   /** A label inside a mark sits on the series fill, not on the page. */
@@ -493,6 +495,64 @@ export interface HeatmapChartProps extends Omit<
   "y" | "series" | "stacked" | "color" | "seriesColors" | "select"
 > {
   readonly y: string;
+  readonly value: string;
+  readonly valueFmt?: string;
+  readonly colorScale?: string | readonly string[];
+}
+
+/**
+ * One calendar cell: its UTC day key — `YYYY-MM-DD`, the spelling echarts'
+ * calendar coordinate reads — and the measure that colours it.
+ */
+export interface CalendarDay {
+  readonly day: string;
+  readonly value: number;
+}
+
+/**
+ * The calendar model: one day per observed date, strictly ascending and
+ * unique, the distinct years the days fall in (one `calendar` coordinate
+ * per year), and the value span the colour strip reads. A blank day is a
+ * day the fence never returned — the grid draws no cell there.
+ */
+export interface CalendarModel {
+  readonly years: readonly number[];
+  readonly days: readonly CalendarDay[];
+  readonly min: number;
+  readonly max: number;
+}
+
+/** The column bindings a calendar resolves against result rows. */
+export interface CalendarSpec {
+  readonly date: string;
+  readonly value: string;
+}
+
+/**
+ * `<CalendarHeatmap>`'s prop surface — the shared chart props minus the
+ * bindings a calendar has no use for (two axes, series, stack, the colour
+ * palette, value labels, axis names and the category formats), plus `date`
+ * and `value` naming the result columns and `colorScale` steering the
+ * `visualMap` ramp. No `select`: a calendar cell publishes no gesture, and
+ * the model carries the ISO day rather than the fence's raw date cell.
+ */
+export interface CalendarHeatmapProps extends Omit<
+  SeriesChartProps,
+  | "x"
+  | "y"
+  | "series"
+  | "stacked"
+  | "color"
+  | "seriesColors"
+  | "select"
+  | "xFmt"
+  | "yFmt"
+  | "xTitle"
+  | "yTitle"
+  | "labels"
+  | "labelsFmt"
+> {
+  readonly date: string;
   readonly value: string;
   readonly valueFmt?: string;
   readonly colorScale?: string | readonly string[];

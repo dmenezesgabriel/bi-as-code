@@ -8,6 +8,7 @@ import {
   withQueryData,
   withThemeMode,
 } from "../../../../.storybook/decorators";
+import { cieLightness } from "./colour-math";
 import { Heatmap } from "./heatmap-chart";
 import {
   TREND_ROWS,
@@ -161,8 +162,9 @@ export const ConstantValue: Story = {
   },
 };
 
-/** The dark theme re-anchors the ramp on the dark surface — the "no data"
- * end blends into the dark `--background` instead of going white. */
+/** The dark theme runs the ramp from the accent to a lighter one — a
+ * sequential scale gains contrast by brightening on a dark surface, and a
+ * low stop darker than the card would sink into the empty cell beside it. */
 export const Dark: Story = {
   decorators: [
     withThemeMode("dark"),
@@ -170,15 +172,13 @@ export const Dark: Story = {
   ],
   play: async ({ canvasElement }) => {
     // appliedOption waits for the ready host — the dark theme's presence is
-    // implied by the ramp anchor, which only resolves to the dark surface
-    // when mode is dark.
+    // implied by the ramp, which only brightens with value on a dark surface.
     const option = await appliedOption<{
       visualMap?: { inRange?: { color?: string[] } }[];
     }>(canvasElement);
-    expect(option.visualMap?.[0]?.inRange?.color).toEqual([
-      "#0c0a09",
-      "#0072b2",
-    ]);
+    const [low, high] = option.visualMap?.[0]?.inRange?.color ?? [];
+    expect(low).toBe("#0072b2");
+    expect(cieLightness(high!)).toBeGreaterThanOrEqual(91);
   },
 };
 

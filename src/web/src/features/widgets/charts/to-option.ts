@@ -4,6 +4,7 @@ import { toPercentageStack } from "./stack";
 import { pinnedTimeTicks } from "./time-ticks";
 import { timeTickLabels } from "./date-tick-labels";
 import type {
+  CalendarHeatmapProps,
   CandlestickChartProps,
   ChartOption,
   ChartSeries,
@@ -524,6 +525,7 @@ type ChartKind =
   | "scatter"
   | "histogram"
   | "heatmap"
+  | "calendar"
   | "pie"
   | "funnel"
   | "treemap"
@@ -539,6 +541,7 @@ type ChartBindings =
   | SeriesChartProps
   | HistogramChartProps
   | HeatmapChartProps
+  | CalendarHeatmapProps
   | CategoryShareChartProps
   | TreemapChartProps
   | SankeyChartProps
@@ -561,6 +564,10 @@ export function describeChart(type: ChartKind, props: ChartBindings): string {
   if ("source" in props && "target" in props) {
     return `sankey chart of ${props.value} from ${props.source} to ${props.target}`;
   }
+  // A calendar binds date/value and has no x — it must be read before the
+  // heatmap and histogram branches, which both key on `value`.
+  if ("date" in props)
+    return `calendar heatmap of ${props.value} by ${props.date}`;
   // A heatmap binds x/y/value — its description names all three columns; a
   // histogram binds `value` alone (no x) and reads the distributed column.
   if ("value" in props && "x" in props) {

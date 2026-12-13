@@ -42,6 +42,18 @@ export async function contrastRatio(
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
+/**
+ * The CIE L* lightness a computed CSS colour paints — 0 at black, 100 at
+ * white — so a ramp's spread is measured on the perceptual scale.
+ *
+ * @example
+ * expect(await lstar(page, "#0072b2")).toBeLessThan(50);
+ */
+export async function lstar(page: Page, color: string): Promise<number> {
+  const y = luminance(await paintedRgb(page, color));
+  return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y;
+}
+
 function luminance(rgb: Rgb): number {
   const weights = [0.2126, 0.7152, 0.0722];
   return rgb

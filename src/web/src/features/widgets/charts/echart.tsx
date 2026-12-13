@@ -16,10 +16,12 @@ import {
 import {
   AriaComponent,
   BrushComponent,
+  CalendarComponent,
   GridComponent,
   LegendComponent,
   PolarComponent,
   RadarComponent,
+  TimelineComponent,
   ToolboxComponent,
   TooltipComponent,
   VisualMapComponent,
@@ -66,7 +68,11 @@ echarts.use([
   AriaComponent,
   LabelLayout,
   VisualMapComponent,
+  CalendarComponent,
   BrushComponent,
+  // ECharts' `media` queries ride the option manager the timeline component
+  // registers, so a responsive option is unbuildable without it.
+  TimelineComponent,
   RadarComponent,
   PolarComponent,
   ToolboxComponent,

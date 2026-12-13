@@ -20,6 +20,7 @@ export function readChartTokens(read: ReadToken): ChartTokens {
     axis: token("--chart-axis"),
     border: token("--border"),
     background: token("--background"),
+    card: token("--card"),
     popover: token("--popover"),
     popoverBorder: token("--popover-border"),
     labelInside: token("--chart-label-inside"),
