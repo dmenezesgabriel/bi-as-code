@@ -59,7 +59,7 @@ export function requireItemChildren<P extends object>(
   return items;
 }
 
-function nonBlankChildren(
+export function nonBlankChildren(
   children: ReactNode,
 ): ReturnType<typeof Children.toArray> {
   return Children.toArray(children).filter(
