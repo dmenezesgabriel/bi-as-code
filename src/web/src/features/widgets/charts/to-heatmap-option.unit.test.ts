@@ -71,9 +71,9 @@ describe("toHeatmapOption", () => {
     expect(visualMap.max).toBe(140);
     expect(visualMap.calculable).toBe(false);
     expect(visualMap.orient).toBe("horizontal");
-    // The default ramp anchors on the light surface to the first series
-    // accent so the "no data" end blends into the page.
-    expect(visualMap.inRange?.color).toEqual(["#ffffff", "#0072b2"]);
+    // The light ramp's low stop clears WCAG 1.4.11 against the card, so a
+    // cell carrying data never reads as the empty page surface.
+    expect(visualMap.inRange?.color).toEqual(["#009cee", "#004b76"]);
   });
 
   it("runs from a visible dim accent to a bright one on a dark surface", () => {
@@ -86,7 +86,7 @@ describe("toHeatmapOption", () => {
     expect(cieLightness(high)).toBeGreaterThanOrEqual(91);
   });
 
-  it("expands a lone colorScale color to [surface, color] per mode", () => {
+  it("expands a lone colorScale colour into a floor-clearing ramp per mode", () => {
     const light = option({ ...PROPS, colorScale: "#f59e0b" }).visualMap as {
       inRange?: { color?: unknown };
     };
@@ -95,7 +95,7 @@ describe("toHeatmapOption", () => {
       TREND_ROWS,
       DARK_CHART_TOKENS,
     ).visualMap as { inRange?: { color?: unknown } };
-    expect(light.inRange?.color).toEqual(["#ffffff", "#f59e0b"]);
+    expect(light.inRange?.color).toEqual(["#c4800a", "#563a04"]);
     const [, darkHigh] = dark.inRange?.color as [string, string];
     expect(cieLightness(darkHigh)).toBeGreaterThanOrEqual(91);
   });
@@ -141,7 +141,7 @@ describe("toHeatmapOption", () => {
       tokens,
     ).visualMap as { inRange?: { color?: unknown } };
 
-    expect(visualMap.inRange?.color).toEqual(["#ffffff", "#f59e0b"]);
+    expect(visualMap.inRange?.color).toEqual(["#c4800a", "#563a04"]);
   });
 
   it("prints a whole measure whole on the strip, with no format given", () => {
@@ -178,7 +178,7 @@ describe("toHeatmapOption", () => {
     };
     expect(visualMap.min).toBe(7);
     expect(visualMap.max).toBe(7);
-    expect(visualMap.inRange?.color).toEqual(["#ffffff", "#0072b2"]);
+    expect(visualMap.inRange?.color).toEqual(["#009cee", "#004b76"]);
   });
 
   it("formats a cell tooltip with the x/y/value rows", () => {

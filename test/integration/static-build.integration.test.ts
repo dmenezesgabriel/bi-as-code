@@ -20,22 +20,22 @@ import {
 const PAGE_MARKER = "static-build-marker-7f3a";
 const CSV = "id,region,amount\n1,West,10\n2,East,20\n";
 
-// The SPA entry's budget, checked after every build. Measured 2026-12-12
-// at 193,702 bytes raw / 61,757 gzip with the vendor chunks below
-// (181,727 / 58,102 on 2026-12-11, before the candle, bridge and combo
-// options joined the entry); the ceilings leave room for feature work
-// without letting a library land back in the entry unnoticed.
+// The SPA entry's budget, checked after every build. Measured 2026-12-13
+// at 223,797 bytes raw / 70,338 gzip with the vendor chunks below
+// (193,702 / 61,757 on 2026-12-12, before the map's projections, option
+// builder and source hook joined the entry); the ceilings leave room for
+// feature work without letting a library land back in the entry unnoticed.
 const ENTRY_RAW_BUDGET = 350_000;
 const ENTRY_GZIP_BUDGET = 120_000;
 // Entry plus every vendor chunk a page loads up front: the whole initial
 // JS graph. A static vendor split moves bytes out of the entry, so this is
 // what keeps the total honest until route-level loading owns it. Measured
-// 2026-12-12 at 1,849,505 with every chart family the widget map registers
-// and the reference marks (1,813,397 before them; the `markLine`/`markArea`/
-// `markPoint` components plus the overlay builder cost +36,108) — the
-// ceiling is that graph plus room for the next family, not slack for a
-// library, which would add hundreds of kB.
-const INITIAL_JS_BUDGET = 1_870_000;
+// 2026-12-13 at 1,898,311 with every chart family the widget map registers
+// (1,849,505 before the map: the `MapChart` and `GeoComponent` registration,
+// the two projections, the option builder, the source hook and the region
+// interactor cost +48,806) — the ceiling is that graph plus room for the next
+// family, not slack for a library, which would add hundreds of kB.
+const INITIAL_JS_BUDGET = 1_920_000;
 const VENDOR_CHUNKS = ["echarts", "duckdb", "react-vendor", "ui-vendor"];
 const PARQUET_STUB = Buffer.from([0x50, 0x41, 0x52, 0x31, 0xde, 0xad]);
 

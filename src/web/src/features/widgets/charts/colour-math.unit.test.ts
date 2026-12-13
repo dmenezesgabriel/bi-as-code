@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   cieLightness,
   contrastRatio,
+  darken,
   liftToContrast,
   liftToLightness,
   lighten,
   relativeLuminance,
+  sinkToContrast,
+  sinkToLightness,
 } from "./colour-math";
 
 describe("relativeLuminance", () => {
@@ -98,5 +101,47 @@ describe("liftToContrast", () => {
 
   it("stops at white when the surface leaves no room to clear the floor", () => {
     expect(liftToContrast("#ffffff", "#ffffff", 3)).toBe("#ffffff");
+  });
+});
+
+describe("darken", () => {
+  it("lowers a colour's lightness and keeps its hue", () => {
+    expect(darken("#0072b2", 0)).toBe("#0072b2");
+    expect(relativeLuminance(darken("#0072b2", 0.1))).toBeLessThan(
+      relativeLuminance("#0072b2"),
+    );
+  });
+
+  it("clamps at black", () => {
+    expect(darken("#0a0a0a", 0.5)).toBe("#000000");
+  });
+});
+
+describe("sinkToContrast", () => {
+  it("leaves a colour that already clears the floor", () => {
+    expect(sinkToContrast("#0072b2", "#ffffff", 3)).toBe("#0072b2");
+  });
+
+  it("darkens a pale accent until it clears the floor on a light surface", () => {
+    const sunk = sinkToContrast("#f59e0b", "#ffffff", 3);
+    expect(contrastRatio(sunk, "#ffffff")).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(sunk, "#ffffff")).toBeLessThan(3.5);
+    expect(relativeLuminance(sunk)).toBeLessThan(relativeLuminance("#f59e0b"));
+  });
+
+  it("stops at black when the surface leaves no room to clear the floor", () => {
+    expect(sinkToContrast("#000000", "#ffffff", 3)).toBe("#000000");
+  });
+});
+
+describe("sinkToLightness", () => {
+  it("darkens an accent to a target L*", () => {
+    const dark = sinkToLightness("#0072b2", 30);
+    expect(cieLightness(dark)).toBeLessThanOrEqual(30);
+    expect(relativeLuminance(dark)).toBeLessThan(relativeLuminance("#0072b2"));
+  });
+
+  it("stops at black", () => {
+    expect(sinkToLightness("#000000", 30)).toBe("#000000");
   });
 });

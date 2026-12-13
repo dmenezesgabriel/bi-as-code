@@ -100,15 +100,15 @@ export const ValueFormat: Story = {
   },
 };
 
-/** `colorScale` with one colour expands to a surface-anchored gradient. */
+/** `colorScale` with one colour expands to a ramp that clears the floor. */
 export const ColorScale: Story = {
   args: { colorScale: "#d97706" },
   decorators: DAILY,
   play: async ({ canvasElement }) => {
     const option = await appliedOption<CalendarOptionProbe>(canvasElement);
     expect(option.visualMap?.[0]?.inRange?.color).toEqual([
-      "#ffffff",
       "#d97706",
+      "#613705",
     ]);
   },
 };

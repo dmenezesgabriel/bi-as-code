@@ -1,8 +1,9 @@
 # bi-as-code's loop (opencode, opencode-go/deepseek-v4.1-flash at high effort, falling back to Devin's deepseek-v4-1-flash-1017-high on a limit; both read images), run by the autopilot CLI: `autopilot run` from this directory.
 # Modeled on jupydroid's autopilot.yaml (opencode-go main pool, Devin fallback pool) with bi-as-code's backlog path (`maintainer/backlog.md`), `devjob` preflight wrapper, and browser/vite leftover checks.
 # claude stays declared so `autopilot use --harness claude` keeps sonnet at high effort (never the default — reserved for the orchestrator).
-# Note: shared `~/.local/bin/autopilot-review-ship.mts` hardcodes `docs/backlog.md` while bi-as-code uses `maintainer/backlog.md`, so `on.iteration_done` is omitted and the orchestrator reviews every shipped commit directly.
+# Note: `on.iteration_done` runs `doc-drift-check` through the local overlay `.agents/autopilot/doc-framework.yaml` (find-doc-drift at error severity on the committed tree). Ship review stays with the orchestrator: the shared `~/.local/bin/autopilot-review-ship.mts` hardcodes `docs/backlog.md` while bi-as-code uses `maintainer/backlog.md`, so the overlay adds no review handler.
 version: 1
+extends: .agents/autopilot/doc-framework.yaml
 harness: opencode
 harnesses:
   claude: { model: sonnet, effort: high, modes: { execute: bypassPermissions } }

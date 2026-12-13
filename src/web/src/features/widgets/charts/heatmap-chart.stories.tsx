@@ -87,7 +87,7 @@ export const WeeklyGrid: Story = {
   },
 };
 
-/** `colorScale` with one color expands to a surface-anchored gradient. */
+/** `colorScale` with one colour expands to a ramp that clears the floor. */
 export const SingleColorScale: Story = {
   args: { colorScale: "#d97706" },
   decorators: [withQueryData([WEEKLY_TREND], dbWith(TREND_ROWS))],
@@ -96,8 +96,8 @@ export const SingleColorScale: Story = {
       visualMap?: { inRange?: { color?: string[] } }[];
     }>(canvasElement);
     expect(option.visualMap?.[0]?.inRange?.color).toEqual([
-      "#ffffff",
       "#d97706",
+      "#613705",
     ]);
   },
 };
@@ -185,7 +185,7 @@ export const Dark: Story = {
 type RampOption = { visualMap?: { inRange?: { color?: string[] } }[] };
 
 /** A one-colour brand scale (`brand.scale` in `biac.config.ts`) ramps from
- * the surface to the brand colour on every heatmap without its own
+ * a visible tint to the brand colour on every heatmap without its own
  * `colorScale`. */
 export const BrandScale: Story = {
   beforeEach: injectBrandStyle(":root, .light { --chart-scale: #1e40af; }"),
@@ -193,8 +193,8 @@ export const BrandScale: Story = {
   play: async ({ canvasElement }) => {
     const option = await appliedOption<RampOption>(canvasElement);
     expect(option.visualMap?.[0]?.inRange?.color).toEqual([
-      "#ffffff",
-      "#1e40af",
+      "#758ee7",
+      "#1d3da6",
     ]);
   },
 };
@@ -227,8 +227,8 @@ export const WidgetScaleOverBrand: Story = {
   play: async ({ canvasElement }) => {
     const option = await appliedOption<RampOption>(canvasElement);
     expect(option.visualMap?.[0]?.inRange?.color).toEqual([
-      "#ffffff",
       "#d97706",
+      "#613705",
     ]);
   },
 };

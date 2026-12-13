@@ -51,6 +51,32 @@ export function cieLightness(hex: string): number {
 }
 
 /**
+ * `hex` with its HSL lightness moved by `delta` (−1…1) and clamped at black
+ * or white. Keeps the hue and saturation, so an accent brightens or sinks
+ * into itself rather than into a different colour family.
+ */
+function shiftLightness(hex: string, delta: number): string {
+  const [red, green, blue] = channels(hex).map((value) => value / 255) as [
+    number,
+    number,
+    number,
+  ];
+  const [hue, saturation, lightness] = toHsl(red, green, blue);
+  const shifted = Math.min(1, Math.max(0, lightness + delta));
+  if (saturation === 0) return fromRgb(shifted, shifted, shifted);
+  const chroma =
+    shifted < 0.5
+      ? shifted * (1 + saturation)
+      : shifted + saturation - shifted * saturation;
+  const base = 2 * shifted - chroma;
+  return fromRgb(
+    hueToRgb(base, chroma, hue + 1 / 3),
+    hueToRgb(base, chroma, hue),
+    hueToRgb(base, chroma, hue - 1 / 3),
+  );
+}
+
+/**
  * `hex` with its HSL lightness raised by `amount` (0…1), clamped at white.
  * Keeps the hue and saturation, so a brand accent brightens into itself
  * rather than into a different family.
@@ -59,24 +85,19 @@ export function cieLightness(hex: string): number {
  * lighten("#0072b2", 0.18); // "#0fa9ff"
  */
 export function lighten(hex: string, amount: number): string {
-  const [red, green, blue] = channels(hex).map((value) => value / 255) as [
-    number,
-    number,
-    number,
-  ];
-  const [hue, saturation, lightness] = toHsl(red, green, blue);
-  const lifted = Math.min(1, lightness + amount);
-  if (saturation === 0) return fromRgb(lifted, lifted, lifted);
-  const chroma =
-    lifted < 0.5
-      ? lifted * (1 + saturation)
-      : lifted + saturation - lifted * saturation;
-  const base = 2 * lifted - chroma;
-  return fromRgb(
-    hueToRgb(base, chroma, hue + 1 / 3),
-    hueToRgb(base, chroma, hue),
-    hueToRgb(base, chroma, hue - 1 / 3),
-  );
+  return shiftLightness(hex, amount);
+}
+
+/**
+ * `hex` with its HSL lightness lowered by `amount` (0…1), clamped at black.
+ * The inverse of `lighten`, so a pale accent darkens into itself on a light
+ * surface.
+ *
+ * @example
+ * darken("#f59e0b", 0.1); // "#c57f08"
+ */
+export function darken(hex: string, amount: number): string {
+  return shiftLightness(hex, -amount);
 }
 
 /**
@@ -119,6 +140,47 @@ export function liftToLightness(hex: string, target: number): string {
     lifted = lighten(lifted, 0.02);
   }
   return lifted;
+}
+
+/**
+ * The first of `hex` and its 2%-darker steps that clears `floor` against
+ * `surface`, or black when even the darkest step cannot. A pale accent on a
+ * light surface sinks until a cell carrying data is distinguishable from
+ * the card.
+ *
+ * @example
+ * sinkToContrast("#f59e0b", "#ffffff", 3); // "#b45309"
+ */
+export function sinkToContrast(
+  hex: string,
+  surface: string,
+  floor: number,
+): string {
+  let sunk = hex;
+  for (let step = 0; step < 50; step++) {
+    if (contrastRatio(sunk, surface) >= floor) return sunk;
+    if (sunk === "#000000") return sunk;
+    sunk = darken(sunk, 0.02);
+  }
+  return sunk;
+}
+
+/**
+ * The first of `hex` and its 2%-darker steps whose CIE L* reaches `target`
+ * going down, or black when the darkest step cannot. A light ramp's dark
+ * end stays clearly below its floor tint, so the scale grades.
+ *
+ * @example
+ * sinkToLightness("#0072b2", 30); // "#002c47"
+ */
+export function sinkToLightness(hex: string, target: number): string {
+  let sunk = hex;
+  for (let step = 0; step < 50; step++) {
+    if (cieLightness(sunk) <= target) return sunk;
+    if (sunk === "#000000") return sunk;
+    sunk = darken(sunk, 0.02);
+  }
+  return sunk;
 }
 
 /** The three channels of a `#rrggbb` colour, or an error naming the value. */

@@ -22,6 +22,7 @@ import { useBrushSelect } from "./use-brush-select";
 import { useChartReferences } from "./use-chart-references";
 import { useLegendSelect } from "./use-legend-select";
 import { usePointSelect } from "./use-point-select";
+import { useRegionSelect } from "./use-region-select";
 
 interface BoundChartProps<M> {
   data: string;
@@ -39,6 +40,12 @@ interface BoundChartProps<M> {
   select?: "crossfilter";
   /** The column a mark click predicates — the `x` binding on series and scatter charts. */
   pointField?: string;
+  /**
+   * The column a *region* click predicates — a map's `id` binding. A map
+   * datum is `{name, value}`, not an `[x, y]` tuple, so its click reads the
+   * feature's name through its own interactor rather than `pointField`.
+   */
+  regionField?: string;
   /**
    * The reference marks the chart tag authored as children, or the misuse
    * that must replace the plot. Resolved against this page's registry (a
@@ -124,6 +131,7 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
     client,
   );
   const legend = useLegendSelect(client);
+  const region = useRegionSelect(props.regionField, client);
   const brush = useBrushSelect(client);
   const refs = useChartReferences(props.references);
   const rows = result?.status === "success" ? result.rows : undefined;
@@ -206,10 +214,11 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
             // axis/targets — no ref, no render-phase mutation. `optionApplied`
             // composes every interactor's restore so a notMerge repaint keeps
             // the brush extent, the point dim, and the held legend toggles.
+            const click = point.click ?? region.click;
             const events: EChartEvents | undefined =
-              point.click || axis || legendTarget
+              click || axis || legendTarget
                 ? {
-                    click: point.click,
+                    click,
                     ...(axis
                       ? {
                           brushSelected: (params) =>
@@ -226,6 +235,7 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
                     optionApplied: (instance) => {
                       if (axis) brush.optionApplied(instance);
                       point.optionApplied(instance);
+                      region.optionApplied(instance);
                       legend.optionApplied(instance);
                     },
                   }

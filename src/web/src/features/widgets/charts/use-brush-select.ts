@@ -15,7 +15,7 @@ import type {
   XAxisKind,
 } from "./types";
 import { useChartPublish } from "./use-chart-publish";
-import { sameX } from "./use-point-select";
+import { sameX } from "./mark-selection";
 
 /** Mosaic `Interval1D`'s publish guard: extents within this epsilon are one. */
 const EPSILON = 1e-12;

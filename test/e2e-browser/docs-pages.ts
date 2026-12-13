@@ -92,6 +92,17 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
     ],
   },
   {
+    route: "/components/map",
+    file: "pages/components/map.md",
+    // The filter example pairs the map with a Dropdown, the cross-filter
+    // example with a table of the rows it narrows.
+    drawn: [
+      { tag: /<Map\b/g, live: charts },
+      { tag: /<Dropdown\b/g, live: comboboxes },
+      { tag: /<Table\b/g, live: resultTables },
+    ],
+  },
+  {
     route: "/components/pie-chart",
     file: "pages/components/pie-chart.md",
     // The filter example pairs the ring with a MultiSelect, the

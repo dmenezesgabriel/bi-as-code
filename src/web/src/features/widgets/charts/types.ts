@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { QueryShape } from "../../crossfilter/types";
 import type { Row } from "../../data/types";
 import type { FilterIds } from "../../filters/filter-ids";
+import type { MapLoader } from "./map-geojson";
 
 /**
  * The option bag `<EChart>` hands to `setOption` — re-exported from
@@ -559,6 +560,114 @@ export interface CalendarHeatmapProps extends Omit<
   readonly value: string;
   readonly valueFmt?: string;
   readonly colorScale?: string | readonly string[];
+}
+
+/**
+ * One map region: the name a GeoJSON feature carries — the cell the fence
+ * returns in `id`'s column — and the measure that colours it.
+ */
+export interface MapRegion {
+  readonly id: string;
+  readonly value: number;
+}
+
+/**
+ * The choropleth model: one region per matched row (a row whose id no
+ * feature names draws nothing), in the fence's row order, and the value span
+ * the colour strip reads. A region the fence returns twice keeps its last
+ * row, as a calendar's repeated day does.
+ */
+export interface MapAreaModel {
+  readonly kind: "area";
+  readonly regions: readonly MapRegion[];
+  readonly min: number;
+  readonly max: number;
+}
+
+/**
+ * One located point: `lon`/`lat` place it on the geography — both inside the
+ * projection's bounds — and `value` colours it when the page binds one.
+ */
+export interface MapPoint {
+  readonly lon: number;
+  readonly lat: number;
+  readonly value: number | null;
+}
+
+/**
+ * The point model: one point per row with a usable coordinate, in the
+ * fence's row order. `min`/`max` span the bound `value` column and are null
+ * when it is unbound or nothing draws.
+ */
+export interface MapPointsModel {
+  readonly kind: "points";
+  readonly points: readonly MapPoint[];
+  readonly min: number | null;
+  readonly max: number | null;
+}
+
+/**
+ * The two shapes one `<Map>` draws — discriminated so an option builder
+ * narrows to the model it was given instead of re-reading the tag's props.
+ */
+export type MapModel = MapAreaModel | MapPointsModel;
+
+/** The bindings a choropleth resolves against result rows. */
+export interface MapAreaSpec {
+  readonly id: string;
+  readonly value: string;
+}
+
+/** The bindings a point layer resolves against result rows. */
+export interface MapPointsSpec {
+  readonly lat: string;
+  readonly lon: string;
+  readonly value?: string;
+}
+
+/**
+ * `<Map>`'s prop surface: the shapes from `geojson`, the regions from an
+ * `id` + `value` pair, the points from `lat` + `lon` (with an optional
+ * `value` colour). It is the first chart tag that binds a second data
+ * source — a shape document beside the fence — so `loader` is its network
+ * seam and the default reads the file.
+ */
+export interface MapProps extends Omit<
+  SeriesChartProps,
+  | "x"
+  | "y"
+  | "series"
+  | "stacked"
+  | "color"
+  | "seriesColors"
+  | "labels"
+  | "labelsFmt"
+  | "xFmt"
+  | "yFmt"
+  | "xTitle"
+  | "yTitle"
+  | "children"
+> {
+  /** Project-relative GeoJSON path, e.g. `data/world-countries.geojson`. */
+  readonly geojson: string;
+  /** The GeoJSON property a region row matches (default `name`). */
+  readonly feature?: string;
+  /** Choropleth: the result column whose cells the features name. */
+  readonly id?: string;
+  /** Choropleth: the numeric column that colours each region. */
+  readonly value?: string;
+  /** Points: the numeric latitude column. */
+  readonly lat?: string;
+  /** Points: the numeric longitude column. */
+  readonly lon?: string;
+  readonly valueFmt?: string;
+  readonly colorScale?: string | readonly string[];
+  /** Initial zoom of a roamable map, in echarts scale (1 fits the shapes). */
+  readonly zoom?: number;
+  /** Let the wheel zoom and a drag pan. Off by default so the page scrolls. */
+  readonly roam?: boolean;
+  /** Replaces the network read of `geojson` — stories and tests pass a fake. */
+  readonly loader?: MapLoader;
 }
 
 /**

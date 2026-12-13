@@ -46,6 +46,7 @@ describe("dataMediaType", () => {
     ["orders.csv", "text/csv"],
     ["orders.tsv", "text/tab-separated-values"],
     ["orders.json", "application/json"],
+    ["countries.geojson", "application/geo+json"],
     ["orders.parquet", "application/vnd.apache.parquet"],
     ["orders.arrow", "application/vnd.apache.arrow.file"],
     ["editor.png", "image/png"],

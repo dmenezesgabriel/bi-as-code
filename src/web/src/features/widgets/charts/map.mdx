@@ -1,0 +1,84 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as MapStories from "./map.stories";
+
+<Meta of={MapStories} />
+
+# Map
+
+`<Map>` draws one layer over a geography a project file defines. `geojson` names a GeoJSON document in `data/` — the shapes — and the bindings decide the layer: `id` and `value` fill each shape a row names (a choropleth), `lat` and `lon` place a dot per row. One tag draws one layer.
+
+The shapes are the page's, not a built-in list. Two pages reading the same file read it once: the document is fetched, parsed and registered under its path, and a second map on the page costs no request.
+
+The reader-facing reference is `docs/pages/components/map.md` (`/components/map` in `bin/biac dev docs`); each example there has a story here.
+
+## Examples
+
+### Regions from a query
+
+`id` names the column whose cells the shapes' names match, `value` the numeric column that colours each region. The strip under the map shows the span, and a shape no row names keeps the page surface behind it.
+
+<Canvas of={MapStories.Choropleth} />
+
+The region tooltip names the shape and its formatted value.
+
+<Canvas of={MapStories.RegionTooltip} />
+
+### Points from coordinates
+
+`lat` and `lon` name the coordinate columns and the map places one dot per row on the shapes' projection. With `value` bound the dots are coloured through the strip; without it they are one colour.
+
+<Canvas of={MapStories.Points} />
+
+<Canvas of={MapStories.PointsUncoloured} />
+
+### Value format
+
+`valueFmt` formats the strip's ends and the value in the tooltip with a format code from the Value page.
+
+<Canvas of={MapStories.ValueFormat} />
+
+### Without the colour strip
+
+`legend={false}` hides the strip and gives its room back to the shapes; the tooltip still reads each region's value.
+
+<Canvas of={MapStories.WithoutLegend} />
+
+### A custom feature property
+
+`feature` names the GeoJSON property a row's id matches when the file does not use `name`.
+
+<Canvas of={MapStories.CustomFeatureProperty} />
+
+### Title and subtitle
+
+`title` heads the map and `subtitle` sits under it, both above the shapes.
+
+<Canvas of={MapStories.Titled} />
+
+### Height
+
+`height` sets the map's height in pixels; the width always fills the column.
+
+<Canvas of={MapStories.Height} />
+
+### SVG renderer
+
+`renderer="svg"` draws the shapes as SVG instead of on a canvas, which keeps them sharp when zoomed or printed.
+
+<Canvas of={MapStories.SvgRenderer} />
+
+### Dark mode
+
+The same map on the dark surface, with the ramp measured against the card it sits on.
+
+<Canvas of={MapStories.DarkMode} />
+
+### Empty and error faces
+
+A filtered-empty fence keeps the map's height with its "0 rows" face; a document that cannot be read names the file and the reason; a tag that binds no layer says what it is missing.
+
+<Canvas of={MapStories.NoRows} />
+
+<Canvas of={MapStories.BrokenDocument} />
+
+<Canvas of={MapStories.UnboundTag} />

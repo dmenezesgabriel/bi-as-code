@@ -2,12 +2,8 @@ import { act } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { EChartsType } from "echarts/core";
 import type { ChartClickParams } from "./types";
-import {
-  dimSeriesData,
-  nextPointValues,
-  pointSelectClause,
-  usePointSelect,
-} from "./use-point-select";
+import { nextPointValues, pointSelectClause } from "./mark-selection";
+import { dimSeriesData, usePointSelect } from "./use-point-select";
 import {
   expectPublishedToOthers,
   IdleQueryClient,

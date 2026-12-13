@@ -4,11 +4,27 @@ import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { cieLightness, contrastRatio, relativeLuminance } from "./colour-math";
 
 describe("colorRamp", () => {
-  it("anchors a light surface on the background, accent on top", () => {
-    expect(colorRamp("#f59e0b", LIGHT_CHART_TOKENS)).toEqual([
-      "#ffffff",
-      "#f59e0b",
-    ]);
+  /** The invariants every light-surface ramp holds: a floor at its low stop,
+   * the page surface left for the empty state, and a graded scale. */
+  function expectLightRamp(accent: string): void {
+    const [low, high] = colorRamp(accent, LIGHT_CHART_TOKENS) as [
+      string,
+      string,
+    ];
+    expect(
+      contrastRatio(low, LIGHT_CHART_TOKENS.card),
+      `${accent} → ${low}`,
+    ).toBeGreaterThanOrEqual(3);
+    expect(low).not.toBe(LIGHT_CHART_TOKENS.background);
+    expect(cieLightness(low) - cieLightness(high)).toBeGreaterThanOrEqual(30);
+  }
+
+  it("holds a light surface's low stop at the floor, never the page background", () => {
+    expectLightRamp("#0072b2");
+  });
+
+  it("sinks a pale accent so the light ramp still grades and clears the floor", () => {
+    expectLightRamp("#f59e0b");
   });
 
   it("runs a dark surface from a visible dim accent to a pale tint", () => {
@@ -49,10 +65,14 @@ describe("colorRamp", () => {
   });
 
   it("falls back to the theme scale when none is set", () => {
-    expect(colorRamp(undefined, LIGHT_CHART_TOKENS)).toEqual([
-      "#ffffff",
-      "#0072b2",
-    ]);
+    const [low, high] = colorRamp(undefined, LIGHT_CHART_TOKENS) as [
+      string,
+      string,
+    ];
+    expect(contrastRatio(low, LIGHT_CHART_TOKENS.card)).toBeGreaterThanOrEqual(
+      3,
+    );
+    expect(cieLightness(low) - cieLightness(high)).toBeGreaterThanOrEqual(30);
   });
 
   it("ramps a one-stop theme scale the same way", () => {
