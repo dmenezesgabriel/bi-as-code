@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.8.0...v0.9.0) (2026-12-13)
+
+
+### Features
+
+* **web:** add reference lines, areas and points to charts ([#66](https://github.com/dmenezesgabriel/bi-as-code/issues/66)) ([182e37a](https://github.com/dmenezesgabriel/bi-as-code/commit/182e37a52891419c7195454f1fa1f84c9e1f337d))
+
 ## [0.8.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.7.0...v0.8.0) (2026-12-13)
 
 
