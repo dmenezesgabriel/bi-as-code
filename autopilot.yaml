@@ -4,6 +4,9 @@
 # Note: `finish.checks` runs `doc-drift-check` through the local overlay `.agents/autopilot/doc-framework.yaml` (find-doc-drift at error severity on the committed tree), so a drift error is fixed inside the session that caused it. The `session:` guard closes every Playwright session the agent leaves open. Ship review stays with the orchestrator: the shared `~/.local/bin/autopilot-review-ship.mts` hardcodes `docs/backlog.md` while bi-as-code uses `maintainer/backlog.md`, so the overlay adds no review handler.
 version: 1
 extends: .agents/autopilot/doc-framework.yaml
+# The prompt every iteration runs.
+prompt: prompt-execution.md
+# The harness that runs an iteration, and the model pool each harness draws on.
 harness: opencode
 harnesses:
   claude: { model: sonnet, effort: high, modes: { execute: bypassPermissions } }
@@ -14,6 +17,7 @@ harnesses:
       modes: { execute: build },
     }
   devin: { model: deepseek-v4-1-flash-1017-high, modes: { execute: bypass } }
+# Plan once, then execute what the plan decided.
 plan:
   stages:
     plan: {}
@@ -21,9 +25,12 @@ plan:
       after: plan
       send: "/engineering-mode choose the most suitable skills for tackling the plan created in this session, then tackle it"
 run_dir: .autopilot-run
+# The next slice is the row its marker names; `source: markdown` reads that ledger.
 backlog:
+  source: markdown
   file: maintainer/backlog.md
   marker: "**open ← next"
+# What every iteration is told, on top of the extended overlay's rules.
 rules:
   - "Standing rule for this run: before you change code, invoke the engineering-mode skill and follow it, loading the principle and find-* skills it routes to only where their situation fits."
   - "Where a skill disagrees with AGENTS.md, AGENTS.md wins: test-first work (ADR-0003), vertical slices (ADR-0002), durable-doc rules (ADR-0001 — never cite research_repos/ in durable docs or code comments), and the commit gate are never relaxed."
@@ -39,7 +46,11 @@ rules:
   - "Standing rule for bug fixes and invariants: once `fast-check` is installed (SL-074), every `fix:` commit on a pure or stateful module adds or widens a `fast-check` property test covering the general invariant class of the bug, not only one example, and new pure domain modules declare their invariants as property tests."
   - "Standing rule for UI slices (SL-076 and any future visual change): read the matching surfaces in `research_repos/evidence` before designing, measure before/after screenshots at 1440x900 and 375x812 in light and dark modes (comparing side by side with `research_repos/evidence`), verify Nielsen heuristics, Gestalt grouping, Fibonacci spacing/type ratios, above-the-fold data density, active filter visibility and 1-click reset, and submit screenshot paths + before/after gap table to the orchestrator for explicit `Approve` before committing. Never cite `research_repos/` in durable docs or code comments."
   - "Standing rule for slice-closing commits: when marking a slice `shipped` in `maintainer/backlog.md`, ALWAYS move the `**open ← next**` marker onto the next open slice in the SAME commit (unless no open slice remains). Leaving `maintainer/backlog.md` without `**open ← next**` stops the autopilot loop as `backlog_exhausted`."
+# The host gate an iteration must pass before it starts, and the leftover processes it reports.
 preflight:
+  host_check: true
+  memory_stall_pct: 5
+  min_free_gb: 1
   wrappers:
     - program: devjob
       ignore_args:
@@ -48,11 +59,13 @@ preflight:
       hint: a devjob of this repo, queued or running; `systemctl --user stop devjob-{{dir}}-{{pid}}.service` ends it
   leftover:
     - match: \b(vite|vitest|playwright|playwright-cli|chromium|chrome|chrome-headless-shell|stryker|storybook)\b
+# Run when the session ends, so nothing an iteration opened outlives it.
 session:
   guards:
     - name: playwright-cli
       restore: "playwright-cli close-all >/dev/null 2>&1 || true; rm -rf .playwright-cli"
       timeout_seconds: 15
+# How a rate limit is handled: wait, then rotate through the chain in order.
 limits:
   probe: cam
   fallback:
