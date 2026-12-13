@@ -10,7 +10,7 @@ import type {
 } from "./types";
 
 /** The most annotations one source fence may contribute. */
-export const MAX_REFERENCES_PER_FENCE = 100;
+const MAX_REFERENCES_PER_FENCE = 100;
 
 /** What a chart tag authored: resolved specs, or the collector's misuse. */
 export type AuthoredReferences =
