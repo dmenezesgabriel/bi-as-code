@@ -34,7 +34,7 @@ A reference mark is one silent, dataless `line` series carrying `markLine`, `mar
 
 The chart's legend is pinned to the data series' names whenever overlays exist (`chartChromeOption`'s third argument), so a mark never becomes a legend item.
 
-An axis widens through `min`/`max` callbacks over the reference values (`referenceValueExtent`, `referenceTimeExtent`). The callbacks only ever extend the extent echarts computed from the data: a mark inside the data's span leaves the axis exactly as it was, and a mark outside it becomes visible. A value axis widens over numbers, a time axis over parsed dates, and a category axis over nothing — a category absent from the ordinal domain has no pixel.
+An axis changes only when a mark falls outside the data's extent: `referenceValueExtent`/`referenceXExtent` return no bound for an inside mark, so the axis echarts computed is left untouched — same ticks, same ends, same baseline. An outside mark moves that end to the next round tick, one whose step is 1, 2, 3 or 5 times a power of ten, so the top label is never an odd figure such as a raw data maximum. A value axis widens over numbers, a time axis over parsed dates (exactly on the day), and a category axis over nothing — a category absent from the ordinal domain has no pixel. Replacing the axis extent with raw extremes was the first attempt and is recorded below as the reason for the round-step rule.
 
 The label sits under the line's end (`insideEndBottom`) and is never rotated (`rotate: 0`): a target at the axis's top would clip a label placed above it, and a vertical line would otherwise read sideways. The label's text is `label (value)`, the value alone with no label, and the label alone under `hideValue`; it formats through the tag's `fmt` or the axis's own format and range, so it shares the ticks' unit.
 
@@ -44,4 +44,5 @@ The label sits under the line's end (`insideEndBottom`) and is never rotated (`r
 - A chart whose fence returns no rows still shows its empty face; references on an empty fence do not draw, consistent with every chart here.
 - A category `x` outside the data's domain draws nothing; the value and time axes cover the common out-of-range case.
 - The overlay's ink is the theme's muted foreground, its line dashed by default, so it reads as an annotation rather than as another measure in both modes.
+- An inside mark changes nothing about the axis; an outside one can move an end (and only that end) to a round step, so a chart with a target never loses its baseline or gains colliding tick labels.
 - Adding a new mark kind extends `referenceOverlay`'s tagged switch and its tag carrier; the option builders consume the overlay unchanged.
