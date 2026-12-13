@@ -17,6 +17,7 @@ const WEEKLY_REVIEW_TITLES = [
   ],
   ["Order amounts", "Orders per amount bin, US dollars"],
   ["Orders by region and weekday", "One bar per weekday, Monday first"],
+  ["Weekly revenue", "Sum of order amounts, US dollars"],
 ] as const;
 
 /** The `title` component of every chart's live echarts model, flattened. */
