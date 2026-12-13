@@ -14,6 +14,9 @@ const DATA_MEDIA_TYPES: Readonly<Record<string, string>> = {
   ".csv": "text/csv",
   ".tsv": "text/tab-separated-values",
   ".json": "application/json",
+  // RFC 7946's type for a GeoJSON document — a map's shapes are fetched as
+  // JSON by the page, and the browser's own file handling reads the type.
+  ".geojson": "application/geo+json",
   ".parquet": "application/vnd.apache.parquet",
   ".arrow": "application/vnd.apache.arrow.file",
   // Images a page shows with `![alt](/data/x.png)`; `data/` is the one
