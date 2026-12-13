@@ -19,6 +19,7 @@ import type {
   ComboChartProps,
   HeatmapChartProps,
   HistogramChartProps,
+  MapProps,
   SankeyChartProps,
   SeriesChartProps,
   SeriesChartType,
@@ -628,6 +629,24 @@ export function describeChart(type: ChartKind, props: ChartBindings): string {
   if ("measures" in props) return describeComboChart(props);
   const ys = Array.isArray(props.y) ? props.y.join(", ") : props.y;
   return `${type} chart of ${ys} by ${props.x}${split}`;
+}
+
+/**
+ * The aria description a map reads out: the measure and the column naming
+ * each shape for a choropleth, or the coordinate pair a point layer places.
+ * Kept apart from `describeChart` because a map binds a shape document
+ * rather than the axis or category bag that dispatch reads.
+ *
+ * @example
+ * describeMap({ …props, id: "country", value: "revenue" }); // "map of revenue by country"
+ */
+export function describeMap(props: MapProps): string {
+  if (props.id !== undefined && props.value !== undefined) {
+    return `map of ${props.value} by ${props.id}`;
+  }
+  const measure =
+    props.value === undefined ? "map of points" : `map of ${props.value}`;
+  return `${measure} at ${props.lat} and ${props.lon}`;
 }
 
 /** A candlestick's four legs, its x and the volume column it overlays. */

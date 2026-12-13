@@ -20,6 +20,7 @@ import { LineChart } from "../widgets/charts/line-chart";
 import { FunnelChart } from "../widgets/charts/funnel-chart";
 import { Heatmap } from "../widgets/charts/heatmap-chart";
 import { Histogram } from "../widgets/charts/histogram-chart";
+import { MapWidget } from "../widgets/charts/map";
 import { PieChart } from "../widgets/charts/pie-chart";
 import { PolarChart } from "../widgets/charts/polar-chart";
 import {
@@ -136,6 +137,7 @@ const mdxComponents: MdxComponentMap = {
   ScatterChart: withCard(ScatterChart),
   Histogram: withCard(Histogram),
   Heatmap: withCard(Heatmap),
+  Map: withCard(MapWidget),
   CalendarHeatmap: withCard(CalendarHeatmap),
   PieChart: withCard(PieChart),
   FunnelChart: withCard(FunnelChart),
