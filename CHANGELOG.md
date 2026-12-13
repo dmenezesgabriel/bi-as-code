@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.7.0...v0.8.0) (2026-12-13)
+
+
+### Features
+
+* **web:** add a calendar heatmap ([#64](https://github.com/dmenezesgabriel/bi-as-code/issues/64)) ([83973a9](https://github.com/dmenezesgabriel/bi-as-code/commit/83973a96fc3d6ecbb1c7e9ee761d89e8e9d6e7f4))
+
 ## [0.7.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.6.0...v0.7.0) (2026-12-12)
 
 
