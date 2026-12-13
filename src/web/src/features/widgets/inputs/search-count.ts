@@ -1,30 +1,11 @@
-import type { QueryShape } from "../../crossfilter/types";
 import type { FilterIds } from "../../filters/filter-ids";
 import { toFilterIds } from "../../filters/filter-ids";
-import { useFilteredQueryClient } from "../../filters/use-filtered-query-rows";
-import type { QueryResult } from "../../pages/types";
-import { useSettledChartResult } from "../charts/use-settled-chart-result";
+import type { RowCount } from "../../filters/row-count";
+import { useRowCount } from "../../filters/row-count";
 import { formatValue } from "../value/format";
 
 /** What `<Search>`'s count reads: `count` is unset until a result lands. */
-interface SearchMatchCount {
-  readonly result: QueryResult | undefined;
-  readonly count: number | undefined;
-  readonly pending: boolean;
-}
-
-/**
- * The filtered re-query for a match count — one `count(*)` row back, never
- * the matching rows themselves. Predicates bind `?` args (ADR-0005).
- *
- * @example
- * useFilteredQueryClient("orders", ["q"], undefined, countShape);
- */
-export const countShape: QueryShape = (block, predicate) => ({
-  sql: `select count(*) as match_count from (${block.sql}) where ${predicate.sql}`,
-  params: [...block.params, ...predicate.params],
-  errors: [],
-});
+type SearchMatchCount = RowCount;
 
 /**
  * Observable Inputs' `search` result line, worded for a match.
@@ -53,21 +34,5 @@ export function useSearchMatchCount(
   filters: FilterIds | undefined,
   id: string,
 ): SearchMatchCount {
-  const live = useFilteredQueryClient(
-    data,
-    [...toFilterIds(filters), id],
-    undefined,
-    countShape,
-  );
-  const { result, filtered, pending } = useSettledChartResult(
-    live.settled,
-    live.filtered,
-    live.pending,
-  );
-  if (result?.status !== "success")
-    return { result, count: undefined, pending };
-  const count = filtered
-    ? Number(result.rows[0]?.match_count)
-    : result.rows.length;
-  return { result, count, pending };
+  return useRowCount(data, [...toFilterIds(filters), id]);
 }

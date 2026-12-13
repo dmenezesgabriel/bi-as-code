@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { QueryResult } from "../../pages/types";
-import { useSettledChartResult } from "./use-settled-chart-result";
+import type { QueryResult } from "../pages/types";
+import { useSettledResult } from "./settled-result";
 
 const LOADING: QueryResult = { status: "loading" };
 const REGISTRY: QueryResult = { status: "success", rows: [{ n: 1 }] };
@@ -16,16 +16,12 @@ interface SettledProps {
 function renderSettled(result: QueryResult | undefined, filtered: boolean) {
   return renderHook(
     (props: SettledProps) =>
-      useSettledChartResult(
-        props.result,
-        props.filtered,
-        props.pending ?? false,
-      ),
+      useSettledResult(props.result, props.filtered, props.pending ?? false),
     { initialProps: { result, filtered } as SettledProps },
   );
 }
 
-describe("useSettledChartResult", () => {
+describe("useSettledResult", () => {
   it("reports the first load as loading — nothing was painted yet", () => {
     const { result } = renderSettled(LOADING, false);
 
