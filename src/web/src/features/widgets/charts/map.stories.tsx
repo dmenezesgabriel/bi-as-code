@@ -42,7 +42,17 @@ interface MapOptionProbe {
   }[];
   geo?: { map?: string }[];
   visualMap?: { min?: number; max?: number; dimension?: number }[];
-  tooltip?: { formatter?: (params: unknown) => string };
+  /** echarts normalises a single tooltip to an array, as it does the others. */
+  tooltip?: { formatter?: (params: unknown) => string }[];
+}
+
+/** The value each region name painted, off the live option's map series. */
+function paintedByRegion(
+  option: MapOptionProbe,
+): Map<string | undefined, unknown> {
+  return new Map(
+    (option.series?.[0]?.data ?? []).map((item) => [item.name, item.value]),
+  );
 }
 
 const meta = {
@@ -71,9 +81,7 @@ export const Choropleth: Story = {
     expect(option.series?.[0]?.map).toBe(MAP_SOURCE);
     expect(option.visualMap?.[0]?.min).toBe(800);
     expect(option.visualMap?.[0]?.max).toBe(1200);
-    const painted = new Map(
-      (option.series?.[0]?.data ?? []).map((item) => [item.name, item.value]),
-    );
+    const painted = paintedByRegion(option);
     expect(painted.get("West")).toBe(1200);
     expect(Number.isFinite(painted.get("Overseas"))).toBe(false);
   },
@@ -83,10 +91,10 @@ export const Choropleth: Story = {
 export const RegionTooltip: Story = {
   decorators: REGIONS,
   play: async ({ canvasElement }) => {
-    const option = await appliedOption(canvasElement);
-    const format = tooltipFormatter(option);
+    const option = await appliedOption<MapOptionProbe>(canvasElement);
+    const format = tooltipFormatter({ tooltip: option.tooltip?.[0] });
     expect(format({ name: "West", value: 1200 })).toBe(
-      "<b>West</b><br/>revenue: 1200",
+      "<b>West</b><br/>revenue: 1,200",
     );
   },
 };
@@ -125,7 +133,7 @@ export const PointsUncoloured: Story = {
     const host = await readyHost(canvasElement);
     expect(host).toHaveAttribute("aria-label", "map of points at lat and lon");
     const option = await appliedOption<MapOptionProbe>(canvasElement);
-    expect(option.visualMap).toBeUndefined();
+    expect(option.visualMap).toHaveLength(0);
   },
 };
 
@@ -135,7 +143,7 @@ export const WithoutLegend: Story = {
   decorators: REGIONS,
   play: async ({ canvasElement }) => {
     const option = await appliedOption<MapOptionProbe>(canvasElement);
-    expect(option.visualMap).toBeUndefined();
+    expect(option.visualMap).toHaveLength(0);
   },
 };
 
@@ -145,10 +153,7 @@ export const CustomFeatureProperty: Story = {
   decorators: REGIONS,
   play: async ({ canvasElement }) => {
     const option = await appliedOption<MapOptionProbe>(canvasElement);
-    const painted = new Map(
-      (option.series?.[0]?.data ?? []).map((item) => [item.name, item.value]),
-    );
-    expect(painted.get("West")).toBe(1200);
+    expect(paintedByRegion(option).get("West")).toBe(1200);
   },
 };
 

@@ -19,13 +19,14 @@ const READ = new Map<string, RegisteredMap>();
  * Reads a shape document over HTTP and parses it, keyed by the page's
  * project-relative path. The only place a map touches the network: a missing
  * file, a non-200 answer and a broken document each come back as a
- * `MapSourceError` naming the source and the reason the page can show.
+ * `MapSourceError` naming the source and the reason the page can show. It is
+ * the hook's default; a story or a test hands its own `MapLoader` instead.
  *
  * @example
- * await loadMapGeoJson("data/world.geojson", "name");
+ * useMapSource("data/world.geojson", "name");
  * // { source: "data/world.geojson", featureNames: Set { "Brazil", … }, … }
  */
-export const loadMapGeoJson: MapLoader = async (source, feature) => {
+const loadMapGeoJson: MapLoader = async (source, feature) => {
   const response = await fetch(mapDocumentUrl(source));
   if (!response.ok) {
     throw new MapSourceError(source, `answered HTTP ${response.status}`);
