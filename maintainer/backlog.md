@@ -251,19 +251,19 @@ The chart families the references ship and `biac` does not. One slice per family
 
 Pages that branch and repeat on their data.
 
-| Id     | Slice                                                                                                                                                                                | State           |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| SL-087 | `<If>` and `<Repeat>` blocks show or repeat content from a query result or a filter value — demo entry: `bin/biac dev` → a page with both blocks                                     | shipped         |
-| SL-088 | `<Partial>` includes one page fragment from another file, and an edit to the fragment refreshes the including page under `bin/biac dev` — demo entry: a page that includes a partial | **open ← next** |
+| Id     | Slice                                                                                                                                                                                | State   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| SL-087 | `<If>` and `<Repeat>` blocks show or repeat content from a query result or a filter value — demo entry: `bin/biac dev` → a page with both blocks                                     | shipped |
+| SL-088 | `<Partial>` includes one page fragment from another file, and an edit to the fragment refreshes the including page under `bin/biac dev` — demo entry: a page that includes a partial | shipped |
 
 ## Phase 15 — Connectors
 
 Sources beyond files, behind the same `data=` references.
 
-| Id     | Slice                                                                                                                                                                                        | State |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| SL-089 | A project declares a remote DuckDB or MotherDuck source and a query reads it, with credentials kept out of the repository — demo entry: `bin/biac dev` → a page querying the declared source | open  |
-| SL-090 | A project declares a PostgreSQL source and a query reads it — demo entry: `bin/biac dev` → a page querying the declared source                                                               | open  |
+| Id     | Slice                                                                                                                                                                                        | State           |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| SL-089 | A project declares a remote DuckDB or MotherDuck source and a query reads it, with credentials kept out of the repository — demo entry: `bin/biac dev` → a page querying the declared source | **open ← next** |
+| SL-090 | A project declares a PostgreSQL source and a query reads it — demo entry: `bin/biac dev` → a page querying the declared source                                                               | open            |
 
 ## Phase 16 — Platform
 
