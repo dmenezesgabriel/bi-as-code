@@ -1,8 +1,10 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { formatFilterValue } from "../../filters/filter-display";
+import { holdsFilterValue } from "../../filters/filter-value";
 import {
   compareRepeatValues,
+  filterIterations,
   iterationKey,
   iterationValues,
   repeatTitle,
@@ -12,7 +14,7 @@ import {
  * The cells a duckdb-wasm row carries: `castBigIntToDouble` and
  * `castTimestampToDate` leave numbers and `Date`s
  * (`src/web/src/features/data/duckdb-query-casts.ts`), and a nullish cell is
- * a NULL.
+ * a NULL. The cast never yields an invalid `Date`, so the domain has none.
  */
 const cellArb: fc.Arbitrary<unknown> = fc.oneof(
   fc.string({ maxLength: 8 }),
@@ -24,17 +26,27 @@ const cellArb: fc.Arbitrary<unknown> = fc.oneof(
     noDefaultInfinity: true,
   }),
   fc.boolean(),
-  fc.date({ min: new Date("1970-01-01"), max: new Date("2100-01-01") }),
+  fc.date({
+    min: new Date("1970-01-01"),
+    max: new Date("2100-01-01"),
+    noInvalidDate: true,
+  }),
   fc.constant(null),
   fc.constant(undefined),
 );
 
 const cellsArb = fc.array(cellArb, { maxLength: 12 });
 
+/** Every value a page filter can hold: a lone pick, or the list a multi pick writes. */
+const heldArb: fc.Arbitrary<unknown> = fc.oneof(
+  cellArb,
+  fc.array(cellArb, { maxLength: 8 }),
+);
+
 /** Two cells are one iteration exactly when they are the same value. */
 function sameValue(a: unknown, b: unknown): boolean {
   if (a instanceof Date && b instanceof Date)
-    return a.getTime() === b.getTime();
+    return Object.is(a.getTime(), b.getTime());
   return typeof a === typeof b && String(a) === String(b);
 }
 
@@ -133,6 +145,61 @@ describe("repeat value invariants", () => {
 
         expect(repeatTitle(`${text}{value}·{value}`, value)).toBe(
           `${text}${displayed}·${displayed}`,
+        );
+      }),
+    );
+  });
+});
+
+describe("filter iteration invariants", () => {
+  it("loses no picked value and invents none", () => {
+    fc.assert(
+      fc.property(fc.array(cellArb, { maxLength: 8 }), (picks) => {
+        const present = picks.filter((pick) => pick != null);
+        const values = filterIterations(picks);
+
+        for (const value of values) {
+          expect(present.some((pick) => sameValue(pick, value))).toBe(true);
+        }
+        for (const pick of present) {
+          expect(values.some((value) => sameValue(pick, value))).toBe(true);
+        }
+      }),
+    );
+  });
+
+  it("yields only values the filter holds, none of them nullish", () => {
+    fc.assert(
+      fc.property(heldArb, (held) => {
+        const picks = Array.isArray(held) ? held : [held];
+
+        for (const value of filterIterations(held)) {
+          expect(value).not.toBeNull();
+          expect(value).not.toBeUndefined();
+          expect(
+            picks.some((pick) => pick != null && sameValue(pick, value)),
+          ).toBe(true);
+        }
+      }),
+    );
+  });
+
+  it("reads a list the same way however the picks are ordered or repeated", () => {
+    fc.assert(
+      fc.property(fc.array(cellArb, { maxLength: 8 }), (picks) => {
+        const values = filterIterations(picks);
+
+        expect(filterIterations([...picks].reverse())).toEqual(values);
+        expect(filterIterations([...picks, ...picks])).toEqual(values);
+      }),
+    );
+  });
+
+  it("reads a lone pick as that one value, or as nothing when it is cleared", () => {
+    fc.assert(
+      fc.property(cellArb, (pick) => {
+        expect(filterIterations(pick)).toEqual(
+          holdsFilterValue(pick) ? [pick] : [],
         );
       }),
     );

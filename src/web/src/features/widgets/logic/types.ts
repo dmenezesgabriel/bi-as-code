@@ -51,13 +51,17 @@ export interface ChainHandle {
 }
 
 /**
- * Props of `<Repeat>` — one section per distinct non-null value of `column`
- * in `data`'s rows, each section holding the filter `id` at that value and
- * labelled by `title` with `{value}` substituted (the value alone when
- * `title` is absent). `filters` narrows which values the fence yields.
+ * Props of `<Repeat>` — one section per iteration, each holding the filter
+ * `id` at that iteration's value and labelled by `title` with `{value}`
+ * substituted (the value alone when `title` is absent). The iterations come
+ * from exactly one source: `data`, one per distinct non-null value of
+ * `column` in that fence's rows (`filters` narrows which rows it reads), or
+ * `filter`, one per value the page filter holds. `column` names the column
+ * each iteration's filter narrows.
  */
 export interface RepeatProps {
   readonly data?: string;
+  readonly filter?: string;
   readonly column?: string;
   readonly id?: string;
   readonly filters?: FilterIds;

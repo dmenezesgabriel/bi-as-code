@@ -6,6 +6,36 @@ import type { SqlBlock } from "../../pages/types";
 export const ORDERS: SqlBlock = { name: "orders", sql: "select * from orders" };
 export const KPI: SqlBlock = { name: "kpi", sql: "select * from kpi" };
 
+/** The fence a filter-sourced repeat narrows: one row per fulfilment channel. */
+export const CHANNEL_MIX: SqlBlock = {
+  name: "channel_mix",
+  sql: "select channel, share, orders from channel_mix",
+};
+
+/** The `channel_mix` rows, in the order the page's own table lists them. */
+const CHANNELS: Row[] = [
+  { channel: "Direct", share: 46, orders: 163 },
+  { channel: "Marketplace", share: 32, orders: 113 },
+  { channel: "Partner", share: 22, orders: 79 },
+];
+
+/**
+ * A fake whose fence query narrows to the channel an iteration's predicate
+ * binds, and whose other queries answer every channel — the option list a
+ * `MultiSelect` over the same fence reads.
+ *
+ * @example
+ * decorators: [withQueryData([CHANNEL_MIX], channelMixDb()), withPageFilters(new FakeFilterUrlPort("?channel=Direct"))]
+ */
+export function channelMixDb(): FakeDuckDb {
+  return FakeDuckDb.withRowsWhen(CHANNELS, (sql, params) => {
+    if (!sql.includes('where "channel" = ?')) return null;
+    return CHANNELS.filter(
+      (row) => params.length === 0 || row.channel === params[0],
+    );
+  });
+}
+
 /** What the unfiltered lane returns before any clause narrows the fence. */
 const ALL_ROWS: Row[] = [{ region: "West" }, { region: "North" }];
 

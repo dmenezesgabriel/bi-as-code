@@ -8,7 +8,14 @@ import {
   withQueryData,
 } from "../../../../.storybook/decorators";
 import { Table } from "../table/table";
-import { REGION_WEEK, REGIONS, regionWeekDb } from "./logic.fixture";
+import { MultiSelect } from "../inputs/multi-select";
+import {
+  CHANNEL_MIX,
+  REGION_WEEK,
+  REGIONS,
+  channelMixDb,
+  regionWeekDb,
+} from "./logic.fixture";
 import { Repeat } from "./repeat";
 import type { RepeatProps } from "./types";
 
@@ -22,6 +29,34 @@ function page(fake: FakeDuckDb, search = ""): Decorator[] {
     withQueryData([REGION_WEEK], fake),
     withPageFilters(new FakeFilterUrlPort(search)),
   ];
+}
+
+/** The page a filter-sourced repeat sits on: the fence, the input that writes the pick, then the repeat. */
+function channelPage(search = ""): Decorator[] {
+  return [
+    withCleanColumnLayouts,
+    withQueryData([CHANNEL_MIX], channelMixDb()),
+    withPageFilters(new FakeFilterUrlPort(search)),
+  ];
+}
+
+/**
+ * The arrangement every filter-source story shares: a real `MultiSelect`
+ * above the repeat, because the pick's URL form is the input's codec and the
+ * repeat reads the value the input declared.
+ */
+function ChannelRepeat(args: RepeatProps) {
+  return (
+    <>
+      <MultiSelect
+        id="channel"
+        data="channel_mix"
+        valueColumn="channel"
+        title="Channel"
+      />
+      <Repeat {...args} />
+    </>
+  );
 }
 
 const meta = {
@@ -147,6 +182,93 @@ export const UnknownQuery: Story = {
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
       'no query named "not_a_query"',
+    );
+  },
+};
+
+/** The props every filter-source story shares: one section per picked channel. */
+const FILTER_ARGS: RepeatProps = {
+  data: undefined,
+  filter: "channel",
+  column: "channel",
+  id: "by_channel",
+  filters: undefined,
+  title: "Channel: {value}",
+  children: <Table data="channel_mix" filters={["by_channel"]} />,
+};
+
+/** The URL form a `MultiSelect` writes for `picks`, as its codec spells it. */
+function pickUrl(picks: readonly string[]): string {
+  return `?channel=${encodeURIComponent(JSON.stringify(picks))}`;
+}
+
+/** A lone pick is one section, holding that channel's one row. */
+export const FilterPicked: Story = {
+  args: FILTER_ARGS,
+  decorators: channelPage("?channel=Direct"),
+  render: (args) => <ChannelRepeat {...args} />,
+  play: async ({ canvas }) => {
+    const section = await canvas.findByRole("region", {
+      name: "Channel: Direct",
+    });
+
+    await expect(within(section).getAllByRole("row")).toHaveLength(2);
+    await expect(within(section).getByText("Direct")).toBeVisible();
+    await expect(within(section).queryByText("Partner")).toBeNull();
+  },
+};
+
+/** Every value of a list pick gets its own section, ordered by the one comparator. */
+export const FilterListPicked: Story = {
+  args: FILTER_ARGS,
+  decorators: channelPage(pickUrl(["Partner", "Direct"])),
+  render: (args) => <ChannelRepeat {...args} />,
+  play: async ({ canvas }) => {
+    const sections = await canvas.findAllByRole("region");
+
+    const labels = sections.map(
+      (section) =>
+        document.getElementById(section.getAttribute("aria-labelledby") ?? "")
+          ?.textContent,
+    );
+    await expect(labels).toEqual(["Channel: Direct", "Channel: Partner"]);
+    for (const section of sections) {
+      await expect(within(section).getAllByRole("row")).toHaveLength(2);
+    }
+  },
+};
+
+/** A cleared filter is no section at all — the page's own empty state explains it. */
+export const FilterCleared: Story = {
+  args: FILTER_ARGS,
+  decorators: channelPage(),
+  render: (args) => <ChannelRepeat {...args} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.queryAllByRole("region")).toHaveLength(0);
+    await expect(canvas.queryByRole("alert")).toBeNull();
+  },
+};
+
+/** One source is what a repeat reads; naming both is an author error. */
+export const BothSources: Story = {
+  args: { ...FILTER_ARGS, data: "channel_mix" },
+  decorators: channelPage("?channel=Direct"),
+  render: (args) => <ChannelRepeat {...args} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent(
+      "takes either a data prop or a filter prop, not both",
+    );
+  },
+};
+
+/** A filter-sourced repeat still needs the column each iteration narrows. */
+export const FilterMissingColumn: Story = {
+  args: { ...FILTER_ARGS, column: undefined },
+  decorators: channelPage("?channel=Direct"),
+  render: (args) => <ChannelRepeat {...args} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent(
+      "requires a column prop naming the column each iteration narrows",
     );
   },
 };

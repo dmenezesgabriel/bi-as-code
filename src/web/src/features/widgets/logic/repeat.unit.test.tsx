@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { ReactNode } from "react";
 import { FakeDuckDb } from "../../data/fake-duckdb";
 import type { Row } from "../../data/types";
+import { usePageFilters } from "../../filters/page-filters-context";
 import { renderWithPageFilters } from "../../filters/page-filters.fixture";
 import { useFilterValue } from "../../filters/use-filter-value";
 import type { SqlBlock } from "../../pages/types";
+import { selectValueCodec } from "../inputs/value-codec";
 import { Repeat } from "./repeat";
 import type { RepeatProps } from "./types";
 
@@ -223,5 +225,110 @@ describe("Repeat", () => {
 
     expect(screen.queryAllByRole("region")).toHaveLength(0);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+/** The URL form a select input writes for `picks`: a JSON list, as its codec spells it. */
+function picksUrl(picks: readonly string[]): string {
+  return `?channel=${encodeURIComponent(JSON.stringify(picks))}`;
+}
+
+/**
+ * A page select's half of the filter contract: it declares the codec its URL
+ * form is written in, so a repeat authored below it reads a list pick rather
+ * than the raw param. `ensure` is idempotent, so a render pass may repeat it.
+ */
+function ChannelPickDeclared() {
+  usePageFilters()?.ensure("channel", {
+    column: "channel",
+    ...selectValueCodec,
+  });
+  return null;
+}
+
+/** A repeat over the page's `channel` filter, with the input's codec declared above it. */
+function renderChannelRepeat({
+  props = {},
+  url,
+  db = new FakeDuckDb(),
+}: {
+  props?: Partial<RepeatProps>;
+  url?: string;
+  db?: FakeDuckDb;
+} = {}): { db: FakeDuckDb } {
+  return renderWithPageFilters({
+    db,
+    url,
+    children: (
+      <>
+        <ChannelPickDeclared />
+        <Repeat
+          filter="channel"
+          column="channel"
+          id="by_channel"
+          title="Channel: {value}"
+          {...props}
+        >
+          <ScopedValueProbe id="by_channel" />
+        </Repeat>
+      </>
+    ),
+  });
+}
+
+describe("Repeat over a filter's values", () => {
+  it("renders one section per pick on the first render, without running a query", () => {
+    const { db } = renderChannelRepeat({
+      url: picksUrl(["Partner", "Direct"]),
+    });
+
+    const sections = screen.getAllByRole("region");
+
+    expect(sections.map(labelOf)).toEqual([
+      "Channel: Direct",
+      "Channel: Partner",
+    ]);
+    expect(db.queries).toHaveLength(0);
+  });
+
+  it("seeds each section's filter with the value it reads", () => {
+    renderChannelRepeat({ url: "?channel=Direct" });
+
+    const [section] = screen.getAllByRole("region");
+
+    expect(
+      within(section!).getByText("by_channel: Direct"),
+    ).toBeInTheDocument();
+  });
+
+  it("renders nothing, and no error, when the filter holds nothing", () => {
+    renderChannelRepeat();
+
+    expect(screen.queryAllByRole("region")).toHaveLength(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("takes either a data prop or a filter prop, not both", () => {
+    renderChannelRepeat({ props: { data: "channel_mix" } });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "takes either a data prop or a filter prop, not both",
+    );
+  });
+
+  it("names the column a filter-sourced repeat left out", () => {
+    renderChannelRepeat({ props: { column: undefined } });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "requires a column prop naming the column each iteration narrows",
+    );
+  });
+
+  it("asks for a source when neither prop is given", () => {
+    renderChannelRepeat({ props: { filter: undefined } });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "requires a data prop naming a query, or a filter prop naming a filter",
+    );
   });
 });

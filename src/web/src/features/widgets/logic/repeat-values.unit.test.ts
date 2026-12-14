@@ -3,6 +3,7 @@ import type { InterpolatedQuery } from "../../pages/interpolate";
 import type { FilterPredicate } from "../../crossfilter/types";
 import {
   compareRepeatValues,
+  filterIterations,
   iterationKey,
   iterationValues,
   repeatTitle,
@@ -75,6 +76,34 @@ describe("iterationValues", () => {
   it("yields nothing when no row holds the column", () => {
     expect(iterationValues([])).toEqual([]);
     expect(iterationValues([null, undefined])).toEqual([]);
+  });
+});
+
+describe("filterIterations", () => {
+  it("reads a lone pick as one iteration", () => {
+    expect(filterIterations("Direct")).toEqual(["Direct"]);
+  });
+
+  it("reads every value of a list pick, in the one comparator's order", () => {
+    expect(filterIterations(["Partner", "Direct"])).toEqual([
+      "Direct",
+      "Partner",
+    ]);
+  });
+
+  it("keeps a pick's own type, so an iteration seeds a typed clause", () => {
+    expect(filterIterations(0)).toEqual([0]);
+    expect(filterIterations([2, 1])).toEqual([1, 2]);
+  });
+
+  it("yields nothing for every state a cleared filter writes", () => {
+    for (const cleared of [undefined, null, "", [], false]) {
+      expect(filterIterations(cleared)).toEqual([]);
+    }
+  });
+
+  it("yields one iteration per distinct pick", () => {
+    expect(filterIterations(["Direct", "Direct"])).toEqual(["Direct"]);
   });
 });
 

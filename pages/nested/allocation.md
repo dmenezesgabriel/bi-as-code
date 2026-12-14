@@ -31,10 +31,13 @@ order by orders desc
       The breakdown below follows the channels you pick above. With nothing
       picked it covers every channel.
     </Callout>
+    <Table data="channel_mix" filters="channel" />
   </If>
 </Conditional>
 
-<Table data="channel_mix" filters="channel" />
+<Repeat filter="channel" column="channel" id="by_channel" title="{value}">
+  <Table data="channel_mix" filters={["by_channel"]} />
+</Repeat>
 
 The button group and the multi-select share the `?channel=` filter — picks
 stay in sync either way. Channel mix is stable week over week; marketplace

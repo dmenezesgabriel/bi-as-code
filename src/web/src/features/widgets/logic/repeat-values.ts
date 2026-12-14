@@ -2,6 +2,7 @@ import type { QueryShape } from "../../crossfilter/types";
 import { identifier } from "../../data/sql-identifier";
 import type { FilterIds } from "../../filters/filter-ids";
 import { formatFilterValue } from "../../filters/filter-display";
+import { holdsFilterValue } from "../../filters/filter-value";
 import { useSettledResult } from "../../filters/settled-result";
 import { useFilteredQueryClient } from "../../filters/use-filtered-query-rows";
 import type { QueryResult } from "../../pages/types";
@@ -70,6 +71,22 @@ export function iterationValues(cells: readonly unknown[]): unknown[] {
     if (!byValue.has(key)) byValue.set(key, cell);
   }
   return [...byValue.values()].sort(compareRepeatValues);
+}
+
+/**
+ * The iterations a filter's held value yields: one per value of a list pick,
+ * one for a lone pick, and none at all in every state the inputs write when
+ * cleared (`""`, `[]`, `false`, unset). The values take the same distinct
+ * rule and comparator as a fence's rows, so a page's iterations read in one
+ * order whichever source built them.
+ *
+ * @example
+ * filterIterations(["Partner", "Direct"]); // ["Direct", "Partner"]
+ * filterIterations([]); // []
+ */
+export function filterIterations(held: unknown): unknown[] {
+  if (!holdsFilterValue(held)) return [];
+  return iterationValues(Array.isArray(held) ? held : [held]);
 }
 
 /**
