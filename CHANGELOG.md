@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.11.0...v0.12.0) (2026-12-14)
+
+
+### Features
+
+* **web:** include page fragments with Partial ([#72](https://github.com/dmenezesgabriel/bi-as-code/issues/72)) ([158078a](https://github.com/dmenezesgabriel/bi-as-code/commit/158078adda1d293e2f29f1ce7204448652764481))
+
 ## [0.11.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.10.0...v0.11.0) (2026-12-14)
 
 
