@@ -70,7 +70,7 @@ No part of the page says where the database lives — the same query runs agains
 
 ## The database file the site serves
 
-A `data/` database is one file plus the `.wal` DuckDB keeps beside it until the database has been shut down cleanly. The browser attaches both, DuckDB reads the write-ahead log exactly as it reads it from disk, and `biac build` copies the two files as they stand. Without the `.wal`, the same file attaches to an empty catalog, so both files belong in the project.
+A `data/` database is one checkpointed `.duckdb` file. If a `.wal` sits beside it, changes are still in the write-ahead log: run `CHECKPOINT <name>` against the database, or close it cleanly, before copying, because the browser attaches the file read-only and cannot fold the log into the main file. A leftover `.wal` means the main file is not complete on its own.
 
 ## Credentials
 

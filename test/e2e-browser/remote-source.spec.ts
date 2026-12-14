@@ -13,15 +13,14 @@ import { copyShippedProject } from "../lib/shipped-project.js";
 import { serveStaticDir } from "../lib/static-server.js";
 
 /**
- * A real DuckDB database the browser attaches: `warehouse.duckdb` and the
- * `warehouse.duckdb.wal` DuckDB keeps beside it, both written by duckdb-wasm's
- * node bindings (the same build the browser runs) with
- * `ATTACH '<path>' AS target; CREATE TABLE target.orders AS SELECT 'Widget' AS
- * product, 4 AS amount UNION ALL SELECT 'Gadget', 6; CHECKPOINT target;
- * DETACH target`. The pair travels together because the checkpoint leaves the
- * catalog complete only through the WAL, which DuckDB reads over HTTP exactly
- * as it reads it from disk — measured: with the WAL served, the browser sees
- * both rows; without it, the catalog opens empty. `fixtures/` is tracked, like
+ * A real DuckDB database the browser attaches: `warehouse.duckdb`, written by
+ * duckdb-wasm's node bindings (the same build the browser runs) with
+ * `ATTACH '<path>' AS warehouse; CREATE TABLE warehouse.orders AS SELECT
+ * 'Widget' AS product, 4 AS amount UNION ALL SELECT 'Gadget', 6;
+ * CHECKPOINT warehouse; DETACH warehouse`. The file is registered direct-IO
+ * first because the node bindings' buffered file layer appends an in-place
+ * checkpoint header write to EOF instead of rewriting it. One checkpointed file
+ * is complete on its own: no `.wal` sits beside it. `fixtures/` is tracked, like
  * the parquet fixture beside it.
  */
 const FIXTURE_DIR = join(import.meta.dirname, "fixtures");
