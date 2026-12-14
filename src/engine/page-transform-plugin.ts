@@ -52,6 +52,11 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
       for (const queryFile of queryFilesRead(compiled.sqlBlocks)) {
         this.addWatchFile(join(paths.root, queryFile));
       }
+      // A fragment is inlined the same way, so an edit re-transforms every
+      // page that included it and swaps them in place like a page edit.
+      for (const partial of compiled.partialFiles) {
+        this.addWatchFile(join(paths.root, partial));
+      }
       // Vite resolves a watched file as an import, so a missing one would
       // fail the page; its creation reloads every page instead.
       if (compiled.readsTranslations && existsSync(paths.translationsFile))
@@ -70,7 +75,12 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
 async function compiledOrErrorModule(
   compile: () => Promise<CompiledPage>,
   file: string,
-): Promise<Pick<CompiledPage, "code" | "sqlBlocks" | "readsTranslations">> {
+): Promise<
+  Pick<
+    CompiledPage,
+    "code" | "sqlBlocks" | "readsTranslations" | "partialFiles"
+  >
+> {
   try {
     return await compile();
   } catch (error) {
@@ -81,6 +91,7 @@ async function compiledOrErrorModule(
       code: compileErrorModuleSource(pageCompileError(error, file)),
       sqlBlocks: [],
       readsTranslations: true,
+      partialFiles: [],
     };
   }
 }

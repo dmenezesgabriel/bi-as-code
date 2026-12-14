@@ -1,4 +1,9 @@
-import { isDataFile, isPageFile, type ProjectPaths } from "./project-paths.js";
+import {
+  isDataFile,
+  isPageFile,
+  isPartialFile,
+  type ProjectPaths,
+} from "./project-paths.js";
 
 /** What a watcher event asks the page pipeline to do. */
 export type HotUpdateOutcome =
@@ -31,10 +36,23 @@ export function classifyHotUpdate(change: HotUpdateChange): HotUpdateOutcome {
   const { file, changeType, environmentName, paths } = change;
   if (file === paths.configFile) return "project-file-reload";
   if (file === paths.translationsFile) return translationsOutcome(changeType);
+  if (isPartialFile(file, paths)) return partialOutcome(changeType);
   if (environmentName === "client" && isDataFile(file, paths))
     return "data-file";
   if (isPageFile(file, paths)) return "page-file";
   return "ignore";
+}
+
+/**
+ * A created fragment reloads: the pages it repairs failed to compile, so
+ * they never watched it and vite has no edge to follow. An edit or a delete
+ * reaches the pages that inlined the fragment through that edge already, so
+ * this plugin stays out of the way.
+ */
+function partialOutcome(
+  changeType: HotUpdateChange["changeType"],
+): HotUpdateOutcome {
+  return changeType === "create" ? "project-file-reload" : "ignore";
 }
 
 /** A created or deleted translations file changes which keys exist for every page. */

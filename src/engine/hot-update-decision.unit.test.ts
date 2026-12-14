@@ -30,6 +30,21 @@ describe("classifyHotUpdate", () => {
     ["/site/data/orders.csv", "update", "client", "data-file"],
     ["/site/data/deep/orders.csv", "create", "client", "data-file"],
     ["/site/data/orders.csv", "update", "server", "ignore"],
+    // A created fragment repairs a page that failed without it: a full
+    // reload, because a page that never read the file has no edge to it.
+    ["/site/partials/note.md", "create", "client", "project-file-reload"],
+    [
+      "/site/partials/deep/footer.mdx",
+      "create",
+      "server",
+      "project-file-reload",
+    ],
+    // An edit or a delete reaches the pages that inlined the fragment through
+    // vite's own graph, so nothing here re-transforms every page.
+    ["/site/partials/note.md", "update", "client", "ignore"],
+    ["/site/partials/note.md", "delete", "client", "ignore"],
+    ["/site/partials/note.txt", "create", "client", "ignore"],
+    ["/site/partials-extra/note.md", "create", "client", "ignore"],
     // A page change invalidates the search module and maybe the manifest.
     ["/site/pages/index.md", "update", "client", "page-file"],
     ["/site/pages/deep/notes.mdx", "create", "client", "page-file"],
