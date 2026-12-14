@@ -183,7 +183,7 @@ A page may declare tables of its own with the `sql` front-matter key. Page and p
 
 ## `sources`
 
-`sources` declares remote databases. Each name is the catalog a page's SQL reads, and the URL is a DuckDB database file the browser attaches read-only, so a query reads `warehouse.orders` as if it were a local table.
+`sources` declares remote databases. Each name is the catalog a page's SQL reads, and the URL is a DuckDB database file the browser attaches read-only, so a query reads `warehouse.orders` as if it were a local table. [Remote sources](/sql/remote-sources) covers the whole feature.
 
 ```ts
 export default {
@@ -193,7 +193,17 @@ export default {
 };
 ```
 
-The URL must be an absolute `http` or `https` URL, and the host must allow your site's origin with CORS headers. A URL carrying a user name and password is refused, because that is a credential in a tracked file:
+`url` is an absolute `http` or `https` URL — the host must allow your site's origin with CORS headers — or a project-relative `data/…duckdb` file, which the site itself serves at `<base>/data/…` in `biac dev`, `biac build` and `biac preview` alike:
+
+```ts
+export default {
+  sources: {
+    warehouse: { url: "data/warehouse.duckdb" },
+  },
+};
+```
+
+A URL carrying a user name and password is refused, because that is a credential in a tracked file:
 
 ```text
 Invalid biac.config.ts — sources.warehouse.url: expected a URL without user info, got "https://user:pass@example.com/w.duckdb"

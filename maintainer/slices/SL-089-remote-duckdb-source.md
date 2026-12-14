@@ -8,9 +8,9 @@ An author declares `sources: { warehouse: { url } }` in `biac.config.ts`, readin
 
 ## Demo
 
-1. Cold start: `cp .env.example .env` and put a URL in `BIAC_WAREHOUSE_URL`, then `bin/biac dev docs`; open `http://localhost:5175/warehouse/`.
+1. Cold start: `cp .env.example .env` and put a URL in `BIAC_WAREHOUSE_URL`, then `bin/biac dev`; open `http://localhost:5175/warehouse/`. The reference page is `bin/biac dev docs` → `/sql/remote-sources`.
 2. The page shows a table and a chart whose SQL reads `warehouse.orders`; `curl -s 'http://localhost:5175/data' -o /dev/null -w '%{http_code}'` and `grep -rn "BIAC_WAREHOUSE_URL" pages/ docs/` show nothing but the variable name.
-3. Set `BIAC_WAREHOUSE_URL=https://127.0.0.1:9/nope.duckdb`, reload: every widget on the page shows an inline error naming source `warehouse` and the host, with the query string redacted, and the rest of the page still renders.
+3. Set `BIAC_WAREHOUSE_URL=http://localhost:5175/data/missing.duckdb` (a host that answers 404), reload: every widget on the page shows an inline error naming source `warehouse` and the host, with the query string redacted, and the rest of the page still renders.
 4. `bin/biac build` then `bin/biac preview`: the same page renders from the built site, with no server process beyond the static preview.
 5. `git grep -n "md:\\|X-Amz-Signature\\|duckdb_token"` returns no tracked hit.
 
@@ -148,7 +148,7 @@ Upstream limits, each fetched in this session: no HTTP auth headers (https://git
 
 - [x] T1 — `sources` reaches the browser and `.env` feeds it: `sourceMap` parses each entry (object with a `url` that is absolute http/https, no user info, unknown keys rejected with the offending value), `biac-config` accepts the key, `config-module` serves it, and `resolveProjectRoot` loads `<project>/.env` without overriding a variable already set. RED first: a config naming `sources` fails today with "unknown key". No screen changes.
 - [x] T2 — the browser attaches: `src/web/src/features/data/attach-source.ts` turns one `RemoteSource` into `ATTACH <url> (READ_ONLY)` with the name quoted by `identifier()` and the URL by a string literal, memoized per engine, detach-then-attach on refresh, and an error that names the source, the host and the HTTP status with the query string redacted; `duckDbLive` runs it when the engine opens. Unit tests against `FakeDuckDb`; `test/e2e-browser/remote-source.spec.ts` serves a real `.duckdb` from a second origin.
-- [ ] T3 — the example proves it: `pages/warehouse.md`, `data/warehouse.duckdb`, `sources: { warehouse: { url: process.env.BIAC_WAREHOUSE_URL ?? "data/warehouse.duckdb" } }` in `biac.config.ts`, a second URL form in the e2e; `docs/pages/sql/remote-sources.md` plus a `sources` row in `docs/pages/pages/biac-config.md`, and `.env.example`.
+- [x] T3 — the example proves it: `pages/warehouse.md`, `data/warehouse.duckdb`, `sources: { warehouse: { url: process.env.BIAC_WAREHOUSE_URL ?? "data/warehouse.duckdb" } }` in `biac.config.ts`, a second URL form in the e2e; `docs/pages/sql/remote-sources.md` plus a `sources` row in `docs/pages/pages/biac-config.md`, and `.env.example`.
 - [ ] T4 — the demo a human runs: the `Demo` steps above, end to end, with `playwright-cli` on `bin/biac dev` and on `bin/biac build` + `bin/biac preview`: table and chart render, the unreachable-source error names the source, console clean, entry chunk still ≤ 350 kB.
 
 ## Out of scope

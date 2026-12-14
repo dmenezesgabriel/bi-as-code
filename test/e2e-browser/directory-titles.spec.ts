@@ -25,6 +25,14 @@ test("the shipped biac.config.ts titles pages/nested in the sidebar and breadcru
 
   const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
   const shipped = readFileSync(configFile, "utf8");
+  // The stale key's error points at its value inside the shipped file, so
+  // read where that line and column are rather than pinning them: a key
+  // added above `directories` moves both.
+  const configLines = shipped.split("\n");
+  const directoryLine =
+    configLines.findIndex((line) => line.includes("directories:")) + 1;
+  const directoryColumn =
+    configLines[directoryLine - 1]!.indexOf('"pages/nested"') + 1;
   await rewriteUntilServerLogs({
     rewrite: () =>
       writeFileSync(configFile, shipped.replace('"Breakdowns"', '"Planning"')),
@@ -58,7 +66,9 @@ test("the shipped biac.config.ts titles pages/nested in the sidebar and breadcru
     "directories.pages/nestd: unknown key, expected one of pages/nested (did you mean pages/nested?)",
     { timeout: 20_000 },
   );
-  await expect(overlay.locator(".file")).toHaveText(/biac\.config\.ts:6:18$/);
+  await expect(overlay.locator(".file")).toHaveText(
+    new RegExp(`biac\\.config\\.ts:${directoryLine}:${directoryColumn}$`),
+  );
   // The stale key's failed module request is the capability under test;
   // only the page the fix brings back must load cleanly.
   const errorsBeforeFix = errors.length;

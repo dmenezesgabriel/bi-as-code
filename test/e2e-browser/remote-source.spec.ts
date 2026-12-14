@@ -7,6 +7,7 @@ import {
   resultTables,
   test,
 } from "./dev-server.fixture.js";
+import { readyCharts } from "./echart-hosts.js";
 import { startDevServer } from "../lib/dev-server.js";
 import { copyShippedProject } from "../lib/shipped-project.js";
 import { serveStaticDir } from "../lib/static-server.js";
@@ -92,4 +93,36 @@ test("a page reads a declared source attached from a second origin", async ({
     await host.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/**
+ * The shipped example reads its own database: `biac.config.ts` declares
+ * `sources.warehouse.url` as a project-relative `data/` path, so the browser
+ * resolves it under the site's base and attaches it same-origin — the second
+ * URL form a source accepts, and the one `biac dev` and `biac preview` share
+ * because the path stays the same in both.
+ */
+test("the shipped example reads the database in its own data directory", async ({
+  page,
+  biacDev,
+}) => {
+  // Arrange
+  const errors = collectConsoleErrors(page);
+
+  // Act
+  const started = Date.now();
+  await page.goto(`${biacDev.url}warehouse`);
+
+  // Assert: the table reads the attached database, largest order first.
+  const table = resultTables(page);
+  await expect(table).toContainText("SO-1005");
+  const firstRow = table.locator("tbody tr").first().locator("td");
+  expect(await firstRow.first().textContent()).toBe("SO-1005");
+  await expect(table.locator("tbody tr")).toHaveCount(10);
+  await expect(page.getByText("Page 1 of 2 · 12 rows")).toBeVisible();
+  await expect(readyCharts(page)).toHaveCount(1);
+  console.log(
+    `shipped example attach + first rows: ${Date.now() - started} ms`,
+  );
+  expect(errors).toEqual([]);
 });

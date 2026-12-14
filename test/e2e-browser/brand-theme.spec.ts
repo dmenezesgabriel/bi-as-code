@@ -370,12 +370,22 @@ async function expectLocatedThenRecovered(
   page: Page,
   biacDevMutable: BiacDev,
   brandBlock: string,
-  failure: { message: string; location: RegExp },
+  failure: { message: string; column: number },
 ): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWeeklyReviewCharts(page, biacDevMutable.url);
   const configFile = join(biacDevMutable.projectDir, "biac.config.ts");
   const shipped = readFileSync(configFile, "utf8");
+  // `brandedConfig` appends the block before the closing brace, so the line
+  // the error names is however long the shipped file has grown — read it
+  // rather than pinning it, which a config key would move.
+  const branded = brandedConfig(shipped, brandBlock);
+  const brandLine = branded
+    .slice(0, branded.indexOf(brandBlock))
+    .split("\n").length;
+  const location = new RegExp(
+    `biac\\.config\\.ts:${brandLine}:${failure.column}$`,
+  );
 
   await rewriteConfig(
     configFile,
@@ -387,7 +397,7 @@ async function expectLocatedThenRecovered(
   await expect(overlay.locator(".message")).toContainText(failure.message, {
     timeout: 20_000,
   });
-  await expect(overlay.locator(".file")).toHaveText(failure.location);
+  await expect(overlay.locator(".file")).toHaveText(location);
 
   // Written once: the first edit after the error is the one that must
   // reload the tab, and a retry would hide an edit the server dropped.
@@ -405,7 +415,7 @@ const OVERLAY_FAILURES = [
       '  brand: { colors: { background: { light: "#fdf6e3", dark: "#0a0a0a" } } },\n',
     message:
       "brand.colors.background.light: #fdf6e3 against --chart-4 #cc79a7 measures 2.83:1, expected at least 3:1 (WCAG 2.2 SC 1.4.11) — change brand.colors.background.light",
-    location: /biac\.config\.ts:7:36$/,
+    column: 36,
   },
   {
     what: "a delta tone under its contrast floor",
@@ -413,7 +423,7 @@ const OVERLAY_FAILURES = [
       '  brand: { colors: { positive: { light: "#4ade80", dark: "#34d399" } } },\n',
     message:
       "brand.colors.positive.light: #4ade80 against --background #ffffff measures 1.74:1, expected at least 4.5:1 (WCAG 2.2 SC 1.4.3) — change brand.colors.positive.light",
-    location: /biac\.config\.ts:7:34$/,
+    column: 34,
   },
   {
     what: "a sidebar under its focus-ring floor",
@@ -421,7 +431,7 @@ const OVERLAY_FAILURES = [
       '  brand: { colors: { sidebar: { light: "#cccccc", dark: "#171717" } } },\n',
     message:
       "brand.colors.sidebar.light: #cccccc against --ring #78716c measures 2.98:1, expected at least 3:1 (WCAG 2.2 SC 2.4.13) — change brand.colors.sidebar.light",
-    location: /biac\.config\.ts:7:33$/,
+    column: 33,
   },
   {
     what: "a palette colour under its contrast floor",
@@ -429,35 +439,35 @@ const OVERLAY_FAILURES = [
       '  brand: { palette: { light: ["#45a1bf"], dark: ["#60a5fa"] } },\n',
     message:
       "brand.palette.light[0]: #45a1bf against --background #ffffff measures 2.95:1, expected at least 3:1 (WCAG 2.2 SC 1.4.11) — change brand.palette.light[0]",
-    location: /biac\.config\.ts:7:31$/,
+    column: 31,
   },
   {
     what: "a font that is not a system stack's name",
     brandLine: '  brand: { fonts: { body: "comic" } },\n',
     message:
       'brand.fonts.body: expected one of "sans-serif", "serif", "mono", got "comic"',
-    location: /biac\.config\.ts:7:21$/,
+    column: 21,
   },
   {
     what: "a corner radius past its cap",
     brandLine: '  brand: { radius: "2rem" },\n',
     message:
       'brand.radius: expected "0" or a "<n>px" or "<n>rem" length from 0 to 24px / 1.5rem, got "2rem"',
-    location: /biac\.config\.ts:7:12$/,
+    column: 12,
   },
   {
     what: "a root font size out of range",
     brandLine: '  brand: { fontSize: "10px" },\n',
     message:
       'brand.fontSize: expected a "<n>px" size, n a whole number from 12 to 24, got "10px"',
-    location: /biac\.config\.ts:7:12$/,
+    column: 12,
   },
   {
     what: "a scale with no colours",
     brandLine: "  brand: { scale: { light: [] } },\n",
     message:
       'brand.scale.light: expected an array of 1 or more "#rrggbb" colours, got []',
-    location: /biac\.config\.ts:7:21$/,
+    column: 21,
   },
 ] as const;
 

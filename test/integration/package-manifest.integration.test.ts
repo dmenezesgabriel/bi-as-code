@@ -7,10 +7,10 @@ import { buildCli } from "../lib/dev-server.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Measured 2026-12-14 at 655,174 B packed; 140,700 B of that is the two self-hosted Geist variable faces the SPA build serves, the page-include lane added 7,466 B of it (five engine modules, their source maps included), and the remote-source lane 3,578 B (one engine module that validates a source URL, one CLI module that loads `.env`, both with source maps). The budget leaves room for a widget, not for a re-added `dist/web` (102 MB). */
-const MAX_PACKED_BYTES = 662_000;
-/** Measured 2026-12-14 at 1,861,972 B unpacked: the SPA source ships, so a widget counts against it (the page-include lane added 28,065 B over the 1,823,044 before it, the remote-source lane 10,863 B over the 1,851,109, its tests, stories and fixtures not packed). The budget keeps room for a widget, not for `dist/web` (102 MB). */
-const MAX_UNPACKED_BYTES = 1_871_000;
+/** Measured 2026-12-14 at 659,509 B packed; 140,700 B of that is the two self-hosted Geist variable faces the SPA build serves, the page-include lane added 7,466 B of it (five engine modules, their source maps included), and the remote-source lane 3,578 B at first and a further 4,335 B once a source could name the site's own `data/` database (the parser it shares with `sql:`, the web resolver that builds the absolute URL, both with source maps). The budget leaves room for a widget, not for a re-added `dist/web` (102 MB). */
+const MAX_PACKED_BYTES = 666_000;
+/** Measured 2026-12-14 at 1,876,164 B unpacked: the SPA source ships, so a widget counts against it (the page-include lane added 28,065 B over the 1,823,044 before it, the remote-source lane 10,863 B over the 1,851,109 and 14,192 B more with the `data/` form, its tests, stories and fixtures not packed). The budget keeps room for a widget, not for `dist/web` (102 MB). */
+const MAX_UNPACKED_BYTES = 1_885_000;
 
 /** Packages the CLI, the page pipeline and the SPA's Vite config import at run time. */
 const RUNTIME_PACKAGES = [
