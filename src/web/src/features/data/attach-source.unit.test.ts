@@ -132,6 +132,37 @@ describe("sourceAttachments", () => {
     ]);
   });
 
+  it("resolves a data/ source under the deployment base before it attaches", async () => {
+    const engine = new FakeEngine();
+    const attachments = sourceAttachments(
+      { warehouse: { url: "data/warehouse.duckdb" } },
+      () => engine.connect(),
+      async () => 200,
+      "https://site.example.com/bi-as-code/",
+    );
+
+    await attachments.attach();
+
+    expect(engine.connection.queries).toEqual([
+      `ATTACH 'https://site.example.com/bi-as-code/data/warehouse.duckdb' AS "warehouse" (READ_ONLY)`,
+    ]);
+  });
+
+  it("names the resolved URL of a data/ source in a failure", async () => {
+    const engine = new FakeEngine();
+    const attachments = sourceAttachments(
+      { warehouse: { url: "data/warehouse.duckdb" } },
+      () => engine.connect(),
+      async () => 404,
+      "https://site.example.com/",
+    );
+    engine.connection.failOn = () => new Error("Failed to attach database");
+
+    await expect(attachments.attach()).rejects.toThrow(
+      "attach failed (warehouse → https://site.example.com/data/warehouse.duckdb): Error: HTTP 404",
+    );
+  });
+
   it("names the source, its host and the HTTP status when the attach fails", async () => {
     const { engine, attachments } = attachmentsFor(WAREHOUSE, async () => 404);
     engine.connection.failOn = () => new Error("Failed to attach database");

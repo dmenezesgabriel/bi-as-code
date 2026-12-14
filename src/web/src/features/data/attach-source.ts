@@ -1,5 +1,6 @@
 import type { RemoteSource, SourceMap } from "@contract/config";
 import type { RegisterOptions } from "./data-service";
+import { dataBaseUrl, dataUrl } from "./data-url";
 import { identifier, stringLiteral } from "./sql-identifier";
 import { DataError } from "./types";
 
@@ -39,6 +40,15 @@ interface AttachState {
 /** One source as its config declares it: the catalog name → the source. */
 type DeclaredSource = readonly [string, RemoteSource];
 
+/** One attempt's inputs: what it knows about the engine it attaches to. */
+interface AttachRun {
+  readonly state: AttachState;
+  readonly probeStatus: StatusProbe;
+  readonly refresh: boolean;
+  /** Where a `data/…` source resolves; the deployment's base when absent. */
+  readonly dataBase: string | undefined;
+}
+
 /**
  * The one place a declared source becomes a DuckDB catalog. `sources` is a
  * project's `sources` map, `biac.config.ts` having validated every entry
@@ -49,6 +59,10 @@ type DeclaredSource = readonly [string, RemoteSource];
  * exists`), so this is the engine's only attach site and it remembers what
  * it attached: one attach serves the whole connection pool, because a
  * catalog is visible from every connection of the instance.
+ *
+ * An entry's `url` reaches the attach as the absolute URL the browser
+ * fetches: a `data/…` database resolves against `dataBase`, the same base a
+ * `sql:` table resolves under, and an absolute URL passes through.
  *
  * A failure names the source, its host and — recovered by one plain `GET` —
  * the HTTP status, with a signed URL's query string redacted: the message
@@ -63,6 +77,7 @@ export function sourceAttachments(
   sources: SourceMap,
   connect: () => Promise<AttachConnection>,
   probeStatus: StatusProbe = httpStatus,
+  dataBase?: string,
 ): SourceAttachments {
   const state: AttachState = { attached: new Set(), failed: new Map() };
   // One attempt at a time: a page's widgets query together while the engine
@@ -76,13 +91,12 @@ export function sourceAttachments(
       if (failure) return Promise.reject(failure);
       const pending = pendingSources(sources, state, refresh);
       if (pending.length === 0) return Promise.resolve();
-      running ??= attachEach(
-        connect,
-        pending,
+      running ??= attachEach(connect, pending, {
         state,
         probeStatus,
         refresh,
-      ).finally(() => {
+        dataBase,
+      }).finally(() => {
         running = null;
       });
       return running;
@@ -131,14 +145,12 @@ function pendingSources(
 async function attachEach(
   connect: () => Promise<AttachConnection>,
   pending: readonly DeclaredSource[],
-  state: AttachState,
-  probeStatus: StatusProbe,
-  refresh: boolean,
+  run: AttachRun,
 ): Promise<void> {
   const connection = await connect();
   try {
     for (const [name, source] of pending) {
-      await attachOne(connection, name, source, state, probeStatus, refresh);
+      await attachOne(connection, name, source, run);
     }
   } finally {
     await connection.close();
@@ -150,24 +162,33 @@ async function attachOne(
   connection: AttachConnection,
   name: string,
   source: RemoteSource,
-  state: AttachState,
-  probeStatus: StatusProbe,
-  refresh: boolean,
+  run: AttachRun,
 ): Promise<void> {
+  const { state } = run;
+  const target = reachable(source, run.dataBase);
   try {
-    if (refresh && state.attached.has(name)) {
+    if (run.refresh && state.attached.has(name)) {
       await connection.query(detachStatement(name));
     }
     state.attached.delete(name);
-    await connection.query(attachStatement(name, source));
+    await connection.query(attachStatement(name, target));
     state.attached.add(name);
     state.failed.delete(name);
   } catch (cause) {
     state.attached.delete(name);
-    const failure = await attachFailure(name, source, cause, probeStatus);
+    const failure = await attachFailure(name, target, cause, run.probeStatus);
     state.failed.set(name, failure);
     throw failure;
   }
+}
+
+/** A source as the browser fetches it: a `data/…` form resolved under the base. */
+function reachable(
+  source: RemoteSource,
+  dataBase: string | undefined,
+): RemoteSource {
+  if (URL.canParse(source.url)) return source;
+  return { url: dataUrl(source.url, dataBase ?? dataBaseUrl()) };
 }
 
 /** The failure a page shows: the source, its host, and the status behind it. */

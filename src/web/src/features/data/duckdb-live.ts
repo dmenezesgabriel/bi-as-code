@@ -81,6 +81,7 @@ export function duckDbLive(
     options.sources ?? {},
     async () => (await database()).connect(),
     options.probeStatus,
+    options.dataBase,
   );
 
   const service: DuckDbService = {

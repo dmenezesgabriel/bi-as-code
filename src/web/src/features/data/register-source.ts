@@ -3,6 +3,7 @@ import {
   type AsyncDuckDB,
   type AsyncDuckDBConnection,
 } from "@duckdb/duckdb-wasm";
+import { dataBaseUrl, dataUrl } from "./data-url";
 import { identifier, stringLiteral } from "./sql-identifier";
 
 /** The insert options of the real connection — not exported at the root. */
@@ -30,8 +31,8 @@ export interface RegistrationConnection {
  * Registers one `sql:` source as a DuckDB table. `source` is a
  * project-relative `data/…` path — served under the deployment's base
  * (`/data/…` at the root, `<base>/data/…` when `biac.config.ts` sets
- * `base`), so the URL resolves `source` against `dataBase`. The default is
- * the SPA's own: its origin plus the base vite baked as
+ * `base`), so the URL resolves `source` against `dataBase` (`data-url.ts`).
+ * The default is the SPA's own: its origin plus the base vite baked as
  * `import.meta.env.BASE_URL`. An exported widget module passes
  * `new URL("../", import.meta.url)` instead (`module-runtime.ts`), so its
  * data resolves beside the module on the publishing origin, never under
@@ -50,13 +51,9 @@ export async function registerSource(
   connection: RegistrationConnection,
   name: string,
   source: string,
-  dataBase: string = new URL(import.meta.env.BASE_URL, location.origin).href,
+  dataBase: string = dataBaseUrl(),
 ): Promise<void> {
-  // `new URL` resolves a relative `source` beside the base's last segment
-  // unless the base ends in "/", so a slash-less base gets one before the
-  // join — a caller's "…/bi-as-code" still means "…/bi-as-code/".
-  const base = dataBase.endsWith("/") ? dataBase : `${dataBase}/`;
-  const url = new URL(source, base).href;
+  const url = dataUrl(source, dataBase);
   // duckdb-wasm 1.32.0, measured in the browser: re-registering a name at
   // the same URL is a no-op that keeps reading the file's first bytes, and
   // at another URL it throws "File already registered". Dropping first
