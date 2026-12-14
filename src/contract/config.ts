@@ -31,10 +31,16 @@ export interface BiacConfig {
  */
 export interface RemoteSource {
   /**
-   * An absolute `http(s)` URL, usually read from `process.env` in
-   * `biac.config.ts`. It may carry a signed URL's query string; user info is
-   * refused at load, because that is a password in a tracked file. In a
-   * built report this value reaches the browser, so a viewer can read it.
+   * One of two things, both resolved under the deployment's base before the
+   * attach:
+   *
+   * - an absolute `http(s)` URL, usually read from `process.env` in
+   *   `biac.config.ts`. It may carry a signed URL's query string; user info is
+   *   refused at load, because that is a password in a tracked file. In a
+   *   built report this value reaches the browser, so a viewer can read it.
+   * - a project-relative `data/…duckdb` file, which the site itself serves —
+   *   the same files a `sql:` table reads, so it works in `biac dev`, in
+   *   `biac build` and in `biac preview` alike.
    */
   url: string;
 }

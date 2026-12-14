@@ -1,15 +1,21 @@
+import { normalize } from "node:path/posix";
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { sourceMap } from "./source-map.js";
 
 /**
- * One rule defines a declared source: whatever survives parsing is a URL the
- * browser can attach — absolute, http(s), and free of user info — and
- * everything else is a located error naming the entry. The rule matters
- * because the parsed map crosses to the browser and is used to build SQL.
+ * One rule defines a declared source: whatever survives parsing is a database
+ * the browser can reach — an absolute, http(s) URL without user info, or a
+ * project-relative `data/…duckdb` path that resolves under the deployment's
+ * base — and everything else is a located error naming the entry. The rule
+ * matters because the parsed map crosses to the browser and is used to build
+ * SQL.
  */
 
 const LOCATION = "biac.config.ts";
+
+/** The docs deployment's base, so a resolved path is checked below a prefix. */
+const BASE = "https://site.example.com/bi-as-code/";
 
 const name = fc.string({ minLength: 1, maxLength: 20 }).filter((s) => s !== "");
 
@@ -27,6 +33,28 @@ const acceptedUrl = fc
   .tuple(fc.constantFrom("http", "https"), host, path)
   .map(([scheme, h, p]) => `${scheme}://${h}${p}`);
 
+const acceptedDataPath = fc
+  .tuple(
+    fc.constantFrom("", "./", "././"),
+    fc.constantFrom("w.duckdb", "raw/orders.duckdb"),
+  )
+  .map(([prefix, rest]) => `${prefix}data/${rest}`);
+
+/** What the contract allows, stated without the parser: a source the browser can reach. */
+function attachable(value: string): boolean {
+  if (/^data\/[^/].*\.duckdb$/i.test(normalize(value))) return true;
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      url.username === "" &&
+      url.password === ""
+    );
+  } catch {
+    return false;
+  }
+}
+
 describe("sourceMap invariants", () => {
   it("returns any accepted URL unchanged and absolute, without user info", () => {
     fc.assert(
@@ -42,16 +70,32 @@ describe("sourceMap invariants", () => {
     );
   });
 
+  it("normalizes an accepted data path, and it resolves inside the site base", () => {
+    fc.assert(
+      fc.property(name, acceptedDataPath, (sourceName, value) => {
+        const parsed = sourceMap({ [sourceName]: { url: value } }, LOCATION);
+        const declared = parsed[sourceName]!.url;
+
+        expect(declared).toBe(normalize(value));
+        expect(declared.startsWith("data/")).toBe(true);
+        expect(new URL(declared, BASE).href.startsWith(BASE)).toBe(true);
+      }),
+    );
+  });
+
   it("keeps every declared name, mapped to its own URL", () => {
     fc.assert(
       fc.property(
         fc.uniqueArray(name, { minLength: 1, maxLength: 6 }),
-        fc.array(acceptedUrl, { minLength: 6, maxLength: 6 }),
+        fc.array(fc.oneof(acceptedUrl, acceptedDataPath), {
+          minLength: 6,
+          maxLength: 6,
+        }),
         (names, urls) => {
           const spec = Object.fromEntries(
             names.map((sourceName, index) => [
               sourceName,
-              { url: urls[index]! },
+              { url: normalize(urls[index]!) },
             ]),
           );
 
@@ -69,12 +113,14 @@ describe("sourceMap invariants", () => {
         fc.constantFrom("warehouse", "sales", "a_b"),
         fc.oneof(
           fc.constant(""),
-          fc.constant("data/w.duckdb"),
           fc.constant("//example.com/w.duckdb"),
+          fc.constant("/data/w.duckdb"),
+          fc.constant("../data/w.duckdb"),
+          fc.constant("data/warehouse.csv"),
           fc.constant("ftp://example.com/w.duckdb"),
           fc.constant("javascript:alert(1)"),
           fc.constant("https://user:pass@example.com/w.duckdb"),
-          fc.string({ maxLength: 12 }),
+          fc.string({ maxLength: 12 }).filter((value) => !attachable(value)),
         ),
         (sourceName, url) => {
           const attempt = (): unknown =>

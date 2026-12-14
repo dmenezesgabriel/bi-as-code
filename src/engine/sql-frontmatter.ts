@@ -1,6 +1,9 @@
-import { normalize } from "node:path/posix";
+import { normalizedDataPath } from "./data-path.js";
 import { invalidSetting } from "./invalid-setting.js";
 import type { SqlTableMap } from "./types.js";
+
+/** The formats duckdb reads natively, which is all a `sql:` table may name. */
+const SQL_TABLE_FORMAT = /\.(csv|json|arrow|parquet)$/i;
 
 /**
  * A `sql:` map declares which `data/` files a page or `biac.config.ts`
@@ -66,11 +69,8 @@ function normalizeSource(
   location: string,
   name: string,
 ): string {
-  const normalized = normalize(source);
-  if (
-    !normalized.startsWith("data/") ||
-    !/\.(csv|json|arrow|parquet)$/i.test(normalized)
-  ) {
+  const normalized = normalizedDataPath(source);
+  if (normalized === null || !SQL_TABLE_FORMAT.test(normalized)) {
     throw invalidSetting(
       location,
       `sql.${name}`,

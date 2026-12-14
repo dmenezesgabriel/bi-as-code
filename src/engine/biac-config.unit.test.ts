@@ -129,11 +129,23 @@ describe("field handling", () => {
     });
   });
 
+  it("reads a source the site serves, resolved from a data/ path", async () => {
+    const root = makeProject();
+    writeConfig(
+      root,
+      'export default { sources: { warehouse: { url: "./data/w.duckdb" } } };\n',
+    );
+
+    await expect(loadBiacConfig(root)).resolves.toMatchObject({
+      sources: { warehouse: { url: "data/w.duckdb" } },
+    });
+  });
+
   it("rejects a source URL it cannot attach, naming biac.config.ts", async () => {
     const root = makeProject();
     writeConfig(
       root,
-      'export default { sources: { warehouse: { url: "data/w.duckdb" } } };\n',
+      'export default { sources: { warehouse: { url: "ftp://e.com/w.duckdb" } } };\n',
     );
 
     await expect(loadBiacConfig(root)).rejects.toThrow(

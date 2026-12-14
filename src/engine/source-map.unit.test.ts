@@ -55,25 +55,41 @@ describe("sourceMap", () => {
 
   it("throws naming the value when url is not a string", () => {
     expect(() => sourceMap({ warehouse: { url: 42 } }, LOCATION)).toThrow(
-      /sources\.warehouse\.url: expected a string URL, got 42/,
+      /sources\.warehouse\.url: expected a string URL or a "data\/…" path, got 42/,
     );
   });
 
-  it("throws naming the value when url is relative", () => {
+  it("accepts a project-relative data path, normalized for the site base", () => {
+    expect(
+      sourceMap({ warehouse: { url: "./data/warehouse.duckdb" } }, LOCATION),
+    ).toEqual({ warehouse: { url: "data/warehouse.duckdb" } });
+  });
+
+  it("refuses a relative path outside data/, or a file that is not a database", () => {
+    const shape =
+      /expected an absolute http\(s\) URL or a "data\/…" \.duckdb path/;
+
     expect(() =>
-      sourceMap({ warehouse: { url: "data/warehouse.duckdb" } }, LOCATION),
-    ).toThrow(
-      /sources\.warehouse\.url: expected an absolute http\(s\) URL, got "data\/warehouse\.duckdb"/,
-    );
+      sourceMap({ warehouse: { url: "../data/w.duckdb" } }, LOCATION),
+    ).toThrow(shape);
+    expect(() =>
+      sourceMap({ warehouse: { url: "/data/w.duckdb" } }, LOCATION),
+    ).toThrow(shape);
+    expect(() =>
+      sourceMap({ warehouse: { url: "data/warehouse.csv" } }, LOCATION),
+    ).toThrow(shape);
   });
 
   it("refuses a scheme the browser cannot attach", () => {
+    const shape =
+      /expected an absolute http\(s\) URL or a "data\/…" \.duckdb path/;
+
     expect(() =>
       sourceMap({ warehouse: { url: "ftp://example.com/w.duckdb" } }, LOCATION),
-    ).toThrow(/expected an absolute http\(s\) URL/);
+    ).toThrow(shape);
     expect(() =>
       sourceMap({ warehouse: { url: "javascript:alert(1)" } }, LOCATION),
-    ).toThrow(/expected an absolute http\(s\) URL/);
+    ).toThrow(shape);
   });
 
   it("refuses user info, which is a password in a tracked file", () => {
@@ -94,6 +110,15 @@ describe("sourceMap", () => {
         LOCATION,
       ),
     ).toThrow(/sources\.warehouse\.token: unknown key, expected one of url/);
+  });
+
+  it("keeps a source named __proto__ as an own entry", () => {
+    const spec = JSON.parse('{"__proto__": {"url": "data/w.duckdb"}}');
+
+    const sources = sourceMap(spec, LOCATION);
+
+    expect(Object.keys(sources)).toEqual(["__proto__"]);
+    expect(sources["__proto__"]).toEqual({ url: "data/w.duckdb" });
   });
 
   it("labels errors with the declaring source", () => {
