@@ -173,6 +173,19 @@ describe("DataTable", () => {
     }
   });
 
+  it("keeps data cell values whole so a narrow table scrolls instead of splitting tokens", () => {
+    render(
+      <DataTable
+        downloadName="orders"
+        rows={[{ order_id: "SO-1005", ordered_at: "2026-10-09" }]}
+      />,
+    );
+
+    for (const td of screen.getAllByRole("cell")) {
+      expect(td).toHaveClass("whitespace-nowrap");
+    }
+  });
+
   it("leads a right-aligned header with its sort glyph and trails a left one", () => {
     render(
       <DataTable

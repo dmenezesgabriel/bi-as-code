@@ -7,6 +7,8 @@ export type {
   LayoutSwitch,
   PageLayout,
   PageWidth,
+  RemoteSource,
+  SourceMap,
   SqlTableMap,
 } from "../contract/config.js";
 export type {

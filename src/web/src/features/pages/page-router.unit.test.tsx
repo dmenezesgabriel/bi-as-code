@@ -12,6 +12,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import type { NavTree } from "virtual:biac-pages";
 import type { BiacConfig } from "virtual:biac-config";
 import type { DuckDbService } from "../data/data-service";
+import { biacConfigFixture } from "./biac-config.fixture";
 import { FakeDuckDb } from "../data/fake-duckdb";
 import { DuckDbProvider } from "../data/runtime";
 import { mountedView } from "../editor/editor-test-view";
@@ -102,19 +103,7 @@ const pages: LoadablePageEntry[] = [
   pageEntry("/nested", async () => textPage("nested body", "Nested")),
 ];
 
-const site: BiacConfig = {
-  title: "ACME Site",
-  theme: "system" as const,
-  nav: { sidebar: true },
-  sqlTables: {},
-  layout: {
-    page_width: "article",
-    cards: false,
-    table_of_contents: true,
-    table_of_contents_label: "On this page",
-  },
-  embed: { origins: [] },
-};
+const site: BiacConfig = biacConfigFixture();
 
 const navTree: NavTree = {
   rootPages: [{ name: "Home", href: "/" }],

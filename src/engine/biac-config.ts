@@ -20,6 +20,7 @@ import {
   NON_BLANK_TEXT_SHAPE,
 } from "./page-layout-frontmatter.js";
 import { sqlTableMap } from "./sql-frontmatter.js";
+import { sourceMap } from "./source-map.js";
 import type { ProjectConfig, DirectoryTitles, LayoutSwitch } from "./types.js";
 
 const CONFIG_FILE = "biac.config.ts";
@@ -29,6 +30,7 @@ const DEFAULTS: ProjectConfig = {
   theme: "system",
   nav: { sidebar: true },
   sqlTables: {},
+  sources: {},
   interpreters: DEFAULT_INTERPRETERS,
   layout: {
     page_width: "article",
@@ -53,6 +55,7 @@ export const CONFIG_KEYS = [
   "theme",
   "nav",
   "sql",
+  "sources",
   "interpreters",
   "layout",
   "directories",
@@ -170,6 +173,7 @@ function toProjectConfig(raw: unknown): ProjectConfig {
     theme: readTheme(raw),
     nav: { sidebar: readSidebar(raw) },
     sqlTables: sqlTableMap(raw.sql, CONFIG_FILE),
+    sources: sourceMap(raw.sources, CONFIG_FILE),
     interpreters: readInterpreters(raw),
     layout: readLayout(raw),
     directories: readDirectories(raw),

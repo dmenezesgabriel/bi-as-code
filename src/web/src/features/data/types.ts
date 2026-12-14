@@ -11,7 +11,7 @@ export type Row = Record<string, unknown>;
  * the `name ← source` pair, …) so an inline error can say what broke.
  */
 export class DataError extends Error {
-  readonly operation: "instantiate" | "registerTable" | "query";
+  readonly operation: "instantiate" | "registerTable" | "attach" | "query";
   readonly detail: string;
   readonly cause: unknown;
 

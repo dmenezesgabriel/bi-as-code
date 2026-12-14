@@ -262,8 +262,8 @@ Sources beyond files, behind the same `data=` references.
 
 | Id     | Slice                                                                                                                                                                                        | State           |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| SL-089 | A project declares a remote DuckDB or MotherDuck source and a query reads it, with credentials kept out of the repository — demo entry: `bin/biac dev` → a page querying the declared source | **open ← next** |
-| SL-090 | A project declares a PostgreSQL source and a query reads it — demo entry: `bin/biac dev` → a page querying the declared source                                                               | open            |
+| SL-089 | A project declares a remote DuckDB or MotherDuck source and a query reads it, with credentials kept out of the repository — demo entry: `bin/biac dev` → a page querying the declared source | shipped         |
+| SL-090 | A project declares a PostgreSQL source and a query reads it — demo entry: `bin/biac dev` → a page querying the declared source                                                               | **open ← next** |
 
 ## Phase 16 — Platform
 

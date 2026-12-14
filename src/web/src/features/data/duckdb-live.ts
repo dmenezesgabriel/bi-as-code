@@ -1,4 +1,6 @@
 import { AsyncDuckDB, selectBundle, VoidLogger } from "@duckdb/duckdb-wasm";
+import type { SourceMap } from "@contract/config";
+import { sourceAttachments, type StatusProbe } from "./attach-source";
 import { AsyncMutex } from "./async-mutex";
 import { duckDbBundles } from "./bundles";
 import { connectionPool, type ConnectionPool } from "./connection-pool";
@@ -31,6 +33,12 @@ export interface LiveDuckDb {
  * `openDatabase` replaces the wasm bootstrap in tests: jsdom has no
  * Worker/wasm, so the lazy and dispose behaviour is unit-tested against a
  * fake instance and the real bundle stays with the e2e-browser specs.
+ * `probeStatus` replaces the HTTP status recovery of a failed attach for the
+ * same reason — no unit test reaches a host.
+ *
+ * `sources` is the project's declared remote sources: each attaches read-only
+ * when the engine opens, once, and every query then reads it by its catalog
+ * name.
  *
  * @example
  * const live = duckDbLive({ dataBase: "https://biac.example.com/biac/" });
@@ -40,6 +48,8 @@ export interface LiveDuckDb {
 export function duckDbLive(
   options: {
     dataBase?: string;
+    sources?: SourceMap;
+    probeStatus?: StatusProbe;
     openDatabase?: () => Promise<AsyncDuckDB>;
   } = {},
 ): LiveDuckDb {
@@ -64,6 +74,15 @@ export function duckDbLive(
   // (StrictMode unmounts and remounts in dev).
   const database = () => (opening ??= (options.openDatabase ?? openDuckDb)());
   const connections = async () => (pool ??= connectionPool(await database()));
+  // A declared source attaches once, when the engine opens, and a query then
+  // reads it by catalog name: duckdb has no query-time ATTACH, and the
+  // catalog is instance-global, so one attach serves every pooled connection.
+  const sources = sourceAttachments(
+    options.sources ?? {},
+    async () => (await database()).connect(),
+    options.probeStatus,
+    options.dataBase,
+  );
 
   const service: DuckDbService = {
     registerTable: async (name, source, registerOptions = {}) => {
@@ -87,6 +106,9 @@ export function duckDbLive(
       return attempt;
     },
     query: async (sql, params = [], queryOptions) => {
+      // A failed attach reaches every query of this engine, with the source,
+      // its host and the status; a broken source leaves nothing trustworthy.
+      await sources.attach();
       markFirstQuery();
       return runQuery(await connections(), sql, params, queryOptions?.signal);
     },

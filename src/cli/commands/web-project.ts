@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadProjectEnv } from "../project-env.js";
 
 // Both src/ and dist/ sit three levels below the repo root, so this one
 // literal finds the web config from the source tree and the compiled CLI
@@ -11,7 +12,11 @@ export const WEB_CONFIG = fileURLToPath(
 
 /**
  * Resolves the optional project-directory positional every project command
- * takes, defaulting to the current directory.
+ * takes, defaulting to the current directory, and loads that project's
+ * `.env`. One choke point on purpose: every command reaches its config
+ * through here, so no command can forget the environment while another
+ * reads it, and `biac.config.ts` sees the same values whichever command
+ * loaded it.
  *
  * @example
  * resolveProjectRoot("build", ["site"]); // "<cwd>/site"
@@ -25,7 +30,9 @@ export function resolveProjectRoot(
       `biac ${command} takes at most one project directory, got: ${positionals.join(", ")}`,
     );
   }
-  return resolve(positionals[0] ?? process.cwd());
+  const projectRoot = resolve(positionals[0] ?? process.cwd());
+  loadProjectEnv(projectRoot);
+  return projectRoot;
 }
 
 /**

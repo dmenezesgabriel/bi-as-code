@@ -13,6 +13,8 @@ export interface BiacConfig {
   nav: NavConfig;
   /** Project-wide `sql:` tables — name → `data/` path; merged with each page's own `sqlTables`. */
   sqlTables: SqlTableMap;
+  /** Project-wide remote database sources, keyed by the catalog name a query reads. */
+  sources: SourceMap;
   /** Project-wide page layout; a page's own layout front-matter overrides it key by key. */
   layout: Required<PageLayout>;
   embed: {
@@ -20,6 +22,31 @@ export interface BiacConfig {
     origins: readonly string[];
   };
 }
+
+/**
+ * One remote database a project declares — the browser attaches it read-only
+ * and queries it by the name it is keyed under. An entry is an object rather
+ * than a bare URL so a second source kind is a new field, not a new shape
+ * ([ADR-0045](../../maintainer/adr/0045-a-remote-source-is-attached-read-only-in-the-browser.md)).
+ */
+export interface RemoteSource {
+  /**
+   * One of two things, both resolved under the deployment's base before the
+   * attach:
+   *
+   * - an absolute `http(s)` URL, usually read from `process.env` in
+   *   `biac.config.ts`. It may carry a signed URL's query string; user info is
+   *   refused at load, because that is a password in a tracked file. In a
+   *   built report this value reaches the browser, so a viewer can read it.
+   * - a project-relative `data/…duckdb` file, which the site itself serves —
+   *   the same files a `sql:` table reads, so it works in `biac dev`, in
+   *   `biac build` and in `biac preview` alike.
+   */
+  url: string;
+}
+
+/** Every declared source: catalog name → the source it attaches. */
+export type SourceMap = Readonly<Record<string, RemoteSource>>;
 
 /** Chrome/navigation settings: the project's `nav` block. */
 export interface NavConfig {

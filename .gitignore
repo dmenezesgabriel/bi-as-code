@@ -14,3 +14,9 @@ build/
 # Python bytecode from the in-repo doc-framework skills' unit tests
 __pycache__/
 *.pyc
+
+# The project's own environment: a source URL or a token an author keeps
+# untracked, read by `biac.config.ts` through process.env.
+.env
+.env.*
+!.env.example

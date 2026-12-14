@@ -15,14 +15,24 @@
 #
 # The runtime needs no writable path, so it boots on a read-only root.
 
-# node:24-slim (bookworm, Node 24.22.2), pinned by index digest. Every other
+# node:24-slim (bookworm, Node 24.24.0), pinned by index digest. Every other
 # stage derives from this one, so the digest is pinned once and the security
 # scan reads exactly this stage. The npm that ships inside the image is
 # removed: nothing here runs it (corepack provides pnpm, the runtime runs
 # `node`), and its bundled packages carry advisories the base image's
 # maintainers fix only when npm itself is released.
-FROM node:24-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9 AS node-base
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS node-base
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+# The image's Debian packages are only as new as the point release
+# `bookworm-slim` was cut from, while `bookworm-security` carries fixes
+# published since (zlib1g, libpam, libc6, util-linux, libzstd1 among them).
+# Every stage derives from this one and the scan reads it, so the whole class
+# is answered once here rather than one package version at a time.
+# `--force-confold` keeps the image's conffiles: no prompt can answer during
+# a build.
+RUN apt-get update \
+  && DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confold upgrade \
+  && rm -rf /var/lib/apt/lists/*
 
 FROM node-base AS base
 WORKDIR /app

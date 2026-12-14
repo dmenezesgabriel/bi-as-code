@@ -217,7 +217,7 @@ export function DataTable({
                   <td
                     key={column.id}
                     className={cn(
-                      "border-b border-border py-1 pr-4",
+                      "border-b border-border py-1 pr-4 whitespace-nowrap",
                       ALIGN_CLASS[column.align],
                     )}
                   >

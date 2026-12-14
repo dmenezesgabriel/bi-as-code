@@ -110,6 +110,7 @@ describe("the SPA's own vite config without the pages plugin", () => {
         theme: "system",
         nav: { sidebar: true },
         sqlTables: {},
+        sources: {},
         layout: {
           page_width: "article",
           cards: false,

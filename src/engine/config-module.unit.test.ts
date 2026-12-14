@@ -17,6 +17,7 @@ describe("configModuleSource", () => {
       "theme",
       "nav",
       "sqlTables",
+      "sources",
       "layout",
       "embed",
     ]);
@@ -47,5 +48,18 @@ describe("configModuleSource", () => {
 
     expect(source).not.toContain("notebook.example.com");
     expect(source).toContain('"embed":{"origins":[]}');
+  });
+
+  it("serves the declared sources, which the browser attaches", async () => {
+    const config = await loadBiacConfig(NO_PROJECT);
+
+    const source = configModuleSource({
+      ...config,
+      sources: { warehouse: { url: "https://data.example.com/w.duckdb" } },
+    });
+
+    expect(source).toContain(
+      '"sources":{"warehouse":{"url":"https://data.example.com/w.duckdb"}}',
+    );
   });
 });

@@ -90,7 +90,7 @@ function emptyProjectFallback(): Plugin {
         return 'export const pages = [];\nexport const navTree = {"rootPages":[],"directories":[]};\nexport function subscribePageUpdates() {\n  return () => {};\n}\n';
       }
       if (id === "\0biac:empty-config") {
-        return 'export const config = {"title":"biac","theme":"system","nav":{"sidebar":true},"sqlTables":{},"layout":{"page_width":"article","cards":false,"table_of_contents":true,"table_of_contents_label":"On this page"},"embed":{"origins":[]}};\n';
+        return 'export const config = {"title":"biac","theme":"system","nav":{"sidebar":true},"sqlTables":{},"sources":{},"layout":{"page_width":"article","cards":false,"table_of_contents":true,"table_of_contents_label":"On this page"},"embed":{"origins":[]}};\n';
       }
       // One array for every call, as the languages stub keeps: an external
       // store read that returns a fresh `[]` each time re-renders forever.

@@ -23,11 +23,14 @@ export function configModuleSource(config: ProjectConfig): string {
   // origin is told only its own match (ADR-0025), not the whole list.
   // `base` stays behind: vite bakes it as `import.meta.env.BASE_URL` at
   // build, which is the value the SPA reads.
+  // `sources` ships, and a built report therefore publishes each source URL
+  // to whoever loads it (ADR-0045) — the alternative is no static build.
   const browserConfig: BiacConfig = {
     title: config.title,
     theme: config.theme,
     nav: config.nav,
     sqlTables: config.sqlTables,
+    sources: config.sources,
     layout: config.layout,
     embed: { origins: config.embed.origins },
   };

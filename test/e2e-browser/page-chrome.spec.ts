@@ -223,7 +223,7 @@ test("a biac.config.ts typo shows the located error and fixing it brings the pag
   await page.reload();
   const overlay = page.locator("vite-error-overlay");
   await expect(overlay.locator(".message")).toContainText(
-    "pagewidth: unknown key, expected one of title, theme, nav, sql, interpreters",
+    "pagewidth: unknown key, expected one of title, theme, nav, sql, sources, interpreters",
   );
   await expect(overlay.locator(".file")).toHaveText(/biac\.config\.ts:2:3$/);
   // The typo's failed module request is the capability under test; only

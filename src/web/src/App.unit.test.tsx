@@ -10,6 +10,7 @@ import {
 import type { BiacConfig } from "virtual:biac-config";
 import type { NavTree } from "virtual:biac-pages";
 import { AppShell } from "./App";
+import { biacConfigFixture } from "./features/pages/biac-config.fixture";
 import { fixedLanguages } from "./features/chrome/declared-languages";
 import { FakeFrameWindow } from "./features/chrome/frame-window.stub";
 import { stubMatchMedia } from "./features/chrome/match-media.stub";
@@ -32,19 +33,7 @@ const tree: NavTree = {
   ],
 };
 
-const site: BiacConfig = {
-  title: "ACME Site",
-  theme: "system",
-  nav: { sidebar: true },
-  sqlTables: {},
-  layout: {
-    page_width: "article",
-    cards: false,
-    table_of_contents: true,
-    table_of_contents_label: "On this page",
-  },
-  embed: { origins: [] },
-};
+const site: BiacConfig = biacConfigFixture();
 
 async function renderShell(
   initialPath: string,

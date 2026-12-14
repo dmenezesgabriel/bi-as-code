@@ -232,6 +232,39 @@ test("a numeric header that wraps at 375 px still ends flush over its figures", 
   expect(errors).toEqual([]);
 });
 
+test("data cell values stay whole at 375 px and the table scrolls inside its box", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${biacDev.url}warehouse`);
+  const table = resultTables(page).first();
+  await expect(table).toContainText("SO-1005");
+  await expect(
+    table.locator("tbody tr").first().locator("td").first(),
+  ).toHaveCSS("white-space", "nowrap");
+  for (const cell of await table.locator("tbody td").all()) {
+    await expect(cell).toHaveCSS("white-space", "nowrap");
+  }
+  const metrics = await table.evaluate((element) => {
+    const scroller = element.parentElement;
+    if (scroller === null) throw new Error("expected the table scroll box");
+    return {
+      scrollWidth: scroller.scrollWidth,
+      clientWidth: scroller.clientWidth,
+      pageOverflow:
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    };
+  });
+  expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
+  expect(metrics.pageOverflow).toBeLessThanOrEqual(0);
+  const firstCell = table.locator("tbody tr").first().locator("td").first();
+  expect((await firstCell.boundingBox())!.height).toBeLessThan(40);
+  expect(errors).toEqual([]);
+});
+
 test("the widget pager walks the 39 rows in pages of 10", async ({
   page,
   biacDevMutable,
