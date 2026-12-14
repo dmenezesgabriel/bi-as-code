@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  cleanupProjects,
+  makeTempProject,
+  writeProjectFile,
+} from "../../../test/lib/temp-project.js";
+import {
   closeOnExitSignals,
   parsePort,
   resolveProjectRoot,
@@ -23,6 +28,17 @@ describe("resolveProjectRoot", () => {
 
   it("resolves a positional project root against the current directory", () => {
     expect(resolveProjectRoot("build", ["site"])).toBe(`${process.cwd()}/site`);
+  });
+
+  it("loads the project's .env, so a credential reaches biac.config.ts", () => {
+    const root = makeTempProject("biac-web-project-");
+    writeProjectFile(root, ".env", "BIAC_WEB_PROJECT_TEST_VAR=loaded\n");
+
+    resolveProjectRoot("build", [root]);
+
+    expect(process.env.BIAC_WEB_PROJECT_TEST_VAR).toBe("loaded");
+    delete process.env.BIAC_WEB_PROJECT_TEST_VAR;
+    cleanupProjects();
   });
 
   it("rejects more than one project root, naming the command and values", () => {

@@ -3,22 +3,11 @@ import { expect, userEvent, waitFor } from "storybook/test";
 import type { BiacConfig } from "virtual:biac-config";
 import { withMemoryRouter } from "../.storybook/decorators";
 import { AppShell } from "./App";
+import { biacConfigFixture } from "./features/pages/biac-config.fixture";
 import { FakeFrameWindow } from "./features/chrome/frame-window.stub";
 import { GUIDES_NAV_TREE } from "./features/chrome/nav-tree.fixture";
 
-const SITE: BiacConfig = {
-  title: "biac",
-  theme: "light",
-  nav: { sidebar: true },
-  sqlTables: {},
-  layout: {
-    page_width: "article",
-    cards: false,
-    table_of_contents: true,
-    table_of_contents_label: "On this page",
-  },
-  embed: { origins: [] },
-};
+const SITE: BiacConfig = biacConfigFixture({ title: "biac", theme: "light" });
 
 const meta: Meta<typeof AppShell> = {
   title: "App",

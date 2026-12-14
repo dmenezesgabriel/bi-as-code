@@ -32,6 +32,7 @@ const DEFAULTS_WITHOUT_TITLE = {
   theme: "system",
   nav: { sidebar: true },
   sqlTables: {},
+  sources: {},
   interpreters: DEFAULT_INTERPRETERS,
   layout: {
     page_width: "article",
@@ -114,6 +115,42 @@ describe("field handling", () => {
     await expect(loadBiacConfig(root)).resolves.toMatchObject({
       sqlTables: { orders: "data/orders.parquet" },
     });
+  });
+
+  it("reads a declared remote source and keeps its URL", async () => {
+    const root = makeProject();
+    writeConfig(
+      root,
+      'export default { sources: { warehouse: { url: "https://data.example.com/w.duckdb" } } };\n',
+    );
+
+    await expect(loadBiacConfig(root)).resolves.toMatchObject({
+      sources: { warehouse: { url: "https://data.example.com/w.duckdb" } },
+    });
+  });
+
+  it("rejects a source URL it cannot attach, naming biac.config.ts", async () => {
+    const root = makeProject();
+    writeConfig(
+      root,
+      'export default { sources: { warehouse: { url: "data/w.duckdb" } } };\n',
+    );
+
+    await expect(loadBiacConfig(root)).rejects.toThrow(
+      /Invalid biac\.config\.ts — sources\.warehouse\.url/,
+    );
+  });
+
+  it("rejects an unknown key beside url, so a token cannot ride along", async () => {
+    const root = makeProject();
+    writeConfig(
+      root,
+      'export default { sources: { warehouse: { url: "https://e.com/w.duckdb", token: "t" } } };\n',
+    );
+
+    await expect(loadBiacConfig(root)).rejects.toThrow(
+      /sources\.warehouse\.token: unknown key/,
+    );
   });
 
   it("reads layout.page_width", async () => {
@@ -598,7 +635,7 @@ describe("error position", () => {
 
 describe("unknown keys", () => {
   const ACCEPTED =
-    "expected one of title, theme, nav, sql, interpreters, layout, directories, brand, embed, base";
+    "expected one of title, theme, nav, sql, sources, interpreters, layout, directories, brand, embed, base";
 
   it.each([
     ["no close key", "pagewidth", `pagewidth: unknown key, ${ACCEPTED}`],

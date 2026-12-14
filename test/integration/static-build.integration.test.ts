@@ -334,7 +334,7 @@ describe("biac build", () => {
     );
 
     await expect(build([root])).rejects.toThrow(
-      "Invalid biac.config.ts:1:18 — pagewidth: unknown key, expected one of title, theme, nav, sql, interpreters",
+      "Invalid biac.config.ts:1:18 — pagewidth: unknown key, expected one of title, theme, nav, sql, sources, interpreters",
     );
     expect(existsSync(join(root, "build", "index.html"))).toBe(false);
   }, 120_000);

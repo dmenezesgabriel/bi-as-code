@@ -11,6 +11,7 @@ keywords:
     theme,
     nav,
     sql,
+    sources,
     interpreters,
     layout,
     directories,
@@ -43,7 +44,7 @@ The file is TypeScript that biac runs when it loads the project, in the same way
 A key biac does not know fails the project, so a typo such as `titel` never goes unnoticed:
 
 ```text
-Invalid biac.config.ts:1:18 — titel: unknown key, expected one of title, theme, nav, sql, interpreters, layout, directories, brand, embed, base (did you mean title?)
+Invalid biac.config.ts:1:18 — titel: unknown key, expected one of title, theme, nav, sql, sources, interpreters, layout, directories, brand, embed, base (did you mean title?)
 ```
 
 A key of the wrong shape fails with the file, the line and column, the key, what it expects and what it got. `biac dev`, `biac build` and `biac preview` all report it. Each section below shows the message for its key.
@@ -57,6 +58,7 @@ A key of the wrong shape fails with the file, the line and column, the key, what
 | `directories`  | `"pages/<folder>"` mapped to `{ title }`              | none                         |
 | `base`         | a path starting with `/`                              | `/`                          |
 | `sql`          | table name mapped to a `data/` file                   | none                         |
+| `sources`      | source name mapped to `{ url }`, a remote database    | none                         |
 | `interpreters` | `".ext"` mapped to a command list, or `null`          | the table under Interpreters |
 | `embed`        | `{ origins, dataOrigins }`                            | none                         |
 | `brand`        | `{ colors, palette, scale, fonts, fontSize, radius }` | biac's own colours and fonts |
@@ -178,6 +180,26 @@ Invalid biac.config.ts — sql.t: expected a "data/…" path ending .csv, .json,
 ```
 
 A page may declare tables of its own with the `sql` front-matter key. Page and project tables share one set of names, so a page that declares a name `biac.config.ts` already holds fails to compile and names both files.
+
+## `sources`
+
+`sources` declares remote databases. Each name is the catalog a page's SQL reads, and the URL is a DuckDB database file the browser attaches read-only, so a query reads `warehouse.orders` as if it were a local table.
+
+```ts
+export default {
+  sources: {
+    warehouse: { url: process.env.BIAC_WAREHOUSE_URL! },
+  },
+};
+```
+
+The URL must be an absolute `http` or `https` URL, and the host must allow your site's origin with CORS headers. A URL carrying a user name and password is refused, because that is a credential in a tracked file:
+
+```text
+Invalid biac.config.ts — sources.warehouse.url: expected a URL without user info, got "https://user:pass@example.com/w.duckdb"
+```
+
+Read the value from an environment variable and keep it in the project's `.env`, which biac loads from the project directory and which git ignores. A variable already set in the environment wins, so a deployment keeps its own value. The same URL reaches the browser, so anyone who opens a built report can read it and query the source directly: use a read-only credential or a short-lived signed URL.
 
 ## `interpreters`
 
