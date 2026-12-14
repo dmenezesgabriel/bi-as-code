@@ -2,6 +2,7 @@ import { normalize } from "node:path/posix";
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { sourceMap } from "./source-map.js";
+import type { DeclaredSource } from "./types.js";
 
 /**
  * One rule defines a declared source: whatever survives parsing is a database
@@ -40,6 +41,48 @@ const acceptedDataPath = fc
   )
   .map(([prefix, rest]) => `${prefix}data/${rest}`);
 
+const postgresHost = fc.constantFrom(
+  "db.example.com",
+  "127.0.0.1:54329",
+  "warehouse.internal",
+);
+
+const postgresDatabase = fc.constantFrom("/warehouse", "/sales_2026", "/a%20b");
+
+const postgresUserinfo = fc.constantFrom("", "postgres:secret@", "analyst@");
+
+const acceptedPostgresUrl = fc
+  .tuple(
+    fc.constantFrom("postgres", "postgresql"),
+    postgresUserinfo,
+    postgresHost,
+    postgresDatabase,
+  )
+  .map(
+    ([scheme, userinfo, hostname, database]) =>
+      `${scheme}://${userinfo}${hostname}${database}`,
+  );
+
+const postgresSchema = fc.string({ minLength: 1, maxLength: 20 });
+
+/** A token that cannot be confused with ordinary config text. */
+const secretToken = fc
+  .string({ minLength: 6, maxLength: 16, unit: "grapheme-ascii" })
+  .map((value) => `k${value.replace(/[^A-Za-z0-9]/g, "x")}k`);
+
+/** A source name, including the prototype-sensitive key. */
+const anySourceName = fc.oneof(fc.constant("__proto__"), name);
+
+/** The URL of a source the test parsed as a browser source. */
+function browserUrlOf(source: DeclaredSource | undefined): string {
+  if (source === undefined || "postgres" in source) {
+    throw new Error(
+      `expected a browser source with url, got ${JSON.stringify(source)}`,
+    );
+  }
+  return source.url;
+}
+
 /** What the contract allows, stated without the parser: a source the browser can reach. */
 function attachable(value: string): boolean {
   if (/^data\/[^/].*\.duckdb$/i.test(normalize(value))) return true;
@@ -62,7 +105,7 @@ describe("sourceMap invariants", () => {
         const parsed = sourceMap({ [sourceName]: { url } }, LOCATION);
 
         expect(parsed[sourceName]).toEqual({ url });
-        const resolved = new URL(parsed[sourceName]!.url);
+        const resolved = new URL(browserUrlOf(parsed[sourceName]));
         expect(["http:", "https:"]).toContain(resolved.protocol);
         expect(resolved.username).toBe("");
         expect(resolved.password).toBe("");
@@ -74,7 +117,7 @@ describe("sourceMap invariants", () => {
     fc.assert(
       fc.property(name, acceptedDataPath, (sourceName, value) => {
         const parsed = sourceMap({ [sourceName]: { url: value } }, LOCATION);
-        const declared = parsed[sourceName]!.url;
+        const declared = browserUrlOf(parsed[sourceName]);
 
         expect(declared).toBe(normalize(value));
         expect(declared.startsWith("data/")).toBe(true);
@@ -128,6 +171,145 @@ describe("sourceMap invariants", () => {
 
           expect(attempt).toThrow(new RegExp(`sources\\.${sourceName}\\.url`));
           expect(attempt).toThrow(/expected /);
+        },
+      ),
+    );
+  });
+
+  it("accepts any postgres url unchanged, defaulting or preserving the schema", () => {
+    fc.assert(
+      fc.property(
+        anySourceName,
+        acceptedPostgresUrl,
+        fc.option(postgresSchema, { nil: undefined }),
+        (sourceName, url, explicitSchema) => {
+          const postgres =
+            explicitSchema === undefined
+              ? { url }
+              : { url, schema: explicitSchema };
+
+          const parsed = sourceMap({ [sourceName]: { postgres } }, LOCATION);
+
+          expect(parsed[sourceName]).toEqual({
+            postgres: { url, schema: explicitSchema ?? "public" },
+          });
+        },
+      ),
+    );
+  });
+
+  it("keeps every declared postgres name, including __proto__, paired with its declaration", () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(anySourceName, { minLength: 1, maxLength: 4 }),
+        fc.array(acceptedPostgresUrl, { minLength: 4, maxLength: 4 }),
+        (names, urls) => {
+          const spec = Object.fromEntries(
+            names.map((sourceName, index) => [
+              sourceName,
+              { postgres: { url: urls[index]! } },
+            ]),
+          );
+
+          const parsed = sourceMap(spec, LOCATION);
+
+          expect(Object.keys(parsed).sort()).toEqual([...names].sort());
+          for (const sourceName of names) {
+            expect(parsed[sourceName]).toEqual({
+              postgres: {
+                url: urls[names.indexOf(sourceName)]!,
+                schema: "public",
+              },
+            });
+          }
+        },
+      ),
+    );
+  });
+
+  it("rejects postgres urls outside postgres(s) with host and database, naming the field", () => {
+    const invalid = fc.constantFrom(
+      "",
+      "postgres://db.example.com",
+      "postgres:///warehouse",
+      "postgres://db.example.com/",
+      "https://db.example.com/warehouse",
+      "not a url",
+    );
+
+    fc.assert(
+      fc.property(
+        fc.constantFrom("warehouse", "sales", "a_b"),
+        invalid,
+        (sourceName, url) => {
+          const attempt = (): unknown =>
+            sourceMap({ [sourceName]: { postgres: { url } } }, LOCATION);
+
+          expect(attempt).toThrow(
+            new RegExp(`sources\\.${sourceName}\\.postgres\\.url`),
+          );
+          expect(attempt).toThrow(/expected /);
+        },
+      ),
+    );
+  });
+
+  it("redacts postgres credentials from every error message", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom("warehouse", "sales"),
+        secretToken,
+        secretToken,
+        (sourceName, username, password) => {
+          const userinfo = `${username}:${password}@db.example.com`;
+          const attempts = [
+            () =>
+              sourceMap(
+                {
+                  [sourceName]: {
+                    postgres: { url: `postgres://${userinfo}` },
+                  },
+                },
+                LOCATION,
+              ),
+            () =>
+              sourceMap(
+                {
+                  [sourceName]: {
+                    postgres: {
+                      url: `https://${userinfo}/warehouse`,
+                    },
+                  },
+                },
+                LOCATION,
+              ),
+            () =>
+              sourceMap(
+                {
+                  [sourceName]: {
+                    url: "data/w.duckdb",
+                    postgres: {
+                      url: `postgres://${userinfo}/warehouse`,
+                    },
+                  },
+                },
+                LOCATION,
+              ),
+            () =>
+              sourceMap(
+                {
+                  [sourceName]: `postgres://${userinfo}/warehouse`,
+                },
+                LOCATION,
+              ),
+          ];
+
+          for (const attempt of attempts) {
+            expect(attempt).toThrow(/<redacted>@db\.example\.com/);
+            expect(() => attempt()).not.toThrow(
+              new RegExp(`${username}|${password}`),
+            );
+          }
         },
       ),
     );

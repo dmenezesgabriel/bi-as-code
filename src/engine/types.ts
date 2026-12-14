@@ -7,8 +7,6 @@ export type {
   LayoutSwitch,
   PageLayout,
   PageWidth,
-  RemoteSource,
-  SourceMap,
   SqlTableMap,
 } from "../contract/config.js";
 export type {
@@ -176,13 +174,34 @@ export interface EmbedConfig {
 }
 
 /**
+ * A PostgreSQL source declaration read by the engine: the host-only
+ * connection URL and the single schema to snapshot. Never serialized to the
+ * browser; `configModuleSource` replaces it with the snapshot URL.
+ */
+export interface PostgresSource {
+  /** Connection URL as written, user info included; host-only. */
+  url: string;
+  /** The schema to snapshot; defaults to `public`. */
+  schema: string;
+}
+
+/** One source declared in `biac.config.ts`, before projection to the browser map. */
+export type DeclaredSource =
+  { readonly url: string } | { readonly postgres: PostgresSource };
+
+/** Every declared source in `biac.config.ts`: catalog name → its declaration. */
+export type DeclaredSourceMap = Readonly<Record<string, DeclaredSource>>;
+
+/**
  * Resolved `biac.config.ts`: every field is concrete after loading — the
  * loader substitutes defaults for anything the project omits. Only the wire
  * subset (`BiacConfig`, src/contract/config.ts) reaches the browser; the
  * fields below that the contract does not carry stay on the node side and
  * each reaches the browser by its own route.
  */
-export interface ProjectConfig extends Omit<BiacConfig, "embed"> {
+export interface ProjectConfig extends Omit<BiacConfig, "embed" | "sources"> {
+  /** Declared sources before projection to the browser's attachable source map. */
+  sources: DeclaredSourceMap;
   /** Loader languages: the defaults with the project's `interpreters` merged over them. Engine-only — never sent to the browser. */
   interpreters: DataLoaderInterpreters;
   /** Sidebar folder titles. Engine-only — they reach the browser inside the manifest's `navTree`. */

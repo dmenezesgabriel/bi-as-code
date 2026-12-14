@@ -41,6 +41,9 @@ export interface RemoteSource {
    * - a project-relative `data/…duckdb` file, which the site itself serves —
    *   the same files a `sql:` table reads, so it works in `biac dev`, in
    *   `biac build` and in `biac preview` alike.
+   * - an engine-generated `__biac/sources/…duckdb` snapshot path, relative to
+   *   the base, substituted by `configModuleSource` for a declared PostgreSQL
+   *   source (ADR-0046).
    */
   url: string;
 }
