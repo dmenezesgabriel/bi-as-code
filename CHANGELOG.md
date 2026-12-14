@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.10.0...v0.11.0) (2026-12-14)
+
+
+### Features
+
+* **web:** add If and Repeat blocks ([#70](https://github.com/dmenezesgabriel/bi-as-code/issues/70)) ([657ab1d](https://github.com/dmenezesgabriel/bi-as-code/commit/657ab1d577ddd7ca055797e604dc92e63e08d7e9))
+
 ## [0.10.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.9.0...v0.10.0) (2026-12-13)
 
 
