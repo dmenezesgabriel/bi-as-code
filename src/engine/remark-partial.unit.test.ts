@@ -1,22 +1,25 @@
-import { compile } from "@mdx-js/mdx";
+import { compile, createProcessor } from "@mdx-js/mdx";
+import type { Root } from "mdast";
 import { describe, expect, it } from "vitest";
+import type { Processor } from "unified";
+import { VFile } from "vfile";
 import { remarkPartial } from "./remark-partial.js";
 import type { PartialFiles } from "./types.js";
 
 /** Fragments held in memory, keyed by their path under `partials/`. */
-class FakePartialFiles implements PartialFiles {
-  readonly reads: string[] = [];
-
-  constructor(private readonly files: Record<string, string>) {}
-
-  async read(name: string): Promise<string | undefined> {
-    this.reads.push(name);
-    return this.files[name];
-  }
-
-  async list(): Promise<string[]> {
-    return Object.keys(this.files);
-  }
+function fakePartialFiles(files: Record<string, string>): {
+  partialFiles: PartialFiles;
+  reads: string[];
+} {
+  const reads: string[] = [];
+  const partialFiles: PartialFiles = {
+    read: async (name) => {
+      reads.push(name);
+      return files[name];
+    },
+    list: async () => Object.keys(files),
+  };
+  return { partialFiles, reads };
 }
 
 /** The compiled module of a page body, and the fragment names it read. */
@@ -24,7 +27,7 @@ async function compileBody(
   markdown: string,
   files: Record<string, string>,
 ): Promise<{ code: string; read: string[] }> {
-  const partialFiles = new FakePartialFiles(files);
+  const { partialFiles, reads } = fakePartialFiles(files);
   const read: string[] = [];
   const code = String(
     await compile(markdown, {
@@ -32,8 +35,52 @@ async function compileBody(
       remarkPlugins: [[remarkPartial, partialFiles, read]],
     }),
   );
-  return { code, read };
+  return { code, read: reads.concat(read) };
 }
+
+/**
+ * The spliced tree of a page body, before MDX turns it into JSX — the one
+ * place a block element and a paragraph-wrapped one look different.
+ */
+async function spliceTree(
+  markdown: string,
+  files: Record<string, string>,
+): Promise<Root> {
+  const processor = createProcessor({ format: "mdx" });
+  const splice = remarkPartial as unknown as (
+    this: Processor,
+    partialFiles: PartialFiles,
+    read: string[],
+  ) => (tree: Root, file: VFile) => Promise<void>;
+  const tree = processor.parse(markdown);
+  await splice.call(
+    processor as unknown as Processor,
+    fakePartialFiles(files).partialFiles,
+    [],
+  )(tree, new VFile({ path: "pages/a.md", value: markdown }));
+  return tree;
+}
+
+describe("a fragment that is one tag", () => {
+  it("splices it as a block element, not inside a paragraph", async () => {
+    const tree = await spliceTree('<Partial file="/partials/note.md" />\n', {
+      "note.md": "<Note>One sentence.</Note>\n",
+    });
+
+    expect(tree.children.map((child) => child.type)).toEqual([
+      "mdxJsxFlowElement",
+    ]);
+    expect(tree.children[0]).toMatchObject({ name: "Note" });
+  });
+
+  it("keeps a paragraph of prose a paragraph", async () => {
+    const tree = await spliceTree('<Partial file="/partials/note.md" />\n', {
+      "note.md": "One sentence.\n",
+    });
+
+    expect(tree.children.map((child) => child.type)).toEqual(["paragraph"]);
+  });
+});
 
 describe("a page including a partial", () => {
   it("renders the fragment's prose where the tag stood", async () => {
@@ -82,7 +129,7 @@ describe("a page including a partial", () => {
   });
 
   it("reads a fragment once however many times it is included", async () => {
-    const partialFiles = new FakePartialFiles({ "note.md": "Note." });
+    const { partialFiles } = fakePartialFiles({ "note.md": "Note." });
     const read: string[] = [];
 
     await compile(

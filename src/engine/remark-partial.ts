@@ -13,6 +13,7 @@ import {
   partialReference,
   type PartialReference,
 } from "./partial-reference.js";
+import { unravelJsxParagraphs } from "./mdx-jsx-flow.js";
 import { sourceOf, tagSource } from "./source-tag.js";
 import type { PartialFiles } from "./types.js";
 
@@ -111,7 +112,9 @@ async function includedNodes(
     chain: [...context.chain, written(reference)],
   });
   tagSource(fragment, partialFilePath(reference.name));
-  return fragment.children;
+  // MDX's own paragraph-to-block pass never sees spliced nodes, so a lone
+  // `<Note>x</Note>` in a fragment would render inside the page's `<p>`.
+  return unravelJsxParagraphs(fragment.children);
 }
 
 function referenceOf(
