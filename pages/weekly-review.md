@@ -7,8 +7,6 @@ sql:
 
 # {$translations.weekly_review}
 
-<Partial file="/partials/sample-data-note.md" />
-
 <FilterBar>
   <Dropdown id="region" data="order_amounts" valueColumn="region" title="Region" filters={["region", "amount"]} />
   <Slider id="amount" data="order_amounts" valueColumn="amount" range title="Amount" filters={["region"]} />
@@ -36,6 +34,8 @@ final week with the one before it.</Note>
 A standing read on the trading week: what moved, where it moved, and what
 to watch next. Figures come from the `orders` data set shared with
 the [orders overview](/).
+
+<Partial file="/partials/sample-data-note.md" />
 
 <Callout type="info" title="Reading guide">
 Every figure on this page re-runs live against the `orders` table — the
