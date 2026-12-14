@@ -35,6 +35,8 @@ A standing read on the trading week: what moved, where it moved, and what
 to watch next. Figures come from the `orders` data set shared with
 the [orders overview](/).
 
+<Partial file="/partials/sample-data-note.md" />
+
 <Callout type="info" title="Reading guide">
 Every figure on this page re-runs live against the `orders` table — the
 `?region=`, `?amount=`, `?ordered=`, `?q=`, `?order=` and `?large_orders=` URL

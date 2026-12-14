@@ -8,6 +8,7 @@ import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import type { VFile } from "vfile";
 import { didYouMean } from "./closest-key.js";
+import { sourceOf } from "./source-tag.js";
 import { VIRTUAL_TRANSLATIONS_ID } from "./translations-module.js";
 import type {
   PageTranslationUse,
@@ -42,6 +43,8 @@ interface TranslationReference {
   line: number;
   /** 1-based, as a page compile error reports it. */
   column: number;
+  /** The fragment it was written in, when it was not the page itself. */
+  origin?: string;
 }
 
 /**
@@ -63,12 +66,12 @@ export const remarkCheckTranslationKeys: Plugin<
   [() => Promise<ResolvedTranslations>, PageTranslationUse],
   Root
 > = (loadTranslations, use) => async (tree, file) => {
-  const programs: unknown[] = [];
-  visit(tree, (node) => void programs.push(...estreePrograms(node)));
   const references: TranslationReference[] = [];
-  for (const program of programs) {
-    use.reads = collectReferences(program, references) || use.reads;
-  }
+  visit(tree, (node) => {
+    const origin = sourceOf(node);
+    for (const program of estreePrograms(node))
+      use.reads = collectReferences(program, references, origin) || use.reads;
+  });
   if (references.length === 0) return;
   const keys = textKeys(await loadTranslations());
   for (const reference of references) failUnknownKey(reference, keys, file);
@@ -178,24 +181,33 @@ function attributePrograms(
 function collectReferences(
   node: unknown,
   found: TranslationReference[],
+  origin: string | undefined,
 ): boolean {
   if (!isEstreeNode(node)) return false;
-  const reference = literalReference(node);
+  const reference = literalReference(node, origin);
   if (reference) found.push(reference);
   if (reference || isTranslationsIdentifier(node)) return true;
   let reads = false;
   for (const child of Object.values(node).flat()) {
-    reads = collectReferences(child, found) || reads;
+    reads = collectReferences(child, found, origin) || reads;
   }
   return reads;
 }
 
-function literalReference(node: EstreeNode): TranslationReference | undefined {
+function literalReference(
+  node: EstreeNode,
+  origin: string | undefined,
+): TranslationReference | undefined {
   const path = memberPath(node);
   const start = (node.loc as { start: { line: number; column: number } })
     ?.start;
   if (!path || !start) return;
-  return { key: path.join("."), line: start.line, column: start.column + 1 };
+  return {
+    key: path.join("."),
+    line: start.line,
+    column: start.column + 1,
+    ...(origin === undefined ? {} : { origin }),
+  };
 }
 
 /** `["a", "b"]` for `$translations.a.b`; undefined for anything else. */
@@ -244,9 +256,11 @@ function failUnknownKey(
 ): void {
   if (keys.includes(reference.key)) return;
   const written = `${TRANSLATIONS_BINDING}.${reference.key}`;
+  const origin =
+    reference.origin === undefined ? "" : ` in ${reference.origin}`;
   const accepted = keys.map((key) => `${TRANSLATIONS_BINDING}.${key}`);
   file.fail(
-    `Undefined translation key: ${written}${didYouMean(written, accepted)}`,
+    `Undefined translation key: ${written}${origin}${didYouMean(written, accepted)}`,
     { line: reference.line, column: reference.column },
   );
 }

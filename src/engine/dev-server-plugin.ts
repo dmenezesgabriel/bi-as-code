@@ -58,6 +58,9 @@ export function devServerPlugin(context: ProjectContext): Plugin {
       server.watcher.add(paths.pagesDir);
       server.watcher.add(paths.configFile);
       server.watcher.add(paths.dataDir);
+      // A created fragment repairs a page that failed on it, and no page can
+      // watch a file that did not exist: the directory is what reports it.
+      server.watcher.add(paths.partialsDir);
     },
   };
 }

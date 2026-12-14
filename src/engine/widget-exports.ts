@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadBiacConfig } from "./biac-config.js";
 import { compilePage } from "./compile-page.js";
+import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
 import { discoverPages } from "./discover-pages.js";
 import { loadProjectTranslations } from "./resolve-translations.js";
@@ -79,6 +80,7 @@ export async function widgetExports(
 ): Promise<ExportedWidgetModule[]> {
   const config = await loadBiacConfig(projectRoot);
   const queryFiles = diskQueryFiles(projectRoot);
+  const partialFiles = diskPartialFiles(projectRoot);
   const loadTranslations = () => loadProjectTranslations(projectRoot);
   const compiled = await Promise.all(
     discoverPages(projectRoot).map(async (entry) => ({
@@ -90,6 +92,7 @@ export async function widgetExports(
         config.brand,
         queryFiles,
         loadTranslations,
+        partialFiles,
       ),
     })),
   );

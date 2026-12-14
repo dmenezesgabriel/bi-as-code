@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { compilePage } from "./compile-page.js";
+import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
 import {
   compileErrorModuleSource,
@@ -25,6 +26,7 @@ import type { CompiledPage } from "./types.js";
 export function pageTransformPlugin(context: ProjectContext): Plugin {
   const { paths, getConfig, getTranslations } = context;
   const queryFiles = diskQueryFiles(paths.root);
+  const partialFiles = diskPartialFiles(paths.root);
   return {
     name: "biac:pages:transform",
     async transform(code, id) {
@@ -32,7 +34,15 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
       const file = pageFileOf(id, paths);
       const { sqlTables, brand } = await getConfig();
       const compile = () =>
-        compilePage(code, file, sqlTables, brand, queryFiles, getTranslations);
+        compilePage(
+          code,
+          file,
+          sqlTables,
+          brand,
+          queryFiles,
+          getTranslations,
+          partialFiles,
+        );
       const compiled = context.isDevServer()
         ? await compiledOrErrorModule(compile, file)
         : await compile();
@@ -41,6 +51,11 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
       // every page that read it and swaps them in place like a page edit.
       for (const queryFile of queryFilesRead(compiled.sqlBlocks)) {
         this.addWatchFile(join(paths.root, queryFile));
+      }
+      // A fragment is inlined the same way, so an edit re-transforms every
+      // page that included it and swaps them in place like a page edit.
+      for (const partial of compiled.partialFiles) {
+        this.addWatchFile(join(paths.root, partial));
       }
       // Vite resolves a watched file as an import, so a missing one would
       // fail the page; its creation reloads every page instead.
@@ -60,7 +75,12 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
 async function compiledOrErrorModule(
   compile: () => Promise<CompiledPage>,
   file: string,
-): Promise<Pick<CompiledPage, "code" | "sqlBlocks" | "readsTranslations">> {
+): Promise<
+  Pick<
+    CompiledPage,
+    "code" | "sqlBlocks" | "readsTranslations" | "partialFiles"
+  >
+> {
   try {
     return await compile();
   } catch (error) {
@@ -71,6 +91,7 @@ async function compiledOrErrorModule(
       code: compileErrorModuleSource(pageCompileError(error, file)),
       sqlBlocks: [],
       readsTranslations: true,
+      partialFiles: [],
     };
   }
 }

@@ -3,6 +3,7 @@ import {
   isDataFile,
   isInsidePages,
   isPageFile,
+  isPartialFile,
   pageFileOf,
   projectPaths,
 } from "./project-paths.js";
@@ -14,6 +15,7 @@ describe("projectPaths", () => {
     expect(paths.root).toBe("/site");
     expect(paths.pagesDir).toBe("/site/pages");
     expect(paths.dataDir).toBe("/site/data");
+    expect(paths.partialsDir).toBe("/site/partials");
     expect(paths.configFile).toBe("/site/biac.config.ts");
     expect(paths.translationsFile).toBe("/site/translations.yaml");
   });
@@ -32,6 +34,19 @@ describe("isPageFile", () => {
     ["/site/pages", false],
   ])("answers %s with %s", (id, expected) => {
     expect(isPageFile(id, paths)).toBe(expected);
+  });
+});
+
+describe("isPartialFile", () => {
+  it.each([
+    ["/site/partials/note.md", true],
+    ["/site/partials/deep/footer.mdx", true],
+    ["/site/partials/note.txt", false],
+    ["/site/partials-extra/note.md", false],
+    ["/site/pages/note.md", false],
+    ["/site/partials", false],
+  ])("answers %s with %s", (file, expected) => {
+    expect(isPartialFile(file, paths)).toBe(expected);
   });
 });
 

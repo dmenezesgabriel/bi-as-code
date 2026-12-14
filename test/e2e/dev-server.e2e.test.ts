@@ -166,6 +166,48 @@ describe("biac dev", () => {
     );
   }, 60_000);
 
+  it("hot-updates a page, without a reload, when the partial it includes is saved", async () => {
+    mkdirSync(join(projectRoot!, "partials"), { recursive: true });
+    const partial = join(projectRoot!, "partials/note.md");
+    writeFileSync(partial, "Before.\n");
+    const page = join(projectRoot!, "pages/includes.md");
+    writeFileSync(page, '# Includes\n\n<Partial file="/partials/note.md" />\n');
+    server = await startDevServer(projectRoot!);
+    // As above: the manifest and the page join vite's graph only once a
+    // client loads them, and the page inlines the fragment it names.
+    await fetch(`${server.url}@id/__x00__virtual:biac-pages`);
+    await fetch(`${server.url}@fs${page}?import`);
+
+    await expectHotUpdate(server, () => writeFileSync(partial, "After.\n"));
+  }, 60_000);
+
+  it("recovers a page that failed on a missing partial when the fragment is created", async () => {
+    mkdirSync(join(projectRoot!, "partials"), { recursive: true });
+    const page = join(projectRoot!, "pages/needs-partial.md");
+    writeFileSync(page, '# Needs\n\n<Partial file="/partials/later.md" />\n');
+    server = await startDevServer(projectRoot!);
+    await fetch(`${server.url}@id/__x00__virtual:biac-pages`);
+    const failed = await (await fetch(`${server.url}@fs${page}?import`)).text();
+    expect(failed).toContain("compileError");
+
+    const line = await rewriteUntilServerLogs({
+      rewrite: () =>
+        writeFileSync(join(projectRoot!, "partials/later.md"), "Here now.\n"),
+      log: server.log,
+      loggedPath: "partials/later.md",
+      attemptMs: 3_000,
+      timeoutMs: 20_000,
+    });
+
+    expect(line).toMatch(/ page reload \S*\/partials\/later\.md/);
+    const recovered = await (
+      await fetch(`${server.url}@fs${page}?import`)
+    ).text();
+    expect(recovered).not.toContain("compileError");
+    expect(recovered).toContain("Here now.");
+    expect(await server.stop()).toBe(0);
+  }, 60_000);
+
   it("hot-updates a page, without a reload, when translations.yaml is saved", async () => {
     const translations = join(projectRoot!, "translations.yaml");
     writeFileSync(translations, "en:\n  title: Before\n");

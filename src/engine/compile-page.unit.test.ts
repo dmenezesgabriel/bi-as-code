@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { NO_BRAND } from "./brand-config.js";
 import { compilePage } from "./compile-page.js";
 import { NO_QUERY_FILES } from "./query-files.js";
-import type { QueryFiles, ResolvedTranslations } from "./types.js";
+import type {
+  PartialFiles,
+  QueryFiles,
+  ResolvedTranslations,
+} from "./types.js";
 
 const compile = (markdown: string, filePath = "pages/page.md") =>
   compilePage(markdown, filePath);
@@ -336,6 +340,119 @@ describe("query files", () => {
       line: 3,
       column: 8,
     });
+  });
+});
+
+describe("partials", () => {
+  const queryFiles: QueryFiles = {
+    read: async (name) => (name === "totals.sql" ? "select 2" : undefined),
+    list: async () => ["totals.sql"],
+  };
+  const partialFiles = (files: Record<string, string>): PartialFiles => ({
+    read: async (name) => files[name],
+    list: async () => Object.keys(files),
+  });
+  const compileWithPartials = (
+    markdown: string,
+    files: Record<string, string>,
+  ) =>
+    compilePage(
+      markdown,
+      "pages/a.md",
+      {},
+      NO_BRAND,
+      queryFiles,
+      undefined,
+      partialFiles(files),
+    );
+
+  it("renders the fragment's markup where the tag stood", async () => {
+    const page = await compileWithPartials(
+      '<Partial file="/partials/note.md" />\n',
+      { "note.md": "Every figure is sample data." },
+    );
+
+    expect(page.code).toContain("Every figure is sample data.");
+  });
+
+  it("reports every fragment the page read, from the project root", async () => {
+    const page = await compileWithPartials(
+      '<Partial file="/partials/note.md" />\n\n<Partial file="/partials/sections/footer.mdx" />\n',
+      { "note.md": "Note.", "sections/footer.mdx": "Footer." },
+    );
+
+    expect(page.partialFiles).toEqual([
+      "partials/note.md",
+      "partials/sections/footer.mdx",
+    ]);
+  });
+
+  it("registers a named fence written in the fragment on the page", async () => {
+    const page = await compileWithPartials(
+      '<Partial file="/partials/note.md" />\n',
+      { "note.md": "Text.\n\n```sql note_counts\nselect 1\n```\n" },
+    );
+    const module = await importCompiledModule(page.code);
+
+    expect(module.sqlBlocks).toEqual([
+      { name: "note_counts", sql: "select 1" },
+    ]);
+  });
+
+  it("reads a query file a widget in the fragment names", async () => {
+    const page = await compileWithPartials(
+      '<Partial file="/partials/note.md" />\n',
+      { "note.md": '<Table data="/queries/totals" />\n' },
+    );
+    const module = await importCompiledModule(page.code);
+
+    expect(module.sqlBlocks).toEqual([
+      { name: "/queries/totals", sql: "select 2" },
+    ]);
+  });
+
+  it("renders a partial a snippet's markup names, keeping the markup as code", async () => {
+    const page = await compileWithPartials(
+      '```mdx echo\n<Partial file="/partials/note.md" />\n```\n',
+      { "note.md": "Included by a snippet." },
+    );
+
+    expect(page.code).toContain("Included by a snippet.");
+    // The fence still shows its own markup: the include is expanded in the
+    // rendered copy only.
+    expect(page.code).toContain("/partials/note.md");
+  });
+
+  it("rejects a fence name the page already declares, naming the fragment and line", async () => {
+    const markdown =
+      '```sql note_counts\nselect 1\n```\n\n<Partial file="/partials/note.md" />\n';
+    const failure = await compileWithPartials(markdown, {
+      "note.md": "Text.\n\n```sql note_counts\nselect 2\n```\n",
+    }).catch((error: unknown) => error);
+
+    expect((failure as Error).message).toBe(
+      'Duplicate sql block name "note_counts" at partials/note.md:3',
+    );
+  });
+
+  it("names the fragment an unknown translation key is written in", async () => {
+    const translations: ResolvedTranslations = {
+      languages: ["en"],
+      byLanguage: { en: { revenue: "Revenue" } },
+    };
+    const failure = await compilePage(
+      '<Partial file="/partials/note.md" />\n',
+      "pages/a.md",
+      {},
+      NO_BRAND,
+      NO_QUERY_FILES,
+      async () => translations,
+      partialFiles({ "note.md": "Total: {$translations.revenu}\n" }),
+    ).catch((error: unknown) => error);
+
+    expect((failure as Error).message).toContain(
+      "Undefined translation key: $translations.revenu in partials/note.md",
+    );
   });
 });
 

@@ -9,6 +9,7 @@ export interface ProjectPaths {
   readonly root: string;
   readonly pagesDir: string;
   readonly dataDir: string;
+  readonly partialsDir: string;
   readonly configFile: string;
   readonly translationsFile: string;
 }
@@ -26,6 +27,7 @@ export function projectPaths(projectRoot: string): ProjectPaths {
     root,
     pagesDir: join(root, "pages"),
     dataDir: join(root, "data"),
+    partialsDir: join(root, "partials"),
     configFile: join(root, CONFIG_FILE),
     translationsFile: join(root, TRANSLATIONS_FILE),
   };
@@ -74,6 +76,18 @@ export function pageFileOf(id: string, paths: ProjectPaths): string {
  */
 export function isInsidePages(file: string, paths: ProjectPaths): boolean {
   return isInside(toPosix(paths.pagesDir), toPosix(file));
+}
+
+/**
+ * True for a file under `partials/` — a page fragment, never a page module.
+ *
+ * @example
+ * isPartialFile("/site/partials/deep/footer.mdx", projectPaths("/site")); // → true
+ */
+export function isPartialFile(file: string, paths: ProjectPaths): boolean {
+  const name = toPosix(file);
+  if (!name.endsWith(".md") && !name.endsWith(".mdx")) return false;
+  return isInside(toPosix(paths.partialsDir), name);
 }
 
 /**
