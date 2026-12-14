@@ -585,6 +585,26 @@ describe("file watching", () => {
     expect(result?.code).toContain("select 'after' as x");
   });
 
+  it("invalidates the page module that includes a partial when the fragment is edited", async () => {
+    const root = makeProject();
+    const pagePath = join(root, "pages/index.md");
+    writeFile("partials/note.md", "Before.\n");
+    writeFile(
+      "pages/index.md",
+      '# Hi\n\n<Partial file="/partials/note.md" />\n',
+    );
+    const dev = await makeServer(root);
+    await dev.transformRequest(`/@fs${pagePath}`);
+    await waitForWatch(dev, join(root, "partials"), "note.md");
+
+    await expectInvalidated(pageModule(dev, pagePath), () =>
+      writeFile("partials/note.md", "After.\n"),
+    );
+
+    const result = await dev.transformRequest(`/@fs${pagePath}`);
+    expect(result?.code).toContain("After.");
+  });
+
   it("makes the manifest the HMR boundary for every page module", async () => {
     const root = makeProject();
     const pagePath = join(root, "pages/index.md");

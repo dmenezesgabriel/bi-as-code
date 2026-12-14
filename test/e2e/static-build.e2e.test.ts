@@ -47,6 +47,15 @@ function expectBuildSucceeds(root: string): void {
   expect(existsSync(join(root, "build", "index.html"))).toBe(true);
 }
 
+/** Every file under `build/` whose text contains `text`, as paths from it. */
+function carriersOf(build: string, text: string): string[] {
+  return readdirSync(build, { recursive: true, encoding: "utf8" }).filter(
+    (name) =>
+      statSync(join(build, name)).isFile() &&
+      readFileSync(join(build, name), "utf8").includes(text),
+  );
+}
+
 describe("biac build", () => {
   it("builds the shipped project into <project>/build and names it", () => {
     const root = makeTempProject("biac-e2e-build-");
@@ -357,19 +366,38 @@ describe("biac build", () => {
     execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
 
     const build = join(root, "build");
-    const carriers = (text: string) =>
-      readdirSync(build, { recursive: true, encoding: "utf8" }).filter(
-        (name) =>
-          statSync(join(build, name)).isFile() &&
-          readFileSync(join(build, name), "utf8").includes(text),
-      );
-    expect(carriers("shipped-query")).toEqual([
+    expect(carriersOf(build, "shipped-query")).toEqual([
       expect.stringMatching(/^assets\/report-.*\.js$/),
     ]);
-    expect(carriers("nested-query")).toEqual([
+    expect(carriersOf(build, "nested-query")).toEqual([
       expect.stringMatching(/^assets\/share-.*\.js$/),
     ]);
-    expect(carriers("never-shipped")).toEqual([]);
+    expect(carriersOf(build, "never-shipped")).toEqual([]);
+  }, 120_000);
+
+  it("ships a partial's content inside the chunk of the page that includes it, and no copy of partials/", () => {
+    const root = makeTempProject("biac-e2e-build-partials-");
+    writeProjectFile(root, "pages/index.md", "# Home\n");
+    writeProjectFile(
+      root,
+      "pages/report.md",
+      '# Report\n\n<Partial file="/partials/note.md" />\n',
+    );
+    writeProjectFile(
+      root,
+      "partials/note.md",
+      "Every figure on this page is sample data.\n",
+    );
+    writeProjectFile(root, "partials/unused.md", "Never included.\n");
+
+    execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
+
+    const build = join(root, "build");
+    expect(
+      carriersOf(build, "Every figure on this page is sample data."),
+    ).toEqual([expect.stringMatching(/^assets\/report-.*\.js$/)]);
+    expect(carriersOf(build, "Never included.")).toEqual([]);
+    expect(existsSync(join(build, "partials"))).toBe(false);
   }, 120_000);
 
   it("exits 1 naming a page brand colour under its floor on the project brand", () => {

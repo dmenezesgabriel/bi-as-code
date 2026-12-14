@@ -7,6 +7,8 @@ sql:
 
 # {$translations.weekly_review}
 
+<Partial file="/partials/sample-data-note.md" />
+
 <FilterBar>
   <Dropdown id="region" data="order_amounts" valueColumn="region" title="Region" filters={["region", "amount"]} />
   <Slider id="amount" data="order_amounts" valueColumn="amount" range title="Amount" filters={["region"]} />

@@ -11,6 +11,8 @@ sql:
 
 # Quarterly review
 
+<Partial file="/partials/sample-data-note.md" />
+
 The quarter's share price, one candle per trading day: the body spans open to
 close, the wick the day's low to high, and the volume band sits under the
 price so the days that moved can be read against the days that traded.
