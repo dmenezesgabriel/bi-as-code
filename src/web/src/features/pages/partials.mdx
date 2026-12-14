@@ -1,0 +1,27 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as PartialsStories from "./partials.stories";
+
+<Meta of={PartialsStories} />
+
+# Partials
+
+A section that more than one page needs lives in its own markdown file under the project's `partials/` folder. A page includes it with `<Partial file="/partials/<name>.md" />`, and the section appears where the tag stands.
+
+The reader-facing reference is `docs/pages/pages/partials.md` (`/pages/partials` in `bin/biac dev docs`).
+
+## Included in a page
+
+The include is resolved while the page compiles: the page module carries the fragment's own nodes, and nothing is fetched or mounted when the page runs. The story below shows the page a reader gets — the fragment's callout in the place the `<Partial />` tag stood.
+
+<Canvas
+  of={PartialsStories.IncludedFragment}
+  story={{ inline: false, height: "260px" }}
+/>
+
+## What a fragment may contain
+
+Prose, headings, tables, widgets with `data=`, named ` ```sql ` fences, `{$translations.key}` references, `<If>`/`<Repeat>`, `export=` tags and another `<Partial>` all work, because the fragment compiles as part of the including page. A fragment carries no front matter, and its own ` ```mdx echo ` fence shows its markup as code.
+
+## Errors
+
+A reference that names no file fails the page at the tag, with the file looked for and the closest fragment that exists. A cycle names every hop, front matter in a fragment names the keys it declares, and a `file` that is not a literal string says it must be written on the page.
