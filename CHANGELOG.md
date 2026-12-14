@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.12.0...v0.13.0) (2026-12-14)
+
+
+### Features
+
+* **engine:** declare a remote DuckDB source and read it read-only in the browser ([#74](https://github.com/dmenezesgabriel/bi-as-code/issues/74)) ([d34de5b](https://github.com/dmenezesgabriel/bi-as-code/commit/d34de5b40acd18e682af0f66b90635df48a7f4ea))
+
 ## [0.12.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.11.0...v0.12.0) (2026-12-14)
 
 
