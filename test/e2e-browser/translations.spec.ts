@@ -23,7 +23,9 @@ const EN_HEADINGS = [
   "Regional split",
   "Order mix",
   "Order size",
+  "Row check",
   "Trend lines",
+  "By region",
   "Takeaways",
 ];
 const FR_HEADINGS = [
@@ -32,7 +34,9 @@ const FR_HEADINGS = [
   "Répartition régionale",
   "Composition des commandes",
   "Taille des commandes",
+  "Vérification des lignes",
   "Tendances",
+  "Par région",
   "À retenir",
 ];
 

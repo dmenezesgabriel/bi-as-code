@@ -86,10 +86,12 @@ describe("colorRamp invariants", () => {
         const [low, high] = stops as [string, string];
 
         // Assert
-        // A lift that reaches white is the most it can do; every other
-        // stop — including the accent left as it is — clears the floor.
-        const liftable = low !== "#ffffff";
-        if (liftable) {
+        // A lift that reaches pure white is the most it can do; every other
+        // stop — including the accent left as it is — clears the floor. The
+        // test is on the brightness reached, not on one spelling of white:
+        // the same accent can arrive as `#fff` or `#ffffff`.
+        const top = relativeLuminance(low) >= 1;
+        if (!top) {
           expect(
             contrastRatio(low, DARK_CHART_TOKENS.card),
             `${accent} → ${low}`,
@@ -97,8 +99,8 @@ describe("colorRamp invariants", () => {
         }
         expect(cieLightness(high)).toBeGreaterThanOrEqual(cieLightness(low));
         // A pale accent already sits near the top, so the floor-to-top
-        // spread can only be asked of an accent that starts dark.
-        if (low !== "#ffffff") {
+        // spread can only be asked of an accent that starts darker.
+        if (!top) {
           expect(relativeLuminance(high)).toBeGreaterThan(
             relativeLuminance(low),
           );
@@ -110,6 +112,21 @@ describe("colorRamp invariants", () => {
         }
       }),
     );
+  });
+
+  it("reads an accent already at white as the top of a dark ramp", () => {
+    for (const accent of ["#fff", "#ffffff"]) {
+      // Act
+      const [low, high] = colorRamp(accent, DARK_CHART_TOKENS) as [
+        string,
+        string,
+      ];
+
+      // Assert
+      // No lighter stop exists past white, so both ends sit there.
+      expect(relativeLuminance(low)).toBe(1);
+      expect(relativeLuminance(high)).toBe(1);
+    }
   });
 
   it("passes a multi-stop scale through untouched in either mode", () => {

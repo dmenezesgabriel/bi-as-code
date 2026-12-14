@@ -8,6 +8,10 @@ en:
   order_mix: Order mix
   region_by_week: Region by week
   order_size: Order size
+  row_check: Row check
+  row_check_title: The search found rows
+  row_check_empty: No region matches your search
+  by_region: By region
   trend_lines: Trend lines
   takeaways: Takeaways
   ordered: Ordered
@@ -28,6 +32,10 @@ fr:
   order_mix: Composition des commandes
   region_by_week: Région par semaine
   order_size: Taille des commandes
+  row_check: Vérification des lignes
+  row_check_title: La recherche a trouvé des lignes
+  row_check_empty: Aucune région ne correspond à votre recherche
+  by_region: Par région
   trend_lines: Tendances
   takeaways: À retenir
   ordered: Commandé

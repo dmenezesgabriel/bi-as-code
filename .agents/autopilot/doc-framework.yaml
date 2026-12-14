@@ -1,24 +1,23 @@
 # Base autopilot overlay for agent-harness doc-framework skills (slice-session + find-doc-drift).
-# Loosely coupled via autopilot's native `extends:`, `rules_files:`, and `on.iteration_done` `check:`.
+# Loosely coupled via autopilot's native `extends:`, `rules_files:`, and `finish.checks` -- a drift
+# error is fixed inside the session that caused it, before the iteration ends.
 #
 # Opt in from a repository's autopilot.yaml (when skills are installed under .agents/skills/):
 #   extends: .agents/autopilot/doc-framework.yaml
 version: 1
 rules_files:
   - doc-framework-rules.md
-on:
-  iteration_done:
+finish:
+  checks:
     - name: doc-drift-check
-      do:
-        - check:
-            command:
-              - /usr/bin/python3
-              - -I
-              - .agents/skills/find-doc-drift/scripts/find_doc_drift.py
-              - "."
-              - "--rev"
-              - "{{head}}"
-              - "--min-severity"
-              - "error"
-              - "--summary"
-            timeout_seconds: 30
+      command:
+        - /usr/bin/python3
+        - -I
+        - .agents/skills/find-doc-drift/scripts/find_doc_drift.py
+        - "."
+        - "--rev"
+        - "{{head}}"
+        - "--min-severity"
+        - "error"
+        - "--summary"
+      timeout_seconds: 30

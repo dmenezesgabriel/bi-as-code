@@ -133,17 +133,22 @@ test("picking channels in the multi-select chips the field, filters the table an
     page.getByRole("button", { name: "Remove Marketplace" }),
   ).toBeVisible();
 
-  // The <Table> declaring `filters="channel"` narrows to the two picked
-  // rows; its fence opts into no `display`, so it is the page's one table.
+  // The repeat replaces the whole-mix table with one section per pick, each
+  // section's <Table> declaring the repeat's own filter id.
   const results = resultTables(page);
-  await expect(results).toHaveCount(1);
-  await expect(results.nth(0).getByRole("row")).toHaveCount(3);
-  await expect(results.nth(0)).toContainText("Direct");
-  await expect(results.nth(0)).toContainText("Marketplace");
-  await expect(results.nth(0)).not.toContainText("Partner");
+  await expect(results).toHaveCount(2);
+  for (const name of ["Direct", "Marketplace"]) {
+    const section = page.getByRole("region", { name });
+    await expect(section.locator("tbody tr")).toHaveCount(1);
+    await expect(section).toContainText(name);
+  }
+  await expect(page.getByRole("region", { name: "Direct" })).not.toContainText(
+    "Marketplace",
+  );
 
   await reloadKeepsChips(page, ["Direct", "Marketplace"]);
-  await expect(resultTables(page).nth(0).getByRole("row")).toHaveCount(3);
+  await expect(resultTables(page)).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Marketplace" })).toBeVisible();
   expect(urlParam(page, "channel")).toBe('["Direct","Marketplace"]');
   expect(errors).toEqual([]);
 });
@@ -478,13 +483,16 @@ test("the Channel button group picks Direct, syncs the multi-select and persists
     page.getByRole("button", { name: "Remove Direct" }),
   ).toBeVisible();
 
+  // The repeat's one section holds the picked channel's row.
   const results = resultTables(page);
-  await expect(results.nth(0).getByRole("row")).toHaveCount(2);
-  await expect(results.nth(0)).toContainText("Direct");
-  await expect(results.nth(0)).not.toContainText("Partner");
+  await expect(results).toHaveCount(1);
+  const section = page.getByRole("region", { name: "Direct" });
+  await expect(section.locator("tbody tr")).toHaveCount(1);
+  await expect(section).toContainText("Direct");
+  await expect(section).not.toContainText("Partner");
 
   await reloadKeepsChips(page, ["Direct"]);
   await expect(direct).toHaveAttribute("aria-pressed", "true");
-  await expect(resultTables(page).nth(0).getByRole("row")).toHaveCount(2);
+  await expect(resultTables(page).locator("tbody tr")).toHaveCount(1);
   expect(errors).toEqual([]);
 });

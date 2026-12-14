@@ -25,7 +25,19 @@ order by orders desc
   <MultiSelect id="channel" data="channel_mix" valueColumn="channel" title="Channel" />
 </FilterBar>
 
-<Table data="channel_mix" filters="channel" />
+<Conditional>
+  <If filter="channel" condition="no_value">
+    <Callout type="info" title="Pick a channel">
+      The breakdown below follows the channels you pick above. With nothing
+      picked it covers every channel.
+    </Callout>
+    <Table data="channel_mix" filters="channel" />
+  </If>
+</Conditional>
+
+<Repeat filter="channel" column="channel" id="by_channel" title="{value}">
+  <Table data="channel_mix" filters={["by_channel"]} />
+</Repeat>
 
 The button group and the multi-select share the `?channel=` filter — picks
 stay in sync either way. Channel mix is stable week over week; marketplace

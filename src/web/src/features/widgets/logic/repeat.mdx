@@ -1,0 +1,61 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as RepeatStories from "./repeat.stories";
+
+<Meta of={RepeatStories} />
+
+# Repeat
+
+`<Repeat>` draws one labelled section per value, and holds a filter at that value for everything inside it. `data` with `column` gives one section per distinct non-null value of that column in the query's rows; `filter` gives one section per value the reader picked, with no query at all. `id` names the filter each section holds — a child lists that id in its own `filters` to be narrowed to the section's value.
+
+The reader-facing reference is `docs/pages/layout/repeat.md` (`/layout/repeat` in `bin/biac dev docs`); each example there has a story here.
+
+## Examples
+
+### One section per value
+
+`column` names the column whose distinct values become sections, `id` the filter each section holds, and `title` the label with `{value}` replaced. `filters` narrows the rows the values are read from, so a page filter narrows the sections too.
+
+<Canvas of={RepeatStories.PerValue} />
+
+A `title` with no `{value}` token names every section with the same text.
+
+<Canvas of={RepeatStories.TitleWithoutValue} />
+
+Picking a value above narrows the repeated set to that one section.
+
+<Canvas of={RepeatStories.PageFilterNarrowed} />
+
+When the values hold nothing, the repeat draws no section at all.
+
+<Canvas of={RepeatStories.NoValues} />
+
+### One section per picked value
+
+`filter` in place of `data` reads the values the page filter holds, so the sections follow a pick made anywhere on the page, and a pick held in the URL draws them on the first paint.
+
+<Canvas of={RepeatStories.FilterPicked} />
+
+<Canvas of={RepeatStories.FilterListPicked} />
+
+A cleared field holds nothing, so the notice in front of the repeat says what to do.
+
+<Canvas of={RepeatStories.FilterCleared} />
+
+## Props
+
+| Prop      | Type                      | Default   | What it does                                                              |
+| --------- | ------------------------- | --------- | ------------------------------------------------------------------------- |
+| `data`    | string                    | —         | The query whose rows yield the values; one of `data` or `filter`          |
+| `column`  | string                    | required  | The column whose distinct values become sections                          |
+| `id`      | string                    | required  | The filter each section holds, and a child lists to be narrowed           |
+| `filters` | string or list of strings | —         | Filters that narrow the rows the values are read from (`data` only)       |
+| `filter`  | string                    | —         | The filter whose picked values become sections; one of `data` or `filter` |
+| `title`   | string                    | `{value}` | The section label, with `{value}` replaced by the section's value         |
+
+## Errors
+
+A misuse draws a red message where the sections would be: a missing or double source, a missing `column` or `id`, no children, or a values query that fails.
+
+<Canvas of={RepeatStories.ValuesQueryFailed} />
+
+<Canvas of={RepeatStories.NoChildren} />

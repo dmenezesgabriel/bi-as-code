@@ -1,0 +1,66 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as ConditionalStories from "./conditional.stories";
+import * as IfStories from "./if.stories";
+
+<Meta of={IfStories} />
+
+# If
+
+`<Conditional>` groups branches and draws the first one whose question answers yes: an `<If>`, any `<ElseIf>` after it, and an optional `<Else>` last. A branch asks whether a query still has rows under its filters, or whether a filter holds a value the reader picked.
+
+The reader-facing reference is `docs/pages/layout/if.md` (`/layout/if` in `bin/biac dev docs`); each example there has a story here.
+
+## Examples
+
+### Show a notice when the query has rows
+
+`has_rows` draws its children while the count is above zero; `<Else>` draws when no branch before it matched.
+
+<Canvas of={ConditionalStories.Matched} />
+
+<Canvas of={ConditionalStories.Unmatched} />
+
+### Ask when the query has no rows
+
+`no_rows` asks the opposite question of the same count.
+
+<Canvas of={IfStories.NoRows} />
+
+### Ask about a filter's value
+
+A `filter` in place of `data` reads the value the filter holds, with no query: `has_value` draws while something is picked, `no_value` while the filter is empty.
+
+<Canvas of={IfStories.FilterHoldsValue} />
+
+<Canvas of={IfStories.FilterEmpty} />
+
+### Ask a second question with `<ElseIf>`
+
+`<ElseIf>` takes the same props and is asked only when every branch before it answered no.
+
+<Canvas of={ConditionalStories.ElseIfBranch} />
+
+A chain whose every question answers no and that has no `<Else>` draws nothing at all.
+
+<Canvas of={ConditionalStories.NoBranchMatches} />
+
+## Props
+
+`<Conditional>` and `<Else>` take no props. `<If>` and `<ElseIf>` take:
+
+| Prop        | Type                                           | Default                                       | What it does                                                |
+| ----------- | ---------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------- |
+| `data`      | string                                         | —                                             | The query whose rows are counted; one of `data` or `filter` |
+| `filters`   | string or list of strings                      | —                                             | Filters that narrow the counted rows                        |
+| `filter`    | string                                         | —                                             | The filter whose value is read; one of `data` or `filter`   |
+| `condition` | `has_rows`, `no_rows`, `has_value`, `no_value` | `has_rows` on `data`, `has_value` on `filter` | The answer that draws the children                          |
+
+## Errors
+
+A misuse draws a red message where the block would be: both sources or neither, a `condition` outside its source's pair, a branch outside `<Conditional>`, a chain that does not open with `<If>` or that holds a second `<Else>`, and a count whose query fails. A failed count draws one message naming the branch and the query's error, and no branch draws.
+
+<Canvas of={ConditionalStories.BranchError} />
+
+<Canvas of={IfStories.OutsideConditional} />
+
+<Canvas of={IfStories.BothSources} />

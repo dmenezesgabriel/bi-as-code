@@ -205,6 +205,23 @@ title="Filter orders"
   filters={["region", "amount", "ordered", "q", "orders_filter"]}
 />
 
+## {$translations.row_check}
+
+<Conditional>
+  <If data="order_detail" filters={["q"]}>
+    <Callout type="info" title={$translations.row_check_title}>
+      Every order in the table above comes from a region your search matches.
+      Type a region the data does not hold and this note says so instead.
+    </Callout>
+  </If>
+  <Else>
+    <Callout type="warning" title={$translations.row_check_empty}>
+      No region matches your search, so the table above has no rows to show.
+      Clear the region search box to bring them back.
+    </Callout>
+  </Else>
+</Conditional>
+
 ## {$translations.trend_lines}
 
 Weekly volume has climbed in four of the last five weeks. The shape is a
@@ -276,6 +293,33 @@ reading part of a pattern rather than noise.
   <Column id="orders" fmt="num0" title="Orders" />
   <Column id="share" fmt="pct1" title="Share of week" />
 </Table>
+
+## {$translations.by_region}
+
+The same weekly revenue, once per region. The repeat reads the distinct
+regions of `region_week` under the page's Region filter, and each section's
+chart is narrowed to its own region's weeks by the filter the repeat holds —
+one section per region, not one chart with a legend to read.
+
+<Repeat
+data="region_week"
+column="region"
+id="by_region"
+filters="region"
+title="{value}"
+
+>
+
+<LineChart
+data="region_week"
+x="week"
+y="revenue"
+filters={["by_region"]}
+yFmt="usd0"
+title="Weekly revenue"
+subtitle="Sum of order amounts, US dollars"
+/>
+</Repeat>
 
 ## {$translations.takeaways}
 

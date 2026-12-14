@@ -70,9 +70,7 @@ test("the revenue chart draws its plan line as a silent annotation", async ({
   await page.goto(`${biacDevMutable.url}weekly-review`);
   await expect(readyCharts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT);
 
-  const host = page.locator(
-    '[data-echarts-theme][aria-label*="revenue by week"]',
-  );
+  const host = page.locator('[data-echarts-theme][aria-label*="Weekly plan"]');
   await expect(host).toHaveAttribute(
     "aria-label",
     "line chart of revenue by week, with Weekly plan at $1,200",
@@ -82,7 +80,7 @@ test("the revenue chart draws its plan line as a silent annotation", async ({
   // exactly as the unmarked chart does: round ticks, never the raw extremes.
   const hostIndex = await page.evaluate(() =>
     [...document.querySelectorAll("[data-echarts-theme]")].findIndex((el) =>
-      el.getAttribute("aria-label")?.includes("revenue by week"),
+      el.getAttribute("aria-label")?.includes("Weekly plan"),
     ),
   );
   const labels = await axisLabels(page, hostIndex, "yAxis", { painted: true });

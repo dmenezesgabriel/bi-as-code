@@ -3,7 +3,7 @@ import type { FilterIds } from "../../filters/filter-ids";
 import type { QueryResult } from "../../pages/types";
 import type { QueryClient, QueryShape } from "../../crossfilter/types";
 import { DEFAULT_CHART_HEIGHT } from "./chart-height";
-import { useSettledChartResult } from "./use-settled-chart-result";
+import { useSettledResult } from "../../filters/settled-result";
 
 /**
  * The lookup every chart widget shares: `data` resolves against the page's
@@ -31,7 +31,7 @@ export function useChartRows(
   pending: boolean;
 } {
   const live = useFilteredQueryClient(data, filters, undefined, shape);
-  const { result, filtered, pending } = useSettledChartResult(
+  const { result, filtered, pending } = useSettledResult(
     live.settled,
     live.filtered,
     live.pending,
