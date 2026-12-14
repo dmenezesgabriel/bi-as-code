@@ -21,6 +21,10 @@ import {
   translationsForExport,
 } from "./page-translations.js";
 import { remarkSpliceMdxEcho } from "./mdx-echo-fence.js";
+import { NO_PARTIAL_FILES } from "./partial-files.js";
+import { partialFilePath } from "./partial-reference.js";
+import { remarkPartial } from "./remark-partial.js";
+import { sourceOf } from "./source-tag.js";
 import { NO_QUERY_FILES, remarkQueryFiles } from "./query-files.js";
 import { remarkRejectReservedFilterIds } from "./reserved-filter-id.js";
 import { remarkRejectUnknownSearchMethod } from "./search-method.js";
@@ -33,6 +37,7 @@ import type {
   ExportedWidgetTag,
   PageFrontmatter,
   PageTranslationUse,
+  PartialFiles,
   QueryFiles,
   ResolvedTranslations,
   SqlBlock,
@@ -65,7 +70,10 @@ interface PageMetadata {
  * directory: each file a widget's `data="/queries/<path>"` names is read
  * and appended to `sqlBlocks` under that reference. `loadTranslations`
  * gives the project's resolved `translations.yaml`, asked for only when the
- * page names `$translations`; each literal key must exist in it.
+ * page names `$translations`; each literal key must exist in it. `partialFiles`
+ * is the project's `partials/` directory: every `<Partial file="/partials/…" />`
+ * is replaced by that fragment's nodes before any later stage runs, and the
+ * fragments read ride on `partialFiles` so the page module can watch them.
  *
  * @example
  * const page = await compilePage("---\ntitle: T\n---\n```sql q\nselect 1\n```\n", "pages/a.md");
@@ -79,6 +87,7 @@ export async function compilePage(
   queryFiles: QueryFiles = NO_QUERY_FILES,
   loadTranslations: () => Promise<ResolvedTranslations> = async () =>
     NO_TRANSLATIONS,
+  partialFiles: PartialFiles = NO_PARTIAL_FILES,
 ): Promise<CompiledPage> {
   const file = positionedPageFile(markdown, filePath);
   const frontmatter = pageFrontmatter(file);
@@ -90,11 +99,13 @@ export async function compilePage(
     firstHeading: null,
   };
   const translationUse: PageTranslationUse = { reads: false };
+  const readPartials: string[] = [];
   const compiled = await compile(file, {
     format: "mdx",
     remarkPlugins: [
       remarkGfm,
       remarkSpliceMdxEcho,
+      [remarkPartial, partialFiles, readPartials],
       [remarkPageMetadata, metadata],
       [remarkQueryFiles, queryFiles, metadata.sqlBlocks],
       [remarkWidgetExports, metadata],
@@ -118,6 +129,7 @@ export async function compilePage(
     sqlBlocks: metadata.sqlBlocks,
     sqlTables,
     exportedWidgets: metadata.exportedWidgets,
+    partialFiles: readPartials.map(partialFilePath),
     layout: pageLayout(frontmatter, location),
     brandCss: brandCss(pageBrand(frontmatter, location, projectBrand)),
   };
@@ -154,7 +166,9 @@ const remarkPageMetadata: Plugin<[PageMetadata], Root> =
 function registerSqlBlock(node: Code, metadata: PageMetadata): void {
   if (node.lang !== "sql") return;
   if (!node.meta?.trim()) return;
-  const location = `${metadata.filePath}:${node.position?.start.line ?? "?"}`;
+  // A fence written in a fragment names the fragment, not the page that
+  // included it: the node carries the file it was spliced from.
+  const location = `${sourceOf(node) ?? metadata.filePath}:${node.position?.start.line ?? "?"}`;
   const { name, echo, display } = parseSqlFenceMeta(node.meta, location);
   if (metadata.sqlBlocks.some((block) => block.name === name)) {
     throw new Error(`Duplicate sql block name "${name}" at ${location}`);

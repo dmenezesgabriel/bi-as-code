@@ -64,6 +64,17 @@ export interface QueryFiles {
   list(): Promise<string[]>;
 }
 
+/**
+ * The project's `partials/` directory, read by path under it
+ * (`sections/footer.md`). `read` resolves `undefined` for a file that does
+ * not exist or lies outside the directory; `list` names every markdown
+ * file, which is what a missing reference is matched against.
+ */
+export interface PartialFiles {
+  read(name: string): Promise<string | undefined>;
+  list(): Promise<string[]>;
+}
+
 /** Parsed YAML front-matter of a page — arbitrary author keys, title included. */
 export interface PageFrontmatter {
   [key: string]: unknown;
@@ -223,6 +234,8 @@ export interface CompiledPage {
   sqlTables: SqlTableMap;
   /** Widget tags marked `export="name"`, the attribute stripped from the tag. */
   exportedWidgets: ExportedWidgetTag[];
+  /** Every fragment the page inlined, as project-root paths (`partials/note.md`). */
+  partialFiles: string[];
   /** Validated layout front-matter — `page_width` and `cards` when the page sets them. */
   layout: PageLayout;
   /** The page's front-matter `brand:` as a stylesheet of only the keys it sets; empty when it sets none. */

@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { compilePage } from "./compile-page.js";
+import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
 import {
   compileErrorModuleSource,
@@ -25,6 +26,7 @@ import type { CompiledPage } from "./types.js";
 export function pageTransformPlugin(context: ProjectContext): Plugin {
   const { paths, getConfig, getTranslations } = context;
   const queryFiles = diskQueryFiles(paths.root);
+  const partialFiles = diskPartialFiles(paths.root);
   return {
     name: "biac:pages:transform",
     async transform(code, id) {
@@ -32,7 +34,15 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
       const file = pageFileOf(id, paths);
       const { sqlTables, brand } = await getConfig();
       const compile = () =>
-        compilePage(code, file, sqlTables, brand, queryFiles, getTranslations);
+        compilePage(
+          code,
+          file,
+          sqlTables,
+          brand,
+          queryFiles,
+          getTranslations,
+          partialFiles,
+        );
       const compiled = context.isDevServer()
         ? await compiledOrErrorModule(compile, file)
         : await compile();
