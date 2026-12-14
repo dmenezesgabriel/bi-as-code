@@ -16,6 +16,7 @@ import {
   optionAt,
   optionAtOrNull,
 } from "./echart-hosts.js";
+import { breakPageSource } from "./source-position.js";
 
 test("index page runs the named sql block and renders its live result", async ({
   page,
@@ -350,18 +351,18 @@ test("a misspelled query file reference fails the page at its line", async ({
   biacDevMutable,
 }) => {
   const pageFile = join(biacDevMutable.projectDir, "pages/weekly-review.md");
-  writeFileSync(
+  const at = breakPageSource(
     pageFile,
-    readFileSync(pageFile, "utf8").replace(
-      'data="/queries/region_orders"',
-      'data="/queries/region_order"',
-    ),
+    'data="/queries/region_orders"',
+    'data="/queries/region_order"',
   );
   await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");
-  await expect(alert).toContainText(/pages\/weekly-review\.md:25:\d+/);
+  await expect(alert).toContainText(
+    `pages/weekly-review.md:${at.line}:${at.column}`,
+  );
   await expect(alert).toContainText(
     'Query file queries/region_order.sql not found for data="/queries/region_order" (did you mean /queries/region_orders?)',
   );
@@ -372,18 +373,18 @@ test("a misspelled query file token fails the page at its fence", async ({
   biacDevMutable,
 }) => {
   const pageFile = join(biacDevMutable.projectDir, "pages/weekly-review.md");
-  writeFileSync(
+  // The compiler reports the fence's own opening line, not the token's.
+  const at = breakPageSource(
     pageFile,
-    readFileSync(pageFile, "utf8").replace(
-      "from {{/queries/region_orders}}",
-      "from {{/queries/region_order}}",
-    ),
+    "from {{/queries/region_orders}}",
+    "from {{/queries/region_order}}",
+    (source, offset) => source.lastIndexOf("```sql", offset),
   );
   await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");
-  await expect(alert).toContainText(/pages\/weekly-review\.md:106:1/);
+  await expect(alert).toContainText(`pages/weekly-review.md:${at.line}:1`);
   await expect(alert).toContainText(
     "Query file queries/region_order.sql not found for {{/queries/region_order}} (did you mean /queries/region_orders?)",
   );

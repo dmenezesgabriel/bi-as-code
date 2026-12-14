@@ -14,6 +14,7 @@ import {
 } from "./dev-server.fixture.js";
 import { expectProbeSurvived } from "./in-place-edit.js";
 import { chooseLanguage, documentLanguage } from "./language-menu.js";
+import { breakPageSource } from "./source-position.js";
 
 // The /weekly-review headings and titles the example project reads from
 // translations.yaml, in page order.
@@ -209,19 +210,21 @@ test("a misspelled translation key fails the page at its line", async ({
   biacDevMutable,
 }) => {
   const pageFile = join(biacDevMutable.projectDir, "pages/weekly-review.md");
-  writeFileSync(
+  // The key is reported where `$translations` stands: `## {` is four columns.
+  const at = breakPageSource(
     pageFile,
-    readFileSync(pageFile, "utf8").replace(
-      "## {$translations.overview}",
-      "## {$translations.overveiw}",
-    ),
+    "## {$translations.overview}",
+    "## {$translations.overveiw}",
+    (_source, offset) => offset + 4,
   );
 
   await page.goto(`${biacDevMutable.url}weekly-review`);
 
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("This page failed to compile");
-  await expect(alert).toContainText(/pages\/weekly-review\.md:32:5/);
+  await expect(alert).toContainText(
+    `pages/weekly-review.md:${at.line}:${at.column}`,
+  );
   await expect(alert).toContainText(
     "Undefined translation key: $translations.overveiw (did you mean $translations.overview?)",
   );
