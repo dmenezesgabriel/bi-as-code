@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { SourceMap } from "@contract/config";
 import { duckDbLive, type LiveDuckDb } from "./duckdb-live";
 import type { DuckDbService } from "./data-service";
 import type { SqlTableMap } from "../pages/types";
@@ -21,9 +22,13 @@ let shared: LiveDuckDb | null = null;
 /**
  * The SPA's one live runtime. A shared instance is what lets a route loader
  * start the worker before the provider that consumes it is rendered.
+ *
+ * `sources` is read once, on the call that creates the runtime: it is the
+ * project's `sources` map, and the runtime attaches each entry when the
+ * engine opens. A second caller never rebuilds it with a different map.
  */
-function sharedDuckDb(): LiveDuckDb {
-  if (!shared) shared = duckDbLive();
+function sharedDuckDb(sources: SourceMap = {}): LiveDuckDb {
+  if (!shared) shared = duckDbLive({ sources });
   return shared;
 }
 
@@ -52,23 +57,27 @@ export function warmDuckDb(tables: SqlTableMap): void {
  * Provides the `DuckDbService` the page's queries run against. `db` is a
  * fake for tests and stories; otherwise the provider owns the live
  * DuckDB-WASM runtime (`live`, or one it builds), whose worker is
- * terminated on unmount and rebuilt on the next call.
+ * terminated on unmount and rebuilt on the next call. `sources` is the
+ * project's declared remote sources, attached when that runtime's engine
+ * opens; a runtime handed in through `live` already carries its own.
  *
  * @example
- * <DuckDbProvider>
+ * <DuckDbProvider sources={config.sources}>
  *   <RouterProvider router={router} />
  * </DuckDbProvider>
  */
 export function DuckDbProvider({
   db,
   live,
+  sources = {},
   children,
 }: {
   db?: DuckDbService;
   live?: LiveDuckDb;
+  sources?: SourceMap;
   children: ReactNode;
 }) {
-  const [owned] = useState(() => live ?? sharedDuckDb());
+  const [owned] = useState(() => live ?? sharedDuckDb(sources));
   // Only a runtime this provider was handed is its to kill: the SPA's
   // shared one must survive StrictMode's mount/unmount/remount, which would
   // otherwise terminate the worker mid-boot on every dev page.

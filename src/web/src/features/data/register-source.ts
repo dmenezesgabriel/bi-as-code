@@ -3,7 +3,7 @@ import {
   type AsyncDuckDB,
   type AsyncDuckDBConnection,
 } from "@duckdb/duckdb-wasm";
-import { identifier } from "./sql-identifier";
+import { identifier, stringLiteral } from "./sql-identifier";
 
 /** The insert options of the real connection — not exported at the root. */
 type ArrowInsertOptions = Parameters<
@@ -108,9 +108,4 @@ async function httpFailure(url: string, response: Response): Promise<Error> {
   if (!type.startsWith("text/plain")) return new Error(head);
   const reason = (await response.text()).trim();
   return new Error(reason ? `${head}: ${reason}` : head);
-}
-
-/** `'data/…'` — embedded `'` doubled per SQL string quoting. */
-function stringLiteral(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
 }

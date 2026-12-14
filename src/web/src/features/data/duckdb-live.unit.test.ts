@@ -1,22 +1,44 @@
 import { describe, expect, it } from "vitest";
+import { Schema } from "apache-arrow";
 import type { AsyncDuckDB } from "@duckdb/duckdb-wasm";
 import { duckDbLive } from "./duckdb-live";
+
+/** An empty result the fake connection streams for every query. */
+function emptyReader() {
+  const reader = {
+    schema: new Schema([]),
+    next: async () => ({ done: true, value: undefined }),
+  };
+  return reader;
+}
 
 /** An `AsyncDuckDB` whose connections only record the SQL they run. */
 class FakeInstance {
   readonly calls: string[] = [];
   failNextCreate = false;
+  failAttach = false;
 
   async connect() {
     return {
       query: async (sql: string) => {
         this.calls.push(sql);
+        if (sql.startsWith("ATTACH") && this.failAttach) {
+          throw new Error("Failed to attach database");
+        }
         if (this.failNextCreate && sql.startsWith("CREATE OR REPLACE")) {
           this.failNextCreate = false;
           throw new Error("CREATE failed");
         }
         return null;
       },
+      send: async (sql: string) => {
+        this.calls.push(`send ${sql}`);
+        return emptyReader();
+      },
+      prepare: async () => ({
+        send: async () => emptyReader(),
+        close: async () => undefined,
+      }),
       insertArrowFromIPCStream: async () => undefined,
       close: async () => undefined,
     };
@@ -36,6 +58,15 @@ class FakeInstance {
 function liveWith(instance: FakeInstance) {
   return duckDbLive({
     openDatabase: async () => instance as unknown as AsyncDuckDB,
+  });
+}
+
+/** A live runtime declaring one remote source, with no network in the probe. */
+function liveWithSource(instance: FakeInstance, url: string) {
+  return duckDbLive({
+    sources: { warehouse: { url } },
+    openDatabase: async () => instance as unknown as AsyncDuckDB,
+    probeStatus: async () => 404,
   });
 }
 
@@ -135,5 +166,55 @@ describe("duckdbLive registration memo", () => {
     expect(
       instance.calls.filter((call) => call.startsWith("CREATE")),
     ).toHaveLength(2);
+  });
+});
+
+describe("duckdbLive remote sources", () => {
+  const URL = "https://data.example.com/w.duckdb";
+
+  it("attaches the declared sources before the first query", async () => {
+    const instance = new FakeInstance();
+    const live = liveWithSource(instance, URL);
+
+    await live.service.query("select * from warehouse.orders");
+
+    expect(instance.calls).toEqual([
+      `ATTACH '${URL}' AS "warehouse" (READ_ONLY)`,
+      "send select * from warehouse.orders",
+    ]);
+  });
+
+  it("attaches a source once however many queries run", async () => {
+    const instance = new FakeInstance();
+    const live = liveWithSource(instance, URL);
+
+    await live.service.query("select 1");
+    await live.service.query("select 2");
+
+    expect(instance.calls.filter((call) => call.startsWith("ATTACH"))).toEqual([
+      `ATTACH '${URL}' AS "warehouse" (READ_ONLY)`,
+    ]);
+  });
+
+  it("rejects a query when a declared source could not be attached", async () => {
+    const instance = new FakeInstance();
+    instance.failAttach = true;
+    const live = liveWithSource(instance, URL);
+
+    await expect(live.service.query("select 1")).rejects.toThrow(
+      "attach failed (warehouse → https://data.example.com/w.duckdb): Error: HTTP 404",
+    );
+    expect(instance.calls.some((call) => call.startsWith("send"))).toBe(false);
+  });
+
+  it("issues no ATTACH when the project declares no source", async () => {
+    const instance = new FakeInstance();
+    const live = liveWith(instance);
+
+    await live.service.query("select 1");
+
+    expect(instance.calls.some((call) => call.startsWith("ATTACH"))).toBe(
+      false,
+    );
   });
 });
