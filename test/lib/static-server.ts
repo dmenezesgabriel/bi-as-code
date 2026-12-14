@@ -26,25 +26,51 @@ const MIME_TYPES: Record<string, string> = {
   ".wasm": "application/wasm",
 };
 
+/** What a cross-origin reader needs beyond the file itself. */
+export interface StaticDirOptions {
+  /**
+   * Answers every response with `Access-Control-Allow-Origin: <value>` and
+   * exposes the byte-range headers — the second origin a spec serves a
+   * `.duckdb` from, which the browser reads by ranged GET. Omitted, no CORS
+   * header is ever sent: a plain static host's answer.
+   */
+  allowOrigin?: string;
+}
+
 /**
  * A plain static file server over `rootDir` on an ephemeral loopback port —
  * the stand-in for a host with no rewrite rules (S3 website endpoints,
  * GitHub Pages, `python3 -m http.server`): directory URLs 301 to their
  * trailing slash and answer `index.html`, everything else is a file or a
- * 404. There is no SPA fallback, no directory listing and no CORS header:
- * what a spec cannot reach here, no static host would serve. Range and
- * HEAD requests are honoured because duckdb-wasm reads parquet by range.
+ * 404. There is no SPA fallback and no directory listing: what a spec cannot
+ * reach here, no static host would serve. Range and HEAD requests are
+ * honoured because duckdb-wasm reads parquet and database files by range.
+ *
+ * `options.allowOrigin` makes it the CORS-enabled host a remote-source spec
+ * reads: `Content-Range` and `Accept-Ranges` are exposed, since a ranged read
+ * cannot see them otherwise
+ * (https://fetch.spec.whatwg.org/#cors-safelisted-response-header-name).
  *
  * @example
  * const staticHost = await serveStaticDir(join(projectDir, "build"));
  * await page.goto(`${staticHost.url}/weekly-review`);
  * await staticHost.close();
  */
-export async function serveStaticDir(rootDir: string): Promise<StaticDir> {
+export async function serveStaticDir(
+  rootDir: string,
+  options: StaticDirOptions = {},
+): Promise<StaticDir> {
   const root = resolve(rootDir);
-  const server = createServer((request, response) =>
-    respond(root, request, response),
-  );
+  const server = createServer((request, response) => {
+    if (options.allowOrigin !== undefined) {
+      response.setHeader("Access-Control-Allow-Origin", options.allowOrigin);
+      response.setHeader(
+        "Access-Control-Expose-Headers",
+        "Content-Range, Accept-Ranges",
+      );
+    }
+    respond(root, request, response);
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,

@@ -96,7 +96,7 @@ export function attachStatement(name: string, source: RemoteSource): string {
 }
 
 /** The SQL that drops the catalog an earlier attach created. */
-export function detachStatement(name: string): string {
+function detachStatement(name: string): string {
   return `DETACH ${identifier(name)}`;
 }
 
