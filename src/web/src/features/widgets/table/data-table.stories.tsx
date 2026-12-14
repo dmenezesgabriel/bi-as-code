@@ -198,6 +198,35 @@ export const HumanizedHeaders: Story = {
   },
 };
 
+/** In a narrow container, every data cell stays one line and the table
+ * scrolls inside its own box instead of breaking ids or dates at hyphens. */
+export const NarrowValuesStayWhole: Story = {
+  render: () => (
+    <div className="w-[220px]">
+      <DataTable
+        downloadName="warehouse_orders"
+        rows={[
+          { order_id: "SO-1005", ordered_at: "2026-10-09", amount: "3,720" },
+          { order_id: "SO-1007", ordered_at: "2026-10-14", amount: "2,210" },
+        ]}
+      />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole("table");
+    const scroller = table.parentElement;
+    if (scroller === null) throw new Error("expected the table scroll box");
+    await expect(getComputedStyle(scroller).overflowX).toBe("auto");
+    await expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
+    for (const cell of canvas.getAllByRole("cell")) {
+      await expect(getComputedStyle(cell).whiteSpace).toBe("nowrap");
+    }
+    const firstRow = table.querySelector("tbody tr");
+    if (firstRow === null) throw new Error("expected a data row");
+    await expect(firstRow.getBoundingClientRect().height).toBeLessThan(40);
+  },
+};
+
 /** A numeric column's header and every cell sit right — a leading null
  * included, since the column's first non-null cell decides — while text
  * stays left. Sorting swaps the glyph without moving the header's edge. */
