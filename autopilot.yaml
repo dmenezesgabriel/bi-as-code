@@ -49,8 +49,15 @@ rules:
 # The host gate an iteration must pass before it starts, and the leftover processes it reports.
 preflight:
   host_check: true
+  # 14-day journals: load readings during host_load waits had p99 23.9, and devjob already gates heavy jobs at load 8.
+  max_load: 24
   memory_stall_pct: 5
   min_free_gb: 3
+  # Host-wide session cap shared with factory (1), jupydroid (2), ragnarok-offline (4), muts (5), claude-acc-manager (6).
+  queue:
+    slots: 4
+    priority: 3
+    max_wait_minutes: 45
   wrappers:
     - program: devjob
       ignore_args:
