@@ -66,6 +66,7 @@ npx biac serve
 `biac serve` is the command to run on a server or in a container. It serves the same `build/`, and it adds what a public address needs:
 
 - `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` on every response. The second keeps page addresses, which carry filter state, out of the `Referer` that other sites receive.
+- Extra response headers from `BIAC_RESPONSE_HEADERS` on every response, including errors, the health check and cached responses. The value is one `Name: value` header per line; a malformed line stops the server before it listens and names the line and the expected shape. biac's own headers win where both name one, and a `Content-Security-Policy` is sent beside the framing policy as a second policy. `biac dev` and `biac preview` ignore the variable.
 - A year-long `Cache-Control: immutable` on everything under `assets/`.
 - A `404` with the site's own `404.html` for an address that matches no page, and a redirect from `/route` to `/route/`.
 - An unauthenticated health check at `<base>health` (default `/health`): `GET` or `HEAD` answers `200` with `text/plain` body `ok` and `Cache-Control: no-store`, for a load balancer. With a configured `base`, the path carries it, like every other served path.
@@ -82,11 +83,12 @@ npx biac serve
 
 `biac serve` reads its password from the environment, so no secret appears in a command line or a file in the project.
 
-| Variable              | Effect                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------- |
-| `BIAC_BASIC_USER`     | The user name. Every path except the health check, data files included, asks for it         |
-| `BIAC_BASIC_PASSWORD` | The password. Setting only one of the two counts as setting neither, and the server says so |
-| `BIAC_AUTH_DISABLED`  | `true` or `1` turns the check off. Use it only behind a proxy that signs readers in         |
+| Variable                | Effect                                                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BIAC_BASIC_USER`       | The user name. Every path except the health check, data files included, asks for it                                                                  |
+| `BIAC_BASIC_PASSWORD`   | The password. Setting only one of the two counts as setting neither, and the server says so                                                          |
+| `BIAC_AUTH_DISABLED`    | `true` or `1` turns the check off. Use it only behind a proxy that signs readers in                                                                  |
+| `BIAC_RESPONSE_HEADERS` | Extra response headers, one `Name: value` per line. See [Content-Security-Policy](/ship/deploy-on-aws#content-security-policy) for a measured policy |
 
 The server prints one line after its address that says which mode it started in: `auth: basic (user viewer)`, `auth: none (loopback only)` or `auth: DISABLED (BIAC_AUTH_DISABLED)`.
 

@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { assertBootAllowed, parseServeArgs } from "@/cli/commands/serve.js";
+import { parseResponseHeaders } from "@/cli/serve-headers.js";
 import { loadBiacConfig } from "@/engine/biac-config.js";
 import { dataCorsHeaders } from "@/engine/data-cors.js";
 import { frameAncestorsHeaders } from "@/engine/frame-ancestors.js";
@@ -80,6 +81,57 @@ describe("the Build, preview and serve guide", () => {
     // Assert — the page must be the place a reader looks up what the message says.
     expect(variables).toHaveLength(3);
     for (const variable of variables) expect(PAGE).toContain(variable);
+  });
+});
+
+/** The Content-Security-Policy line documented in the Deploy on AWS guide. */
+function documentedPolicyHeader(): string {
+  const guide = readShipPage("deploy-on-aws.md");
+  const line = /```http\n(Content-Security-Policy: [^\n]+)\n```/.exec(
+    guide,
+  )?.[1];
+  if (!line) {
+    throw new Error(
+      "deploy-on-aws.md must hold a Content-Security-Policy line in an ```http fence",
+    );
+  }
+  return line;
+}
+
+describe("the Deploy on AWS response-header guide", () => {
+  it("documents a CSP line that parses as one operator header", () => {
+    // Act
+    const headers = parseResponseHeaders(documentedPolicyHeader());
+    const policy = headers[0]?.value ?? "";
+
+    // Assert
+    expect(headers).toHaveLength(1);
+    expect(headers[0]?.name).toBe("Content-Security-Policy");
+    expect(policy).toContain("default-src 'self'");
+    expect(policy).toContain("'wasm-unsafe-eval'");
+    expect(policy).toContain("'unsafe-inline'");
+    expect(policy).toContain("worker-src 'self' blob:");
+    expect(policy).toContain(
+      "connect-src 'self' https://extensions.duckdb.org",
+    );
+    expect(policy).not.toContain("'unsafe-eval'");
+    expect(policy).not.toContain("frame-ancestors");
+    expect(policy.match(/'sha256-[^']+'/g)).toHaveLength(4);
+  });
+
+  it("documents BIAC_RESPONSE_HEADERS and its Name: value shape in the ship guides", () => {
+    // Act
+    const serveGuide = readShipPage("build-preview-serve.md");
+    const deployGuide = readShipPage("deploy-on-aws.md");
+    const embedsGuide = readShipPage("embeds.md");
+
+    // Assert
+    for (const guide of [serveGuide, deployGuide]) {
+      expect(guide).toContain("BIAC_RESPONSE_HEADERS");
+      expect(guide).toContain("`Name: value`");
+    }
+    expect(serveGuide).toContain("Content-Security-Policy");
+    expect(embedsGuide).toContain("BIAC_RESPONSE_HEADERS");
   });
 });
 

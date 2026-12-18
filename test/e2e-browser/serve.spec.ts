@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -17,6 +17,23 @@ import { expectCrossfilterRequery } from "./echart-hosts.js";
 const USER = "viewer";
 const PASSWORD = "s3cret";
 
+/** The Content-Security-Policy line the Deploy on AWS guide tells operators to send. */
+function documentedPolicyHeader(): string {
+  const guide = readFileSync(
+    new URL("../../docs/pages/ship/deploy-on-aws.md", import.meta.url),
+    "utf8",
+  );
+  const line = /```http\n(Content-Security-Policy: [^\n]+)\n```/.exec(
+    guide,
+  )?.[1];
+  if (!line) {
+    throw new Error(
+      "deploy-on-aws.md must hold a Content-Security-Policy line in an ```http fence",
+    );
+  }
+  return line;
+}
+
 test.describe("biac serve behind basic auth", () => {
   let projectDir: string;
   let server: DevServer;
@@ -29,6 +46,7 @@ test.describe("biac serve behind basic auth", () => {
       BIAC_BASIC_USER: USER,
       BIAC_BASIC_PASSWORD: PASSWORD,
       BIAC_AUTH_DISABLED: undefined,
+      BIAC_RESPONSE_HEADERS: documentedPolicyHeader(),
     });
   });
 
@@ -69,6 +87,24 @@ test.describe("biac serve behind basic auth", () => {
       page,
     }) => {
       await expectCrossfilterRequery(page, server.url);
+    });
+
+    test("renders ECharts and duckdb-wasm under the documented CSP with a clean console", async ({
+      page,
+    }) => {
+      const errors = collectConsoleErrors(page);
+
+      await page.goto(`${server.url}weekly-review/`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "Weekly review",
+      );
+      await expect
+        .poll(() => page.locator("canvas").count(), { timeout: 20_000 })
+        .toBeGreaterThan(0);
+      await expect(page.locator("table").first()).toBeVisible();
+      await expect(page.locator('[role="alert"]')).toHaveCount(0);
+
+      expect(errors).toEqual([]);
     });
   });
 });
