@@ -1,9 +1,15 @@
 import type { Plugin } from "vite";
+import {
+  DUCKDB_EXTENSION_ROOT,
+  duckdbExtensionRepositoryPath,
+} from "../contract/duckdb-extensions.js";
 import { createDataLoaderCache } from "./data-loader.js";
 import { dataCorsMiddleware } from "./data-cors.js";
+import { verifyDuckDBExtensionFiles } from "./duckdb-extensions.js";
 import { frameAncestorsMiddleware } from "./frame-ancestors.js";
 import { pageSourceEndpoint } from "./page-source-endpoint.js";
 import type { ProjectContext } from "./project-context.js";
+import { duckdbExtensionMiddleware } from "./serve-duckdb-extensions.js";
 import { serveDataDir } from "./serve-data-dir.js";
 import { viteLoaderLog } from "./vite-loader-log.js";
 
@@ -29,6 +35,17 @@ export function devServerPlugin(context: ProjectContext): Plugin {
       server.middlewares.use(
         "/data",
         dataCorsMiddleware(async () => (await getConfig()).embed.dataOrigins),
+      );
+      // The pinned DuckDB extension repository: verified once at startup and
+      // served from the package so the browser never contacts its public host.
+      verifyDuckDBExtensionFiles();
+      server.middlewares.use(
+        `/${DUCKDB_EXTENSION_ROOT}`,
+        dataCorsMiddleware(async () => (await getConfig()).embed.dataOrigins),
+      );
+      server.middlewares.use(
+        `/${duckdbExtensionRepositoryPath()}`,
+        duckdbExtensionMiddleware(),
       );
       // sql: sources resolve to /data/<path> — served from the real
       // directory so dev and the copied build/data/ stay identical.
