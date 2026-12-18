@@ -33,7 +33,7 @@ An automatic reload solves that path, but only if a persistent failure — a chu
 - `src/web/src/features/pages/route-chunk-recovery.ts` owns the chunk-load classifier and the once-only guard. A failure counts only when it is a `ChunkLoadError` by name or its message matches a known browser/Vite dynamic-import failure (`failed to fetch dynamically imported module`, `error loading dynamically imported module`, `importing a module script failed`, `unable to preload css for`, `failed to load module script`, `loading chunk … failed`).
 - The guard stores the failed route (`entry.route`) in `sessionStorage` through the guarded storage seam (`src/web/src/lib/safe-storage.ts`). Before reloading, the write is read back: if storage refused the marker, no reload happens and the existing error face shows, so a browser without storage cannot loop.
 - `buildPageRouter`'s `pageRoute` loader catches the rejected `entry.load()`. On a first chunk failure for that route it writes the marker, calls the injected reload function (defaulting to `window.location.reload`), and keeps the loader pending so the error face does not flash while the reload starts. On a second failure for the same route, or any non-chunk error, it throws to the existing `PageError` boundary.
-- A successful route load clears the marker only when it matches that route, so a later transient failure on the route reloads once again.
+- A successful route load clears the marker, so after the app has loaded a route again a later transient chunk failure on any route reloads once again.
 - `PageError` and its copy stay unchanged; the scene's `ErrorBoundary`/`ErrorElement` split (Streamlit showing a separate manual chunk message) is not ported.
 
 ## Consequences

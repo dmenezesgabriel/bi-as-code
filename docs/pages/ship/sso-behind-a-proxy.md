@@ -148,7 +148,7 @@ The rest of `oauth2-proxy.cfg` carries over unchanged: `redirect_url` on your do
 The page is already loaded and its data is in browser memory, so the viewer only notices the next request that crosses the edge:
 
 - **The proxy session expired but the identity provider's did not** (the common case: Keycloak's and Entra's sessions outlive the proxy cookie). The next request redirects through sign-in and back with no form, and the viewer notices nothing. Filters on loaded data keep working throughout, because they issue no request.
-- **Both sessions expired.** Filters still work. An in-app navigation to a page not visited yet fails with "This page failed to render", because the page's script request lands on the sign-in HTML. Reloading shows the sign-in form, then returns to the same page.
+- **Both sessions expired.** Filters still work. An in-app navigation to a page not visited yet reloads the page once, because the page's script request lands on the sign-in HTML; the reload shows the sign-in form, then returns to the same page. If the script still fails to load after that one reload (a missing chunk), the app shows "This page failed to render" instead of reloading again.
 
 An ALB behaves the same way: even with `OnUnauthenticatedRequest: deny`, which answers `401` only to requests that carry no session at all, a request with an expired session cookie is redirected to the identity provider.
 
