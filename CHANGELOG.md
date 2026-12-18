@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.14.0...v0.15.0) (2026-12-18)
+
+
+### Features
+
+* **serve:** ship DuckDB extensions same-origin and append operator response headers ([#78](https://github.com/dmenezesgabriel/bi-as-code/issues/78)) ([1090154](https://github.com/dmenezesgabriel/bi-as-code/commit/1090154a81ff9359c5f2d88e708f3dc06d735589))
+
 ## [0.14.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.13.0...v0.14.0) (2026-12-18)
 
 
