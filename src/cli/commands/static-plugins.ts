@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { Plugin } from "vite";
+import { DUCKDB_EXTENSION_ROOT } from "../../contract/duckdb-extensions.js";
 import { dataCorsMiddleware } from "../../engine/data-cors.js";
 import { dataMediaTypeMiddleware } from "../../engine/data-media-type.js";
 import { frameAncestorsMiddleware } from "../../engine/frame-ancestors.js";
@@ -62,6 +63,8 @@ function previewFramingPolicy(origins: readonly string[]): Plugin {
  * - `build/assets/` — the engine's wasm and worker files, which an exported
  *   module resolves beside itself (`../assets/…`); the worker is fetched and
  *   started from a blob URL, so that fetch is cross-origin too (ADR-0039).
+ * - `build/_duckdb/` — the pinned DuckDB extension repository, fetched by a
+ *   cross-origin widget module's worker before its first query.
  *
  * Each is a middleware ahead of vite's preview middlewares, not
  * `preview.headers`: vite answers a matching `If-None-Match` with a bare 304
@@ -77,6 +80,7 @@ function previewCorsGrants(base: string, origins: readonly string[]): Plugin[] {
     { name: "biac:preview-data-cors", dir: "data" },
     { name: "biac:preview-module-cors", dir: "widgets" },
     { name: "biac:preview-engine-cors", dir: "assets" },
+    { name: "biac:preview-extensions-cors", dir: DUCKDB_EXTENSION_ROOT },
   ];
   return grants.map(({ name, dir }) => ({
     name,

@@ -171,7 +171,7 @@ describe("serve", () => {
     });
   });
 
-  it("mounts the headers, then health, then auth, then the five static plugins and the route post-hook", async () => {
+  it("mounts the headers, then health, then auth, then the six static plugins and the route post-hook", async () => {
     quietServe();
 
     await serve([builtProject("biac-serve-")], FULL_PAIR);
@@ -187,6 +187,7 @@ describe("serve", () => {
       "biac:preview-data-cors",
       "biac:preview-module-cors",
       "biac:preview-engine-cors",
+      "biac:preview-extensions-cors",
       "biac:preview-data-media-types",
       "biac:serve-routes",
     ]);
@@ -234,6 +235,20 @@ describe("serve", () => {
       expect.stringContaining("WARNING"),
     );
     expect(vitePreview).toHaveBeenCalledOnce();
+  });
+
+  it("refuses an invalid BIAC_RESPONSE_HEADERS before touching vite", async () => {
+    quietServe();
+
+    await expect(
+      serve([builtProject("biac-serve-")], {
+        ...FULL_PAIR,
+        BIAC_RESPONSE_HEADERS: "Broken header",
+      }),
+    ).rejects.toThrow(
+      /BIAC_RESPONSE_HEADERS line 1.*Broken header.*Name: value/s,
+    );
+    expect(vitePreview).not.toHaveBeenCalled();
   });
 
   it("refuses a project with no build, naming the path and the fix", async () => {

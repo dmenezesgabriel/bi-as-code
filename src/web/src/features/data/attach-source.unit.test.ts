@@ -5,30 +5,14 @@ import {
   redactedUrl,
   sourceAttachments,
 } from "./attach-source";
-
-/** A connection that records the SQL one attach issues. */
-class FakeAttachConnection {
-  readonly queries: string[] = [];
-  closed = false;
-  failOn: ((sql: string) => Error | null) | null = null;
-
-  async query(sql: string): Promise<void> {
-    this.queries.push(sql);
-    const failure = this.failOn?.(sql);
-    if (failure) throw failure;
-  }
-
-  async close(): Promise<void> {
-    this.closed = true;
-  }
-}
+import { FakeSqlConnection } from "./fake-sql-connection.fixture";
 
 /** An engine whose connections all answer with the one fake connection. */
 class FakeEngine {
-  readonly connection = new FakeAttachConnection();
+  readonly connection = new FakeSqlConnection();
   opened = 0;
 
-  async connect(): Promise<FakeAttachConnection> {
+  async connect(): Promise<FakeSqlConnection> {
     this.opened += 1;
     return this.connection;
   }

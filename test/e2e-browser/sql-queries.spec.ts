@@ -24,14 +24,21 @@ test("index page runs the named sql block and renders its live result", async ({
 }) => {
   const errors = collectConsoleErrors(page);
   // The wasm module downloads inside the worker — out of reach of the
-  // page's resource timing — so the size comes from the response itself.
+  // page's resource timing — so the size comes from the response headers.
+  // Vite also answers `selectBundle`'s script-tag probe with a small module;
+  // DuckDB extensions are `_duckdb/…duckdb_extension.wasm` files; only a
+  // non-script binary `.wasm` response is the engine module actually shipped.
   const wasmBytes: number[] = [];
   page.on("response", (response) => {
-    if (response.url().endsWith(".wasm")) {
-      void response
-        .body()
-        .then((body) => wasmBytes.push(body.length))
-        .catch(() => {});
+    const pathname = new URL(response.url()).pathname;
+    const length = Number(response.headers()["content-length"]);
+    if (
+      pathname.endsWith(".wasm") &&
+      !pathname.startsWith("/_duckdb/") &&
+      response.request().resourceType() !== "script" &&
+      Number.isFinite(length)
+    ) {
+      wasmBytes.push(length);
     }
   });
   const start = Date.now();

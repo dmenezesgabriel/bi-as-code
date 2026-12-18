@@ -5,7 +5,12 @@ import { AsyncMutex } from "./async-mutex";
 import { duckDbBundles } from "./bundles";
 import { connectionPool, type ConnectionPool } from "./connection-pool";
 import type { DuckDbService } from "./data-service";
+import { dataBaseUrl } from "./data-url";
 import { DUCKDB_QUERY_CASTS } from "./duckdb-query-casts";
+import {
+  extensionRepositoryUrl,
+  installBundledExtensions,
+} from "./extension-boot";
 import { registerSource } from "./register-source";
 import { runQuery } from "./run-query";
 import { toRows } from "./to-rows";
@@ -24,17 +29,19 @@ export interface LiveDuckDb {
  * The live `DuckDb` service: one lazily-acquired `AsyncDuckDB` whose worker
  * dies on `dispose()`. A page with no SQL never pays the wasm.
  *
- * `dataBase` overrides where the data files live: an exported widget
- * module passes its deployment base (`new URL("../", import.meta.url)` in
- * `mount-widget.tsx`), so registration resolves `data/…` beside the module
- * instead of under the host page's root. The SPA passes nothing — the
- * page's origin plus the baked base path.
+ * `dataBase` overrides where the data files and the pinned extension
+ * repository live: an exported widget module passes its deployment base
+ * (`new URL("../", import.meta.url)` in `mount-widget.tsx`), so registration
+ * resolves `data/…` and `_duckdb/…` beside the module instead of under the
+ * host page's root. The SPA passes nothing — the page's origin plus the
+ * baked base path.
  *
  * `openDatabase` replaces the wasm bootstrap in tests: jsdom has no
  * Worker/wasm, so the lazy and dispose behaviour is unit-tested against a
- * fake instance and the real bundle stays with the e2e-browser specs.
- * `probeStatus` replaces the HTTP status recovery of a failed attach for the
- * same reason — no unit test reaches a host.
+ * fake instance and the real bundle stays with the e2e-browser specs. It
+ * receives the resolved extension repository URL so a test can pin which
+ * base the runtime chose. `probeStatus` replaces the HTTP status recovery of
+ * a failed attach for the same reason — no unit test reaches a host.
  *
  * `sources` is the project's declared remote sources: each attaches read-only
  * when the engine opens, once, and every query then reads it by its catalog
@@ -50,7 +57,8 @@ export function duckDbLive(
     dataBase?: string;
     sources?: SourceMap;
     probeStatus?: StatusProbe;
-    openDatabase?: () => Promise<AsyncDuckDB>;
+    extensionRepository?: string;
+    openDatabase?: (extensionRepository: string) => Promise<AsyncDuckDB>;
   } = {},
 ): LiveDuckDb {
   // One mutex per source path: a re-registration drops and re-reads that
@@ -69,10 +77,16 @@ export function duckDbLive(
   let pool: ConnectionPool | null = null;
   let opening: Promise<AsyncDuckDB> | null = null;
 
+  // The extension repository sits beside the site's data under the same
+  // base; an explicit URL wins so tests and hosts can point it elsewhere.
+  const extensionRepository =
+    options.extensionRepository ??
+    extensionRepositoryUrl(options.dataBase ?? dataBaseUrl());
   // Nothing boots until the first call: a page without SQL never fetches
   // the wasm bundle, and a disposed service boots again on the next call
   // (StrictMode unmounts and remounts in dev).
-  const database = () => (opening ??= (options.openDatabase ?? openDuckDb)());
+  const open = options.openDatabase ?? openDuckDb;
+  const database = () => (opening ??= open(extensionRepository));
   const connections = async () => (pool ??= connectionPool(await database()));
   // A declared source attaches once, when the engine opens, and a query then
   // reads it by catalog name: duckdb has no query-time ATTACH, and the
@@ -138,10 +152,11 @@ export function duckDbLive(
 }
 
 /**
- * selectBundle → worker → instantiate → open. `DUCKDB_QUERY_CASTS` keeps
+ * selectBundle → worker → instantiate → open → install/load the pinned
+ * extensions from the site's own origin. `DUCKDB_QUERY_CASTS` keeps
  * timestamps/ints/decimals in JS-native types for widgets.
  */
-async function openDuckDb(): Promise<AsyncDuckDB> {
+async function openDuckDb(extensionRepository: string): Promise<AsyncDuckDB> {
   mark("biac:duckdb-boot");
   try {
     const bundle = await selectBundle(duckDbBundles);
@@ -156,6 +171,7 @@ async function openDuckDb(): Promise<AsyncDuckDB> {
     mark("biac:duckdb-instantiated");
     await db.open({ query: DUCKDB_QUERY_CASTS });
     mark("biac:duckdb-ready");
+    await installBundledExtensions(() => db.connect(), extensionRepository);
     // The cache exists for re-reads a static deployment never does: only
     // `biac dev` re-registers a path whose bytes changed on disk.
     if (import.meta.env.DEV) await disableExternalFileCache(db);

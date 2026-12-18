@@ -207,3 +207,5 @@ A static host that serves `build/` yourself must send them too:
 | `/assets/*`  | the same three CORS headers — the exported module's engine lives here    |
 
 Send `Vary: Origin` on every response that depends on the caller's origin, or a shared cache will answer one site with another site's headers. When you serve under a path prefix, the paths above sit beneath it; see [Serve under a path prefix](/ship/base-path).
+
+`biac serve` can also send a deployer-supplied `Content-Security-Policy` from `BIAC_RESPONSE_HEADERS`. It is an additional CSP header beside the framing policy table above, so browsers enforce both and the supplied policy cannot widen `embed.origins`; see [Deploy on AWS](/ship/deploy-on-aws#content-security-policy) for a measured policy.

@@ -13,6 +13,7 @@ describe("staticHostPlugins", () => {
       "biac:preview-data-cors",
       "biac:preview-module-cors",
       "biac:preview-engine-cors",
+      "biac:preview-extensions-cors",
       "biac:preview-data-media-types",
     ]);
   });

@@ -11,9 +11,10 @@ const FONT_BUDGET_BYTES = 145 * 1024;
 const ROUTES = ["", "weekly-review", "crossfilter-scale"] as const;
 
 /**
- * Every request the page makes to an origin other than its own. DuckDB's
- * parquet extension fetch (ADR-0031) is an expected entry; the font contract
- * is that no typeface leaves the origin.
+ * Every request the page makes to an origin other than its own. No request
+ * should leave the origin — DuckDB extensions load from the site's own
+ * `_duckdb/` repository (ADR-0049) — and the font contract is that no
+ * typeface leaves the origin.
  */
 function trackExternalRequests(page: Page, origin: string): string[] {
   const external: string[] = [];

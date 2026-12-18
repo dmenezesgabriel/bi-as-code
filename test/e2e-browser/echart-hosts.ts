@@ -582,6 +582,26 @@ export function pointLabelTexts(
  */
 export const WEEKLY_REVIEW_CHART_COUNT = 12;
 
+/**
+ * The weekly-review page's charts and first result table are drawn with no
+ * inline error alert — the ready check a browser spec uses before asserting
+ * on a page's query output.
+ *
+ * @example
+ * await page.goto(`${server.url}weekly-review/`);
+ * await expectWeeklyReviewChartReady(page);
+ */
+export async function expectWeeklyReviewChartReady(page: Page): Promise<void> {
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Weekly review",
+  );
+  await expect
+    .poll(() => page.locator("canvas").count(), { timeout: 20_000 })
+    .toBeGreaterThan(0);
+  await expect(page.locator("table").first()).toBeVisible();
+  await expect(page.locator('[role="alert"]')).toHaveCount(0);
+}
+
 /** How many charts `pages/quarterly-review.md` draws: the candles, the bridge and the combo. */
 const QUARTERLY_REVIEW_CHART_COUNT = 3;
 

@@ -19,20 +19,23 @@ docker build --build-context project=../my-site -t biac-serve .
 docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges:true -p 8080:8080 -e PORT=8080 -e BIAC_BASIC_USER=viewer -e BIAC_BASIC_PASSWORD=s3cret biac-serve
 ```
 
-It prints `auth: basic (user viewer)`. `http://localhost:8080/` answers `401` without credentials, and the pages render once you sign in.
+It prints `auth: basic (user viewer)`. `http://localhost:8080/` answers `401` without credentials, `http://localhost:8080/health` answers `200`, and the pages render once you sign in.
 
 ## Environment
 
 The container binds every interface, so `biac serve` refuses to start unless you either set credentials or turn auth off. With neither, it exits `1` with a message that names all three auth variables.
 
-| Variable              | Effect                                                                                                                                                               |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                | The port to listen on. Defaults to `3000`, the port the image exposes                                                                                                |
-| `BIAC_BASIC_USER`     | Basic-auth username. Every path, data files included, asks for it                                                                                                    |
-| `BIAC_BASIC_PASSWORD` | Basic-auth password. Setting only one of the two counts as setting neither                                                                                           |
-| `BIAC_AUTH_DISABLED`  | `true` or `1` turns auth off and wins over credentials. Any other value, `TRUE` and `yes` included, leaves auth on. Use it only behind a proxy that signs viewers in |
+| Variable                | Effect                                                                                                                                                                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                  | The port to listen on. Defaults to `3000`, the port the image exposes                                                                                                                                                                     |
+| `BIAC_BASIC_USER`       | Basic-auth username. Every path except the health check, data files included, asks for it                                                                                                                                                 |
+| `BIAC_BASIC_PASSWORD`   | Basic-auth password. Setting only one of the two counts as setting neither                                                                                                                                                                |
+| `BIAC_AUTH_DISABLED`    | `true` or `1` turns auth off and wins over credentials. Any other value, `TRUE` and `yes` included, leaves auth on. Use it only behind a proxy that signs viewers in                                                                      |
+| `BIAC_RESPONSE_HEADERS` | Extra response headers, one `Name: value` per line. Added to every response, including errors, the health check and cached responses; biac's own headers win where both name one. See [Content-Security-Policy](#content-security-policy) |
 
 Basic auth sends the password with every request, so serve it only over HTTPS. `biac serve` speaks plain HTTP and expects the load balancer to terminate TLS.
+
+The health check answers `GET` and `HEAD` at `/health` with `200`, `text/plain` body `ok` and `Cache-Control: no-store`, without credentials, whether auth is on or off. When `biac.config.ts` sets a `base`, the path is `<base>health` (for example `/sales/health`), like every other served path.
 
 ## Basic auth behind an ALB
 
@@ -43,7 +46,7 @@ Viewers share one username and password, which `biac serve` checks on every requ
 3. Give it an HTTP listener whose only action is a `redirect` to HTTPS (`301`).
 4. Create the target group with target type `ip` (Fargate tasks use `awsvpc`), protocol HTTP, and the container port.
 5. Keep the credentials in Secrets Manager and pass them through the task definition's `secrets`, not as plain `environment` values. The task execution role needs permission to read the secret, and picking one JSON key out of it needs Fargate platform version `1.4.0` or later. A task reads the secret only when it starts, so a rotated password takes effect at the next deployment.
-6. Set the health check to path `/` and matcher `401`. Every path asks for credentials, so a healthy task answers the ALB's unauthenticated probe with `401`. The default matcher `200` would mark every task unhealthy.
+6. Set the health check to path `/health` and matcher `200` (the default). The health check answers without credentials, so it works the same whether basic auth is on or off.
 
 There is no logout. To revoke access, rotate the password and redeploy.
 
@@ -54,9 +57,25 @@ The ALB signs viewers in against an OpenID Connect provider such as Entra ID, Ok
 1. On the HTTPS listener, make the rule's actions `authenticate-oidc` followed by `forward`. The ALB supports `authenticate-oidc` only on HTTPS listeners.
 2. Set `BIAC_AUTH_DISABLED=true` in the task definition. The server logs a warning at boot, because any request that reaches it is served.
 3. Put the task in private subnets, and give it a security group whose only ingress rule admits the container port from the ALB's security group. That rule is what keeps viewers from going around the sign-in.
-4. Set the health check to path `/` and matcher `200`. The ALB's probe skips the sign-in, and with auth off the page answers `200`.
+4. Set the health check to path `/health` and matcher `200`. The health check answers without credentials, so the ALB's probe skips the sign-in and the same check works with auth off.
 
 The ALB forwards the viewer's identity in `x-amzn-oidc-*` headers. biac reads none of them. If you build on them elsewhere, trust only `x-amzn-oidc-data`, which the ALB signs, and verify its signature.
+
+## Content-Security-Policy
+
+Set `BIAC_RESPONSE_HEADERS` to the line below to send a Content-Security-Policy with `biac serve`. It is measured against a build of the example project: the shell loads, charts draw and DuckDB-WASM queries run with 0 console errors.
+
+```http
+Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-Nx2FgQ3aiv9lztg8CawOQbM2Yeo0IUb4XrqVdtSpW5w=' 'sha256-7w+8AOk1xKiIINJkX0zS+Lq0HmYCODAr4EkLRRxvpLQ=' 'sha256-tTAsNz00rIDMbT2RVxic3aurbQDyUjWrLF7tphGCzBc=' 'sha256-oCk6o959dOvZr1LOSY0ZQ3u0pKcXZZPdFmD/grJ4mmY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'
+```
+
+Pass that line as `BIAC_RESPONSE_HEADERS` in the task definition's `environment` or in `docker run -e "BIAC_RESPONSE_HEADERS=…"`. A malformed value stops the server before it listens and names the line and the expected `Name: value` shape.
+
+- The policy has no `frame-ancestors`. `biac serve` sends the project's framing policy from `embed.origins` as its own `Content-Security-Policy` header; browsers enforce both headers, so the operator policy cannot widen `embed.origins`. `curl -I` shows both.
+- The four `sha256-…` hashes cover the shell's two inline scripts: the fixed theme bootstrap and the project's `theme` value (`light`, `dark` or `system`). Change the shell's inline script text or add a theme, and those hashes must be regenerated from `build/index.html`; the browser test pins this policy.
+- `'unsafe-inline'` in `style-src` is required because charts and React set style attributes. `'wasm-unsafe-eval'` lets DuckDB-WASM compile WebAssembly, and `worker-src 'self' blob:` lets its worker start, including one started from a blob URL by an exported widget.
+- `connect-src` is `'self'` because the DuckDB extensions ship with the build and load from the site's own origin; no request goes to the DuckDB extension host. A project with remote `sources` or a remote `warehouse` URL must also list those origins in `connect-src`.
+- Changing the policy reaches pages on their next load. A worker script cached under the previous policy keeps its old policy until its hashed asset changes or the browser cache is cleared.
 
 ## Task definition
 

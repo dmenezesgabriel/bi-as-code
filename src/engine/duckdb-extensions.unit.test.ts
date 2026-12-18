@@ -1,0 +1,133 @@
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  DUCKDB_EXTENSION_FILES,
+  DUCKDB_EXTENSION_REVISION,
+  duckdbExtensionRepositoryPath,
+  extensionManifestDigestInput,
+} from "../contract/duckdb-extensions.js";
+import {
+  copyDuckDBExtensions,
+  duckdbExtensionSourceDir,
+  verifyDuckDBExtensionBytes,
+  verifyDuckDBExtensionFiles,
+} from "./duckdb-extensions.js";
+
+const tempDirs: string[] = [];
+
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "biac-extensions-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("DuckDB extension manifest", () => {
+  it("pins the revision to the manifest digest", () => {
+    const digest = createHash("sha256")
+      .update(extensionManifestDigestInput())
+      .digest("hex");
+
+    expect(DUCKDB_EXTENSION_REVISION).toBe(digest.slice(0, 8));
+  });
+
+  it("keeps the repository path under one revision directory", () => {
+    expect(duckdbExtensionRepositoryPath()).toBe(
+      `_duckdb/${DUCKDB_EXTENSION_REVISION}`,
+    );
+  });
+});
+
+describe("verifyDuckDBExtensionFiles", () => {
+  it("accepts the pinned files shipped with the package", () => {
+    expect(() => verifyDuckDBExtensionFiles()).not.toThrow();
+  });
+
+  it("names a missing extension and the expected bytes and hash", () => {
+    const source = tempDir();
+    const first = DUCKDB_EXTENSION_FILES[0]!;
+
+    expect(() => verifyDuckDBExtensionFiles(source)).toThrow(
+      `${first.path} (expected ${first.bytes} bytes, sha256 ${first.sha256})`,
+    );
+  });
+
+  it("names a file whose bytes do not match the pinned manifest", () => {
+    const source = tempDir();
+    const first = DUCKDB_EXTENSION_FILES[0]!;
+    const target = join(source, first.path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, "not the extension");
+
+    expect(() => verifyDuckDBExtensionFiles(source)).toThrow(
+      `DuckDB extension ${target}`,
+    );
+  });
+});
+
+describe("copyDuckDBExtensions", () => {
+  it("writes every pinned file under _duckdb/<revision>/ in the build", async () => {
+    const out = tempDir();
+
+    await copyDuckDBExtensions(out);
+
+    for (const file of DUCKDB_EXTENSION_FILES) {
+      const path = join(out, duckdbExtensionRepositoryPath(), file.path);
+      const bytes = readFileSync(path);
+      expect(bytes.byteLength).toBe(file.bytes);
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+        file.sha256,
+      );
+    }
+  });
+
+  it("rejects a tampered source before writing any output", async () => {
+    const source = tempDir();
+    const first = DUCKDB_EXTENSION_FILES[0]!;
+    const file = join(source, first.path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, "not the extension");
+    const out = tempDir();
+
+    await expect(copyDuckDBExtensions(out, source)).rejects.toThrow(first.path);
+    expect(existsSync(join(out, duckdbExtensionRepositoryPath()))).toBe(false);
+  });
+
+  it("locates the bundled directory from source and compiled module alike", () => {
+    expect(duckdbExtensionSourceDir()).toBe(
+      join(process.cwd(), "duckdb-extensions"),
+    );
+  });
+});
+
+describe("verifyDuckDBExtensionBytes", () => {
+  it("accepts bytes that match the expected size and hash", () => {
+    const bytes = Buffer.from("PAR1");
+    const spec = {
+      name: "parquet" as const,
+      platform: "eh" as const,
+      path: "v1.4.3/wasm_eh/parquet.duckdb_extension.wasm",
+      bytes: bytes.byteLength,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    };
+
+    expect(() =>
+      verifyDuckDBExtensionBytes("parquet", bytes, spec),
+    ).not.toThrow();
+  });
+});
