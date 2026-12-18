@@ -4,23 +4,7 @@ import {
   extensionRepositoryUrl,
   installBundledExtensions,
 } from "./extension-boot";
-
-/** A connection that records each SQL statement, and can fail on one. */
-class FakeExtensionConnection {
-  readonly queries: string[] = [];
-  closed = false;
-  failOn: ((sql: string) => Error | null) | null = null;
-
-  async query(sql: string): Promise<void> {
-    this.queries.push(sql);
-    const failure = this.failOn?.(sql);
-    if (failure) throw failure;
-  }
-
-  async close(): Promise<void> {
-    this.closed = true;
-  }
-}
+import { FakeSqlConnection } from "./fake-sql-connection.fixture";
 
 const REPOSITORY = "https://site.example.com/_duckdb/fe408f28/";
 
@@ -40,7 +24,7 @@ describe("extensionRepositoryUrl", () => {
 
 describe("installBundledExtensions", () => {
   it("installs and loads every shipped extension, then disables implicit fetches", async () => {
-    const connection = new FakeExtensionConnection();
+    const connection = new FakeSqlConnection();
 
     await installBundledExtensions(async () => connection, REPOSITORY);
 
@@ -59,7 +43,7 @@ describe("installBundledExtensions", () => {
   it.each(["INSTALL", "LOAD"])(
     "names the failing extension and repository when %s fails, and closes the connection",
     async (failing) => {
-      const connection = new FakeExtensionConnection();
+      const connection = new FakeSqlConnection();
       connection.failOn = (sql) =>
         sql.startsWith(failing) && sql.includes('"httpfs"')
           ? new Error("extension host unreachable")
@@ -78,7 +62,7 @@ describe("installBundledExtensions", () => {
   );
 
   it("quotes a repository URL carrying a quote so SQL cannot break out", async () => {
-    const connection = new FakeExtensionConnection();
+    const connection = new FakeSqlConnection();
 
     await installBundledExtensions(
       async () => connection,

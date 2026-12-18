@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -6,9 +6,13 @@ import {
   startBiacServer,
   type DevServer,
 } from "../lib/dev-server.js";
+import { documentedPolicyHeader } from "../lib/documented-policy.js";
 import { copyShippedProject } from "../lib/shipped-project.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
-import { expectCrossfilterRequery } from "./echart-hosts.js";
+import {
+  expectCrossfilterRequery,
+  expectWeeklyReviewChartReady,
+} from "./echart-hosts.js";
 
 // `biac serve` over a real build/ behind HTTP basic auth. The browser sends
 // credentials through the context's httpCredentials: a user:pass@ URL makes
@@ -16,23 +20,6 @@ import { expectCrossfilterRequery } from "./echart-hosts.js";
 
 const USER = "viewer";
 const PASSWORD = "s3cret";
-
-/** The Content-Security-Policy line the Deploy on AWS guide tells operators to send. */
-function documentedPolicyHeader(): string {
-  const guide = readFileSync(
-    new URL("../../docs/pages/ship/deploy-on-aws.md", import.meta.url),
-    "utf8",
-  );
-  const line = /```http\n(Content-Security-Policy: [^\n]+)\n```/.exec(
-    guide,
-  )?.[1];
-  if (!line) {
-    throw new Error(
-      "deploy-on-aws.md must hold a Content-Security-Policy line in an ```http fence",
-    );
-  }
-  return line;
-}
 
 test.describe("biac serve behind basic auth", () => {
   let projectDir: string;
@@ -95,14 +82,7 @@ test.describe("biac serve behind basic auth", () => {
       const errors = collectConsoleErrors(page);
 
       await page.goto(`${server.url}weekly-review/`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-        "Weekly review",
-      );
-      await expect
-        .poll(() => page.locator("canvas").count(), { timeout: 20_000 })
-        .toBeGreaterThan(0);
-      await expect(page.locator("table").first()).toBeVisible();
-      await expect(page.locator('[role="alert"]')).toHaveCount(0);
+      await expectWeeklyReviewChartReady(page);
 
       expect(errors).toEqual([]);
     });

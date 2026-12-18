@@ -111,9 +111,8 @@ describe("the Deploy on AWS response-header guide", () => {
     expect(policy).toContain("'wasm-unsafe-eval'");
     expect(policy).toContain("'unsafe-inline'");
     expect(policy).toContain("worker-src 'self' blob:");
-    expect(policy).toContain(
-      "connect-src 'self' https://extensions.duckdb.org",
-    );
+    expect(policy).toContain("connect-src 'self'");
+    expect(policy).not.toContain("extensions.duckdb.org");
     expect(policy).not.toContain("'unsafe-eval'");
     expect(policy).not.toContain("frame-ancestors");
     expect(policy.match(/'sha256-[^']+'/g)).toHaveLength(4);

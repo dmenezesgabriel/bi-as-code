@@ -65,8 +65,8 @@ test.describe("the docs build under its GitHub Pages base", () => {
     await expect(island).toHaveText("Dream");
     await expect(rows).toHaveCount(2);
 
-    // Root-absolute /assets/… or /data/… would escape the prefix and 404 on
-    // a project site. (duckdb-wasm's lazy extension fetch is another origin.)
+    // Root-absolute /assets/…, /data/… or /_duckdb/… would escape the prefix
+    // and 404 on a project site.
     const origin = `${staticHost.url}/`;
     const escapes = requested.filter(
       (url) =>

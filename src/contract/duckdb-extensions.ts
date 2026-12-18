@@ -8,10 +8,10 @@
  * layout DuckDB's custom extension repository expects: a request for
  * `<repository>/` appends `v<version>/wasm_<platform>/<name>.duckdb_extension.wasm`.
  */
-export const DUCKDB_EXTENSION_VERSION = "1.4.3";
+const DUCKDB_EXTENSION_VERSION = "1.4.3";
 
 /** DuckDB-WASM's two browser bundles: `eh` uses exception handling, `mvp` does not. */
-export const DUCKDB_EXTENSION_PLATFORMS = ["eh", "mvp"] as const;
+const DUCKDB_EXTENSION_PLATFORMS = ["eh", "mvp"] as const;
 
 /** In load order: parquet files, S3/HTTP secrets, then JSON reads and functions. */
 export const DUCKDB_EXTENSION_NAMES = ["parquet", "httpfs", "json"] as const;
@@ -47,7 +47,7 @@ export function duckdbExtensionRepositoryPath(): string {
 }
 
 /** URL path of one extension file within the repository. */
-export function duckdbExtensionFilePath(
+function duckdbExtensionFilePath(
   platform: DuckDBExtensionPlatform,
   name: DuckDBExtensionName,
 ): string {

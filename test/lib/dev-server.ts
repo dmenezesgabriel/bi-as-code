@@ -34,12 +34,16 @@ export function buildCli(): void {
  * buildProject(projectRoot);
  * const server = await startBiacServer("preview", projectRoot);
  */
-export function buildProject(projectRoot: string): void {
+export function buildProject(
+  projectRoot: string,
+  extraEnvironment: NodeJS.ProcessEnv = {},
+): void {
   execFileSync(
     process.execPath,
     [join(repoRoot, "bin/biac"), "build", projectRoot],
     {
       stdio: "pipe",
+      env: { ...process.env, ...extraEnvironment },
     },
   );
 }

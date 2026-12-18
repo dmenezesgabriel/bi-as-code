@@ -10,24 +10,34 @@ const RESPONSE_HEADERS_VARIABLE = "BIAC_RESPONSE_HEADERS";
 const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
-function responseHeaderError(lineNumber: number, detail: string): Error {
+function responseHeaderError(
+  command: string,
+  lineNumber: number,
+  detail: string,
+): Error {
   return new Error(
-    `biac serve: ${RESPONSE_HEADERS_VARIABLE} line ${lineNumber}: ${detail} — expected "Name: value"`,
+    `biac ${command}: ${RESPONSE_HEADERS_VARIABLE} line ${lineNumber}: ${detail} — expected "Name: value"`,
   );
 }
 
 function splitHeaderLine(
+  command: string,
   line: string,
   lineNumber: number,
 ): { name: string; value: string } {
   const separator = line.indexOf(":");
   if (separator === -1) {
-    throw responseHeaderError(lineNumber, `no ":" in ${JSON.stringify(line)}`);
+    throw responseHeaderError(
+      command,
+      lineNumber,
+      `no ":" in ${JSON.stringify(line)}`,
+    );
   }
   const name = line.slice(0, separator).trim();
   const value = line.slice(separator + 1).trim();
   if (!HEADER_NAME.test(name)) {
     throw responseHeaderError(
+      command,
       lineNumber,
       `invalid header name ${JSON.stringify(name)} in ${JSON.stringify(line)}`,
     );
@@ -36,6 +46,7 @@ function splitHeaderLine(
 }
 
 function checkedHeaderValue(
+  command: string,
   name: string,
   value: string,
   line: string,
@@ -43,12 +54,14 @@ function checkedHeaderValue(
 ): string {
   if (CONTROL_CHARACTERS.test(value)) {
     throw responseHeaderError(
+      command,
       lineNumber,
       `control character in the value for ${JSON.stringify(name)} in ${JSON.stringify(line)}`,
     );
   }
   if (value === "") {
     throw responseHeaderError(
+      command,
       lineNumber,
       `empty value for ${JSON.stringify(name)} in ${JSON.stringify(line)}`,
     );
@@ -57,17 +70,21 @@ function checkedHeaderValue(
 }
 
 function parseResponseHeaderLine(
+  command: string,
   line: string,
   lineNumber: number,
 ): ResponseHeader {
-  const { name, value } = splitHeaderLine(line, lineNumber);
-  return { name, value: checkedHeaderValue(name, value, line, lineNumber) };
+  const { name, value } = splitHeaderLine(command, line, lineNumber);
+  return {
+    name,
+    value: checkedHeaderValue(command, name, value, line, lineNumber),
+  };
 }
 
 /**
  * Parses the operator's `BIAC_RESPONSE_HEADERS` value: one `Name: value` per
- * line, blank lines ignored. Malformed input names the variable, the line,
- * the offending text and the expected shape.
+ * line, blank lines ignored. Malformed input names the command, the variable,
+ * the line, the offending text and the expected shape.
  *
  * @example
  * parseResponseHeaders("X-Report: on\n");
@@ -75,6 +92,7 @@ function parseResponseHeaderLine(
  */
 export function parseResponseHeaders(
   raw: string | undefined,
+  command: "serve" | "preview" = "serve",
 ): readonly ResponseHeader[] {
   if (raw === undefined) return [];
   const headers: ResponseHeader[] = [];
@@ -82,10 +100,11 @@ export function parseResponseHeaders(
   for (const [index, source] of raw.split(/\r?\n/).entries()) {
     const line = source.trim();
     if (line === "") continue;
-    const header = parseResponseHeaderLine(line, index + 1);
+    const header = parseResponseHeaderLine(command, line, index + 1);
     const key = header.name.toLowerCase();
     if (seen.has(key)) {
       throw responseHeaderError(
+        command,
         index + 1,
         `duplicate header ${JSON.stringify(header.name)} in ${JSON.stringify(line)}`,
       );

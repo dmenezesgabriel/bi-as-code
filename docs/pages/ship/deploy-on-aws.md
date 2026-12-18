@@ -68,7 +68,7 @@ The ALB forwards the viewer's identity in `x-amzn-oidc-*` headers. biac reads no
 Set `BIAC_RESPONSE_HEADERS` to the line below to send a Content-Security-Policy with `biac serve`. It is measured against a build of the example project: the shell loads, charts draw and DuckDB-WASM queries run with 0 console errors.
 
 ```http
-Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-Nx2FgQ3aiv9lztg8CawOQbM2Yeo0IUb4XrqVdtSpW5w=' 'sha256-7w+8AOk1xKiIINJkX0zS+Lq0HmYCODAr4EkLRRxvpLQ=' 'sha256-tTAsNz00rIDMbT2RVxic3aurbQDyUjWrLF7tphGCzBc=' 'sha256-oCk6o959dOvZr1LOSY0ZQ3u0pKcXZZPdFmD/grJ4mmY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://extensions.duckdb.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'
+Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-Nx2FgQ3aiv9lztg8CawOQbM2Yeo0IUb4XrqVdtSpW5w=' 'sha256-7w+8AOk1xKiIINJkX0zS+Lq0HmYCODAr4EkLRRxvpLQ=' 'sha256-tTAsNz00rIDMbT2RVxic3aurbQDyUjWrLF7tphGCzBc=' 'sha256-oCk6o959dOvZr1LOSY0ZQ3u0pKcXZZPdFmD/grJ4mmY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'
 ```
 
 Pass that line as `BIAC_RESPONSE_HEADERS` in the task definition's `environment` or in `docker run -e "BIAC_RESPONSE_HEADERS=…"`. A malformed value stops the server before it listens and names the line and the expected `Name: value` shape.
@@ -76,7 +76,7 @@ Pass that line as `BIAC_RESPONSE_HEADERS` in the task definition's `environment`
 - The policy has no `frame-ancestors`. `biac serve` sends the project's framing policy from `embed.origins` as its own `Content-Security-Policy` header; browsers enforce both headers, so the operator policy cannot widen `embed.origins`. `curl -I` shows both.
 - The four `sha256-…` hashes cover the shell's two inline scripts: the fixed theme bootstrap and the project's `theme` value (`light`, `dark` or `system`). Change the shell's inline script text or add a theme, and those hashes must be regenerated from `build/index.html`; the browser test pins this policy.
 - `'unsafe-inline'` in `style-src` is required because charts and React set style attributes. `'wasm-unsafe-eval'` lets DuckDB-WASM compile WebAssembly, and `worker-src 'self' blob:` lets its worker start, including one started from a blob URL by an exported widget.
-- `connect-src` includes `https://extensions.duckdb.org` because the DuckDB-WASM parquet reader downloads its parquet extension from that host. A project with remote `sources` or a remote `warehouse` URL must also list those origins in `connect-src`.
+- `connect-src` is `'self'` because the DuckDB extensions ship with the build and load from the site's own origin; no request goes to the DuckDB extension host. A project with remote `sources` or a remote `warehouse` URL must also list those origins in `connect-src`.
 - Changing the policy reaches pages on their next load. A worker script cached under the previous policy keeps its old policy until its hashed asset changes or the browser cache is cleared.
 
 ## Task definition
