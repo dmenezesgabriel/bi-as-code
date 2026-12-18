@@ -21,7 +21,7 @@ docker build --build-context project=../my-site -t biac-serve .
 docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges:true -p 8080:8080 -e PORT=8080 -e BIAC_BASIC_USER=viewer -e BIAC_BASIC_PASSWORD=s3cret biac-serve
 ```
 
-It prints `auth: basic (user viewer)`. `http://localhost:8080/` answers `401` without credentials, and the pages render once you sign in.
+It prints `auth: basic (user viewer)`. `http://localhost:8080/` answers `401` without credentials, `http://localhost:8080/health` answers `200`, and the pages render once you sign in.
 
 ## Environment
 
@@ -30,11 +30,13 @@ The container binds every interface, so `biac serve` refuses to start unless you
 | Variable              | Effect                                                                                                                                                               |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PORT`                | The port to listen on. Defaults to `3000`, the port the image exposes                                                                                                |
-| `BIAC_BASIC_USER`     | Basic-auth username. Every path, data files included, asks for it                                                                                                    |
+| `BIAC_BASIC_USER`     | Basic-auth username. Every path except the health check, data files included, asks for it                                                                            |
 | `BIAC_BASIC_PASSWORD` | Basic-auth password. Setting only one of the two counts as setting neither                                                                                           |
 | `BIAC_AUTH_DISABLED`  | `true` or `1` turns auth off and wins over credentials. Any other value, `TRUE` and `yes` included, leaves auth on. Use it only behind a proxy that signs viewers in |
 
 Basic auth sends the password with every request, so serve it only over HTTPS. `biac serve` speaks plain HTTP and expects the load balancer to terminate TLS.
+
+The health check answers `GET` and `HEAD` at `/health` with `200`, `text/plain` body `ok` and `Cache-Control: no-store`, without credentials, whether auth is on or off. When `biac.config.ts` sets a `base`, the path is `<base>health` (for example `/sales/health`), like every other served path.
 
 ## Basic auth behind an ALB
 
@@ -45,7 +47,7 @@ Viewers share one username and password, which `biac serve` checks on every requ
 3. Give it an HTTP listener whose only action is a `redirect` to HTTPS (`301`).
 4. Create the target group with target type `ip` (Fargate tasks use `awsvpc`), protocol HTTP, and the container port.
 5. Keep the credentials in Secrets Manager and pass them through the task definition's `secrets`, not as plain `environment` values. The task execution role needs permission to read the secret, and picking one JSON key out of it needs Fargate platform version `1.4.0` or later. A task reads the secret only when it starts, so a rotated password takes effect at the next deployment.
-6. Set the health check to path `/` and matcher `401`. Every path asks for credentials, so a healthy task answers the ALB's unauthenticated probe with `401`. The default matcher `200` would mark every task unhealthy.
+6. Set the health check to path `/health` and matcher `200` (the default). The health check answers without credentials, so it works the same whether basic auth is on or off.
 
 There is no logout. To revoke access, rotate the password and redeploy.
 
@@ -56,7 +58,7 @@ The ALB signs viewers in against an OpenID Connect provider such as Entra ID, Ok
 1. On the HTTPS listener, make the rule's actions `authenticate-oidc` followed by `forward`. The ALB supports `authenticate-oidc` only on HTTPS listeners.
 2. Set `BIAC_AUTH_DISABLED=true` in the task definition. The server logs a warning at boot, because any request that reaches it is served.
 3. Put the task in private subnets, and give it a security group whose only ingress rule admits the container port from the ALB's security group. That rule is what keeps viewers from going around the sign-in.
-4. Set the health check to path `/` and matcher `200`. The ALB's probe skips the sign-in, and with auth off the page answers `200`.
+4. Set the health check to path `/health` and matcher `200`. The health check answers without credentials, so the ALB's probe skips the sign-in and the same check works with auth off.
 
 The ALB forwards the viewer's identity in `x-amzn-oidc-*` headers. biac reads none of them. If you build on them elsewhere, trust only `x-amzn-oidc-data`, which the ALB signs, and verify its signature.
 

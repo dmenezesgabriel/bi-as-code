@@ -84,6 +84,15 @@ describe("basic auth on $PORT", () => {
     expect(res.headers.get("www-authenticate")).toMatch(/^Basic /);
   });
 
+  it("answers the load-balancer health check without credentials", async () => {
+    // Act
+    const res = await fetch(`${running.origin}/health`);
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("ok");
+  });
+
   it("serves a page to a request with credentials", async () => {
     // Act
     const res = await fetch(`${running.origin}/weekly-review/`, {

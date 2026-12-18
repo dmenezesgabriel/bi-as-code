@@ -10,6 +10,7 @@ import {
   type BasicAuthEnv,
 } from "../basic-auth.js";
 import { serveHeadersMiddleware } from "../serve-headers.js";
+import { healthCheckMiddleware } from "../health-check.js";
 import { serveRoutesPlugin } from "../serve-routes.js";
 import { staticHostPlugins } from "./static-plugins.js";
 import {
@@ -102,9 +103,11 @@ export function authModeLine(host: string, env: BasicAuthEnv): string {
 }
 
 /**
- * Mounts the response headers, then the credential check, ahead of every
- * other middleware: headers first so a `401` carries them too, auth before
- * the static files so nothing is served unchecked.
+ * Mounts the response headers, the unauthenticated health check, then the
+ * credential check, ahead of every other middleware: headers first so health
+ * and `401` both carry them, health next so the load balancer's probe answers
+ * without credentials, and auth before the static files so nothing else is
+ * served unchecked (ADR-0046).
  */
 function servePolicyPlugins(base: string, env: BasicAuthEnv): Plugin[] {
   return [
@@ -112,6 +115,12 @@ function servePolicyPlugins(base: string, env: BasicAuthEnv): Plugin[] {
       name: "biac:serve-headers",
       configurePreviewServer(server) {
         server.middlewares.use(serveHeadersMiddleware(base));
+      },
+    },
+    {
+      name: "biac:serve-health",
+      configurePreviewServer(server) {
+        server.middlewares.use(healthCheckMiddleware(base));
       },
     },
     {

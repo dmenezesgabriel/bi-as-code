@@ -171,7 +171,7 @@ describe("serve", () => {
     });
   });
 
-  it("mounts the headers, then auth, then the five static plugins and the route post-hook", async () => {
+  it("mounts the headers, then health, then auth, then the five static plugins and the route post-hook", async () => {
     quietServe();
 
     await serve([builtProject("biac-serve-")], FULL_PAIR);
@@ -181,6 +181,7 @@ describe("serve", () => {
     );
     expect(names).toEqual([
       "biac:serve-headers",
+      "biac:serve-health",
       "biac:serve-basic-auth",
       "biac:preview-framing-policy",
       "biac:preview-data-cors",
