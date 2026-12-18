@@ -236,6 +236,20 @@ describe("serve", () => {
     expect(vitePreview).toHaveBeenCalledOnce();
   });
 
+  it("refuses an invalid BIAC_RESPONSE_HEADERS before touching vite", async () => {
+    quietServe();
+
+    await expect(
+      serve([builtProject("biac-serve-")], {
+        ...FULL_PAIR,
+        BIAC_RESPONSE_HEADERS: "Broken header",
+      }),
+    ).rejects.toThrow(
+      /BIAC_RESPONSE_HEADERS line 1.*Broken header.*Name: value/s,
+    );
+    expect(vitePreview).not.toHaveBeenCalled();
+  });
+
   it("refuses a project with no build, naming the path and the fix", async () => {
     const root = makeTempProject("biac-serve-");
 

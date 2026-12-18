@@ -9,7 +9,11 @@ import {
   biacAuthDisabled,
   type BasicAuthEnv,
 } from "../basic-auth.js";
-import { serveHeadersMiddleware } from "../serve-headers.js";
+import {
+  parseResponseHeaders,
+  serveHeadersMiddleware,
+  type ResponseHeader,
+} from "../serve-headers.js";
 import { healthCheckMiddleware } from "../health-check.js";
 import { serveRoutesPlugin } from "../serve-routes.js";
 import { staticHostPlugins } from "./static-plugins.js";
@@ -109,12 +113,16 @@ export function authModeLine(host: string, env: BasicAuthEnv): string {
  * without credentials, and auth before the static files so nothing else is
  * served unchecked (ADR-0046).
  */
-function servePolicyPlugins(base: string, env: BasicAuthEnv): Plugin[] {
+function servePolicyPlugins(
+  base: string,
+  env: BasicAuthEnv,
+  configuredHeaders: readonly ResponseHeader[],
+): Plugin[] {
   return [
     {
       name: "biac:serve-headers",
       configurePreviewServer(server) {
-        server.middlewares.use(serveHeadersMiddleware(base));
+        server.middlewares.use(serveHeadersMiddleware(base, configuredHeaders));
       },
     },
     {
@@ -134,10 +142,10 @@ function servePolicyPlugins(base: string, env: BasicAuthEnv): Plugin[] {
 
 /**
  * Serves `<projectRoot>/build` as a production site: basic auth from
- * `BIAC_BASIC_USER`/`BIAC_BASIC_PASSWORD`, a refusal to bind beyond
- * localhost without it, hardened response headers, and the static-host
- * contract `biac preview` keeps. Returns once listening; SIGINT/SIGTERM close
- * the server.
+ * `BIAC_BASIC_USER`/`BIAC_BASIC_PASSWORD`, header additions from
+ * `BIAC_RESPONSE_HEADERS`, a refusal to bind beyond localhost without auth,
+ * hardened response headers, and the static-host contract `biac preview`
+ * keeps. Returns once listening; SIGINT/SIGTERM close the server.
  *
  * @example
  * await serve(["site", "--port", "8933"], process.env);
@@ -154,6 +162,7 @@ export async function serve(
     );
   }
   assertBootAllowed(host, env);
+  const responseHeaders = parseResponseHeaders(env.BIAC_RESPONSE_HEADERS);
   authWarnings(host, env).forEach((warning) => console.warn(warning));
   const { embed, base } = await loadBiacConfig(projectRoot);
   const server = await vitePreview({
@@ -165,7 +174,7 @@ export async function serve(
     appType: "mpa",
     build: { outDir },
     plugins: [
-      ...servePolicyPlugins(base, env),
+      ...servePolicyPlugins(base, env, responseHeaders),
       ...staticHostPlugins(base, outDir, embed),
       serveRoutesPlugin(outDir, base),
     ],
