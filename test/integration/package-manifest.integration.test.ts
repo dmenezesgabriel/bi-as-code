@@ -7,10 +7,10 @@ import { buildCli } from "../lib/dev-server.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Measured 2026-12-18 at 663,224 B packed: 140,700 B of that is the two self-hosted Geist variable faces the SPA build serves; since the 2026-12-14 659,509 B reading, the health endpoint CLI module and route-chunk recovery source added 3,715 B. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB). */
-const MAX_PACKED_BYTES = 666_000;
-/** Measured 2026-12-18 at 1,888,862 B unpacked: the SPA source ships, so a widget counts against it; over the 2026-12-14 1,876,164 B reading, the health endpoint and route-chunk recovery lanes added 12,698 B, their tests, stories and fixtures not packed. The budget keeps room for a widget, not for `dist/web` (102 MB). */
-const MAX_UNPACKED_BYTES = 1_898_000;
+/** Measured 2026-12-18 at 2,583,618 B packed: the six pinned DuckDB extension binaries are 8,156,271 B unpacked and add about 1.92 MB to the tarball; the remaining 663,224 B is the CLI, SPA source and two self-hosted Geist faces. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB). */
+const MAX_PACKED_BYTES = 2_590_000;
+/** Measured 2026-12-18 at 10,068,072 B unpacked: 8,156,271 B of that is the pinned DuckDB extensions served from the site's origin, and the rest is the CLI, SPA source and included assets. The budget keeps room for a widget, not for `dist/web` (102 MB). */
+const MAX_UNPACKED_BYTES = 10_100_000;
 
 /** Packages the CLI, the page pipeline and the SPA's Vite config import at run time. */
 const RUNTIME_PACKAGES = [
@@ -146,6 +146,9 @@ describe("the published package", () => {
     "bin/biac",
     "dist/cli/main.js",
     "dist/engine/pages-plugin.js",
+    "dist/engine/duckdb-extensions.js",
+    "duckdb-extensions/v1.4.3/wasm_eh/parquet.duckdb_extension.wasm",
+    "duckdb-extensions/v1.4.3/wasm_mvp/httpfs.duckdb_extension.wasm",
     "src/web/vite.config.ts",
     "src/web/vite-plugins/chart-source-fixes.ts",
     "src/web/index.html",

@@ -6,9 +6,13 @@ import {
   startBiacServer,
   type DevServer,
 } from "../lib/dev-server.js";
+import { documentedPolicyHeader } from "../lib/documented-policy.js";
 import { copyShippedProject } from "../lib/shipped-project.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
-import { expectCrossfilterRequery } from "./echart-hosts.js";
+import {
+  expectCrossfilterRequery,
+  expectWeeklyReviewChartReady,
+} from "./echart-hosts.js";
 
 // `biac serve` over a real build/ behind HTTP basic auth. The browser sends
 // credentials through the context's httpCredentials: a user:pass@ URL makes
@@ -29,6 +33,7 @@ test.describe("biac serve behind basic auth", () => {
       BIAC_BASIC_USER: USER,
       BIAC_BASIC_PASSWORD: PASSWORD,
       BIAC_AUTH_DISABLED: undefined,
+      BIAC_RESPONSE_HEADERS: documentedPolicyHeader(),
     });
   });
 
@@ -69,6 +74,17 @@ test.describe("biac serve behind basic auth", () => {
       page,
     }) => {
       await expectCrossfilterRequery(page, server.url);
+    });
+
+    test("renders ECharts and duckdb-wasm under the documented CSP with a clean console", async ({
+      page,
+    }) => {
+      const errors = collectConsoleErrors(page);
+
+      await page.goto(`${server.url}weekly-review/`);
+      await expectWeeklyReviewChartReady(page);
+
+      expect(errors).toEqual([]);
     });
   });
 });

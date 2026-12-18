@@ -9,6 +9,10 @@ import {
   assertRoutesBuildable,
   copyShellToRoutes,
 } from "./build-route-pages.js";
+import {
+  copyDuckDBExtensions,
+  verifyDuckDBExtensionFiles,
+} from "./duckdb-extensions.js";
 import { assertImagesResolve } from "./image-sources.js";
 import { assertInternalLinksResolve } from "./internal-links.js";
 import type { ProjectContext } from "./project-context.js";
@@ -37,6 +41,7 @@ export function buildOutputPlugin(context: ProjectContext): Plugin {
       await assertInternalLinksResolve(paths.root);
       const { interpreters } = await getConfig();
       await assertImagesResolve(paths.root, interpreters);
+      verifyDuckDBExtensionFiles();
       loaderOutputs = await runDataLoaders(
         paths.root,
         viteLoaderLog(this.environment.logger),
@@ -52,6 +57,7 @@ export function buildOutputPlugin(context: ProjectContext): Plugin {
       const { interpreters } = await getConfig();
       await copyDataDir(paths.dataDir, join(dir, "data"), interpreters);
       await copyLoaderOutputs(loaderOutputs, join(dir, "data"));
+      await copyDuckDBExtensions(dir);
       await copyShellToRoutes(dir, paths.root);
     },
   };

@@ -5,12 +5,22 @@ import {
   frameAncestorsMiddleware,
 } from "./frame-ancestors.js";
 
-/** Records the headers a middleware sets, as a node response would hold them. */
+/** Records the headers a middleware sets, with node's append semantics. */
 class RecordingResponse {
   readonly headers = new Map<string, string>();
 
+  getHeader(name: string): string | undefined {
+    return this.headers.get(name);
+  }
+
   setHeader(name: string, value: string): this {
     this.headers.set(name, value);
+    return this;
+  }
+
+  appendHeader(name: string, value: string): this {
+    const existing = this.headers.get(name);
+    this.headers.set(name, existing ? `${existing}, ${value}` : value);
     return this;
   }
 }
@@ -67,6 +77,24 @@ describe("frameAncestorsMiddleware", () => {
       frameAncestorsHeaders(["https://example.com"]),
     );
     expect(nextCalls).toEqual([[]]);
+  });
+
+  it("appends its policy beside an existing Content-Security-Policy", async () => {
+    const response = new RecordingResponse();
+    response.setHeader("Content-Security-Policy", "default-src 'self'");
+
+    await new Promise<void>((resolve) => {
+      frameAncestorsMiddleware(async () => ["https://example.com"])(
+        {} as IncomingMessage,
+        response as unknown as ServerResponse,
+        () => resolve(),
+      );
+    });
+
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "default-src 'self', frame-ancestors https://example.com",
+    );
+    expect(response.headers.get("X-Frame-Options")).toBe("DENY");
   });
 
   it("denies framing while the config fails to load, and passes the request on", async () => {

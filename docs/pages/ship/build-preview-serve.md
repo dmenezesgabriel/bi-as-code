@@ -36,6 +36,7 @@ It prints `biac build — wrote` and the path of `my-site/build`. The command em
 | `assets/`            | The site's scripts and styles, named by their content so they can be cached for good           |
 | `data/`              | The project's data files, and the output of its data loaders                                   |
 | `widgets/`           | One module for each exported widget, when a page exports any                                   |
+| `_duckdb/`           | The pinned DuckDB extensions served from the site's own origin                                 |
 
 Every query still runs in the reader's browser, so the site needs no database. You can copy `build/` to any static host.
 
@@ -55,7 +56,7 @@ npx biac preview
 
 It prints the address and keeps running until you press Ctrl+C. Open it and click through the pages: they come from the files in `build/`, with no page compiled on the way, so what you see is what a static host will send.
 
-Preview refuses to start when `build/` is missing and says to run `biac build` first. It listens on `localhost` only. It does not check a password and does not add the security headers that `biac serve` adds, so use it to look, not to share.
+Preview refuses to start when `build/` is missing and says to run `biac build` first. It listens on `localhost` only and does not check a password, so use it to look, not to share. It applies the same hardened response headers and `BIAC_RESPONSE_HEADERS` value as `biac serve`, so a measured Content-Security-Policy can be checked before deploying.
 
 ## Serve
 
@@ -66,6 +67,7 @@ npx biac serve
 `biac serve` is the command to run on a server or in a container. It serves the same `build/`, and it adds what a public address needs:
 
 - `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` on every response. The second keeps page addresses, which carry filter state, out of the `Referer` that other sites receive.
+- Extra response headers from `BIAC_RESPONSE_HEADERS` on every response, including errors, the health check and cached responses. The value is one `Name: value` header per line; a malformed line stops the server before it listens and names the line and the expected shape. biac's own headers win where both name one, and a `Content-Security-Policy` is sent beside the framing policy as a second policy. `biac preview` reads the same variable so the policy can be checked before deploying; `biac dev` ignores it.
 - A year-long `Cache-Control: immutable` on everything under `assets/`.
 - A `404` with the site's own `404.html` for an address that matches no page, and a redirect from `/route` to `/route/`.
 - An unauthenticated health check at `<base>health` (default `/health`): `GET` or `HEAD` answers `200` with `text/plain` body `ok` and `Cache-Control: no-store`, for a load balancer. With a configured `base`, the path carries it, like every other served path.
@@ -82,11 +84,12 @@ npx biac serve
 
 `biac serve` reads its password from the environment, so no secret appears in a command line or a file in the project.
 
-| Variable              | Effect                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------- |
-| `BIAC_BASIC_USER`     | The user name. Every path except the health check, data files included, asks for it         |
-| `BIAC_BASIC_PASSWORD` | The password. Setting only one of the two counts as setting neither, and the server says so |
-| `BIAC_AUTH_DISABLED`  | `true` or `1` turns the check off. Use it only behind a proxy that signs readers in         |
+| Variable                | Effect                                                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BIAC_BASIC_USER`       | The user name. Every path except the health check, data files included, asks for it                                                                  |
+| `BIAC_BASIC_PASSWORD`   | The password. Setting only one of the two counts as setting neither, and the server says so                                                          |
+| `BIAC_AUTH_DISABLED`    | `true` or `1` turns the check off. Use it only behind a proxy that signs readers in                                                                  |
+| `BIAC_RESPONSE_HEADERS` | Extra response headers, one `Name: value` per line. See [Content-Security-Policy](/ship/deploy-on-aws#content-security-policy) for a measured policy |
 
 The server prints one line after its address that says which mode it started in: `auth: basic (user viewer)`, `auth: none (loopback only)` or `auth: DISABLED (BIAC_AUTH_DISABLED)`.
 

@@ -1,3 +1,4 @@
+import type { ServerResponse } from "node:http";
 import type { Connect } from "vite";
 
 /**
@@ -25,10 +26,32 @@ export function frameAncestorsHeaders(
 }
 
 /**
+ * Adds one framing header. An existing `Content-Security-Policy` is kept and
+ * this policy is appended as a second header, so a browser enforces both and
+ * an operator's policy can never widen the framing allowlist.
+ */
+function applyHeader(
+  response: ServerResponse,
+  name: string,
+  value: string,
+): void {
+  if (
+    name === "Content-Security-Policy" &&
+    response.getHeader(name) !== undefined
+  ) {
+    response.appendHeader(name, value);
+    return;
+  }
+  response.setHeader(name, value);
+}
+
+/**
  * Sends `frameAncestorsHeaders` on every response, reading the origins per
  * request so a `biac.config.ts` edit applies on the next load. While the
  * config fails to load the policy denies every framer; the load error itself
- * reaches the author through the page, as for any other key.
+ * reaches the author through the page, as for any other key. Any existing
+ * `Content-Security-Policy` header is preserved and this policy is appended
+ * beside it.
  *
  * @example
  * server.middlewares.use(frameAncestorsMiddleware(async () => (await getConfig()).embed.origins));
@@ -43,7 +66,7 @@ export function frameAncestorsMiddleware(
         for (const [name, value] of Object.entries(
           frameAncestorsHeaders(origins),
         ))
-          response.setHeader(name, value);
+          applyHeader(response, name, value);
         next();
       });
   };

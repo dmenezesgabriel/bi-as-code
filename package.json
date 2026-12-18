@@ -39,6 +39,7 @@
     "dist/cli",
     "dist/engine",
     "dist/contract",
+    "duckdb-extensions",
     "src/web",
     "src/contract",
     "!src/web/.storybook",

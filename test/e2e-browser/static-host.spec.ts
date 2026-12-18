@@ -131,10 +131,9 @@ test.describe("the build under a configured base", () => {
     await expect(page).toHaveURL(/\/bi-as-code\/weekly-review\/$/);
     await expect(heading).toHaveText("Weekly review");
 
-    // Root-absolute /assets/… or /data/… requests would escape the prefix —
-    // every request to the publishing origin stays under the configured base.
-    // (duckdb-wasm also lazily fetches its parquet extension from
-    // extensions.duckdb.org — a different origin, not the leak.)
+    // Root-absolute /assets/…, /data/… or /_duckdb/… requests would escape
+    // the prefix — every request to the publishing origin stays under the
+    // configured base.
     const escapes = requested.filter(
       (url) =>
         url.startsWith(`${staticHost.url}/`) &&

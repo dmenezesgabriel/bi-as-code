@@ -141,7 +141,7 @@ The rest of `oauth2-proxy.cfg` carries over unchanged: `redirect_url` on your do
 
 **Access is all or nothing.** biac runs every query in the viewer's browser, so every file under `data/` is downloaded by, and readable to, every viewer who passes the gate. Do not put a row in `build/` that some signed-in viewer must not see: split the project into one build per audience, each behind its own rule. biac reads no identity header, so per-viewer filtering is not available, and the `X-Forwarded-*` or `x-amzn-oidc-*` headers your proxy adds are ignored.
 
-**One read leaves the edge.** To read parquet, duckdb-wasm loads its extension from `https://extensions.duckdb.org/` in the viewer's browser. That request goes to DuckDB's host and never passes the gate. It carries no project data, but on a network that blocks that host, parquet reads fail.
+**Every read stays behind the gate.** The DuckDB extensions that parquet, JSON and remote sources need ship inside `build/` and load from the site's own origin, so reading parquet never contacts `https://extensions.duckdb.org/` and works on a network that blocks that host.
 
 ## When a session expires
 

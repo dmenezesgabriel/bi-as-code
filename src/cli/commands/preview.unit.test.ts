@@ -50,13 +50,14 @@ describe("parsePreviewArgs", () => {
  */
 async function mountPlugin(
   index: number,
+  env: NodeJS.ProcessEnv = {},
 ): Promise<{ name: string; use: ReturnType<typeof vi.fn> }> {
   vitePreview.mockResolvedValue(fakePreviewServer());
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   vi.spyOn(process, "once").mockImplementation(() => process);
   const use = vi.fn();
 
-  await preview([builtProject("biac-preview-")]);
+  await preview([builtProject("biac-preview-")], env);
   const plugin = vitePreview.mock.calls[0]![0].plugins[index];
   plugin.configurePreviewServer({ middlewares: { use } });
   return { name: plugin.name, use };
@@ -90,21 +91,21 @@ describe("preview", () => {
   });
 
   it("serves the framing policy from a middleware ahead of vite's, so a 304 carries it too", async () => {
-    const { name, use } = await mountPlugin(0);
+    const { name, use } = await mountPlugin(1);
 
     expect(name).toBe("biac:preview-framing-policy");
     expect(use).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
   });
 
   it("answers the listed data origins on /data from a middleware ahead of vite's", async () => {
-    const { name, use } = await mountPlugin(1);
+    const { name, use } = await mountPlugin(2);
 
     expect(name).toBe("biac:preview-data-cors");
     expect(use).toHaveBeenCalledExactlyOnceWith("/data", expect.any(Function));
   });
 
   it("answers the listed data origins on /widgets from a middleware ahead of vite's", async () => {
-    const { name, use } = await mountPlugin(2);
+    const { name, use } = await mountPlugin(3);
 
     expect(name).toBe("biac:preview-module-cors");
     expect(use).toHaveBeenCalledExactlyOnceWith(
@@ -114,13 +115,41 @@ describe("preview", () => {
   });
 
   it("answers the listed data origins on /assets from a middleware ahead of vite's", async () => {
-    const { name, use } = await mountPlugin(3);
+    const { name, use } = await mountPlugin(4);
 
     expect(name).toBe("biac:preview-engine-cors");
     expect(use).toHaveBeenCalledExactlyOnceWith(
       "/assets",
       expect.any(Function),
     );
+  });
+
+  it("answers the listed data origins on /_duckdb from a middleware ahead of vite's", async () => {
+    const { name, use } = await mountPlugin(5);
+
+    expect(name).toBe("biac:preview-extensions-cors");
+    expect(use).toHaveBeenCalledExactlyOnceWith(
+      "/_duckdb",
+      expect.any(Function),
+    );
+  });
+
+  it("sends BIAC_RESPONSE_HEADERS on preview responses ahead of the framing policy", async () => {
+    const { name, use } = await mountPlugin(0, {
+      BIAC_RESPONSE_HEADERS: "X-Preview: on",
+    });
+
+    expect(name).toBe("biac:preview-response-headers");
+    expect(use).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+  });
+
+  it("refuses a malformed BIAC_RESPONSE_HEADERS naming preview and the line", async () => {
+    await expect(
+      preview([builtProject("biac-preview-")], {
+        BIAC_RESPONSE_HEADERS: "not a header",
+      }),
+    ).rejects.toThrow("biac preview: BIAC_RESPONSE_HEADERS line 1");
+    expect(vitePreview).not.toHaveBeenCalled();
   });
 
   it("refuses a project with no build, naming the path and the fix", async () => {

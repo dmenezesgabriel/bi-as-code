@@ -31,12 +31,14 @@ const CREDENTIALS: NodeJS.ProcessEnv = {
   BIAC_BASIC_USER: USER,
   BIAC_BASIC_PASSWORD: PASSWORD,
   BIAC_AUTH_DISABLED: undefined,
+  BIAC_RESPONSE_HEADERS: undefined,
 };
 // A developer's own shell may export these; every case states its own.
 const NO_AUTH_ENV: NodeJS.ProcessEnv = {
   BIAC_BASIC_USER: undefined,
   BIAC_BASIC_PASSWORD: undefined,
   BIAC_AUTH_DISABLED: undefined,
+  BIAC_RESPONSE_HEADERS: undefined,
 };
 function basicAuthHeader(user: string, password: string): string {
   const encoded = Buffer.from(`${user}:${password}`).toString("base64");
@@ -78,6 +80,17 @@ function getAuthorized(url: string, init: RequestInit = {}): Promise<Response> {
     redirect: "manual",
     headers: { ...AUTHORIZED, ...init.headers },
   });
+}
+
+/** Path of the first built JS asset, read from the shipped project's shell. */
+function builtAssetPath(): string {
+  const match = readFileSync(join(root, "build", "index.html"), "utf8").match(
+    /\/assets\/[^"']+\.js/,
+  );
+  if (!match?.[0]) {
+    throw new Error("build/index.html has no /assets/*.js script");
+  }
+  return match[0].slice(1);
 }
 
 function runServe(
@@ -188,16 +201,74 @@ describe("biac serve health check", () => {
   }, 60_000);
 });
 
+describe("biac serve operator response headers", () => {
+  const CONFIGURED = {
+    ...CREDENTIALS,
+    BIAC_RESPONSE_HEADERS: "X-Report-Test: on",
+  };
+
+  it("sends configured headers on every response, status and path", async () => {
+    server = await startServe(CONFIGURED);
+
+    const page = await getAuthorized(`${server.url}weekly-review/`);
+    const asset = await getAuthorized(`${server.url}${builtAssetPath()}`);
+    const unauthorized = await fetch(`${server.url}weekly-review/`);
+    const health = await fetch(`${server.url}health`);
+    const miss = await getAuthorized(`${server.url}nope`);
+    const redirect = await getAuthorized(
+      `${server.url}weekly-review?region=West`,
+    );
+    const revalidated = await getAuthorized(`${server.url}weekly-review/`, {
+      headers: { "If-None-Match": page.headers.get("etag") ?? "" },
+    });
+
+    expect([
+      page.status,
+      asset.status,
+      unauthorized.status,
+      health.status,
+      miss.status,
+      redirect.status,
+      revalidated.status,
+    ]).toEqual([200, 200, 401, 200, 404, 301, 304]);
+    for (const response of [
+      page,
+      asset,
+      unauthorized,
+      health,
+      miss,
+      redirect,
+      revalidated,
+    ]) {
+      expect(response.headers.get("x-report-test")).toBe("on");
+    }
+  }, 60_000);
+
+  it("keeps both CSP policies and its own hardened headers", async () => {
+    server = await startServe({
+      ...CREDENTIALS,
+      BIAC_RESPONSE_HEADERS: [
+        "Content-Security-Policy: default-src 'self'",
+        "X-Content-Type-Options: snapshot",
+        "X-Frame-Options: SAMEORIGIN",
+      ].join("\n"),
+    });
+
+    const response = await getAuthorized(`${server.url}weekly-review/`);
+    const policy = response.headers.get("content-security-policy") ?? "";
+
+    expect(policy).toContain("default-src 'self'");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+  }, 60_000);
+});
+
 describe("biac serve static contract", () => {
   it("caches hashed assets as immutable and nothing else", async () => {
     server = await startServe(CREDENTIALS);
-    const assetPath = readFileSync(
-      join(root, "build", "index.html"),
-      "utf8",
-    ).match(/\/assets\/[^"']+\.js/)?.[0];
-    expect(assetPath).toBeDefined();
 
-    const asset = await getAuthorized(`${server.url}${assetPath!.slice(1)}`);
+    const asset = await getAuthorized(`${server.url}${builtAssetPath()}`);
     const page = await getAuthorized(`${server.url}weekly-review/`);
 
     expect(asset.headers.get("cache-control")).toBe(
@@ -277,6 +348,19 @@ describe("biac serve boot guard", () => {
     expect(run.stderr).toContain("BIAC_BASIC_USER");
     expect(run.stderr).toContain("BIAC_BASIC_PASSWORD");
     expect(run.stderr).toContain("BIAC_AUTH_DISABLED");
+  }, 30_000);
+
+  it("refuses a malformed BIAC_RESPONSE_HEADERS before listening", () => {
+    const run = runServe(
+      { ...CREDENTIALS, BIAC_RESPONSE_HEADERS: "Broken header" },
+      [],
+    );
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("BIAC_RESPONSE_HEADERS");
+    expect(run.stderr).toContain("line 1");
+    expect(run.stderr).toContain("Broken header");
+    expect(run.stderr).toContain('expected "Name: value"');
   }, 30_000);
 
   it("still refuses when BIAC_AUTH_DISABLED is anything but 1 or true", () => {
@@ -374,6 +458,24 @@ describe("biac serve under a configured base", () => {
 
     expect(beneathBase.status).toBe(200);
     expect(atRoot.status).toBe(401);
+  }, 60_000);
+
+  it("sends configured response headers beneath the base", async () => {
+    baseServer = await startBiacServer("serve", baseRoot, {
+      ...CREDENTIALS,
+      BIAC_RESPONSE_HEADERS: "X-Report-Test: on",
+    });
+
+    const page = await getAuthorized(
+      `${baseServer.url}bi-as-code/weekly-review/`,
+    );
+    const health = await fetch(`${baseServer.url}bi-as-code/health`);
+    const root = await fetch(`${baseServer.url}health`);
+
+    expect(page.headers.get("x-report-test")).toBe("on");
+    expect(health.headers.get("x-report-test")).toBe("on");
+    expect(root.status).toBe(401);
+    expect(root.headers.get("x-report-test")).toBe("on");
   }, 60_000);
 
   it("redirects a slash-less route to the slash form beneath the base, keeping the query", async () => {
