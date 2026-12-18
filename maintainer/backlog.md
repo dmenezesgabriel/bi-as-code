@@ -264,10 +264,10 @@ Pages that branch and repeat on their data.
 
 Sources beyond files, behind the same `data=` references.
 
-| Id     | Slice                                                                                                                                                                                                                                         | State   |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| SL-089 | A project declares a remote DuckDB or MotherDuck source and a query reads it, with credentials kept out of the repository — demo entry: `bin/biac dev` → a page querying the declared source                                                  | shipped |
-| SL-090 | A project declares a PostgreSQL source and a query reads it — parked: its PRD, ADR-0046 and task 1 live on branch `feat/postgres-source`, to be resumed by cherry-picking `cb4663d` and `30cff8d` back onto `master` and continuing at task 2 | parked  |
+| Id     | Slice                                                                                                                                                                                                                                                                                                                        | State   |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| SL-089 | A project declares a remote DuckDB or MotherDuck source and a query reads it, with credentials kept out of the repository — demo entry: `bin/biac dev` → a page querying the declared source                                                                                                                                 | shipped |
+| SL-090 | A project declares a PostgreSQL source and a query reads it — parked: its PRD, ADR-0046 and task 1 live on branch `feat/postgres-source`, to be resumed by cherry-picking `cb4663d` and `30cff8d` back onto `master` and continuing at task 2; on resume, renumber its ADR to the next free number and update its references | parked  |
 
 ## Phase 16 — Platform
 
