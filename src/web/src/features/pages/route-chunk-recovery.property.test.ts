@@ -1,33 +1,16 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { SafeStorage } from "../../lib/safe-storage";
 import {
   clearRouteChunkReload,
   isChunkLoadError,
   recoverRouteChunkOnce,
 } from "./route-chunk-recovery";
-
-/** A `SafeStorage` over an in-memory map, the seam the guard writes through. */
-class InMemorySafeStorage implements SafeStorage {
-  readonly entries = new Map<string, string>();
-
-  read(key: string): string | null {
-    return this.entries.get(key) ?? null;
-  }
-
-  write(key: string, value: string): void {
-    this.entries.set(key, value);
-  }
-}
-
-/** A storage that drops writes, as a full or denied private-mode one can. */
-class RefusingSafeStorage implements SafeStorage {
-  read(): string | null {
-    return null;
-  }
-
-  write(): void {}
-}
+import {
+  chunkLoadError,
+  inMemorySafeStorage,
+  recordingReloadPorts,
+  refusingSafeStorage,
+} from "./route-chunk-recovery.fixture";
 
 const chunkError = fc
   .tuple(
@@ -39,7 +22,7 @@ const chunkError = fc
     ),
     fc.string(),
   )
-  .map(([prefix, suffix]) => new TypeError(`${prefix}${suffix}`));
+  .map(([prefix, suffix]) => chunkLoadError(`${prefix}${suffix}`));
 
 const nonChunkError = fc
   .tuple(
@@ -62,19 +45,13 @@ describe("route chunk recovery invariants", () => {
   it("never reloads a generated non-chunk error", () => {
     fc.assert(
       fc.property(nonChunkError, route, (error, path) => {
-        const storage = new InMemorySafeStorage();
-        let reloads = 0;
+        const storage = inMemorySafeStorage();
+        const { ports, reloads } = recordingReloadPorts(storage, path);
 
-        const recovered = recoverRouteChunkOnce(error, {
-          storage,
-          route: path,
-          reload: () => {
-            reloads += 1;
-          },
-        });
+        const recovered = recoverRouteChunkOnce(error, ports);
 
         expect(recovered).toBe(false);
-        expect(reloads).toBe(0);
+        expect(reloads()).toBe(0);
         expect(storage.entries.size).toBe(0);
       }),
     );
@@ -83,26 +60,19 @@ describe("route chunk recovery invariants", () => {
   it("reloads at most once per route until a successful load clears the guard", () => {
     fc.assert(
       fc.property(chunkError, route, (error, path) => {
-        const storage = new InMemorySafeStorage();
-        let reloads = 0;
-        const ports = {
-          storage,
-          route: path,
-          reload: () => {
-            reloads += 1;
-          },
-        };
+        const storage = inMemorySafeStorage();
+        const { ports, reloads } = recordingReloadPorts(storage, path);
 
-        const first = recoverRouteChunkOnce(error, ports);
-        const second = recoverRouteChunkOnce(error, ports);
-        const third = recoverRouteChunkOnce(error, ports);
+        const attempts = [1, 2, 3].map(() =>
+          recoverRouteChunkOnce(error, ports),
+        );
 
-        expect([first, second, third]).toEqual([true, false, false]);
-        expect(reloads).toBe(1);
+        expect(attempts).toEqual([true, false, false]);
+        expect(reloads()).toBe(1);
 
         clearRouteChunkReload(storage);
         expect(recoverRouteChunkOnce(error, ports)).toBe(true);
-        expect(reloads).toBe(2);
+        expect(reloads()).toBe(2);
       }),
     );
   });
@@ -110,18 +80,15 @@ describe("route chunk recovery invariants", () => {
   it("never reloads when storage cannot retain the marker, so a browser without storage cannot loop", () => {
     fc.assert(
       fc.property(chunkError, route, (error, path) => {
-        let reloads = 0;
+        const { ports, reloads } = recordingReloadPorts(
+          refusingSafeStorage(),
+          path,
+        );
 
-        const recovered = recoverRouteChunkOnce(error, {
-          storage: new RefusingSafeStorage(),
-          route: path,
-          reload: () => {
-            reloads += 1;
-          },
-        });
+        const recovered = recoverRouteChunkOnce(error, ports);
 
         expect(recovered).toBe(false);
-        expect(reloads).toBe(0);
+        expect(reloads()).toBe(0);
       }),
     );
   });
