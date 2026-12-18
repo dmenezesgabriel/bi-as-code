@@ -112,9 +112,9 @@ async function expectBothPagesFromOwnOrigin(
       (url) => !allowed.has(new URL(url).origin) && !url.startsWith("data:"),
     ),
   ).toEqual([]);
-  expect(requests.some((url) => url.includes("extensions.duckdb.org"))).toBe(
-    false,
-  );
+  expect(
+    requests.some((url) => new URL(url).hostname === "extensions.duckdb.org"),
+  ).toBe(false);
   expect(errors).toEqual([]);
 }
 
