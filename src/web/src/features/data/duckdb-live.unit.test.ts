@@ -88,6 +88,41 @@ describe("duckdbLive bootstrap", () => {
   });
 });
 
+describe("duckdbLive extension repository", () => {
+  it("resolves the pinned repository under the data base", async () => {
+    let seen = "";
+    const instance = new FakeInstance();
+    const live = duckDbLive({
+      dataBase: "https://site.example.com/biac/",
+      openDatabase: async (repository) => {
+        seen = repository;
+        return instance as unknown as AsyncDuckDB;
+      },
+    });
+
+    await live.warm();
+
+    expect(seen).toBe("https://site.example.com/biac/_duckdb/fe408f28/");
+  });
+
+  it("lets an explicit extension repository override the data base", async () => {
+    let seen = "";
+    const instance = new FakeInstance();
+    const live = duckDbLive({
+      dataBase: "https://site.example.com/biac/",
+      extensionRepository: "https://extensions.example.com/custom/",
+      openDatabase: async (repository) => {
+        seen = repository;
+        return instance as unknown as AsyncDuckDB;
+      },
+    });
+
+    await live.warm();
+
+    expect(seen).toBe("https://extensions.example.com/custom/");
+  });
+});
+
 describe("duckdbLive registration memo", () => {
   it("does not re-read a table already registered under the same source", async () => {
     const instance = new FakeInstance();
