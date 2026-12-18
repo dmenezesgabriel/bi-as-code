@@ -68,6 +68,7 @@ npx biac serve
 - `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` on every response. The second keeps page addresses, which carry filter state, out of the `Referer` that other sites receive.
 - A year-long `Cache-Control: immutable` on everything under `assets/`.
 - A `404` with the site's own `404.html` for an address that matches no page, and a redirect from `/route` to `/route/`.
+- An unauthenticated health check at `<base>health` (default `/health`): `GET` or `HEAD` answers `200` with `text/plain` body `ok` and `Cache-Control: no-store`, for a load balancer. With a configured `base`, the path carries it, like every other served path.
 - Optional password protection, below.
 
 | Command | Option   | Default     | Effect                                                            |
@@ -83,7 +84,7 @@ npx biac serve
 
 | Variable              | Effect                                                                                      |
 | --------------------- | ------------------------------------------------------------------------------------------- |
-| `BIAC_BASIC_USER`     | The user name. Every path, data files included, asks for it                                 |
+| `BIAC_BASIC_USER`     | The user name. Every path except the health check, data files included, asks for it         |
 | `BIAC_BASIC_PASSWORD` | The password. Setting only one of the two counts as setting neither, and the server says so |
 | `BIAC_AUTH_DISABLED`  | `true` or `1` turns the check off. Use it only behind a proxy that signs readers in         |
 

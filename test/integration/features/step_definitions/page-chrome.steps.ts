@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Given, Then, When } from "@cucumber/cucumber";
 // .ts specifiers, not .js — Node's type stripping resolves the real files.
 import { eventually, getOk } from "../../../lib/http.ts";
+import { rewriteUntilServerLogs } from "../../../lib/write-until-logged.ts";
 import type { SearchDocumentSets } from "../../../../src/engine/types.ts";
 import {
   startShippedWorld,
@@ -74,11 +75,20 @@ Then("the favicon serves", async () => {
   assert.equal(res.status, 200);
 });
 
-When('I rename the site to "ACME" in biac.config.ts', () => {
-  writeFileSync(
-    join(worldProjectRoot(), "biac.config.ts"),
-    'export default { title: "ACME" };\n',
-  );
+/** Rewrites the project's `biac.config.ts` until the dev server logs its reload. */
+async function rewriteConfigUntilServerLogs(source: string): Promise<string> {
+  return rewriteUntilServerLogs({
+    rewrite: () =>
+      writeFileSync(join(worldProjectRoot(), "biac.config.ts"), source),
+    log: worldServer().log,
+    loggedPath: "biac.config.ts",
+    attemptMs: 3_000,
+    timeoutMs: 20_000,
+  });
+}
+
+When('I rename the site to "ACME" in biac.config.ts', async () => {
+  await rewriteConfigUntilServerLogs('export default { title: "ACME" };\n');
 });
 
 Then("the config module serves the new title", async () => {
@@ -87,9 +97,8 @@ Then("the config module serves the new title", async () => {
   );
 });
 
-When('I title the nested folder "Planning" in biac.config.ts', () => {
-  writeFileSync(
-    join(worldProjectRoot(), "biac.config.ts"),
+When('I title the nested folder "Planning" in biac.config.ts', async () => {
+  await rewriteConfigUntilServerLogs(
     'export default { directories: { "pages/nested": { title: "Planning" } } };\n',
   );
 });
@@ -102,9 +111,8 @@ Then('the manifest module names the nested folder "Planning"', async () => {
   );
 });
 
-When("I brand the primary colour in biac.config.ts", () => {
-  writeFileSync(
-    join(worldProjectRoot(), "biac.config.ts"),
+When("I brand the primary colour in biac.config.ts", async () => {
+  await rewriteConfigUntilServerLogs(
     'export default { brand: { colors: { primary: { light: "#154886", dark: "#60a5fa" } } } };\n',
   );
 });
@@ -117,9 +125,8 @@ Then("the HTML shell sets the brand colours in the body", async () => {
   );
 });
 
-When("I set a brand palette in biac.config.ts", () => {
-  writeFileSync(
-    join(worldProjectRoot(), "biac.config.ts"),
+When("I set a brand palette in biac.config.ts", async () => {
+  await rewriteConfigUntilServerLogs(
     'export default { brand: { palette: { light: ["#1e40af"], dark: ["#60a5fa"] } } };\n',
   );
 });
@@ -132,9 +139,8 @@ Then("the HTML shell sets the first series colour in the body", async () => {
   );
 });
 
-When("I set a brand scale in biac.config.ts", () => {
-  writeFileSync(
-    join(worldProjectRoot(), "biac.config.ts"),
+When("I set a brand scale in biac.config.ts", async () => {
+  await rewriteConfigUntilServerLogs(
     'export default { brand: { scale: { light: ["#1e40af"], dark: ["#0a0a0a", "#60a5fa"] } } };\n',
   );
 });
@@ -149,9 +155,8 @@ Then("the HTML shell sets the heatmap ramp in the body", async () => {
 
 When(
   "I set a brand background under its contrast floor in biac.config.ts",
-  () => {
-    writeFileSync(
-      join(worldProjectRoot(), "biac.config.ts"),
+  async () => {
+    await rewriteConfigUntilServerLogs(
       'export default {\n  brand: { colors: { background: { light: "#fdf6e3", dark: "#0a0a0a" } } },\n};\n',
     );
   },

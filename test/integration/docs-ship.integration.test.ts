@@ -66,6 +66,13 @@ describe("the Build, preview and serve guide", () => {
     expect(documented).toEqual({ "--host": host, "--port": String(port) });
   });
 
+  it("documents the unauthenticated health check at <base>health", () => {
+    // Assert — the page must tell an operator the check exists and where it lives.
+    expect(PAGE).toContain(
+      "health check at `<base>health` (default `/health`)",
+    );
+  });
+
   it("names every variable the refusal to start beyond localhost names", () => {
     // Act
     const variables = refusalVariables();
@@ -139,6 +146,15 @@ function dockerfileRuntime(): { user: string; port: number } {
 }
 
 describe("the Deploy on AWS guide", () => {
+  it("uses the same /health 200 health check in both topologies", () => {
+    // Act
+    const page = readShipPage("deploy-on-aws.md");
+
+    // Assert — the point of the route is that one target-group check serves both.
+    expect(page).not.toContain("matcher `401`");
+    expect(page.match(/path `\/health` and matcher `200`/g)).toHaveLength(2);
+  });
+
   it("shows a task definition that repeats the user and port the image runs with", () => {
     // Arrange
     const [json] = fencesOf(readShipPage("deploy-on-aws.md"), "json");

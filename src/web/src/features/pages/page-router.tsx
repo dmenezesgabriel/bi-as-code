@@ -8,6 +8,7 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import { AppShell } from "../../App";
+import { browserSession } from "../../lib/safe-storage";
 import type { DeclaredLanguages } from "../chrome/types";
 import type { LoadPageSearchDocuments } from "../search/types";
 import type { PageSourcePort } from "../editor/types";
@@ -18,6 +19,10 @@ import { NotFoundPage } from "./not-found-page";
 import { PageBrandStyle } from "./page-brand-style";
 import { PageError } from "./page-error";
 import { PAGE_URL_TRAILING_SLASH } from "./route-of-pathname";
+import {
+  clearRouteChunkReload,
+  recoverRouteChunkOnce,
+} from "./route-chunk-recovery";
 import type {
   CompiledPageModule,
   DataUpdateSubscription,
@@ -44,7 +49,8 @@ import type { NavTree } from "virtual:biac-pages";
  * `loadSearchDocuments` the sidebar's search box. `warmTables` — wired by
  * the app's composition root — starts the DuckDB worker and the route's
  * table registration before the page module loads; a test omits it and the
- * loader simply imports the page.
+ * loader simply imports the page. `reloadPage` defaults to a real page
+ * reload and is injectable so tests can observe the chunk-recovery reload.
  *
  * @example
  * // src/web/src/router.tsx
@@ -62,7 +68,9 @@ export function buildPageRouter(
   languages?: DeclaredLanguages,
   loadSearchDocuments?: LoadPageSearchDocuments,
   warmTables?: (tables: SqlTableMap) => void,
+  reloadPage?: () => void,
 ) {
+  const reload = reloadPage ?? reloadWindow;
   const rootRoute = createRootRoute({
     component: () => (
       <AppShell
@@ -78,7 +86,15 @@ export function buildPageRouter(
   });
   const routeTree = rootRoute.addChildren(
     pages.map((entry) =>
-      pageRoute(rootRoute, entry, site, pageSource, dataUpdates, warmTables),
+      pageRoute(
+        rootRoute,
+        entry,
+        site,
+        pageSource,
+        dataUpdates,
+        warmTables,
+        reload,
+      ),
     ),
   );
   // Filter inputs persist through `history.replaceState`, which the router's
@@ -115,17 +131,32 @@ function pageRoute(
   pageSource: PageSourcePort | undefined,
   dataUpdates: DataUpdateSubscription | undefined,
   warmTables: ((tables: SqlTableMap) => void) | undefined,
+  reload: () => void,
 ): AnyRoute {
   const route = createRoute({
     getParentRoute: () => rootRoute,
     path: entry.route,
-    loader: () => {
+    loader: async () => {
       // A page with tables starts the wasm boot and its registrations now
       // instead of after React mounts: both overlap the page module's own.
       if (warmTables && Object.keys(entry.sqlTables ?? {}).length > 0) {
         warmTables(entry.sqlTables ?? {});
       }
-      return entry.load();
+      try {
+        const mod = await entry.load();
+        clearRouteChunkReload(browserSession);
+        return mod;
+      } catch (error) {
+        const recovered = recoverRouteChunkOnce(error, {
+          storage: browserSession,
+          route: entry.route,
+          reload,
+        });
+        // Keep the loader pending so PageError does not flash before the
+        // browser starts the reload.
+        if (recovered) return new Promise<never>(() => {});
+        throw error;
+      }
     },
     component: function PageRoute() {
       const mod = route.useLoaderData();
@@ -141,6 +172,10 @@ function pageRoute(
     },
   });
   return route;
+}
+
+function reloadWindow(): void {
+  window.location.reload();
 }
 
 type CompiledPageProps = {

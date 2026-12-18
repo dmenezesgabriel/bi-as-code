@@ -147,6 +147,47 @@ describe("biac serve credentials", () => {
   }, 60_000);
 });
 
+describe("biac serve health check", () => {
+  it("answers GET and HEAD /health without credentials while pages keep asking for them", async () => {
+    server = await startServe(CREDENTIALS);
+
+    const get = await fetch(`${server.url}health?probe=alb`);
+    const head = await fetch(`${server.url}health`, { method: "HEAD" });
+    const rootPage = await fetch(server.url);
+    const deepPage = await fetch(`${server.url}weekly-review/`);
+
+    expect(get.status).toBe(200);
+    expect(await get.text()).toBe("ok");
+    expect(get.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(get.headers.get("cache-control")).toBe("no-store");
+    expect(get.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(get.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(head.status).toBe(200);
+    expect(rootPage.status).toBe(401);
+    expect(deepPage.status).toBe(401);
+  }, 60_000);
+
+  it("leaves other methods at /health behind auth", async () => {
+    server = await startServe(CREDENTIALS);
+
+    const response = await fetch(`${server.url}health`, { method: "POST" });
+
+    expect(response.status).toBe(401);
+  }, 60_000);
+
+  it("answers 200 with auth disabled, without credentials, and when open on loopback", async () => {
+    server = await startServe({ ...NO_AUTH_ENV, BIAC_AUTH_DISABLED: "true" });
+    const disabled = await fetch(`${server.url}health`);
+    server.kill();
+
+    server = await startServe(NO_AUTH_ENV);
+    const loopback = await fetch(`${server.url}health`);
+
+    expect(disabled.status).toBe(200);
+    expect(loopback.status).toBe(200);
+  }, 60_000);
+});
+
 describe("biac serve static contract", () => {
   it("caches hashed assets as immutable and nothing else", async () => {
     server = await startServe(CREDENTIALS);
@@ -323,6 +364,17 @@ describe("biac serve under a configured base", () => {
     baseServer?.kill();
     baseServer = undefined;
   });
+
+  it("answers the health check beneath the base without credentials, not at the root", async () => {
+    baseServer = await startBiacServer("serve", baseRoot, CREDENTIALS);
+    const origin = baseServer.url;
+
+    const beneathBase = await fetch(`${origin}bi-as-code/health`);
+    const atRoot = await fetch(`${origin}health`);
+
+    expect(beneathBase.status).toBe(200);
+    expect(atRoot.status).toBe(401);
+  }, 60_000);
 
   it("redirects a slash-less route to the slash form beneath the base, keeping the query", async () => {
     baseServer = await startBiacServer("serve", baseRoot, CREDENTIALS);
