@@ -2,6 +2,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -81,6 +82,12 @@ function failedPage(message: string): PageModule {
   };
 }
 
+function chunkLoadError(): Error {
+  return new TypeError(
+    "Failed to fetch dynamically imported module: /assets/weekly-review.js",
+  );
+}
+
 const homePage: CompiledPageModule = {
   default: ({ components }) => {
     const Anchor = components?.a ?? "a";
@@ -125,6 +132,7 @@ function renderRouter(
   pageSource?: PageSourcePort,
   dataUpdates?: FakeDataUpdates,
   languages?: DeclaredLanguages,
+  reloadPage?: () => void,
 ) {
   const router = buildPageRouter(
     entries,
@@ -134,6 +142,9 @@ function renderRouter(
     pageSource,
     dataUpdates?.subscription,
     languages,
+    undefined,
+    undefined,
+    reloadPage,
   );
   const app = <RouterProvider router={router} />;
   render(db ? <DuckDbProvider db={db}>{app}</DuckDbProvider> : app);
@@ -384,6 +395,175 @@ describe("buildPageRouter", () => {
 
     expect(await screen.findByText("page load exploded")).toBeInTheDocument();
     expect(document.title).toBe("Error");
+  });
+
+  describe("route chunk recovery", () => {
+    beforeEach(() => {
+      window.sessionStorage.clear();
+    });
+
+    it("reloads once on a first chunk failure and shows the error face on the next", async () => {
+      // Arrange
+      const reload = vi.fn();
+      const failing = [
+        pageEntry("/weekly-review", async () => {
+          throw chunkLoadError();
+        }),
+      ];
+
+      // Act — first load, before the reload
+      renderRouter(
+        failing,
+        "/weekly-review",
+        navTree,
+        site,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        reload,
+      );
+
+      // Assert — reload requested, no error face flash
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(
+        screen.queryByRole("heading", { name: "This page failed to render" }),
+      ).toBeNull();
+
+      // Act — the browser reloads into the same route with the marker intact
+      cleanup();
+      renderRouter(
+        failing,
+        "/weekly-review",
+        navTree,
+        site,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        reload,
+      );
+
+      // Assert — persistent failure shows the error face with no second reload
+      expect(
+        await screen.findByRole("heading", {
+          name: "This page failed to render",
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Failed to fetch dynamically imported module/),
+      ).toBeInTheDocument();
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(document.title).toBe("Error");
+    });
+
+    it("clears the guard after a successful route load so a later failure reloads again", async () => {
+      // Arrange
+      const reload = vi.fn();
+      let shouldFail = true;
+      const load = async () => {
+        if (shouldFail) throw chunkLoadError();
+        return textPage("weekly body", "Weekly");
+      };
+      const entries = [pageEntry("/weekly-review", load)];
+
+      // Act — first failure reloads
+      renderRouter(
+        entries,
+        "/weekly-review",
+        navTree,
+        site,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        reload,
+      );
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      cleanup();
+
+      // Act — the reload succeeds and clears the marker
+      shouldFail = false;
+      renderRouter(entries, "/weekly-review", navTree, site);
+      expect(await screen.findByText("weekly body")).toBeInTheDocument();
+      cleanup();
+
+      // Assert — a later chunk failure reloads once again
+      shouldFail = true;
+      renderRouter(
+        entries,
+        "/weekly-review",
+        navTree,
+        site,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        reload,
+      );
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(2));
+    });
+
+    it("does not reload for a non-chunk loader error", async () => {
+      // Arrange
+      const reload = vi.fn();
+
+      // Act
+      renderRouter(
+        [
+          pageEntry("/broken", async () => {
+            throw new Error("page load exploded");
+          }),
+        ],
+        "/broken",
+        navTree,
+        site,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        reload,
+      );
+
+      // Assert
+      expect(await screen.findByText("page load exploded")).toBeInTheDocument();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it("does not reload when a page component throws during render", async () => {
+      // Arrange
+      const reload = vi.fn();
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const crashing: PageModule = {
+        ...textPage("", "Crashing"),
+        default: () => {
+          throw new Error("render exploded");
+        },
+      };
+
+      // Act
+      renderRouter(
+        [pageEntry("/crashing", async () => crashing)],
+        "/crashing",
+        navTree,
+        site,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        reload,
+      );
+
+      // Assert
+      expect(await screen.findByText("render exploded")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "This page failed to render" }),
+      ).toBeInTheDocument();
+      expect(reload).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+    });
   });
 
   it("renders a page that failed to compile as its compile error", async () => {
