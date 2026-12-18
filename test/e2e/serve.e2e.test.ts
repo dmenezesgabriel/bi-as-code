@@ -82,6 +82,17 @@ function getAuthorized(url: string, init: RequestInit = {}): Promise<Response> {
   });
 }
 
+/** Path of the first built JS asset, read from the shipped project's shell. */
+function builtAssetPath(): string {
+  const match = readFileSync(join(root, "build", "index.html"), "utf8").match(
+    /\/assets\/[^"']+\.js/,
+  );
+  if (!match?.[0]) {
+    throw new Error("build/index.html has no /assets/*.js script");
+  }
+  return match[0].slice(1);
+}
+
 function runServe(
   environment: NodeJS.ProcessEnv,
   extraArguments: readonly string[],
@@ -200,12 +211,7 @@ describe("biac serve operator response headers", () => {
     server = await startServe(CONFIGURED);
 
     const page = await getAuthorized(`${server.url}weekly-review/`);
-    const assetPath = readFileSync(
-      join(root, "build", "index.html"),
-      "utf8",
-    ).match(/\/assets\/[^"']+\.js/)?.[0];
-    expect(assetPath).toBeDefined();
-    const asset = await getAuthorized(`${server.url}${assetPath!.slice(1)}`);
+    const asset = await getAuthorized(`${server.url}${builtAssetPath()}`);
     const unauthorized = await fetch(`${server.url}weekly-review/`);
     const health = await fetch(`${server.url}health`);
     const miss = await getAuthorized(`${server.url}nope`);
@@ -261,13 +267,8 @@ describe("biac serve operator response headers", () => {
 describe("biac serve static contract", () => {
   it("caches hashed assets as immutable and nothing else", async () => {
     server = await startServe(CREDENTIALS);
-    const assetPath = readFileSync(
-      join(root, "build", "index.html"),
-      "utf8",
-    ).match(/\/assets\/[^"']+\.js/)?.[0];
-    expect(assetPath).toBeDefined();
 
-    const asset = await getAuthorized(`${server.url}${assetPath!.slice(1)}`);
+    const asset = await getAuthorized(`${server.url}${builtAssetPath()}`);
     const page = await getAuthorized(`${server.url}weekly-review/`);
 
     expect(asset.headers.get("cache-control")).toBe(
