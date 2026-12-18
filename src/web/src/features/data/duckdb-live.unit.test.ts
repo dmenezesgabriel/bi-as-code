@@ -102,7 +102,7 @@ describe("duckdbLive extension repository", () => {
 
     await live.warm();
 
-    expect(seen).toBe("https://site.example.com/biac/_duckdb/fe408f28/");
+    expect(seen).toBe("https://site.example.com/biac/_duckdb/fe408f28");
   });
 
   it("lets an explicit extension repository override the data base", async () => {

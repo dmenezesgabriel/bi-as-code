@@ -27,13 +27,13 @@ const REPOSITORY = "https://site.example.com/_duckdb/fe408f28/";
 describe("extensionRepositoryUrl", () => {
   it("joins the revision repository under the site's base", () => {
     expect(extensionRepositoryUrl("https://site.example.com/biac/")).toBe(
-      "https://site.example.com/biac/_duckdb/fe408f28/",
+      "https://site.example.com/biac/_duckdb/fe408f28",
     );
   });
 
   it("treats a slash-less base as a directory", () => {
     expect(extensionRepositoryUrl("https://site.example.com/biac")).toBe(
-      "https://site.example.com/biac/_duckdb/fe408f28/",
+      "https://site.example.com/biac/_duckdb/fe408f28",
     );
   });
 });

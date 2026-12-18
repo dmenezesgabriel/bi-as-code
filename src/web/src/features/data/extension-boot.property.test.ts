@@ -18,7 +18,7 @@ describe("extensionRepositoryUrl invariants", () => {
         fc.array(fc.stringMatching(/^[a-z0-9-]{1,8}$/), { maxLength: 4 }),
         (segments) => {
           const path = segments.length ? `/${segments.join("/")}` : "";
-          const expected = `https://site.example.com${path}/${duckdbExtensionRepositoryPath()}/`;
+          const expected = `https://site.example.com${path}/${duckdbExtensionRepositoryPath()}`;
 
           expect(
             extensionRepositoryUrl(`https://site.example.com${path}`),
@@ -26,9 +26,8 @@ describe("extensionRepositoryUrl invariants", () => {
           expect(
             extensionRepositoryUrl(`https://site.example.com${path}/`),
           ).toBe(expected);
-          expect(expected.endsWith(`/${DUCKDB_EXTENSION_REVISION}/`)).toBe(
-            true,
-          );
+          expect(expected.endsWith(`/${DUCKDB_EXTENSION_REVISION}`)).toBe(true);
+          expect(expected.endsWith("/")).toBe(false);
         },
       ),
     );

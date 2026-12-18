@@ -18,15 +18,17 @@ export interface ExtensionConnection {
  * The same-origin repository URL for the pinned DuckDB extensions. The path
  * lives under the site's base (`dataBase`), so a root build, a configured
  * base and an exported widget module all resolve the files the engine
- * served from that same base.
+ * served from that same base. No trailing slash: DuckDB appends
+ * `/v<version>/wasm_<platform>/<name>.duckdb_extension.wasm` to this root,
+ * and a trailing slash would make the browser request `…//v<version>/…`.
  *
  * @example
  * extensionRepositoryUrl("https://site.example.com/biac/");
- * // → "https://site.example.com/biac/_duckdb/fe408f28/"
+ * // → "https://site.example.com/biac/_duckdb/fe408f28"
  */
 export function extensionRepositoryUrl(dataBase: string): string {
   const base = dataBase.endsWith("/") ? dataBase : `${dataBase}/`;
-  return new URL(`${duckdbExtensionRepositoryPath()}/`, base).href;
+  return new URL(duckdbExtensionRepositoryPath(), base).href.replace(/\/$/, "");
 }
 
 /**
