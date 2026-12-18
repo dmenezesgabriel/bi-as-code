@@ -1,5 +1,12 @@
 packages:
   - "src/web"
+# apache-arrow@17.0.0's manifest declares bin.arrow2csv as bin/arrow2csv.cjs,
+# but the package ships bin/arrow2csv.js (and .mjs), so pnpm warns "Failed to
+# create bin … arrow2csv" on every install. Remove this patch when
+# @duckdb/duckdb-wasm moves past apache-arrow ^17 and the root pin can upgrade
+# to a release whose manifest names an existing bin file.
+patchedDependencies:
+  apache-arrow@17.0.0: patches/apache-arrow@17.0.0.patch
 # GHSA-ph9p-34f9-6g65: tmp <0.2.6 path traversal (transitive via @stryker-mutator/core)
 overrides:
   tmp: ">=0.2.6"

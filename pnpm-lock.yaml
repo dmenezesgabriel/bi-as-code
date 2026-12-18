@@ -18,6 +18,11 @@ overrides:
   ws@>=8 <9: ^8.23.0
   cz-conventional-changelog>commitizen: 5.0.0
 
+patchedDependencies:
+  apache-arrow@17.0.0:
+    hash: 14a74b0a8a4ff2660da8d874a5b2361629a0a40bb1b475e1f2f15bff148ab103
+    path: patches/apache-arrow@17.0.0.patch
+
 importers:
 
   .:
@@ -63,7 +68,7 @@ importers:
         version: 6.2.1(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       apache-arrow:
         specifier: 17.0.0
-        version: 17.0.0
+        version: 17.0.0(patch_hash=14a74b0a8a4ff2660da8d874a5b2361629a0a40bb1b475e1f2f15bff148ab103)
       clsx:
         specifier: 2.1.1
         version: 2.1.1
@@ -7092,7 +7097,7 @@ snapshots:
 
   '@duckdb/duckdb-wasm@1.32.0':
     dependencies:
-      apache-arrow: 17.0.0
+      apache-arrow: 17.0.0(patch_hash=14a74b0a8a4ff2660da8d874a5b2361629a0a40bb1b475e1f2f15bff148ab103)
 
   '@emnapi/core@1.11.0':
     dependencies:
@@ -8839,7 +8844,7 @@ snapshots:
 
   ansi-styles@6.2.3: {}
 
-  apache-arrow@17.0.0:
+  apache-arrow@17.0.0(patch_hash=14a74b0a8a4ff2660da8d874a5b2361629a0a40bb1b475e1f2f15bff148ab103):
     dependencies:
       '@swc/helpers': 0.5.23
       '@types/command-line-args': 5.2.3
