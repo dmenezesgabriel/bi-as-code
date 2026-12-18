@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.13.0...v0.14.0) (2026-12-18)
+
+
+### Features
+
+* **serve:** answer /health without credentials and reload a failed route chunk once ([#76](https://github.com/dmenezesgabriel/bi-as-code/issues/76)) ([4e13ea8](https://github.com/dmenezesgabriel/bi-as-code/commit/4e13ea8d16d213100bbb7bfb7829b3f9bf75bbf1))
+
 ## [0.13.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.12.0...v0.13.0) (2026-12-14)
 
 
