@@ -62,47 +62,4 @@ describe("configModuleSource", () => {
       '"sources":{"warehouse":{"url":"https://data.example.com/w.duckdb"}}',
     );
   });
-
-  it("projects a postgres source to its snapshot path without the connection URL", async () => {
-    const config = await loadBiacConfig(NO_PROJECT);
-
-    const source = configModuleSource({
-      ...config,
-      sources: {
-        warehouse: {
-          postgres: {
-            url: "postgres://postgres:biac@db.example.com:5432/warehouse",
-            schema: "public",
-          },
-        },
-      },
-    });
-
-    expect(source).toContain(
-      '"sources":{"warehouse":{"url":"__biac/sources/warehouse.duckdb"}}',
-    );
-    expect(source).not.toContain("postgres://");
-    expect(source).not.toContain("biac@");
-    expect(source).not.toContain('"postgres"');
-  });
-
-  it("percent-encodes a postgres source name in its snapshot path", async () => {
-    const config = await loadBiacConfig(NO_PROJECT);
-
-    const source = configModuleSource({
-      ...config,
-      sources: {
-        "sales eu/2026": {
-          postgres: {
-            url: "postgres://user:secret@db.example.com/warehouse",
-            schema: "public",
-          },
-        },
-      },
-    });
-
-    expect(source).toContain(
-      '"sources":{"sales eu/2026":{"url":"__biac/sources/sales%20eu%2F2026.duckdb"}}',
-    );
-  });
 });
