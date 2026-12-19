@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.16.0...v0.17.0) (2026-12-19)
+
+
+### Features
+
+* **dev:** drive the open page and theme from MCP tools ([#82](https://github.com/dmenezesgabriel/bi-as-code/issues/82)) ([aad1c82](https://github.com/dmenezesgabriel/bi-as-code/commit/aad1c82a4cc57ce43872b036c58a6d8e76fa591a))
+
 ## [0.16.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.15.0...v0.16.0) (2026-12-19)
 
 
