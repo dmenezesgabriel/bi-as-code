@@ -142,6 +142,37 @@ describe("Filters selections and coordinator", () => {
   });
 });
 
+describe("Filters.list", () => {
+  it("returns every held filter in insertion order", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const region = filters.ensure("region");
+    const year = filters.ensure("year");
+
+    expect(filters.list()).toEqual([region, year]);
+  });
+
+  it("returns the scope's shadows and the page's own filters once each", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    filters.ensure("region");
+    filters.ensure("year");
+    const scope = filters.scoped({
+      region: { column: "region", initialValue: "North" },
+      island: { column: "island", initialValue: "Dream" },
+    });
+
+    const listed = scope.list();
+
+    expect(listed.map((filter) => filter.id)).toEqual([
+      "region",
+      "year",
+      "island",
+    ]);
+    expect(listed[0]).toBe(scope.get("region"));
+    expect(listed[1]).toBe(filters.get("year"));
+    expect(listed[2]).toBe(scope.get("island"));
+  });
+});
+
 describe("Filters lookup", () => {
   it("get returns the filter and has reports membership", () => {
     const filters = new Filters(new FakeFilterUrlPort(""));

@@ -98,6 +98,22 @@ export async function loadBiacConfig(
 ): Promise<ProjectConfig> {
   const file = join(projectRoot, CONFIG_FILE);
   if (!existsSync(file)) return structuredClone(DEFAULTS);
+  return loadBiacConfigFile(file, projectRoot);
+}
+
+/**
+ * Loads and validates the config at `file` — the project's `biac.config.ts`
+ * or a sibling temp copy used to validate a rewrite before it replaces the
+ * real file. A malformed config throws naming the field, its expected shape
+ * and the offending value, at `file:<line>:<column>`.
+ *
+ * @example
+ * await loadBiacConfigFile("/site/biac.config.ts", "/site");
+ */
+export async function loadBiacConfigFile(
+  file: string,
+  projectRoot: string,
+): Promise<ProjectConfig> {
   try {
     const loaded = await loadConfigFile(file, projectRoot);
     // `loaded.config` is typed as vite's UserConfig but is whatever the file

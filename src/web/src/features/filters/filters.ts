@@ -207,6 +207,22 @@ export class Filters {
     return this.#filters.get(id) ?? this.#parent?.get(id);
   }
 
+  /**
+   * Every filter the collection resolves, in insertion order: the page's
+   * own, then the scope's seeded ids — a scope shadows a page id at its
+   * place without repeating it.
+   *
+   * @example
+   * filters.list().map((filter) => filter.id); // → ["region", "span"]
+   */
+  list(): readonly Filter[] {
+    if (!this.#parent) return [...this.#filters.values()];
+    const merged = new Map<string, Filter>();
+    for (const filter of this.#parent.list()) merged.set(filter.id, filter);
+    for (const filter of this.#filters.values()) merged.set(filter.id, filter);
+    return [...merged.values()];
+  }
+
   has(id: string): boolean {
     return this.#filters.has(id) || this.#parent?.has(id) === true;
   }

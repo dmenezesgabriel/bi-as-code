@@ -4,6 +4,7 @@ import type { BiacConfig } from "virtual:biac-config";
 import type { NavTree } from "virtual:biac-pages";
 import { Button } from "./components/button";
 import { PanelLeftIcon } from "./components/icons";
+import { AgentThemeStyle } from "./features/agent/agent-theme-style";
 import { Breadcrumbs } from "./features/chrome/breadcrumbs";
 import { EditPageLink } from "./features/chrome/edit-page-link";
 import {
@@ -92,6 +93,7 @@ export function AppShell({
   // the text the page shows.
   return (
     <ThemeModeProvider mode={theme.mode}>
+      <AgentThemeStyle />
       <PageLanguageProvider language={language.language}>
         <div className="min-h-screen bg-background text-foreground">
           <AppSidebar
