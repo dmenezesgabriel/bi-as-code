@@ -30,6 +30,34 @@ export function duckdbExtensionSourceDir(
 }
 
 /**
+ * The project's extension tree, or `null` when the project never installed
+ * `@biac/duckdb-extensions`. The package is opt-in, so absence is a normal
+ * state: the browser then fetches extensions from DuckDB's host.
+ *
+ * @example
+ * resolveDuckDBExtensionSourceDir("/srv/site"); // null, or the installed tree
+ */
+export function resolveDuckDBExtensionSourceDir(
+  projectRoot: string = process.cwd(),
+): string | null {
+  try {
+    return duckdbExtensionSourceDir(projectRoot);
+  } catch (error) {
+    if (isModuleNotFound(error)) return null;
+    throw error;
+  }
+}
+
+function isModuleNotFound(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "MODULE_NOT_FOUND"
+  );
+}
+
+/**
  * Checks one extension's bytes against the pinned manifest, throwing with
  * both the offending and expected sizes/hashes when either differs. Pure so
  * the checksum invariant is property-tested and callers can verify a buffer

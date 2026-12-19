@@ -8,6 +8,7 @@ import type { DuckDbService } from "./data-service";
 import { dataBaseUrl } from "./data-url";
 import { DUCKDB_QUERY_CASTS } from "./duckdb-query-casts";
 import {
+  bundledExtensionsEnabled,
   extensionRepositoryUrl,
   installBundledExtensions,
 } from "./extension-boot";
@@ -171,7 +172,12 @@ async function openDuckDb(extensionRepository: string): Promise<AsyncDuckDB> {
     mark("biac:duckdb-instantiated");
     await db.open({ query: DUCKDB_QUERY_CASTS });
     mark("biac:duckdb-ready");
-    await installBundledExtensions(() => db.connect(), extensionRepository);
+    // Without the opt-in extensions package this build has no same-origin
+    // repository, so DuckDB's own install path (the public host) stays in
+    // charge, exactly as before extensions were vendored.
+    if (bundledExtensionsEnabled()) {
+      await installBundledExtensions(() => db.connect(), extensionRepository);
+    }
     // The cache exists for re-reads a static deployment never does: only
     // `biac dev` re-registers a path whose bytes changed on disk.
     if (import.meta.env.DEV) await disableExternalFileCache(db);

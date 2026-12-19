@@ -19,6 +19,7 @@ import {
 import {
   copyDuckDBExtensions,
   duckdbExtensionSourceDir,
+  resolveDuckDBExtensionSourceDir,
   verifyDuckDBExtensionBytes,
   verifyDuckDBExtensionFiles,
 } from "./duckdb-extensions.js";
@@ -115,6 +116,25 @@ describe("copyDuckDBExtensions", () => {
     expect(existsSync(join(source, DUCKDB_EXTENSION_FILES[0]!.path))).toBe(
       true,
     );
+  });
+
+  it("answers nothing for a project that does not install the package", () => {
+    // Arrange
+    const project = tempDir();
+
+    // Act
+    const source = resolveDuckDBExtensionSourceDir(project);
+
+    // Assert
+    expect(source).toBeNull();
+  });
+
+  it("answers the installed tree for a project that does", () => {
+    // Act
+    const source = resolveDuckDBExtensionSourceDir();
+
+    // Assert
+    expect(source).toBe(duckdbExtensionSourceDir());
   });
 });
 

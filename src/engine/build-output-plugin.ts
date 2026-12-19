@@ -11,6 +11,7 @@ import {
 } from "./build-route-pages.js";
 import {
   copyDuckDBExtensions,
+  resolveDuckDBExtensionSourceDir,
   verifyDuckDBExtensionFiles,
 } from "./duckdb-extensions.js";
 import { assertImagesResolve } from "./image-sources.js";
@@ -41,7 +42,12 @@ export function buildOutputPlugin(context: ProjectContext): Plugin {
       await assertInternalLinksResolve(paths.root);
       const { interpreters } = await getConfig();
       await assertImagesResolve(paths.root, interpreters);
-      verifyDuckDBExtensionFiles();
+      // The extension package is opt-in: a project without it builds normally
+      // and the browser fetches extensions from DuckDB's host.
+      const extensionSourceDir = resolveDuckDBExtensionSourceDir(paths.root);
+      if (extensionSourceDir !== null) {
+        verifyDuckDBExtensionFiles(extensionSourceDir);
+      }
       loaderOutputs = await runDataLoaders(
         paths.root,
         viteLoaderLog(this.environment.logger),
@@ -57,7 +63,10 @@ export function buildOutputPlugin(context: ProjectContext): Plugin {
       const { interpreters } = await getConfig();
       await copyDataDir(paths.dataDir, join(dir, "data"), interpreters);
       await copyLoaderOutputs(loaderOutputs, join(dir, "data"));
-      await copyDuckDBExtensions(dir);
+      const extensionSourceDir = resolveDuckDBExtensionSourceDir(paths.root);
+      if (extensionSourceDir !== null) {
+        await copyDuckDBExtensions(dir, extensionSourceDir);
+      }
       await copyShellToRoutes(dir, paths.root);
     },
   };
