@@ -3,8 +3,9 @@ import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stubIntersectionObserver } from "../../chrome/intersection-observer.stub";
+import { PrintModeProvider } from "../../chrome/print-mode";
 import { stubResizeObserver } from "../../chrome/resize-observer.stub";
-import { FilterBar } from "./filter-bar";
+import { FilterBar, PrintScope } from "./filter-bar";
 
 const REST_HEIGHT = 190;
 
@@ -501,5 +502,49 @@ describe("FilterBar", () => {
       expect(inputsPanel().className).not.toContain("max-h-");
       expect(inputsPanel().className).not.toContain("overflow-y-auto");
     });
+  });
+});
+
+describe("FilterBar on paper", () => {
+  it("drops its inputs and the docked trigger from the sheet", () => {
+    render(
+      <PrintModeProvider>
+        <FilterBar>
+          <p>filter field</p>
+        </FilterBar>
+      </PrintModeProvider>,
+    );
+
+    act(() => {
+      window.dispatchEvent(new Event("beforeprint"));
+    });
+
+    expect(screen.queryByText("filter field")).toBeNull();
+    expect(filtersTrigger()).toBeNull();
+  });
+});
+
+describe("PrintScope", () => {
+  it("names every applied filter and chart clause on one line", () => {
+    render(
+      <PrintScope
+        chips={[
+          { id: "region", title: "Region", display: "West", clear: () => {} },
+        ]}
+        chartSelections={[
+          { key: "point:region", text: "region = West", clear: () => {} },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByText("Filters — Region: West · Chart · region = West"),
+    ).toBeVisible();
+  });
+
+  it("prints nothing when the page is not narrowed", () => {
+    render(<PrintScope chips={[]} chartSelections={[]} />);
+
+    expect(screen.queryByText(/^Filters/)).toBeNull();
   });
 });

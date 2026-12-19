@@ -17,10 +17,12 @@ import { cn } from "../../../lib/cn";
 import type { ChartSelectionEntry, Filters } from "../../filters/filters";
 import {
   FilterRoster,
+  type FilterChipEntry,
   type FilterRosterSnapshot,
 } from "../../filters/filter-roster";
 import { FilterRosterProvider } from "../../filters/filter-roster-context";
 import { usePageFilters } from "../../filters/page-filters-context";
+import { usePrinting } from "../../chrome/print-mode";
 import { DockedState, PanelState } from "./filter-bar-state";
 import type { FilterBarProps } from "./types";
 import { useDockedDisclosure } from "./use-docked-disclosure";
@@ -64,6 +66,7 @@ export function FilterBar({ children }: FilterBarProps): ReactElement {
   const sentinel = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const printing = usePrinting();
   const resting = useIsAtRest(sentinel, true);
   const { opened, setOpened, panelFocusProps } = useDockedDisclosure(resting);
   const restingHeight = useRestingHeight(bar, resting);
@@ -84,6 +87,13 @@ export function FilterBar({ children }: FilterBarProps): ReactElement {
     requestResetFocus();
   }, [resetAll, requestResetFocus]);
   useDockedDismissal({ active: !resting && opened, bar, trigger, collapse });
+  // Paper gets the scope, not the controls: a sheet cannot open a dropdown,
+  // and a report that does not say which filters narrowed it misleads.
+  if (printing) {
+    return (
+      <PrintScope chips={snapshot.chips} chartSelections={chartSelections} />
+    );
+  }
   return (
     <>
       {/* The sentinel's top sits one dock offset above the bar's rest top,
@@ -172,6 +182,34 @@ export function FilterBar({ children }: FilterBarProps): ReactElement {
 
 function heightGivenUp(restingHeight: number): string {
   return `max(0px, ${restingHeight}px - ${DOCKED_ROW_HEIGHT})`;
+}
+
+/**
+ * What a sheet says instead of the filter controls: the applied scope as one
+ * line of text. Nothing applied prints nothing — an unfiltered page needs no
+ * line saying so.
+ *
+ * @example
+ * <PrintScope chips={[{ id: "region", title: "Region", display: "West", clear }]} chartSelections={[]} />
+ * // Filters — Region: West
+ */
+export function PrintScope({
+  chips,
+  chartSelections,
+}: {
+  chips: readonly FilterChipEntry[];
+  chartSelections: readonly ChartSelectionEntry[];
+}): ReactElement | null {
+  if (chips.length === 0 && chartSelections.length === 0) return null;
+  const parts = [
+    ...chips.map((chip) => `${chip.title}: ${chip.display}`),
+    ...chartSelections.map((selection) => `Chart · ${selection.text}`),
+  ];
+  return (
+    <p data-print-scope="" className="text-caption text-muted-foreground-faded">
+      Filters — {parts.join(" · ")}
+    </p>
+  );
 }
 
 /** The bar's roster of its inputs' filters, and what a chip row reads. */
