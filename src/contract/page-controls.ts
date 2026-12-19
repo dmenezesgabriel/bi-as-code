@@ -45,7 +45,8 @@ export type PageControlToolName =
   | "paginate_table"
   | "read_chrome"
   | "set_theme"
-  | "set_language";
+  | "set_language"
+  | "search_pages";
 
 /** One page-control tool's shared definition. */
 export interface PageControlToolDefinition {
@@ -265,6 +266,24 @@ export const SET_LANGUAGE_TOOL = {
       },
     },
     required: ["language"],
+    additionalProperties: false,
+  },
+} as const satisfies PageControlToolDefinition;
+
+export const SEARCH_PAGES_TOOL = {
+  name: "search_pages",
+  description:
+    "Search the site's pages by title, body text or keywords, as typing in the sidebar's search box does, and return the ranked matches; open one with open_page. An empty query clears the box.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      query: {
+        type: "string",
+        description:
+          'Text to search for, for example "fulfilment"; "" clears the box',
+      },
+    },
+    required: ["query"],
     additionalProperties: false,
   },
 } as const satisfies PageControlToolDefinition;

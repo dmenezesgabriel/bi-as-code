@@ -5,6 +5,8 @@ import type {
   PageNavigationPort,
   WebMcpNavigationPage,
 } from "./navigation-webmcp-tools";
+import type { PageSearchPort } from "./search-webmcp-tools";
+import type { PageSearchResult } from "../search/types";
 import type {
   TableControlHandle,
   TableControlReadout,
@@ -77,6 +79,28 @@ export class FakeChromeControl implements ChromeControlPort {
     this.languageCalls.push(language);
     this.readout = { ...this.readout, language };
   };
+}
+
+/** A site-search box in memory: records each query and answers canned matches. */
+export class FakeSearchPort implements PageSearchPort {
+  readonly queries: string[] = [];
+  private matches: readonly PageSearchResult[];
+  private failure: Error | undefined;
+
+  constructor(matches: readonly PageSearchResult[] = []) {
+    this.matches = matches;
+  }
+
+  search = async (text: string): Promise<readonly PageSearchResult[]> => {
+    this.queries.push(text);
+    if (this.failure !== undefined) throw this.failure;
+    return this.matches;
+  };
+
+  /** Rejects every later call with `error`, the way a failed load does. */
+  fail(error: Error): void {
+    this.failure = error;
+  }
 }
 
 /** A mounted table whose sort and page are in-memory, for registry and tool tests. */

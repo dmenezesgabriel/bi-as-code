@@ -8,6 +8,7 @@ import {
   PAGINATE_TABLE_TOOL,
   RELOAD_PAGE_TOOL,
   RESET_FILTERS_TOOL,
+  SEARCH_PAGES_TOOL,
   SET_FILTER_TOOL,
   SORT_TABLE_TOOL,
   parsePageControlParams,
@@ -114,6 +115,46 @@ describe("the table tool definitions", () => {
       description: expect.any(String),
       minimum: 1,
     });
+  });
+});
+
+describe("the search tool definition", () => {
+  it("stays out of the page-control tools biac dev advertises", () => {
+    expect(PAGE_CONTROL_TOOLS.map((tool) => tool.name)).not.toContain(
+      "search_pages",
+    );
+    expect(SEARCH_PAGES_TOOL.description.length).toBeGreaterThan(0);
+    expect(SEARCH_PAGES_TOOL.description).toMatch(/page/);
+  });
+
+  it("declares one required, free-text query", () => {
+    expect(SEARCH_PAGES_TOOL.inputSchema).toMatchObject({
+      type: "object",
+      required: ["query"],
+      additionalProperties: false,
+    });
+    expect(SEARCH_PAGES_TOOL.inputSchema.properties.query).toEqual({
+      type: "string",
+      description: expect.any(String),
+    });
+  });
+
+  it("accepts any query, the empty one that clears the box included", () => {
+    expect(
+      parsePageControlParams(SEARCH_PAGES_TOOL, { query: "fulfilment" }),
+    ).toEqual({ query: "fulfilment" });
+    expect(parsePageControlParams(SEARCH_PAGES_TOOL, { query: "" })).toEqual({
+      query: "",
+    });
+  });
+
+  it("rejects a non-string query or an extra field, naming it", () => {
+    expect(() =>
+      parsePageControlParams(SEARCH_PAGES_TOOL, { query: 7 }),
+    ).toThrow(/search_pages query 7; expected a string/);
+    expect(() =>
+      parsePageControlParams(SEARCH_PAGES_TOOL, { query: "a", route: "/" }),
+    ).toThrow(/search_pages.*"route"/);
   });
 });
 

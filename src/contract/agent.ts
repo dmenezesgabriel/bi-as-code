@@ -108,6 +108,19 @@ export interface PageTableResult {
   readonly table: PageTableState;
 }
 
+/** One ranked page match, as `search_pages` reports it. */
+export interface PageSearchMatch {
+  /** The page route, as `open_page` takes it. */
+  readonly route: string;
+  readonly title: string;
+}
+
+/** Result of `search_pages`: the text the box holds and its ranked matches. */
+export interface PageSearchState {
+  readonly query: string;
+  readonly results: readonly PageSearchMatch[];
+}
+
 /**
  * The open page's reader-facing settings, as `read_chrome` reports them: the
  * mode the header's theme toggle shows and the language the page renders in.

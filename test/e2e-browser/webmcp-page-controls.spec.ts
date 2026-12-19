@@ -33,6 +33,7 @@ const WEBMCP_TOOL_NAMES = [
   "read_chrome",
   "reload_page",
   "reset_filters",
+  "search_pages",
   "set_filter",
   "set_language",
   "set_theme",
@@ -246,6 +247,107 @@ test.describe("WebMCP page controls in the production preview", () => {
     await expect.poll(() => urlParam(page, "region")).toBeNull();
     await expect(table).toContainText("Page 1 of 36 · 355 rows");
     expect(await resultTables(page).count()).toBe(6);
+    expect(errors).toEqual([]);
+  });
+
+  test("search tools type into the sidebar box and open a ranked match", async ({
+    page,
+  }) => {
+    test.slow();
+    const errors = await openPolyfilledWeeklyReview(page, preview.preview.url);
+    const nav = page.getByRole("navigation", { name: "Site navigation" });
+    const box = nav.getByRole("combobox", { name: "Search pages" });
+    const results = nav.getByRole("option");
+    await expect(box).toBeVisible();
+
+    const answer = await callTool(page, "search_pages", {
+      query: "fulfilment",
+    });
+    const match = {
+      query: "fulfilment",
+      results: [{ route: "/nested/allocation", title: "Allocation" }],
+    };
+    expect(answer).toEqual(match);
+    await expect(box).toHaveValue("fulfilment");
+    await expect(results).toHaveText(["Allocation"]);
+    await expect(nav.getByRole("status")).toHaveText("1 result");
+    await expect(nav.getByRole("link", { name: "Weekly review" })).toBeHidden();
+
+    // Typing the same text shows the box, list and status the tool showed.
+    await box.fill("");
+    await expect(results).toHaveCount(0);
+    await box.fill("fulfilment");
+    await expect(results).toHaveText(["Allocation"]);
+    expect({
+      value: await box.inputValue(),
+      status: await nav.getByRole("status").innerText(),
+    }).toEqual({ value: "fulfilment", status: "1 result" });
+
+    await callTool(page, "open_page", { route: match.results[0]!.route });
+    await expect(page).toHaveURL(/\/nested\/allocation\/$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Allocation" }),
+    ).toBeVisible();
+
+    await callTool(page, "open_page", { route: "/weekly-review" });
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Weekly review" }),
+    ).toBeVisible();
+    expect(await callTool(page, "search_pages", { query: "" })).toEqual({
+      query: "",
+      results: [],
+    });
+    await expect(box).toHaveValue("");
+    await expect(results).toHaveCount(0);
+    await expect(
+      nav.getByRole("link", { name: "Weekly review" }),
+    ).toBeVisible();
+    expect(await webMcpToolNames(page)).toEqual(WEBMCP_TOOL_NAMES);
+    expect(errors).toEqual([]);
+  });
+
+  test("the filter-backed search input is one filter the tools set as typing does", async ({
+    page,
+  }) => {
+    test.slow();
+    const errors = await openPolyfilledWeeklyReview(page, preview.preview.url);
+    const table = orderDetailTable(page);
+    const search = page.getByRole("searchbox", { name: "Search regions" });
+    await expect(table).toContainText("Page 1 of 36 · 355 rows");
+    expect(await callTool(page, "list_filters")).toEqual({
+      filters: expect.arrayContaining([
+        expect.objectContaining({ id: "q", applied: false }),
+      ]),
+    });
+
+    await callTool(page, "set_filter", { id: "q", value: "West" });
+    await expect.poll(() => urlParam(page, "q")).toBe("West");
+    await expect(search).toHaveValue("West");
+    await expect(table).toContainText("Page 1 of 14 · 140 rows");
+    const toolEffect = {
+      url: page.url(),
+      rows: await firstRows(table),
+      table: await table.innerText(),
+    };
+
+    expect(await callTool(page, "clear_filter", { id: "q" })).toEqual({
+      filters: expect.arrayContaining([
+        expect.objectContaining({ id: "q", applied: false }),
+      ]),
+    });
+    await expect.poll(() => urlParam(page, "q")).toBeNull();
+    await expect(search).toHaveValue("");
+    await expect(table).toContainText("Page 1 of 36 · 355 rows");
+
+    await search.fill("West");
+    await search.press("Enter");
+    await expect.poll(() => urlParam(page, "q")).toBe("West");
+    await expect(table).toContainText("Page 1 of 14 · 140 rows");
+    expect({
+      url: page.url(),
+      rows: await firstRows(table),
+      table: await table.innerText(),
+    }).toEqual(toolEffect);
     expect(errors).toEqual([]);
   });
 
