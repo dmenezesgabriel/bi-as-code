@@ -1,0 +1,51 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Ship/Operate a page from an in-browser agent (WebMCP)" />
+
+# Operate a page from an in-browser agent (WebMCP)
+
+The reader-facing how-to is `docs/pages/ship/agent-webmcp.md` (`/ship/agent-webmcp` in `bin/biac dev docs`). It documents a runtime API a page registers, not one component, so this page has no story to run; its text is the same, section for section.
+
+A biac page registers one tool per interactive control through `document.modelContext`. With no WebMCP context the page registers nothing, logs nothing and behaves as usual.
+
+## Tools
+
+| Tool             | Input                                                         | Returns                                                                |
+| ---------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `list_pages`     | none                                                          | `{ pages: [{ route, title }] }`                                        |
+| `open_page`      | `{ route }`                                                   | `{ route }` after the tab navigates                                    |
+| `reload_page`    | none                                                          | `{ route }`, then the tab reloads                                      |
+| `list_filters`   | none                                                          | `{ filters: [{ id, serializedValue?, applied }] }`                     |
+| `set_filter`     | `{ id, value }`                                               | `{ filters }` after the page, charts and URL update                    |
+| `clear_filter`   | `{ id }`                                                      | `{ filters }` after that filter clears                                 |
+| `reset_filters`  | none                                                          | `{ filters }` after every filter, input and chart selection clears     |
+| `list_tables`    | none                                                          | `{ tables: [{ id, name, columns, sort, page, pageCount, rowCount }] }` |
+| `sort_table`     | `{ table, column, direction }`, direction `asc`/`desc`/`none` | `{ table }` after the sort; any sort returns to page 1                 |
+| `paginate_table` | `{ table, page }`, a 1-based page                             | `{ table }` after the pager moves                                      |
+| `read_chrome`    | none                                                          | `{ theme, language?, languages }`                                      |
+| `set_theme`      | `{ mode }`, `light` or `dark`                                 | `{ theme, language?, languages }` after the mode applies and persists  |
+| `set_language`   | `{ language }` from `read_chrome`                             | `{ theme, language?, languages }` after the page renders in it         |
+| `search_pages`   | `{ query }`; `""` clears the box                              | `{ query, results: [{ route, title }] }` ranked                        |
+
+`set_language` registers only when the project declares two or more languages.
+
+## Scope and lifecycle
+
+The mounted page owns its tools: navigating unregisters one page's tools and registers the next page's. Filters are written to the URL in the form `set_filter` takes, a sort and page are local to the open table, the theme choice persists for the reader and the language choice is written to the page URL.
+
+## What a call refuses
+
+An unknown filter id, table id, column, route or language returns an error naming the offending value and, for an id, the ids the matching list tool reports. Missing fields, wrong types and undeclared fields are refused before the page is touched.
+
+## Try it
+
+`bin/biac dev`, a browser with WebMCP (or the `@w3c/webmcp-polyfill`), then:
+
+```js
+const tools = await document.modelContext.getTools();
+const setFilter = tools.find((tool) => tool.name === "set_filter");
+await document.modelContext.executeTool(setFilter, {
+  id: "region",
+  value: "West",
+});
+```

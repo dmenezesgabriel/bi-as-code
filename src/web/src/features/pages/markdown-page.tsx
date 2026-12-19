@@ -16,6 +16,8 @@ import {
 } from "../filters/page-filters-context";
 import { NavToc } from "../chrome/nav-toc";
 import { usePageLanguage } from "../chrome/page-language";
+import { WebMcpFilterTools } from "../webmcp/webmcp-filter-tools";
+import { TableControlProvider } from "../webmcp/webmcp-table-tools";
 import { CardsProvider } from "../widgets/card/card-scope";
 import { withCard } from "../widgets/card/with-card";
 import { Column } from "../widgets/table/column";
@@ -379,7 +381,10 @@ function PageBody({
       {registerPageFilters && (
         <PageFiltersRegistration register={registerPageFilters} />
       )}
-      <Content components={mdxComponents} language={language} />
+      <TableControlProvider>
+        <WebMcpFilterTools />
+        <Content components={mdxComponents} language={language} />
+      </TableControlProvider>
     </FiltersProvider>
   );
   // A page with no named ```sql blocks mounts no registry, so it never

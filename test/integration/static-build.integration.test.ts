@@ -33,9 +33,14 @@ const ENTRY_GZIP_BUDGET = 120_000;
 // 2026-12-13 at 1,898,311 with every chart family the widget map registers
 // (1,849,505 before the map: the `MapChart` and `GeoComponent` registration,
 // the two projections, the option builder, the source hook and the region
-// interactor cost +48,806) — the ceiling is that graph plus room for the next
-// family, not slack for a library, which would add hundreds of kB.
-const INITIAL_JS_BUDGET = 1_920_000;
+// interactor cost +48,806). Measured 2026-12-19 at 1,920,571: the WebMCP
+// table registry, page provider and sort/pagination tool definitions that
+// `DataTable` imports added 22,260. Measured 2026-12-19 again at 1,928,363
+// after the WebMCP search tool, the awaitable page-search index and the
+// search box's registration (+7,792). The ceiling is that graph plus the
+// prior ~21.7 kB of room for the next chart family, not slack for a
+// library, which would add hundreds of kB.
+const INITIAL_JS_BUDGET = 1_950_000;
 const VENDOR_CHUNKS = ["echarts", "duckdb", "react-vendor", "ui-vendor"];
 const PARQUET_STUB = Buffer.from([0x50, 0x41, 0x52, 0x31, 0xde, 0xad]);
 

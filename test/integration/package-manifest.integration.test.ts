@@ -7,10 +7,10 @@ import { buildCli } from "../lib/dev-server.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Measured 2026-12-19 at 2,629,154 B packed: the six pinned DuckDB extension binaries are 8,156,271 B unpacked and add about 1.92 MB to the tarball; the rest is the CLI, SPA source and two self-hosted Geist faces, including the dev MCP project catalog, error catalog, agent bridge, run_query, page-control, theme preview and config write-back tools with their source maps. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB). */
-const MAX_PACKED_BYTES = 2_645_000;
-/** Measured 2026-12-19 at 10,258,881 B unpacked: 8,156,271 B of that is the pinned DuckDB extensions served from the site's origin, and the rest is the CLI, SPA source and included assets; the config write-back scanner and theme persistence modules with their source maps added 43,378 B to the prior 10,215,503 B reading. The budget keeps room for a widget, not for `dist/web` (102 MB). */
-const MAX_UNPACKED_BYTES = 10_275_000;
+/** Measured 2026-12-19 at 2,639,967 B packed by the release method (`pnpm build:cli` then `npm pack --dry-run --json --ignore-scripts`): the six pinned DuckDB extension binaries are 8,156,271 B unpacked and add about 1.92 MB to the tarball; the rest is the CLI, SPA source and two self-hosted Geist faces, including the dev MCP project catalog, error catalog, agent bridge, run_query, page-control, theme preview and config write-back tools and the WebMCP filter, navigation, table, chrome and search tools, with their source maps. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB). */
+const MAX_PACKED_BYTES = 2_649_000;
+/** Measured 2026-12-19 at 10,311,254 B unpacked in 610 files by the release method: 8,156,271 B of that is the pinned DuckDB extensions served from the site's origin, and the rest is the CLI, SPA source and included assets; the WebMCP search tool, the awaitable page-search index and the search box's tool registration added 18,238 B to the 10,293,016 B reading taken after the table tools. The budget keeps room for a widget, not for `dist/web` (102 MB). */
+const MAX_UNPACKED_BYTES = 10_328_000;
 
 /** Packages the CLI, the page pipeline and the SPA's Vite config import at run time. */
 const RUNTIME_PACKAGES = [
