@@ -41,14 +41,8 @@ export function copyShippedProject(
   }
 }
 
-/**
- * Links the workspace package into a project's `node_modules`, the way
- * `pnpm add -D @biac/duckdb-extensions` leaves it.
- *
- * @example
- * installDuckDBExtensions(projectDir);
- */
-export function installDuckDBExtensions(projectRoot: string): void {
+/** Links the workspace package into a project's `node_modules`, the way `pnpm add -D @biac/duckdb-extensions` leaves it. */
+function installDuckDBExtensions(projectRoot: string): void {
   const scopeDir = join(projectRoot, "node_modules", "@biac");
   mkdirSync(scopeDir, { recursive: true });
   symlinkSync(
