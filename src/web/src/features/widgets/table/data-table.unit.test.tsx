@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
 import type { Row } from "../../data/types";
+import { PrintModeProvider } from "../../chrome/print-mode";
 import { DataTable } from "./data-table";
 import { saveCsv } from "./save-csv";
 import { resolveTableColumns } from "./table-columns";
@@ -474,5 +476,38 @@ describe("DataTable download", () => {
 
       expect(colWidths()).toEqual(["", "76px", ""]);
     });
+  });
+});
+
+describe("DataTable on paper", () => {
+  const printLayout = (element: ReactElement) => {
+    render(<PrintModeProvider>{element}</PrintModeProvider>);
+    act(() => {
+      window.dispatchEvent(new Event("beforeprint"));
+    });
+  };
+
+  it("renders every row once the page is laid out for paper", () => {
+    printLayout(<DataTable downloadName="orders" rows={ROWS} pageSize={10} />);
+
+    expect(screen.getAllByRole("row")).toHaveLength(ROWS.length + 1);
+    expect(screen.getByText("39 rows")).toBeInTheDocument();
+  });
+
+  it("drops the pager, the columns menu and the download from the sheet", () => {
+    printLayout(<DataTable downloadName="orders" rows={ROWS} pageSize={10} />);
+
+    expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
+  });
+
+  it("prints a header as its title, without the sort control", () => {
+    printLayout(<DataTable downloadName="orders" rows={ROWS} pageSize={10} />);
+
+    expect(screen.queryByRole("button", { name: "Orders" })).toBeNull();
+    expect(
+      screen.getByRole("columnheader", { name: "Orders" }),
+    ).toHaveTextContent("Orders");
   });
 });

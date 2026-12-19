@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { act } from "react";
 import { expect, userEvent } from "storybook/test";
+import { PrintModeProvider } from "../../chrome/print-mode";
 import type { Row } from "../../data/types";
 import { DataTable } from "./data-table";
 import { downloadedCsvLines } from "./csv-download-lines";
@@ -253,5 +255,30 @@ export const NumericAlignment: Story = {
     await userEvent.click(button);
     await expect(orders).toHaveAttribute("aria-sort", "descending");
     await expect(button.getBoundingClientRect().right).toBe(idleRight);
+  },
+};
+
+/** On paper: every row of the result, a row count where the pager was, and
+ * headers without their sort or resize controls. */
+export const Print: Story = {
+  decorators: [
+    (Story) => (
+      <PrintModeProvider>
+        <Story />
+      </PrintModeProvider>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    await act(async () => {
+      window.dispatchEvent(new Event("beforeprint"));
+    });
+    await expect(canvas.getAllByRole("row")).toHaveLength(ROWS.length + 1);
+    await expect(canvas.getByText("39 rows")).toBeVisible();
+    await expect(
+      canvas.queryByRole("button", { name: "Next page" }),
+    ).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("button", { name: "Download CSV" }),
+    ).not.toBeInTheDocument();
   },
 };

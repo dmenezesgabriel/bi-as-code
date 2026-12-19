@@ -11,6 +11,7 @@ import {
 } from "../../../components/icons";
 import { Button } from "../../../components/button";
 import { cn } from "../../../lib/cn";
+import { usePrinting } from "../../chrome/print-mode";
 import type { Row } from "../../data/types";
 import { useRegisterTableControl } from "../../webmcp/webmcp-table-tools";
 import type {
@@ -60,6 +61,11 @@ const ALIGN_CLASS: Record<ColumnAlign, string> = {
  * exposes them to an in-browser agent through `sort_table` and
  * `paginate_table`, so a tool call reaches the state a click does.
  *
+ * On paper the table is not paged: `usePrinting` makes every row render,
+ * the footer reduces to its row count, and the sort and resize controls
+ * drop out — a printed page has no pager to reach the rows a sheet left
+ * behind.
+ *
  * @example
  * <DataTable rows={result.rows} downloadName="orders" pageSize={25} />
  * <DataTable rows={result.rows} downloadName="orders" columns={resolveTableColumns(result.rows, specs)} />
@@ -77,6 +83,7 @@ export function DataTable({
 }) {
   const [sort, setSort] = useState<Sort | null>(null);
   const [page, setPage] = useState(0);
+  const printing = usePrinting();
   const allColumns = columns ?? defaultTableColumns(rows);
   const control = useColumnLayout(
     downloadName,
@@ -159,7 +166,11 @@ export function DataTable({
 
   if (rows.length === 0) return <TableEmpty />;
 
-  const visible = sorted.slice(current * pageSize, (current + 1) * pageSize);
+  // Paper carries every row: a pager does not print, so a sheet that held
+  // one page would lose the rest of the result without saying so.
+  const visible = printing
+    ? sorted
+    : sorted.slice(current * pageSize, (current + 1) * pageSize);
 
   const onSort = (column: string) => {
     setSort((prev) => nextSort(prev, column));
@@ -178,6 +189,7 @@ export function DataTable({
       current={current}
       pageCount={pageCount}
       totalRows={rows.length}
+      printing={printing}
       onPage={setPage}
       menu={menu}
       onDownload={() => saveCsv(`${downloadName}.csv`, toCsv(sorted, shown))}
@@ -190,9 +202,11 @@ export function DataTable({
       <div className="py-2">
         <div className="flex items-center justify-between border-b border-border py-2 text-sm text-muted-foreground">
           <span>No columns shown.</span>
-          <Button className="h-7 px-2 text-xs" onClick={control.reset}>
-            Show all columns
-          </Button>
+          {!printing && (
+            <Button className="h-7 px-2 text-xs" onClick={control.reset}>
+              Show all columns
+            </Button>
+          )}
         </div>
         {footer}
       </div>
@@ -228,6 +242,7 @@ export function DataTable({
                   key={column.id}
                   column={column}
                   sort={sort}
+                  printing={printing}
                   onSort={onSort}
                   width={layout.widths[column.id]}
                   ids={ids}
@@ -285,6 +300,7 @@ export function DataTable({
 function SortableHeader({
   column,
   sort,
+  printing,
   onSort,
   width,
   ids,
@@ -294,6 +310,7 @@ function SortableHeader({
 }: {
   column: TableColumn;
   sort: Sort | null;
+  printing: boolean;
   onSort: (column: string) => void;
   width: number | undefined;
   ids: readonly string[];
@@ -311,31 +328,56 @@ function SortableHeader({
         ALIGN_CLASS[column.align],
       )}
     >
-      {/* A right-aligned header leads with its glyph so the title's edge
-          sits flush over the figures below, whatever glyph the sort shows.
-          The button repeats the column's alignment: a <button> centres its
-          own lines, so a wrapped title would drift off the column's edge. */}
-      <button
-        type="button"
-        onClick={() => onSort(column.id)}
-        className={cn(
-          "inline-flex items-center gap-1 focus-visible:-outline-offset-2",
-          ALIGN_CLASS[column.align],
-          column.align === "right" && "flex-row-reverse",
-        )}
-      >
-        {column.title}
-        <SortGlyph direction={active} />
-      </button>
-      <ColumnDivider
-        title={column.title}
-        width={width}
-        ids={ids}
-        onSeed={onSeed}
-        onResize={(next) => onResize(column.id, next)}
-        onReset={() => onResetWidth(column.id)}
-      />
+      {printing ? (
+        <span className={ALIGN_CLASS[column.align]}>{column.title}</span>
+      ) : (
+        <SortButton
+          column={column}
+          active={active}
+          onSort={() => onSort(column.id)}
+        />
+      )}
+      {!printing && (
+        <ColumnDivider
+          title={column.title}
+          width={width}
+          ids={ids}
+          onSeed={onSeed}
+          onResize={(next) => onResize(column.id, next)}
+          onReset={() => onResetWidth(column.id)}
+        />
+      )}
     </th>
+  );
+}
+
+/** The header's sort control: its title and the direction it would apply. */
+function SortButton({
+  column,
+  active,
+  onSort,
+}: {
+  column: TableColumn;
+  active: Sort["direction"] | null;
+  onSort: () => void;
+}) {
+  return (
+    // A right-aligned header leads with its glyph so the title's edge sits
+    // flush over the figures below, whatever glyph the sort shows. The
+    // button repeats the column's alignment: a <button> centres its own
+    // lines, so a wrapped title would drift off the column's edge.
+    <button
+      type="button"
+      onClick={onSort}
+      className={cn(
+        "inline-flex items-center gap-1 focus-visible:-outline-offset-2",
+        ALIGN_CLASS[column.align],
+        column.align === "right" && "flex-row-reverse",
+      )}
+    >
+      {column.title}
+      <SortGlyph direction={active} />
+    </button>
   );
 }
 
@@ -362,6 +404,7 @@ function TableFooter({
   current,
   pageCount,
   totalRows,
+  printing,
   onPage,
   menu,
   onDownload,
@@ -370,11 +413,19 @@ function TableFooter({
   current: number;
   pageCount: number;
   totalRows: number;
+  printing: boolean;
   onPage: (page: number) => void;
   menu: ColumnsMenuProps;
   onDownload: () => void;
   downloadDisabled: boolean;
 }) {
+  if (printing) {
+    return (
+      <div className="py-1 text-xs text-muted-foreground-faded">
+        {totalRows} rows
+      </div>
+    );
+  }
   const paged = pageCount > 1;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-2 py-1 text-xs text-muted-foreground-faded">
