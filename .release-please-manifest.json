@@ -1,3 +1,4 @@
 {
-  ".": "0.18.0"
+  ".": "0.18.0",
+  "packages/duckdb-extensions": "0.2.0"
 }
