@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.17.0...v0.18.0) (2026-12-19)
+
+
+### Features
+
+* **web:** register every page control as a WebMCP tool ([#84](https://github.com/dmenezesgabriel/bi-as-code/issues/84)) ([ba836bc](https://github.com/dmenezesgabriel/bi-as-code/commit/ba836bc7ce77cf9b655b197dca5acd1a2a9d9f6e))
+
 ## [0.17.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.16.0...v0.17.0) (2026-12-19)
 
 
