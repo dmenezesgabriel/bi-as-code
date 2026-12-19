@@ -51,3 +51,22 @@ export type AgentBridgeResponse<Result = unknown> =
       readonly ok: false;
       readonly error: AgentBridgeError;
     };
+
+/** Result of `open_page` and `reload_page`: the route the tab is on. */
+export interface PageRouteResult {
+  readonly route: string;
+}
+
+/** One filter or input on the open page, as `list_filters` reports it. */
+export interface PageFilterState {
+  readonly id: string;
+  /** URL-param form of the held value; absent while the filter is cleared. */
+  readonly serializedValue?: string;
+  readonly applied: boolean;
+}
+
+/** Result of `list_filters` and the page-control mutations. */
+export interface PageFiltersResult {
+  readonly route: string;
+  readonly filters: readonly PageFilterState[];
+}

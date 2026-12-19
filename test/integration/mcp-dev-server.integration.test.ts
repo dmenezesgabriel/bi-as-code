@@ -105,15 +105,39 @@ describe("biac dev MCP endpoint", () => {
     await client.close();
 
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
+      "clear_filter",
       "get_errors",
+      "list_filters",
       "list_pages",
       "list_queries",
       "list_sources",
+      "open_page",
       "read_page",
       "read_query",
       "read_source",
+      "reload_page",
+      "reset_filters",
       "run_query",
+      "set_filter",
     ]);
+  });
+
+  it("advertises the shared input schema on the page control tools", async () => {
+    const site = await startSite();
+    const client = await connectMcpClient(site.url);
+
+    const tools = await client.listTools();
+    await client.close();
+
+    const setFilter = tools.tools.find((tool) => tool.name === "set_filter");
+    expect(setFilter?.inputSchema).toMatchObject({
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        value: { type: "string" },
+      },
+      required: ["id", "value"],
+    });
   });
 
   it("returns a tool error naming the dev URL when no browser page is open", async () => {
@@ -131,6 +155,29 @@ describe("biac dev MCP endpoint", () => {
       /^No open biac page is connected; open http:\/\/localhost:\d+\/ in a browser and retry$/,
     );
   });
+
+  it.each([
+    ["open_page", { route: "/weekly" }],
+    ["reload_page", {}],
+    ["list_filters", {}],
+    ["set_filter", { id: "region", value: "West" }],
+    ["clear_filter", { id: "region" }],
+    ["reset_filters", {}],
+  ])(
+    "returns a tool error naming the dev URL for %s when no browser page is open",
+    async (name, args) => {
+      const site = await startSite();
+      const client = await connectMcpClient(site.url);
+
+      const result = await client.callTool({ name, arguments: args });
+      await client.close();
+
+      expect(result.isError).toBe(true);
+      expect(toolText(result)).toMatch(
+        /^No open biac page is connected; open http:\/\/localhost:\d+\/ in a browser and retry$/,
+      );
+    },
+  );
 
   it("refuses a run_query limit beyond the schema maximum", async () => {
     const site = await startSite();

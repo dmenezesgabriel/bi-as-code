@@ -14,6 +14,10 @@ import {
   type RunQueryParams,
   type RunQueryResult,
 } from "../contract/agent.js";
+import {
+  PAGE_CONTROL_TOOLS,
+  type PageControlInputSchema,
+} from "../contract/page-controls.js";
 import type { AgentBridge } from "./agent-bridge.js";
 import { errorCatalog } from "./error-catalog.js";
 import type { ProjectContext } from "./project-context.js";
@@ -264,6 +268,32 @@ function registerAgentTools(server: McpServer, bridge: AgentBridge): void {
         } satisfies RunQueryParams),
       ),
   );
+  registerPageControlTools(server, bridge);
+}
+
+function registerPageControlTools(
+  server: McpServer,
+  bridge: AgentBridge,
+): void {
+  for (const tool of PAGE_CONTROL_TOOLS) {
+    server.registerTool(
+      tool.name,
+      {
+        description: tool.description,
+        inputSchema: zodShape(tool.inputSchema),
+      },
+      async (params) => runJsonTool(() => bridge.request(tool.name, params)),
+    );
+  }
+}
+
+function zodShape(schema: PageControlInputSchema): Record<string, z.ZodType> {
+  const shape: Record<string, z.ZodType> = {};
+  for (const [name, property] of Object.entries(schema.properties)) {
+    const field = z.string().describe(property.description);
+    shape[name] = schema.required.includes(name) ? field : field.optional();
+  }
+  return shape;
 }
 
 type ToolResult = {
