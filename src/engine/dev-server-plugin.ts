@@ -1,12 +1,14 @@
-import type { Plugin } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
 import {
   DUCKDB_EXTENSION_ROOT,
   duckdbExtensionRepositoryPath,
 } from "../contract/duckdb-extensions.js";
+import { createAgentBridge } from "./agent-bridge.js";
 import { createDataLoaderCache } from "./data-loader.js";
 import { dataCorsMiddleware } from "./data-cors.js";
 import { verifyDuckDBExtensionFiles } from "./duckdb-extensions.js";
 import { frameAncestorsMiddleware } from "./frame-ancestors.js";
+import { mcpDevServer } from "./mcp-dev-server.js";
 import { pageSourceEndpoint } from "./page-source-endpoint.js";
 import type { ProjectContext } from "./project-context.js";
 import { duckdbExtensionMiddleware } from "./serve-duckdb-extensions.js";
@@ -66,6 +68,12 @@ export function devServerPlugin(context: ProjectContext): Plugin {
         "/__biac/page-source",
         pageSourceEndpoint(paths.pagesDir),
       );
+      // The agent's loopback-only MCP endpoint; configureServer runs for the
+      // dev server only, so preview and build never mount it (ADR-0010).
+      const bridge = createAgentBridge(server.environments.client.hot, () =>
+        devUrl(server),
+      );
+      server.middlewares.use("/mcp", mcpDevServer(context, bridge));
       // Watched even with no page reading it: the memo must drop on an edit
       // so the next page to name a key checks it against the new file. Added
       // ahead of pages/: measured on vite 8.2.2, once a sibling directory is
@@ -80,4 +88,11 @@ export function devServerPlugin(context: ProjectContext): Plugin {
       server.watcher.add(paths.partialsDir);
     },
   };
+}
+
+function devUrl(server: ViteDevServer): string {
+  return (
+    server.resolvedUrls?.local[0] ??
+    `http://localhost:${server.config.server.port ?? 5175}/`
+  );
 }

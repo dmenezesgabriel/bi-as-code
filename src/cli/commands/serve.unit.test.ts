@@ -171,7 +171,7 @@ describe("serve", () => {
     });
   });
 
-  it("mounts the headers, then health, then auth, then the six static plugins and the route post-hook", async () => {
+  it("mounts the headers, then health, then auth, then the static plugins and the route post-hook", async () => {
     quietServe();
 
     await serve([builtProject("biac-serve-")], FULL_PAIR);
@@ -189,6 +189,7 @@ describe("serve", () => {
       "biac:preview-engine-cors",
       "biac:preview-extensions-cors",
       "biac:preview-data-media-types",
+      "biac:preview-mcp-absent",
       "biac:serve-routes",
     ]);
   });

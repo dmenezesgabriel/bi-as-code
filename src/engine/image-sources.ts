@@ -73,6 +73,34 @@ export function servedDataPaths(
   return new Set([...files, ...listDataLoaderTargets(dataDir, interpreters)]);
 }
 
+export interface BrokenImage {
+  file: string;
+  line: number;
+  src: string;
+  reason: string;
+}
+
+/**
+ * Every image in a page that names no file biac serves, each with its
+ * page-file line, src and reason.
+ *
+ * @example
+ * await brokenImages("/site", DEFAULT_INTERPRETERS);
+ * // → [{ file: "pages/a.md", line: 3, src: "/data/gone.png", reason: "no file at data/gone.png" }]
+ */
+export async function brokenImages(
+  projectRoot: string,
+  interpreters: DataLoaderInterpreters,
+): Promise<BrokenImage[]> {
+  const served = servedDataPaths(join(projectRoot, "data"), interpreters);
+  const perPage = await Promise.all(
+    discoverPages(projectRoot).map(({ file }) =>
+      brokenImagesOfPage(projectRoot, file, served),
+    ),
+  );
+  return perPage.flat();
+}
+
 /**
  * Fails the build when any page shows an image no file serves, listing
  * every broken image as `pages/<file>:<line> → <src>` with the reason.
@@ -86,30 +114,26 @@ export async function assertImagesResolve(
   projectRoot: string,
   interpreters: DataLoaderInterpreters,
 ): Promise<void> {
-  const served = servedDataPaths(join(projectRoot, "data"), interpreters);
-  const perPage = await Promise.all(
-    discoverPages(projectRoot).map(({ file }) =>
-      brokenImagesOfPage(projectRoot, file, served),
-    ),
-  );
-  const broken = perPage.flat();
+  const broken = await brokenImages(projectRoot, interpreters);
   if (broken.length === 0) return;
   throw new Error(
-    `${broken.length} broken image${broken.length === 1 ? "" : "s"} — each must name a file biac serves:\n${broken.join("\n")}`,
+    `${broken.length} broken image${broken.length === 1 ? "" : "s"} — each must name a file biac serves:\n${broken.map(formatBrokenImage).join("\n")}`,
   );
+}
+
+function formatBrokenImage(image: BrokenImage): string {
+  return `  ${image.file}:${image.line} → ${image.src} (${image.reason})`;
 }
 
 async function brokenImagesOfPage(
   projectRoot: string,
   file: string,
   served: ReadonlySet<string>,
-): Promise<string[]> {
+): Promise<BrokenImage[]> {
   const markdown = await readFile(join(projectRoot, file), "utf8");
   const { images } = await pageReferences(markdown, file);
   return images.flatMap(({ src, line }) => {
     const reason = brokenImageReason(src, served);
-    return reason === undefined
-      ? []
-      : [`  ${file}:${line} → ${src} (${reason})`];
+    return reason === undefined ? [] : [{ file, line, src, reason }];
   });
 }

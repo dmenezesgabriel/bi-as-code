@@ -15,6 +15,47 @@ describe("staticHostPlugins", () => {
       "biac:preview-engine-cors",
       "biac:preview-extensions-cors",
       "biac:preview-data-media-types",
+      "biac:preview-mcp-absent",
     ]);
+  });
+
+  it("mounts a 404 for /mcp on the static host", () => {
+    const plugin = staticHostPlugins("/sales/", "/site/build", {
+      origins: [],
+      dataOrigins: [],
+    }).at(-1)!;
+    const hook = plugin.configurePreviewServer;
+    if (typeof hook !== "function") throw new Error("expected a preview hook");
+    const handlers: Array<(req: unknown, res: unknown) => void> = [];
+    let mountedPath = "";
+    hook.call(
+      {} as never,
+      {
+        middlewares: {
+          use: (
+            path: string,
+            handler: (req: unknown, res: unknown) => void,
+          ) => {
+            mountedPath = path;
+            handlers.push(handler);
+          },
+        },
+      } as never,
+    );
+
+    expect(plugin.name).toBe("biac:preview-mcp-absent");
+    expect(mountedPath).toBe("/sales/mcp");
+    const status: { code?: number; body?: string } = {};
+    const res = {
+      set statusCode(code: number) {
+        status.code = code;
+      },
+      setHeader: () => undefined,
+      end: (body?: string) => {
+        status.body = body;
+      },
+    };
+    handlers[0]!({}, res);
+    expect(status).toEqual({ code: 404, body: "Not found" });
   });
 });

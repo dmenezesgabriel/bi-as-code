@@ -1,5 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
-import { sep } from "node:path";
+import { join, sep } from "node:path";
 import { resolveContained } from "./contained-path.js";
 import { statFile } from "./stat-file.js";
 
@@ -23,6 +23,27 @@ export async function readFileUnder(
 }
 
 /**
+ * Every file under `dir`, as sorted paths from `dir` with `/` separators
+ * (`sales/totals.sql`); an absent directory lists nothing rather than
+ * failing a first run.
+ *
+ * @example
+ * await listFilesUnder("/site/data"); // → ["orders.csv", "sales/totals.parquet"]
+ */
+export async function listFilesUnder(dir: string): Promise<string[]> {
+  try {
+    const entries = await readdir(dir, { recursive: true });
+    return entries
+      .filter((entry) => statFile(join(dir, entry)) !== null)
+      .map((entry) => entry.split(sep).join("/"))
+      .sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+/**
  * Every file under `dir` whose name ends in one of `extensions`, as paths
  * from `dir` with `/` separators (`sales/totals.sql`); an absent directory
  * lists nothing rather than failing a first run.
@@ -34,15 +55,8 @@ export async function listFilesWithExtensions(
   dir: string,
   extensions: readonly string[],
 ): Promise<string[]> {
-  try {
-    const entries = await readdir(dir, { recursive: true });
-    return entries
-      .filter((entry) =>
-        extensions.some((extension) => entry.endsWith(extension)),
-      )
-      .map((entry) => entry.split(sep).join("/"));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
-  }
+  const files = await listFilesUnder(dir);
+  return files.filter((file) =>
+    extensions.some((extension) => file.endsWith(extension)),
+  );
 }

@@ -3,12 +3,27 @@ title: Build, preview and serve
 icon: server
 sidebar_position: 700
 keywords:
-  [build, preview, serve, deploy, static, production, port, host, auth, headers]
+  [
+    build,
+    preview,
+    serve,
+    deploy,
+    static,
+    production,
+    port,
+    host,
+    auth,
+    headers,
+    mcp,
+    agent,
+  ]
 ---
 
 # Build, preview and serve
 
 `biac dev` is for writing a project: it compiles each page as you open it. Three other commands turn the project into something other people can read. `biac build` writes a static site, `biac preview` shows that site on your own machine, and `biac serve` hosts it for readers. Each takes the project directory as its one optional argument and uses the current directory when you give none.
+
+`biac dev` also serves a loopback-only MCP endpoint at `/mcp` for coding agents; see [Drive biac dev from an agent (MCP)](/ship/agent-mcp).
 
 | Command        | What it does                                                     | Default address         | Checks a password           |
 | -------------- | ---------------------------------------------------------------- | ----------------------- | --------------------------- |

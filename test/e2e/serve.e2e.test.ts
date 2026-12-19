@@ -333,10 +333,12 @@ describe("biac serve static contract", () => {
 
     const unknown = await getAuthorized(`${server.url}nope`);
     const missingData = await getAuthorized(`${server.url}data/nope.parquet`);
+    const mcp = await getAuthorized(`${server.url}mcp`);
 
     expect(unknown.status).toBe(404);
     expect(await unknown.text()).toBe(notFoundPage);
     expect(missingData.status).toBe(404);
+    expect(mcp.status).toBe(404);
   }, 60_000);
 });
 
