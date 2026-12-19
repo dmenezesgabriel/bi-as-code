@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.15.0...v0.16.0) (2026-12-19)
+
+
+### Features
+
+* **dev:** serve an MCP endpoint for agents to inspect and query a project ([#80](https://github.com/dmenezesgabriel/bi-as-code/issues/80)) ([8c7bdec](https://github.com/dmenezesgabriel/bi-as-code/commit/8c7bdec98f6bfd1c231b15f0e4bcd45dd0663e6e))
+
 ## [0.15.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.14.0...v0.15.0) (2026-12-18)
 
 
