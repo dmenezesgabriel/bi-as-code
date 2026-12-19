@@ -22,44 +22,50 @@ export interface ParsedThemePatch {
  * @example
  * parseThemePatch({ mode: "dark" }); // → { mode: "dark" }
  */
-export function parseThemePatch(value: unknown): ParsedThemePatch {
+export function parseThemePatch(
+  value: unknown,
+  tool = "set_theme",
+): ParsedThemePatch {
   if (!isRecord(value)) {
     throw new Error(
-      `set_theme: expected ${THEME_PATCH_SHAPE}, got ${JSON.stringify(value)}`,
+      `${tool}: expected ${THEME_PATCH_SHAPE}, got ${JSON.stringify(value)}`,
     );
   }
-  rejectPatchKeys(value);
-  const mode = readMode(value.mode);
-  const brand = readBrandPatch(value.brand);
+  rejectPatchKeys(value, tool);
+  const mode = readMode(value.mode, tool);
+  const brand = readBrandPatch(value.brand, tool);
   return {
     ...(mode === undefined ? {} : { mode }),
     ...(brand === undefined ? {} : { brand }),
   };
 }
 
-function rejectPatchKeys(value: Record<string, unknown>): void {
+function rejectPatchKeys(value: Record<string, unknown>, tool: string): void {
   const unknown = Object.keys(value).find(
     (key) => key !== "mode" && key !== "brand",
   );
   if (unknown === undefined) return;
   throw new Error(
-    `set_theme: unknown key "${unknown}", expected one of mode, brand`,
+    `${tool}: unknown key "${unknown}", expected one of mode, brand`,
   );
 }
 
-function readMode(value: unknown): AgentThemeMode | undefined {
+function readMode(value: unknown, tool: string): AgentThemeMode | undefined {
   if (value === undefined) return undefined;
   if (value === "light" || value === "dark") return value;
   throw new Error(
-    `set_theme.mode: expected "light" | "dark", got ${JSON.stringify(value)}`,
+    `${tool}.mode: expected "light" | "dark", got ${JSON.stringify(value)}`,
   );
 }
 
-function readBrandPatch(value: unknown): Record<string, unknown> | undefined {
+function readBrandPatch(
+  value: unknown,
+  tool: string,
+): Record<string, unknown> | undefined {
   if (value === undefined) return undefined;
   if (isRecord(value)) return value;
   throw new Error(
-    `set_theme.brand: expected ${BRAND_SHAPE}, got ${JSON.stringify(value)}`,
+    `${tool}.brand: expected ${BRAND_SHAPE}, got ${JSON.stringify(value)}`,
   );
 }
 

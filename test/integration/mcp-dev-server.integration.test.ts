@@ -1,10 +1,17 @@
+import { readFileSync } from "node:fs";
 import { request } from "node:http";
-import { describe, expect, it } from "vitest";
-import { registerDevServerLifecycle } from "../lib/dev-server-suite.js";
+import { join } from "node:path";
+import type { ViteDevServer } from "vite";
+import { describe, expect, it, vi } from "vitest";
+import {
+  registerDevServerLifecycle,
+  WATCH_WAIT_MS,
+} from "../lib/dev-server-suite.js";
 import { connectMcpClient, toolText } from "../lib/mcp-client.js";
 import {
   listenPagesServer,
   makePagesServer,
+  waitForWatch,
 } from "../lib/pages-vite-server.js";
 import {
   makeTempProject,
@@ -28,6 +35,7 @@ const INITIALIZE_BODY = JSON.stringify({
 interface McpSite {
   url: string;
   root: string;
+  dev: ViteDevServer;
 }
 
 const CATALOG_FILES: Record<string, string> = {
@@ -50,7 +58,7 @@ async function startSite(
   writeProjectFiles(root, files);
   const dev = await makePagesServer(root);
   const listener = await listenPagesServer(dev);
-  return { url: listener.url, root };
+  return { url: listener.url, root, dev };
 }
 
 function postMcp(
@@ -121,6 +129,7 @@ describe("biac dev MCP endpoint", () => {
       "run_query",
       "set_filter",
       "set_theme",
+      "write_theme_to_config",
     ]);
   });
 
@@ -303,6 +312,115 @@ describe("biac dev MCP endpoint", () => {
       url: "data/warehouse.duckdb",
     });
     expect(toolText(data)).toBe("id\n1\n");
+  });
+
+  it("writes a validated theme into biac.config.ts and reloads through the watcher", async () => {
+    const site = await startSite({
+      "biac.config.ts": `// keep this comment
+export default {
+  title: "Site",
+  theme: "light",
+};
+`,
+      "pages/index.md": "# Home\n",
+    });
+    await waitForWatch(site.dev, site.root, "biac.config.ts");
+    await site.dev.transformRequest("virtual:biac-config");
+    const send = vi.spyOn(site.dev.environments.client.hot, "send");
+    const client = await connectMcpClient(site.url);
+
+    const result = await client.callTool({
+      name: "write_theme_to_config",
+      arguments: {
+        mode: "dark",
+        brand: {
+          colors: { primary: { light: "#154886", dark: "#60a5fa" } },
+        },
+      },
+    });
+    await client.close();
+
+    expect(result.isError).toBeFalsy();
+    const payload = JSON.parse(toolText(result)) as {
+      configMode: string;
+      configBrand: { colors: { primary: { light: string; dark: string } } };
+      reloaded: boolean;
+    };
+    expect(payload.configMode).toBe("dark");
+    expect(payload.configBrand.colors.primary).toEqual({
+      light: "#154886",
+      dark: "#60a5fa",
+    });
+    expect(payload.reloaded).toBe(true);
+    const text = readFileSync(join(site.root, "biac.config.ts"), "utf8");
+    expect(text).toContain("// keep this comment");
+    expect(text).toContain('title: "Site"');
+    expect(text).toContain('theme: "dark"');
+    expect(text).toContain('"light":"#154886"');
+    await vi.waitFor(
+      () => expect(send).toHaveBeenCalledWith({ type: "full-reload" }),
+      { timeout: WATCH_WAIT_MS },
+    );
+    expect(
+      (await site.dev.transformRequest("virtual:biac-config"))?.code,
+    ).toContain('"dark"');
+  });
+
+  it("refuses an invalid write_theme_to_config colour and leaves the file untouched", async () => {
+    const source = 'export default { title: "Site", theme: "light" };\n';
+    const site = await startSite({
+      "biac.config.ts": source,
+      "pages/index.md": "# Home\n",
+    });
+    await waitForWatch(site.dev, site.root, "biac.config.ts");
+    const send = vi.spyOn(site.dev.environments.client.hot, "send");
+    const client = await connectMcpClient(site.url);
+
+    const result = await client.callTool({
+      name: "write_theme_to_config",
+      arguments: {
+        brand: {
+          colors: { primary: { light: "#fdf6e3", dark: "#60a5fa" } },
+        },
+      },
+    });
+    await client.close();
+
+    expect(result.isError).toBe(true);
+    expect(toolText(result)).toMatch(
+      /brand\.colors\.primary\.light: #fdf6e3 against --primary-foreground #ffffff/,
+    );
+    expect(readFileSync(join(site.root, "biac.config.ts"), "utf8")).toBe(
+      source,
+    );
+    expect(
+      send.mock.calls.some(
+        ([payload]) =>
+          typeof payload === "object" &&
+          (payload as { type?: string }).type === "full-reload",
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses a non-literal config on write_theme_to_config naming the property", async () => {
+    const source = "export default makeConfig();\n";
+    const site = await startSite({
+      "biac.config.ts": source,
+      "pages/index.md": "# Home\n",
+    });
+    const client = await connectMcpClient(site.url);
+
+    const result = await client.callTool({
+      name: "write_theme_to_config",
+      arguments: { mode: "dark" },
+    });
+    await client.close();
+
+    expect(result.isError).toBe(true);
+    expect(toolText(result)).toMatch(/cannot edit theme.*biac\.config\.ts/);
+    expect(readFileSync(join(site.root, "biac.config.ts"), "utf8")).toBe(
+      source,
+    );
   });
 
   it("returns an MCP tool error naming an unknown page route", async () => {

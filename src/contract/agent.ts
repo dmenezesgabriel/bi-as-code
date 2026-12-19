@@ -143,6 +143,19 @@ export interface AgentThemeResult {
   readonly tokens: Readonly<Record<string, string>>;
 }
 
+/** Parameters of `write_theme_to_config`: the previewed change to persist. */
+export interface AgentWriteThemeParams {
+  readonly mode?: AgentThemeMode;
+  readonly brand?: Readonly<Record<string, unknown>>;
+}
+
+/** Result of `write_theme_to_config` after the atomic config write. */
+export interface AgentWriteThemeResult {
+  readonly configMode: AgentConfigTheme;
+  readonly configBrand: AgentBrandTheme;
+  readonly reloaded: true;
+}
+
 /** Browser bridge method that reads the applied theme and computed tokens. */
 export const AGENT_THEME_RUNTIME_METHOD = "read_theme";
 /** Browser bridge method that applies server-validated theme values. */

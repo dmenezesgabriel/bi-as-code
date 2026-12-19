@@ -278,7 +278,11 @@ function registerThemeTools(
   context: ProjectContext,
   bridge: AgentBridge,
 ): void {
-  const tools = createThemeToolHandlers(() => context.getConfig(), bridge);
+  const tools = createThemeToolHandlers(
+    () => context.getConfig(),
+    bridge,
+    context.paths.configFile,
+  );
   server.registerTool(
     "get_theme",
     {
@@ -306,6 +310,26 @@ function registerThemeTools(
       },
     },
     async (params) => runJsonTool(() => tools.setTheme(params)),
+  );
+  server.registerTool(
+    "write_theme_to_config",
+    {
+      description:
+        "Persist a validated mode and/or partial brand patch to biac.config.ts, merging brand over the disk config and preserving comments and unrelated keys; the dev server reloads open pages.",
+      inputSchema: {
+        mode: z
+          .enum(["light", "dark"])
+          .optional()
+          .describe("Config theme mode to persist"),
+        brand: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(
+            "Partial brand patch; objects merge recursively, arrays and scalars replace",
+          ),
+      },
+    },
+    async (params) => runJsonTool(() => tools.writeThemeToConfig(params)),
   );
 }
 

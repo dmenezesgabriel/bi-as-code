@@ -1,4 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  cleanupProjects,
+  makeTempProject,
+  writeProjectFile,
+} from "../../test/lib/temp-project.js";
 import type {
   AgentApplyThemeParams,
   AgentThemeRuntime,
@@ -11,6 +18,10 @@ import {
 import type { AgentBridge } from "./agent-bridge.js";
 import { createThemeToolHandlers } from "./agent-theme.js";
 import type { ProjectConfig } from "./types.js";
+
+afterEach(() => {
+  cleanupProjects();
+});
 
 const CONFIG: Pick<ProjectConfig, "theme" | "brand"> = {
   theme: "light",
@@ -46,9 +57,16 @@ class FakeBridge implements AgentBridge {
   }
 }
 
-function fixture() {
+function fixture(
+  configFile = "/nonexistent/biac.config.ts",
+  config: Pick<ProjectConfig, "theme" | "brand"> = CONFIG,
+) {
   const bridge = new FakeBridge();
-  const handlers = createThemeToolHandlers(async () => CONFIG, bridge);
+  const handlers = createThemeToolHandlers(
+    async () => config,
+    bridge,
+    configFile,
+  );
   return { bridge, handlers };
 }
 
@@ -240,5 +258,92 @@ describe("set_theme", () => {
       /set_theme: unknown key/,
     );
     expect(bridge.calls).toEqual([]);
+  });
+});
+
+describe("write_theme_to_config", () => {
+  const BRANDED_CONFIG: Pick<ProjectConfig, "theme" | "brand"> = {
+    theme: "light",
+    brand: {
+      colors: { primary: { light: "#154886", dark: "#60a5fa" } },
+      palette: {},
+      scale: {},
+      fonts: { body: "serif" },
+    },
+  };
+
+  function writeFixture(source = 'export default { title: "Site" };\n') {
+    const root = makeTempProject("biac-agent-theme-write-");
+    const file = join(root, "biac.config.ts");
+    writeProjectFile(root, "biac.config.ts", source);
+    const { bridge, handlers } = fixture(file, BRANDED_CONFIG);
+    return { bridge, handlers, file };
+  }
+
+  it("writes mode and a partial brand merged over the disk config without using the bridge", async () => {
+    const { bridge, handlers, file } = writeFixture();
+
+    const result = await handlers.writeThemeToConfig({
+      mode: "dark",
+      brand: { colors: { primary: { light: "#2060a8" } } },
+    });
+
+    expect(result).toEqual({
+      configMode: "dark",
+      configBrand: {
+        ...BRANDED_CONFIG.brand,
+        colors: { primary: { light: "#2060a8", dark: "#60a5fa" } },
+      },
+      reloaded: true,
+    });
+    expect(bridge.calls).toEqual([]);
+    const text = readFileSync(file, "utf8");
+    expect(text).toContain('title: "Site"');
+    expect(text).toContain('theme: "dark"');
+    expect(text).toContain('"light":"#2060a8"');
+    expect(text).toContain('"dark":"#60a5fa"');
+    expect(text).toContain('"body":"serif"');
+  });
+
+  it("refuses an inaccessible colour with the config error and leaves the file untouched", async () => {
+    const source = 'export default { title: "Site", theme: "light" };\n';
+    const { handlers, file } = writeFixture(source);
+
+    await expect(
+      handlers.writeThemeToConfig({
+        brand: { colors: { primary: { light: "#fdf6e3", dark: "#60a5fa" } } },
+      }),
+    ).rejects.toThrow(
+      /brand\.colors\.primary\.light: #fdf6e3 against --primary-foreground #ffffff measures .* expected at least 4\.5:1/,
+    );
+    expect(readFileSync(file, "utf8")).toBe(source);
+  });
+
+  it("refuses an empty patch and unknown keys", async () => {
+    const { bridge, handlers } = writeFixture();
+
+    await expect(handlers.writeThemeToConfig({})).rejects.toThrow(
+      /write_theme_to_config: expected at least one of mode, brand/,
+    );
+    await expect(
+      handlers.writeThemeToConfig({ theme: "dark" }),
+    ).rejects.toThrow(/write_theme_to_config: unknown key/);
+    await expect(
+      handlers.writeThemeToConfig({ mode: "system" }),
+    ).rejects.toThrow(/write_theme_to_config\.mode/);
+    expect(bridge.calls).toEqual([]);
+  });
+
+  it("refuses a non-literal config naming the property", async () => {
+    const { handlers, file } = writeFixture(
+      'const config = { title: "Site" };\nexport default config;\n',
+    );
+
+    await expect(handlers.writeThemeToConfig({ mode: "dark" })).rejects.toThrow(
+      /cannot edit theme.*biac\.config\.ts/,
+    );
+    expect(readFileSync(file, "utf8")).toBe(
+      'const config = { title: "Site" };\nexport default config;\n',
+    );
   });
 });
