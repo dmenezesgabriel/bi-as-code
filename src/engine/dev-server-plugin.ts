@@ -69,7 +69,7 @@ export function devServerPlugin(context: ProjectContext): Plugin {
       );
       // The agent's loopback-only MCP endpoint; configureServer runs for the
       // dev server only, so preview and build never mount it (ADR-0010).
-      server.middlewares.use("/mcp", mcpDevServer());
+      server.middlewares.use("/mcp", mcpDevServer(context));
       // Watched even with no page reading it: the memo must drop on an edit
       // so the next page to name a key checks it against the new file. Added
       // ahead of pages/: measured on vite 8.2.2, once a sibling directory is

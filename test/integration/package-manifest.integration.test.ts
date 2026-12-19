@@ -7,10 +7,10 @@ import { buildCli } from "../lib/dev-server.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Measured 2026-12-18 at 2,583,618 B packed: the six pinned DuckDB extension binaries are 8,156,271 B unpacked and add about 1.92 MB to the tarball; the remaining 663,224 B is the CLI, SPA source and two self-hosted Geist faces. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB). */
-const MAX_PACKED_BYTES = 2_590_000;
-/** Measured 2026-12-18 at 10,068,072 B unpacked: 8,156,271 B of that is the pinned DuckDB extensions served from the site's origin, and the rest is the CLI, SPA source and included assets. The budget keeps room for a widget, not for `dist/web` (102 MB). */
-const MAX_UNPACKED_BYTES = 10_100_000;
+/** Measured 2026-12-18 at 2,594,544 B packed: the six pinned DuckDB extension binaries are 8,156,271 B unpacked and add about 1.92 MB to the tarball; the remaining 674,150 B is the CLI, SPA source and two self-hosted Geist faces, including 10,926 B for the dev MCP project catalog and its source maps. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB). */
+const MAX_PACKED_BYTES = 2_600_000;
+/** Measured 2026-12-18 at 10,117,874 B unpacked: 8,156,271 B of that is the pinned DuckDB extensions served from the site's origin, and the rest is the CLI, SPA source and included assets; the dev MCP project catalog added 49,802 B to the 10,068,072 B reading. The budget keeps room for a widget, not for `dist/web` (102 MB). */
+const MAX_UNPACKED_BYTES = 10_150_000;
 
 /** Packages the CLI, the page pipeline and the SPA's Vite config import at run time. */
 const RUNTIME_PACKAGES = [

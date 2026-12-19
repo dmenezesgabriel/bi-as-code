@@ -7,7 +7,7 @@ import {
   listenPagesServer,
   makePagesServer,
 } from "../lib/pages-vite-server.js";
-import { makeTempProject, writeProjectFile } from "../lib/temp-project.js";
+import { makeTempProject, writeProjectFiles } from "../lib/temp-project.js";
 
 registerDevServerLifecycle();
 
@@ -26,12 +26,53 @@ interface McpSite {
   url: string;
 }
 
-async function startSite(): Promise<McpSite> {
+const CATALOG_FILES: Record<string, string> = {
+  "biac.config.ts": `export default {
+    sql: { channels: "data/channels.csv" },
+    sources: { warehouse: { url: "data/warehouse.duckdb" } }
+  };\n`,
+  "pages/index.md": "# Home\n",
+  "pages/weekly.md":
+    "---\ntitle: Weekly\nsql:\n  orders: data/orders.csv\n---\n# Weekly\n\n```sql totals\nselect region, count(*) as n from orders group by region order by region\n```\n",
+  "queries/revenue.sql": "select sum(n) as revenue from orders\n",
+  "data/channels.csv": "id\n1\n",
+  "data/orders.csv": "region,n\nwest,2\n",
+};
+
+async function startSite(
+  files: Record<string, string> = { "pages/index.md": "# Home\n" },
+): Promise<McpSite> {
   const root = makeTempProject("biac-mcp-");
-  writeProjectFile(root, "pages/index.md", "# Home\n");
+  writeProjectFiles(root, files);
   const dev = await makePagesServer(root);
   const listener = await listenPagesServer(dev);
   return { url: listener.url };
+}
+
+async function connectClient(url: string): Promise<Client> {
+  const client = new Client({ name: "biac-test", version: "0.0.0" });
+  const transport = new StreamableHTTPClientTransport(new URL(`${url}/mcp`));
+  await client.connect(transport);
+  return client;
+}
+
+type ToolResult = Awaited<ReturnType<Client["callTool"]>>;
+
+function textOf(result: ToolResult): string {
+  const content = (result as { content?: unknown }).content;
+  const first = Array.isArray(content) ? content[0] : undefined;
+  if (!isTextBlock(first)) {
+    throw new Error(
+      `Expected text tool content, got ${JSON.stringify(content)}`,
+    );
+  }
+  return first.text;
+}
+
+function isTextBlock(value: unknown): value is { type: "text"; text: string } {
+  if (typeof value !== "object" || value === null) return false;
+  const block = value as { type?: unknown; text?: unknown };
+  return block.type === "text" && typeof block.text === "string";
 }
 
 function postMcp(
@@ -52,6 +93,12 @@ function postMcp(
 /** `fetch` forbids overriding Host, so a spoofed Host goes over `node:http`. */
 function statusWithHost(baseUrl: string, host: string): Promise<number> {
   const url = new URL(`${baseUrl}/mcp`);
+  const headers = {
+    Host: host,
+    "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream",
+    "Content-Length": String(Buffer.byteLength(INITIALIZE_BODY)),
+  };
   return new Promise((resolve, reject) => {
     const req = request(
       {
@@ -59,36 +106,129 @@ function statusWithHost(baseUrl: string, host: string): Promise<number> {
         port: url.port,
         path: url.pathname,
         method: "POST",
-        headers: {
-          Host: host,
-          "Content-Type": "application/json",
-          Accept: "application/json, text/event-stream",
-          "Content-Length": Buffer.byteLength(INITIALIZE_BODY),
-        },
+        headers,
       },
       (res) => {
         res.resume();
-        res.on("end", () => resolve(res.statusCode ?? 0));
+        res.once("end", () => resolve(res.statusCode ?? 0));
       },
     );
-    req.on("error", reject);
+    req.once("error", reject);
     req.end(INITIALIZE_BODY);
   });
 }
 
 describe("biac dev MCP endpoint", () => {
-  it("initializes over Streamable HTTP and lists an empty tool set", async () => {
+  it("initializes over Streamable HTTP and lists the project catalog tools", async () => {
     const site = await startSite();
-    const client = new Client({ name: "biac-test", version: "0.0.0" });
-    const transport = new StreamableHTTPClientTransport(
-      new URL(`${site.url}/mcp`),
-    );
+    const client = await connectClient(site.url);
 
-    await client.connect(transport);
     const tools = await client.listTools();
     await client.close();
 
-    expect(tools.tools).toEqual([]);
+    expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
+      "list_pages",
+      "list_queries",
+      "list_sources",
+      "read_page",
+      "read_query",
+      "read_source",
+    ]);
+  });
+
+  it("round-trips every project catalog tool over Streamable HTTP", async () => {
+    const site = await startSite(CATALOG_FILES);
+    const client = await connectClient(site.url);
+
+    const pages = await client.callTool({ name: "list_pages", arguments: {} });
+    const source = await client.callTool({
+      name: "read_page",
+      arguments: { route: "/weekly" },
+    });
+    const queries = await client.callTool({
+      name: "list_queries",
+      arguments: {},
+    });
+    const sql = await client.callTool({
+      name: "read_query",
+      arguments: { name: "totals", page: "/weekly" },
+    });
+    const sources = await client.callTool({
+      name: "list_sources",
+      arguments: {},
+    });
+    const definition = await client.callTool({
+      name: "read_source",
+      arguments: { name: "warehouse" },
+    });
+    const data = await client.callTool({
+      name: "read_source",
+      arguments: { name: "data/channels.csv" },
+    });
+    await client.close();
+
+    expect(JSON.parse(textOf(pages))).toEqual([
+      { route: "/", file: "pages/index.md", title: "Home" },
+      { route: "/weekly", file: "pages/weekly.md", title: "Weekly" },
+    ]);
+    expect(textOf(source)).toBe(CATALOG_FILES["pages/weekly.md"]);
+    expect(JSON.parse(textOf(queries))).toEqual({
+      blocks: [{ name: "totals", page: "/weekly", file: "pages/weekly.md" }],
+      files: [{ name: "/queries/revenue", file: "queries/revenue.sql" }],
+      tables: [
+        {
+          name: "channels",
+          source: "data/channels.csv",
+          scope: "config",
+        },
+        {
+          name: "orders",
+          source: "data/orders.csv",
+          scope: "page",
+          page: "/weekly",
+        },
+      ],
+    });
+    expect(textOf(sql)).toBe(
+      "select region, count(*) as n from orders group by region order by region",
+    );
+    expect(JSON.parse(textOf(sources))).toEqual({
+      sources: [{ name: "warehouse", url: "data/warehouse.duckdb" }],
+      tables: [
+        {
+          name: "channels",
+          source: "data/channels.csv",
+          scope: "config",
+        },
+        {
+          name: "orders",
+          source: "data/orders.csv",
+          scope: "page",
+          page: "/weekly",
+        },
+      ],
+      files: ["data/channels.csv", "data/orders.csv"],
+    });
+    expect(JSON.parse(textOf(definition))).toEqual({
+      kind: "source",
+      name: "warehouse",
+      url: "data/warehouse.duckdb",
+    });
+    expect(textOf(data)).toBe("id\n1\n");
+  });
+
+  it("returns an MCP tool error naming an unknown page route", async () => {
+    const site = await startSite();
+    const client = await connectClient(site.url);
+
+    const result = await client.callTool({
+      name: "read_page",
+      arguments: { route: "/missing" },
+    });
+    await client.close();
+
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('Unknown page route "/missing"');
   });
 
   it.each([

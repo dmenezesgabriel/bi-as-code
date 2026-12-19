@@ -7,6 +7,9 @@ import { isIPv4 } from "node:net";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { Connect } from "vite";
+import { z } from "zod";
+import type { ProjectContext } from "./project-context.js";
+import { projectCatalog, type ProjectCatalog } from "./project-catalog.js";
 
 const SERVER_INFO = { name: "biac-dev", version: "0.2.0" };
 
@@ -19,11 +22,14 @@ const SERVER_INFO = { name: "biac-dev", version: "0.2.0" };
  * beyond loopback never exposes the endpoint.
  *
  * @example
- * server.middlewares.use("/mcp", mcpDevServer());
+ * server.middlewares.use("/mcp", mcpDevServer(context));
  */
-export function mcpDevServer(): Connect.NextHandleFunction {
+export function mcpDevServer(
+  context: ProjectContext,
+): Connect.NextHandleFunction {
+  const catalog = projectCatalog(context);
   return (req, res, next) => {
-    respondWithMcp(req, res).catch(next);
+    respondWithMcp(req, res, catalog).catch(next);
   };
 }
 
@@ -69,6 +75,7 @@ function isLoopbackHostname(hostname: string): boolean {
 async function respondWithMcp(
   req: IncomingMessage,
   res: ServerResponse,
+  catalog: ProjectCatalog,
 ): Promise<void> {
   if (!isAllowedMcpRequest(req)) {
     writeJsonRpcError(
@@ -87,14 +94,15 @@ async function respondWithMcp(
     );
     return;
   }
-  await serveMcpRequest(req, res);
+  await serveMcpRequest(req, res, catalog);
 }
 
 async function serveMcpRequest(
   req: IncomingMessage,
   res: ServerResponse,
+  catalog: ProjectCatalog,
 ): Promise<void> {
-  const server = createMcpServer();
+  const server = createMcpServer(catalog);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -107,10 +115,120 @@ async function serveMcpRequest(
   await transport.handleRequest(req, res);
 }
 
-function createMcpServer(): McpServer {
-  // Declaring `tools` makes the SDK install the tools/list handler now, so an
-  // empty tool list is advertised before any tool is registered.
-  return new McpServer(SERVER_INFO, { capabilities: { tools: {} } });
+function createMcpServer(catalog: ProjectCatalog): McpServer {
+  // Declaring `tools` makes the SDK install the tools/list handler now, so
+  // tools are advertised as soon as registration completes.
+  const server = new McpServer(SERVER_INFO, { capabilities: { tools: {} } });
+  registerPageTools(server, catalog);
+  registerQueryTools(server, catalog);
+  registerSourceTools(server, catalog);
+  return server;
+}
+
+function registerPageTools(server: McpServer, catalog: ProjectCatalog): void {
+  server.registerTool(
+    "list_pages",
+    {
+      description: "List every project page with route, source file and title.",
+    },
+    async () => runJsonTool(() => catalog.listPages()),
+  );
+  server.registerTool(
+    "read_page",
+    {
+      description:
+        "Read a page's raw markdown source by its route from list_pages.",
+      inputSchema: {
+        route: z.string().describe('Page route, for example "/weekly-review"'),
+      },
+    },
+    async ({ route }) => runTextTool(() => catalog.readPage(route)),
+  );
+}
+
+function registerQueryTools(server: McpServer, catalog: ProjectCatalog): void {
+  server.registerTool(
+    "list_queries",
+    {
+      description:
+        "List inline SQL blocks, query files and sql: tables in the project.",
+    },
+    async () => runJsonTool(() => catalog.listQueries()),
+  );
+  server.registerTool(
+    "read_query",
+    {
+      description:
+        "Read one query's SQL by inline block name or /queries/<path>; pass page to choose between equal inline names.",
+      inputSchema: {
+        name: z
+          .string()
+          .describe("Inline block name or /queries/<path> from list_queries"),
+        page: z
+          .string()
+          .optional()
+          .describe("Page route to disambiguate an inline block name"),
+      },
+    },
+    async ({ name, page }) => runTextTool(() => catalog.readQuery(name, page)),
+  );
+}
+
+function registerSourceTools(server: McpServer, catalog: ProjectCatalog): void {
+  server.registerTool(
+    "list_sources",
+    {
+      description:
+        "List declared sources, sql: tables and data/ files in the project.",
+    },
+    async () => runJsonTool(() => catalog.listSources()),
+  );
+  server.registerTool(
+    "read_source",
+    {
+      description:
+        "Read a source or table definition, or a text data/ file; pass kind (and page for a page table) to disambiguate.",
+      inputSchema: {
+        name: z
+          .string()
+          .describe("Source, table or data/ file name from list_sources"),
+        kind: z
+          .enum(["source", "table", "file"])
+          .optional()
+          .describe("Kind to choose when the name matches more than one"),
+        page: z
+          .string()
+          .optional()
+          .describe("Page route to choose between page tables"),
+      },
+    },
+    async ({ name, kind, page }) =>
+      runTextTool(() => catalog.readSource(name, kind, page)),
+  );
+}
+
+type ToolResult = {
+  content: [{ type: "text"; text: string }];
+  isError?: boolean;
+};
+
+async function runJsonTool(run: () => Promise<unknown>): Promise<ToolResult> {
+  return runTextTool(async () => JSON.stringify(await run(), null, 2));
+}
+
+async function runTextTool(run: () => Promise<string>): Promise<ToolResult> {
+  try {
+    return { content: [{ type: "text", text: await run() }] };
+  } catch (error) {
+    return {
+      isError: true,
+      content: [{ type: "text", text: errorMessage(error) }],
+    };
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function writeJsonRpcError(
