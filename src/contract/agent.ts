@@ -71,6 +71,68 @@ export interface PageFiltersResult {
   readonly filters: readonly PageFilterState[];
 }
 
+/** One column a table tool can sort by, as the table header labels it. */
+export interface PageTableColumnState {
+  readonly id: string;
+  readonly title: string;
+}
+
+/** The direction a table is sorted by; absent sort means the query order. */
+export interface PageTableSortState {
+  readonly column: string;
+  readonly direction: "asc" | "desc";
+}
+
+/** One table mounted on the open page, as `list_tables` reports it. */
+export interface PageTableState {
+  /** The id `sort_table` and `paginate_table` take. */
+  readonly id: string;
+  /** The named sql fence the table renders. */
+  readonly name: string;
+  /** The visible columns, in header order; only these can be sorted by. */
+  readonly columns: readonly PageTableColumnState[];
+  readonly sort: PageTableSortState | null;
+  /** The 1-based page shown; a sort always returns to 1. */
+  readonly page: number;
+  readonly pageCount: number;
+  readonly rowCount: number;
+}
+
+/** Result of `list_tables`. */
+export interface PageTablesResult {
+  readonly tables: readonly PageTableState[];
+}
+
+/** Result of `sort_table` and `paginate_table`: the table's state after it. */
+export interface PageTableResult {
+  readonly table: PageTableState;
+}
+
+/** One ranked page match, as `search_pages` reports it. */
+export interface PageSearchMatch {
+  /** The page route, as `open_page` takes it. */
+  readonly route: string;
+  readonly title: string;
+}
+
+/** Result of `search_pages`: the text the box holds and its ranked matches. */
+export interface PageSearchState {
+  readonly query: string;
+  readonly results: readonly PageSearchMatch[];
+}
+
+/**
+ * The open page's reader-facing settings, as `read_chrome` reports them: the
+ * mode the header's theme toggle shows and the language the page renders in.
+ */
+export interface PageChromeState {
+  readonly theme: AgentThemeMode;
+  /** The language the page renders; absent when the project declares none. */
+  readonly language?: string;
+  /** Every language the project declares, in `translations.yaml` order. */
+  readonly languages: readonly string[];
+}
+
 /** A runtime theme mode; `system` belongs to config, not a live override. */
 export type AgentThemeMode = "light" | "dark";
 

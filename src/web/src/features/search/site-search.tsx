@@ -9,6 +9,7 @@ import {
 import { Autocomplete } from "../../components/autocomplete";
 import { fieldBox } from "../../components/field-surface";
 import { usePageLanguage } from "../chrome/page-language";
+import { useWebMcpSearchTools } from "../webmcp/webmcp-search-tools";
 import type {
   LoadPageSearchDocuments,
   PageIndexState,
@@ -26,7 +27,9 @@ import { useSearchShortcut } from "./use-search-shortcut";
  * Escape clears it, then leaves it. `onSearchingChange` reports when a
  * query starts and ends, so the host can hide what the results replace.
  * The documents load on first focus through `loadDocuments`; the box
- * searches those in the page's language, and follows their updates.
+ * searches those in the page's language, and follows their updates. It also
+ * registers the `search_pages` WebMCP tool, which types into this box and
+ * answers what it ranks.
  *
  * @example
  * <SiteSearch loadDocuments={documents.load} onNavigate={closeDrawer} onReveal={openDrawer} onSearchingChange={setSearching} />
@@ -46,7 +49,16 @@ export function SiteSearch({
   useSearchShortcut(inputRef, onReveal);
   const shortcut = useShortcutLabel();
   const { query, searching, changeQuery } = useSearchQuery(onSearchingChange);
-  const { state, prepare } = usePageIndex(loadDocuments, usePageLanguage());
+  const { state, prepare, find } = usePageIndex(
+    loadDocuments,
+    usePageLanguage(),
+  );
+  useWebMcpSearchTools((text) => {
+    changeQuery(text);
+    // A blank query clears the box, the Escape a reader presses; loading the
+    // documents to search nothing would download them for no result.
+    return isQuery(text) ? find(text) : Promise.resolve([]);
+  });
   const results = useMemo(
     () =>
       state.status === "ready" && searching ? state.index.search(query) : [],

@@ -13,7 +13,11 @@ import {
   test,
 } from "./dev-server.fixture.js";
 import { expectProbeSurvived } from "./in-place-edit.js";
-import { chooseLanguage, documentLanguage } from "./language-menu.js";
+import {
+  chooseLanguage,
+  documentLanguage,
+  expectCheckedLanguage,
+} from "./language-menu.js";
 import { breakPageSource } from "./source-position.js";
 
 // The /weekly-review headings and titles the example project reads from
@@ -153,11 +157,7 @@ test("picking Français in the header menu translates the page in place and keep
   await expect(westOrders(page).locator("tbody td").first()).toHaveText(
     "l'Ouest",
   );
-  await page.getByRole("button", { name: "Language" }).click();
-  await expect(
-    page.getByRole("menuitemradio", { name: "Français" }),
-  ).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("Escape");
+  await expectCheckedLanguage(page, "Français");
 
   await page.reload();
   await expect(headings(page)).toHaveText(FR_HEADINGS);

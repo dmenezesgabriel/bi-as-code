@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import type { BiacConfig } from "virtual:biac-config";
 import { applyAgentTheme, clearAgentTheme } from "../agent/theme-override";
 import { stubMatchMedia } from "./match-media.stub";
@@ -11,11 +12,27 @@ import { useTheme } from "./use-theme";
  * persisted key alongside the returned value.
  */
 function Probe({ configTheme }: { configTheme: BiacConfig["theme"] }) {
-  const { mode, toggle } = useTheme(configTheme);
+  const { mode, toggle, choose } = useTheme(configTheme);
+  const [chosen, setChosen] = useState("");
   return (
-    <button type="button" data-testid="mode" data-mode={mode} onClick={toggle}>
-      {mode}
-    </button>
+    <>
+      <button
+        type="button"
+        data-testid="mode"
+        data-mode={mode}
+        onClick={toggle}
+      >
+        {mode}
+      </button>
+      <button
+        type="button"
+        data-testid="choose-dark"
+        onClick={() => setChosen(choose("dark"))}
+      >
+        choose dark
+      </button>
+      <output data-testid="chosen">{chosen}</output>
+    </>
   );
 }
 
@@ -92,5 +109,29 @@ describe("useTheme", () => {
     expect(mode()).toBe("dark");
     expect(document.documentElement).toHaveClass("dark");
     expect(window.localStorage.getItem("biac.theme")).toBe("light");
+  });
+
+  it("choose applies and persists an explicit mode, answering with it", () => {
+    render(<Probe configTheme="light" />);
+
+    fireEvent.click(screen.getByTestId("choose-dark"));
+
+    expect(mode()).toBe("dark");
+    expect(document.documentElement).toHaveClass("dark");
+    expect(window.localStorage.getItem("biac.theme")).toBe("dark");
+    expect(screen.getByTestId("chosen")).toHaveTextContent("dark");
+  });
+
+  it("choose answers with the agent preview's mode while it holds the page", () => {
+    render(<Probe configTheme="light" />);
+    act(() => {
+      applyAgentTheme({ mode: "light" });
+    });
+
+    fireEvent.click(screen.getByTestId("choose-dark"));
+
+    expect(mode()).toBe("light");
+    expect(screen.getByTestId("chosen")).toHaveTextContent("light");
+    expect(window.localStorage.getItem("biac.theme")).toBe("dark");
   });
 });

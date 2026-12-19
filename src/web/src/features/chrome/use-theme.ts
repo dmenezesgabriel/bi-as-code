@@ -20,13 +20,18 @@ const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
  * index.html already applied the pre-paint choice, so the effect only
  * reasserts it.
  *
+ * `choose` picks a mode explicitly, the way the header toggle reaches one
+ * by flipping; it answers with the mode the page shows once the change
+ * commits, so a live agent preview that holds the document keeps its say.
+ *
  * @example
- * const { mode, toggle } = useTheme(site.theme);
+ * const { mode, toggle, choose } = useTheme(site.theme);
  * <ThemeToggle mode={mode} onToggle={toggle} />
  */
 export function useTheme(configTheme: BiacConfig["theme"]): {
   mode: ThemeMode;
   toggle: () => void;
+  choose: (mode: ThemeMode) => ThemeMode;
 } {
   const systemDark = useMediaQuery(SYSTEM_DARK_QUERY);
   const [stored, setStored] = useState<ThemeMode | null>(readStoredTheme);
@@ -35,11 +40,15 @@ export function useTheme(configTheme: BiacConfig["theme"]): {
 
   useEffect(() => applyTheme(mode), [mode]);
 
-  function toggle() {
-    const next: ThemeMode = mode === "dark" ? "light" : "dark";
+  function choose(next: ThemeMode): ThemeMode {
     setStored(next);
     writeStoredTheme(next);
+    return override ?? next;
   }
 
-  return { mode, toggle };
+  function toggle() {
+    choose(mode === "dark" ? "light" : "dark");
+  }
+
+  return { mode, toggle, choose };
 }

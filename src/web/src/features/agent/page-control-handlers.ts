@@ -1,8 +1,4 @@
-import type {
-  PageFiltersResult,
-  PageFilterState,
-  PageRouteResult,
-} from "@contract/agent";
+import type { PageFiltersResult, PageRouteResult } from "@contract/agent";
 import {
   CLEAR_FILTER_TOOL,
   LIST_FILTERS_TOOL,
@@ -12,8 +8,14 @@ import {
   SET_FILTER_TOOL,
   parsePageControlParams,
 } from "@contract/page-controls";
-import type { Filter } from "../filters/filter";
+import {
+  clearFilterFromToolParams,
+  readFilterStates,
+  resetFiltersFromTool,
+  setFilterFromToolParams,
+} from "../filters/filter-tool-actions";
 import type { Filters } from "../filters/filters";
+import { routeWithLeadingSlash } from "../pages/route-of-pathname";
 import type { AgentBridgeHandlers } from "./agent-bridge";
 import {
   readPageControls,
@@ -56,7 +58,7 @@ async function openPage(
 ): Promise<PageRouteResult> {
   const { route } = parsePageControlParams(OPEN_PAGE_TOOL, params);
   const router = requireRouter(readControls());
-  const target = withLeadingSlash(route);
+  const target = routeWithLeadingSlash(route);
   await router.navigate(target);
   return { route: target };
 }
@@ -72,35 +74,37 @@ function reloadPage(readControls: PageControlsProvider): PageRouteResult {
 
 function listFilters(readControls: PageControlsProvider): PageFiltersResult {
   const { router, filters } = requirePage(readControls);
-  return { route: router.currentRoute(), filters: filterStates(filters) };
+  return { route: router.currentRoute(), filters: readFilterStates(filters) };
 }
 
 function setFilter(
   readControls: PageControlsProvider,
   params: unknown,
 ): PageFiltersResult {
-  const { id, value } = parsePageControlParams(SET_FILTER_TOOL, params);
   const { router, filters } = requirePage(readControls);
-  const filter = requireFilter(filters, id, SET_FILTER_TOOL.name);
-  filter.applySerialized(value);
-  return { route: router.currentRoute(), filters: filterStates(filters) };
+  return {
+    route: router.currentRoute(),
+    filters: setFilterFromToolParams(filters, params),
+  };
 }
 
 function clearFilter(
   readControls: PageControlsProvider,
   params: unknown,
 ): PageFiltersResult {
-  const { id } = parsePageControlParams(CLEAR_FILTER_TOOL, params);
   const { router, filters } = requirePage(readControls);
-  const filter = requireFilter(filters, id, CLEAR_FILTER_TOOL.name);
-  filter.applySerialized(undefined);
-  return { route: router.currentRoute(), filters: filterStates(filters) };
+  return {
+    route: router.currentRoute(),
+    filters: clearFilterFromToolParams(filters, params),
+  };
 }
 
 function resetFilters(readControls: PageControlsProvider): PageFiltersResult {
   const { router, filters } = requirePage(readControls);
-  filters.resetAll();
-  return { route: router.currentRoute(), filters: filterStates(filters) };
+  return {
+    route: router.currentRoute(),
+    filters: resetFiltersFromTool(filters),
+  };
 }
 
 function requirePage(readControls: PageControlsProvider): MountedPage {
@@ -123,27 +127,4 @@ function requireFilters(controls: MountedPageControls): Filters {
   throw new Error(
     "No page filters are mounted in the connected tab; wait for the page to finish loading and retry",
   );
-}
-
-function requireFilter(filters: Filters, id: string, tool: string): Filter {
-  const filter = filters.get(id);
-  if (filter !== undefined) return filter;
-  const available = filters.list().map((item) => item.id);
-  const known = available.length > 0 ? available.join(", ") : "none";
-  throw new Error(
-    `Unknown filter id ${JSON.stringify(id)} for ${tool}; available ids: ${known}`,
-  );
-}
-
-function filterStates(filters: Filters): readonly PageFilterState[] {
-  return filters.list().map((filter) => ({
-    id: filter.id,
-    serializedValue: filter.serializedValue,
-    applied: filter.isApplied,
-  }));
-}
-
-function withLeadingSlash(route: string): string {
-  if (route.startsWith("/")) return route;
-  return `/${route}`;
 }

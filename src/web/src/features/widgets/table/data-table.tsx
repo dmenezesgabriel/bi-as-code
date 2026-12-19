@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDownIcon,
   ArrowUpDownIcon,
@@ -12,6 +12,11 @@ import {
 import { Button } from "../../../components/button";
 import { cn } from "../../../lib/cn";
 import type { Row } from "../../data/types";
+import { useRegisterTableControl } from "../../webmcp/webmcp-table-tools";
+import type {
+  TableControlHandle,
+  TableControlReadout,
+} from "../../webmcp/table-control-registry";
 import {
   clearColumnWidth,
   moveColumn,
@@ -50,7 +55,10 @@ const ALIGN_CLASS: Record<ColumnAlign, string> = {
  * column shows under its humanized name with numbers as `num0`. Sort
  * always compares the raw values, never the formatted text. A download
  * button under the table saves every row, in the current sort and column
- * order and under the shown column titles, as `<downloadName>.csv`.
+ * order and under the shown column titles, as `<downloadName>.csv`. The
+ * table registers its sort and page with the page's table registry, which
+ * exposes them to an in-browser agent through `sort_table` and
+ * `paginate_table`, so a tool call reaches the state a click does.
  *
  * @example
  * <DataTable rows={result.rows} downloadName="orders" pageSize={25} />
@@ -104,13 +112,53 @@ export function DataTable({
     () => (sort === null ? rows : sortRows(rows, sort)),
     [rows, sort],
   );
-
-  if (rows.length === 0) return <TableEmpty />;
-
   const pageCount = Math.ceil(rows.length / pageSize);
   // `page` can outlive the data: when a `{{params}}` re-run shrinks `rows`,
   // the view clamps to the last available page instead of rendering nothing.
-  const current = Math.min(page, pageCount - 1);
+  // An empty result floors the clamp at zero; its body never renders.
+  const current = Math.min(page, Math.max(pageCount - 1, 0));
+  const readout = useRef<TableControlReadout>({
+    name: downloadName,
+    columns: [],
+    sort: null,
+    page: 1,
+    pageCount: 0,
+    rowCount: 0,
+  });
+  // Published after commit, not during render: the table tools answer from
+  // the state a reader sees. A ref keeps the handle's identity stable, so the
+  // page does not re-register three tools on every sort, page or filter change.
+  useEffect(() => {
+    readout.current = {
+      name: downloadName,
+      columns: shown.map((column) => ({ id: column.id, title: column.title })),
+      sort,
+      page: current + 1,
+      pageCount,
+      rowCount: rows.length,
+    };
+  });
+  const tableControl = useMemo<TableControlHandle>(
+    () => ({
+      name: downloadName,
+      read: () => readout.current,
+      sort: (column, direction) => {
+        const next = direction === null ? null : { column, direction };
+        setSort(next);
+        setPage(0);
+        return { ...readout.current, sort: next, page: 1 };
+      },
+      goToPage: (target) => {
+        setPage(target - 1);
+        return { ...readout.current, page: target };
+      },
+    }),
+    [downloadName],
+  );
+  useRegisterTableControl(rows.length === 0 ? undefined : tableControl);
+
+  if (rows.length === 0) return <TableEmpty />;
+
   const visible = sorted.slice(current * pageSize, (current + 1) * pageSize);
 
   const onSort = (column: string) => {

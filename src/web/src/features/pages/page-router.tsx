@@ -3,6 +3,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  useRouter,
   type AnyRoute,
   type AnyRootRoute,
   type RouterHistory,
@@ -19,7 +20,7 @@ import { MarkdownPage } from "./markdown-page";
 import { NotFoundPage } from "./not-found-page";
 import { PageBrandStyle } from "./page-brand-style";
 import { PageError } from "./page-error";
-import { PAGE_URL_TRAILING_SLASH } from "./route-of-pathname";
+import { PAGE_URL_TRAILING_SLASH, routeOfPathname } from "./route-of-pathname";
 import {
   clearRouteChunkReload,
   recoverRouteChunkOnce,
@@ -32,6 +33,11 @@ import type {
 } from "./types";
 import type { BiacConfig } from "virtual:biac-config";
 import type { NavTree } from "virtual:biac-pages";
+import {
+  navigationPages,
+  type PageNavigationPort,
+} from "../webmcp/navigation-webmcp-tools";
+import { WebMcpNavigationTools } from "../webmcp/webmcp-navigation-tools";
 
 /**
  * Builds the SPA router from the page manifest: one code-based route per
@@ -75,13 +81,14 @@ export function buildPageRouter(
   const reload = reloadPage ?? reloadWindow;
   const rootRoute = createRootRoute({
     component: () => (
-      <AppShell
+      <PageRoot
         tree={navTree}
         site={site}
         pages={pages}
         languages={languages}
         loadSearchDocuments={loadSearchDocuments}
         editable={pageSource !== undefined}
+        reload={reload}
       />
     ),
     notFoundComponent: NotFoundPage,
@@ -185,6 +192,56 @@ function pageRoute(
 
 function reloadWindow(): void {
   window.location.reload();
+}
+
+type PageRootProps = {
+  tree: NavTree;
+  site: BiacConfig;
+  pages: LoadablePageEntry[];
+  languages: DeclaredLanguages | undefined;
+  loadSearchDocuments: LoadPageSearchDocuments | undefined;
+  editable: boolean;
+  reload: () => void;
+};
+
+/**
+ * The root route renders the app chrome and mounts the router-level WebMCP
+ * navigation tools, so a tab can list and open pages as its sidebar links
+ * do. The port is memoized because the effect publishing the tools keys on
+ * its identity; a fresh one per navigation would re-register duplicates.
+ */
+function PageRoot({
+  tree,
+  site,
+  pages,
+  languages,
+  loadSearchDocuments,
+  editable,
+  reload,
+}: PageRootProps) {
+  const router = useRouter();
+  const port = useMemo<PageNavigationPort>(
+    () => ({
+      pages: navigationPages(tree),
+      navigate: (route) => router.navigate({ to: route }),
+      reload,
+      currentRoute: () => routeOfPathname(router.state.location.pathname),
+    }),
+    [router, tree, reload],
+  );
+  return (
+    <>
+      <WebMcpNavigationTools port={port} />
+      <AppShell
+        tree={tree}
+        site={site}
+        pages={pages}
+        languages={languages}
+        loadSearchDocuments={loadSearchDocuments}
+        editable={editable}
+      />
+    </>
+  );
 }
 
 type CompiledPageProps = {
