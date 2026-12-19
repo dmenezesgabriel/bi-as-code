@@ -68,6 +68,35 @@ describe("filter scope invariants", () => {
     );
   });
 
+  it("lists each id once and resolves every listed filter through get", () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(seedId, { minLength: 0, maxLength: 4 }),
+        fc.array(fc.stringMatching(/^p_[a-z]{1,6}$/), { maxLength: 4 }),
+        (seedIds, pageIds) => {
+          const page = new Filters(new FakeFilterUrlPort(""));
+          for (const id of pageIds) page.ensure(id);
+          const seeds: Record<
+            string,
+            { column: string; initialValue: string }
+          > = {};
+          for (const id of seedIds)
+            seeds[id] = { column: id, initialValue: "s" };
+          const scope = page.scoped(seeds);
+
+          const listed = scope.list();
+          const ids = listed.map((filter) => filter.id);
+
+          expect(new Set(ids).size).toBe(ids.length);
+          for (const filter of listed)
+            expect(scope.get(filter.id)).toBe(filter);
+          const expected = new Set([...pageIds, ...seedIds]);
+          expect(new Set(ids)).toEqual(expected);
+        },
+      ),
+    );
+  });
+
   it("resolves an unseeded id to the page's own objects from any depth", () => {
     fc.assert(
       fc.property(

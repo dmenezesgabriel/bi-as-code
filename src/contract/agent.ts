@@ -51,3 +51,112 @@ export type AgentBridgeResponse<Result = unknown> =
       readonly ok: false;
       readonly error: AgentBridgeError;
     };
+
+/** Result of `open_page` and `reload_page`: the route the tab is on. */
+export interface PageRouteResult {
+  readonly route: string;
+}
+
+/** One filter or input on the open page, as `list_filters` reports it. */
+export interface PageFilterState {
+  readonly id: string;
+  /** URL-param form of the held value; absent while the filter is cleared. */
+  readonly serializedValue?: string;
+  readonly applied: boolean;
+}
+
+/** Result of `list_filters` and the page-control mutations. */
+export interface PageFiltersResult {
+  readonly route: string;
+  readonly filters: readonly PageFilterState[];
+}
+
+/** A runtime theme mode; `system` belongs to config, not a live override. */
+export type AgentThemeMode = "light" | "dark";
+
+/** The configured default theme mode, including system following. */
+export type AgentConfigTheme = AgentThemeMode | "system";
+
+/** A named system font stack accepted by the brand. */
+export type AgentFontStack = "sans-serif" | "serif" | "mono";
+
+/** One colour per mode as validated in the brand. */
+export interface AgentModeColour {
+  readonly light: string;
+  readonly dark: string;
+}
+
+/** A validated brand palette, contrast-checked and lower-cased by the loader. */
+export interface AgentBrandTheme {
+  readonly colors: {
+    readonly primary?: AgentModeColour;
+    readonly background?: AgentModeColour;
+    readonly positive?: AgentModeColour;
+    readonly negative?: AgentModeColour;
+    readonly field?: AgentModeColour;
+    readonly sidebar?: AgentModeColour;
+  };
+  readonly palette: {
+    readonly light?: readonly string[];
+    readonly dark?: readonly string[];
+  };
+  readonly scale: {
+    readonly light?: readonly string[];
+    readonly dark?: readonly string[];
+  };
+  readonly fonts: {
+    readonly body?: AgentFontStack;
+    readonly heading?: AgentFontStack;
+    readonly code?: AgentFontStack;
+  };
+  readonly fontSize?: number;
+  readonly radius?: string;
+}
+
+/** Parameters of the browser bridge's runtime theme read. */
+export interface AgentThemeRuntimeParams {
+  readonly tokenNames: readonly string[];
+}
+
+/** Parameters of the browser bridge's validated theme application. */
+export interface AgentApplyThemeParams extends AgentThemeRuntimeParams {
+  readonly mode?: AgentThemeMode;
+  readonly brand?: AgentBrandTheme;
+  readonly css?: string;
+}
+
+/** What the open browser tab currently has applied. */
+export interface AgentThemeRuntime {
+  readonly mode: AgentThemeMode;
+  readonly previewActive: boolean;
+  readonly previewBrand?: AgentBrandTheme;
+  readonly tokens: Readonly<Record<string, string>>;
+}
+
+/** Result of `get_theme` and `set_theme`. */
+export interface AgentThemeResult {
+  readonly configMode: AgentConfigTheme;
+  readonly resolvedMode: AgentThemeMode;
+  readonly configBrand: AgentBrandTheme;
+  readonly effectiveBrand: AgentBrandTheme;
+  readonly previewActive: boolean;
+  readonly tokens: Readonly<Record<string, string>>;
+}
+
+/** Parameters of `write_theme_to_config`: the previewed change to persist. */
+export interface AgentWriteThemeParams {
+  readonly mode?: AgentThemeMode;
+  readonly brand?: Readonly<Record<string, unknown>>;
+}
+
+/** Result of `write_theme_to_config` after the atomic config write. */
+export interface AgentWriteThemeResult {
+  readonly configMode: AgentConfigTheme;
+  readonly configBrand: AgentBrandTheme;
+  readonly reloaded: true;
+}
+
+/** Browser bridge method that reads the applied theme and computed tokens. */
+export const AGENT_THEME_RUNTIME_METHOD = "read_theme";
+/** Browser bridge method that applies server-validated theme values. */
+export const AGENT_THEME_APPLY_METHOD = "apply_theme";

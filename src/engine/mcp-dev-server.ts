@@ -14,7 +14,12 @@ import {
   type RunQueryParams,
   type RunQueryResult,
 } from "../contract/agent.js";
+import {
+  PAGE_CONTROL_TOOLS,
+  type PageControlInputSchema,
+} from "../contract/page-controls.js";
 import type { AgentBridge } from "./agent-bridge.js";
+import { createThemeToolHandlers } from "./agent-theme.js";
 import { errorCatalog } from "./error-catalog.js";
 import type { ProjectContext } from "./project-context.js";
 import { projectCatalog, type ProjectCatalog } from "./project-catalog.js";
@@ -141,6 +146,7 @@ function createMcpServer(
   registerSourceTools(server, catalog);
   registerErrorTools(server, context);
   registerAgentTools(server, bridge);
+  registerThemeTools(server, context, bridge);
   return server;
 }
 
@@ -264,6 +270,92 @@ function registerAgentTools(server: McpServer, bridge: AgentBridge): void {
         } satisfies RunQueryParams),
       ),
   );
+  registerPageControlTools(server, bridge);
+}
+
+function registerThemeTools(
+  server: McpServer,
+  context: ProjectContext,
+  bridge: AgentBridge,
+): void {
+  const tools = createThemeToolHandlers(
+    () => context.getConfig(),
+    bridge,
+    context.paths.configFile,
+  );
+  server.registerTool(
+    "get_theme",
+    {
+      description:
+        "Read the configured theme and brand, the open page's resolved mode, the effective preview brand and computed token values.",
+    },
+    async () => runJsonTool(() => tools.getTheme()),
+  );
+  server.registerTool(
+    "set_theme",
+    {
+      description:
+        "Preview a validated runtime theme change on the open page: mode (light or dark) and/or a partial brand patch merged over the current preview. Does not write biac.config.ts or stored preferences.",
+      inputSchema: {
+        mode: z
+          .enum(["light", "dark"])
+          .optional()
+          .describe("Runtime mode to preview on the open page"),
+        brand: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(
+            "Partial brand patch; objects merge recursively, arrays and scalars replace",
+          ),
+      },
+    },
+    async (params) => runJsonTool(() => tools.setTheme(params)),
+  );
+  server.registerTool(
+    "write_theme_to_config",
+    {
+      description:
+        "Persist a validated mode and/or partial brand patch to biac.config.ts, merging brand over the disk config and preserving comments and unrelated keys; the dev server reloads open pages.",
+      inputSchema: {
+        mode: z
+          .enum(["light", "dark"])
+          .optional()
+          .describe("Config theme mode to persist"),
+        brand: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(
+            "Partial brand patch; objects merge recursively, arrays and scalars replace",
+          ),
+      },
+    },
+    async (params) => runJsonTool(() => tools.writeThemeToConfig(params)),
+  );
+}
+
+function registerPageControlTools(
+  server: McpServer,
+  bridge: AgentBridge,
+): void {
+  for (const tool of PAGE_CONTROL_TOOLS) {
+    server.registerTool(
+      tool.name,
+      {
+        description: tool.description,
+        inputSchema: zodShape(tool.inputSchema),
+      },
+      async (params) => runJsonTool(() => bridge.request(tool.name, params)),
+    );
+  }
+}
+
+function zodShape(schema: PageControlInputSchema): Record<string, z.ZodType> {
+  const shape: Record<string, z.ZodType> = {};
+  for (const [name, property] of Object.entries(schema.properties)) {
+    const field = z.string().describe(property.description);
+    shape[name] = schema.required.includes(name) ? field : field.optional();
+  }
+  return shape;
 }
 
 type ToolResult = {
