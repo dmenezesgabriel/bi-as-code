@@ -209,6 +209,20 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
     drawn: [],
   },
   {
+    route: "/layout/page-break",
+    file: "pages/layout/page-break.md",
+    // A PageBreak draws nothing on screen, so the page is held to the
+    // shared no-alert, no-scroll checks only.
+    drawn: [],
+  },
+  {
+    route: "/layout/print-group",
+    file: "pages/layout/print-group.md",
+    // A PrintGroup draws no mark of its own; its examples' chart and
+    // filter bar are other widgets' marks.
+    drawn: [],
+  },
+  {
     route: "/layout/details",
     file: "pages/layout/details.md",
     // The disclosure trigger is the one expandable control a Details draws;

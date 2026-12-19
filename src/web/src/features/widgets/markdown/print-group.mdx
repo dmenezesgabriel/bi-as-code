@@ -1,0 +1,26 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as PrintGroupStories from "./print-group.stories";
+
+<Meta of={PrintGroupStories} />
+
+# Print group
+
+`<PrintGroup>` keeps its children together on one sheet, and `hide` leaves the whole group out of a printed copy while the page keeps it on screen. It draws nothing itself.
+
+The reader-facing reference is `docs/pages/layout/print-group.md` (`/layout/print-group` in `bin/biac dev docs`); each example there has a story here.
+
+## Examples
+
+### Keep a block together
+
+<Canvas of={PrintGroupStories.Default} />
+
+### Leave a block off paper
+
+<Canvas of={PrintGroupStories.HiddenFromPaper} />
+
+## Props
+
+| Prop   | Type    | Default | What it does                                  |
+| ------ | ------- | ------- | --------------------------------------------- |
+| `hide` | boolean | `false` | Leave the group out of a printed or PDF copy. |
