@@ -132,7 +132,7 @@ A coding agent connected to `bin/biac dev`'s MCP endpoint can list and read the 
 - [x] T2 — Add `src/engine/project-catalog.ts` with `listPages`, `readPage`, `listQueries`, `readQuery`, `listSources`, `readSource` over existing readers; property tests for path containment/route resolution and unit tests for shapes and unknown-name errors; register `list_pages`, `read_page`, `list_queries`, `read_query`, `list_sources`, `read_source`.
 - [x] T3 — Add `src/engine/error-catalog.ts` compiling every page plus config, translations, route, internal-link and image checks; register `get_errors`; integration test on a fixture with one broken page and one clean state.
 - [x] T4 — Add `src/contract/agent.ts` bridge envelope and `src/engine/agent-bridge.ts` over Vite HMR custom events with 2 s timeout and "no open page" error; unit tests with a fake hot channel; add `src/web/src/features/agent/agent-bridge.ts` installed only under `import.meta.hot`, with unit tests.
-- [ ] T5 — Relay `run_query`: web handler over `DuckDbService` (`queryRows`/`toRows`), single `SELECT`/`WITH` guard, limit default 100 max 1000, `{ columns, rows, truncated }`; server tool registration; unit tests for guard/limit; e2e-browser test on `bin/biac dev` calling `run_query` over HTTP and asserting rows and refusals. Close with a `playwright-cli` pass and the demo above.
+- [x] T5 — Relay `run_query`: web handler over `DuckDbService` (`queryRows`/`toRows`), single `SELECT`/`WITH` guard, limit default 100 max 1000, `{ columns, rows, truncated }`; server tool registration; unit tests for guard/limit; e2e-browser test on `bin/biac dev` calling `run_query` over HTTP and asserting rows and refusals. Close with a `playwright-cli` pass and the demo above.
 
 ## Out of scope
 

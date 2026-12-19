@@ -1,8 +1,7 @@
 import { request } from "node:http";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { describe, expect, it } from "vitest";
 import { registerDevServerLifecycle } from "../lib/dev-server-suite.js";
+import { connectMcpClient, toolText } from "../lib/mcp-client.js";
 import {
   listenPagesServer,
   makePagesServer,
@@ -54,32 +53,6 @@ async function startSite(
   return { url: listener.url, root };
 }
 
-async function connectClient(url: string): Promise<Client> {
-  const client = new Client({ name: "biac-test", version: "0.0.0" });
-  const transport = new StreamableHTTPClientTransport(new URL(`${url}/mcp`));
-  await client.connect(transport);
-  return client;
-}
-
-type ToolResult = Awaited<ReturnType<Client["callTool"]>>;
-
-function textOf(result: ToolResult): string {
-  const content = (result as { content?: unknown }).content;
-  const first = Array.isArray(content) ? content[0] : undefined;
-  if (!isTextBlock(first)) {
-    throw new Error(
-      `Expected text tool content, got ${JSON.stringify(content)}`,
-    );
-  }
-  return first.text;
-}
-
-function isTextBlock(value: unknown): value is { type: "text"; text: string } {
-  if (typeof value !== "object" || value === null) return false;
-  const block = value as { type?: unknown; text?: unknown };
-  return block.type === "text" && typeof block.text === "string";
-}
-
 function postMcp(
   url: string,
   headers: Record<string, string> = {},
@@ -126,7 +99,7 @@ function statusWithHost(baseUrl: string, host: string): Promise<number> {
 describe("biac dev MCP endpoint", () => {
   it("initializes over Streamable HTTP and lists the project catalog tools", async () => {
     const site = await startSite();
-    const client = await connectClient(site.url);
+    const client = await connectMcpClient(site.url);
 
     const tools = await client.listTools();
     await client.close();
@@ -139,7 +112,38 @@ describe("biac dev MCP endpoint", () => {
       "read_page",
       "read_query",
       "read_source",
+      "run_query",
     ]);
+  });
+
+  it("returns a tool error naming the dev URL when no browser page is open", async () => {
+    const site = await startSite();
+    const client = await connectMcpClient(site.url);
+
+    const result = await client.callTool({
+      name: "run_query",
+      arguments: { sql: "select 1" },
+    });
+    await client.close();
+
+    expect(result.isError).toBe(true);
+    expect(toolText(result)).toMatch(
+      /^No open biac page is connected; open http:\/\/localhost:\d+\/ in a browser and retry$/,
+    );
+  });
+
+  it("refuses a run_query limit beyond the schema maximum", async () => {
+    const site = await startSite();
+    const client = await connectMcpClient(site.url);
+
+    const result = await client.callTool({
+      name: "run_query",
+      arguments: { sql: "select 1", limit: 1001 },
+    });
+    await client.close();
+
+    expect(result.isError).toBe(true);
+    expect(toolText(result)).toContain("1000");
   });
 
   it("lists a broken page and returns an empty list once fixed", async () => {
@@ -147,13 +151,13 @@ describe("biac dev MCP endpoint", () => {
       "pages/index.md": "# Home\n",
       "pages/broken.md": "---\ntitle: Broken\n---\n\n# Broken\n\n<Callout\n",
     });
-    const client = await connectClient(site.url);
+    const client = await connectMcpClient(site.url);
 
     const broken = await client.callTool({
       name: "get_errors",
       arguments: {},
     });
-    const errors = JSON.parse(textOf(broken)) as unknown[];
+    const errors = JSON.parse(toolText(broken)) as unknown[];
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatchObject({
       file: "pages/broken.md",
@@ -168,12 +172,12 @@ describe("biac dev MCP endpoint", () => {
     });
     await client.close();
 
-    expect(JSON.parse(textOf(fixed))).toEqual([]);
+    expect(JSON.parse(toolText(fixed))).toEqual([]);
   });
 
   it("round-trips every project catalog tool over Streamable HTTP", async () => {
     const site = await startSite(CATALOG_FILES);
-    const client = await connectClient(site.url);
+    const client = await connectMcpClient(site.url);
 
     const pages = await client.callTool({ name: "list_pages", arguments: {} });
     const source = await client.callTool({
@@ -202,12 +206,12 @@ describe("biac dev MCP endpoint", () => {
     });
     await client.close();
 
-    expect(JSON.parse(textOf(pages))).toEqual([
+    expect(JSON.parse(toolText(pages))).toEqual([
       { route: "/", file: "pages/index.md", title: "Home" },
       { route: "/weekly", file: "pages/weekly.md", title: "Weekly" },
     ]);
-    expect(textOf(source)).toBe(CATALOG_FILES["pages/weekly.md"]);
-    expect(JSON.parse(textOf(queries))).toEqual({
+    expect(toolText(source)).toBe(CATALOG_FILES["pages/weekly.md"]);
+    expect(JSON.parse(toolText(queries))).toEqual({
       blocks: [{ name: "totals", page: "/weekly", file: "pages/weekly.md" }],
       files: [{ name: "/queries/revenue", file: "queries/revenue.sql" }],
       tables: [
@@ -224,10 +228,10 @@ describe("biac dev MCP endpoint", () => {
         },
       ],
     });
-    expect(textOf(sql)).toBe(
+    expect(toolText(sql)).toBe(
       "select region, count(*) as n from orders group by region order by region",
     );
-    expect(JSON.parse(textOf(sources))).toEqual({
+    expect(JSON.parse(toolText(sources))).toEqual({
       sources: [{ name: "warehouse", url: "data/warehouse.duckdb" }],
       tables: [
         {
@@ -244,17 +248,17 @@ describe("biac dev MCP endpoint", () => {
       ],
       files: ["data/channels.csv", "data/orders.csv"],
     });
-    expect(JSON.parse(textOf(definition))).toEqual({
+    expect(JSON.parse(toolText(definition))).toEqual({
       kind: "source",
       name: "warehouse",
       url: "data/warehouse.duckdb",
     });
-    expect(textOf(data)).toBe("id\n1\n");
+    expect(toolText(data)).toBe("id\n1\n");
   });
 
   it("returns an MCP tool error naming an unknown page route", async () => {
     const site = await startSite();
-    const client = await connectClient(site.url);
+    const client = await connectMcpClient(site.url);
 
     const result = await client.callTool({
       name: "read_page",
@@ -263,7 +267,7 @@ describe("biac dev MCP endpoint", () => {
     await client.close();
 
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('Unknown page route "/missing"');
+    expect(toolText(result)).toContain('Unknown page route "/missing"');
   });
 
   it.each([

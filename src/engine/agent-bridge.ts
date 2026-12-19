@@ -33,6 +33,9 @@ export interface AgentBridge {
   request<Result>(method: string, params: unknown): Promise<Result>;
 }
 
+/** The dev URL a message names, or a getter when the port is only known after listen. */
+export type AgentBridgeDevUrl = string | (() => string);
+
 /** A bridge call that failed before or instead of a successful result. */
 export class AgentBridgeCallError extends Error {
   readonly code: AgentBridgeErrorCode;
@@ -69,7 +72,7 @@ function defaultScheduleTimeout(run: () => void, ms: number): () => void {
  */
 export function createAgentBridge(
   hot: AgentBridgeHotChannel,
-  devUrl: string,
+  devUrl: AgentBridgeDevUrl,
   options: AgentBridgeOptions = {},
 ): AgentBridge {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -77,8 +80,9 @@ export function createAgentBridge(
   const scheduleTimeout = options.scheduleTimeout ?? defaultScheduleTimeout;
   const readyClients = new Set<AgentBridgeClient>();
   const pending = new Map<string, PendingRequest>();
+  const currentUrl = typeof devUrl === "function" ? devUrl : () => devUrl;
   const noPageMessage = () =>
-    `No open biac page is connected; open ${devUrl} in a browser and retry`;
+    `No open biac page is connected; open ${currentUrl()} in a browser and retry`;
 
   const rejectPending = (
     id: string,
@@ -136,7 +140,7 @@ export function createAgentBridge(
             rejectPending(
               id,
               "timeout",
-              `The open biac page did not answer within ${timeoutMs} ms; open ${devUrl} and retry`,
+              `The open biac page did not answer within ${timeoutMs} ms; open ${currentUrl()} and retry`,
             ),
           timeoutMs,
         );

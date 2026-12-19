@@ -54,6 +54,19 @@ export function warmDuckDb(tables: SqlTableMap): void {
 }
 
 /**
+ * The SPA's shared DuckDB service for non-React callers such as the dev agent
+ * bridge. Passing the project's declared sources matches what the provider
+ * hands the same runtime.
+ *
+ * @example
+ * const db = sharedDuckDbService(config.sources);
+ * await db.query("select 1");
+ */
+export function sharedDuckDbService(sources: SourceMap): DuckDbService {
+  return sharedDuckDb(sources).service;
+}
+
+/**
  * Provides the `DuckDbService` the page's queries run against. `db` is a
  * fake for tests and stories; otherwise the provider owns the live
  * DuckDB-WASM runtime (`live`, or one it builds), whose worker is

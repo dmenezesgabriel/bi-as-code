@@ -8,6 +8,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { Connect } from "vite";
 import { z } from "zod";
+import {
+  RUN_QUERY_DEFAULT_LIMIT,
+  RUN_QUERY_MAX_LIMIT,
+  type RunQueryParams,
+  type RunQueryResult,
+} from "../contract/agent.js";
+import type { AgentBridge } from "./agent-bridge.js";
 import { errorCatalog } from "./error-catalog.js";
 import type { ProjectContext } from "./project-context.js";
 import { projectCatalog, type ProjectCatalog } from "./project-catalog.js";
@@ -23,14 +30,15 @@ const SERVER_INFO = { name: "biac-dev", version: "0.2.0" };
  * beyond loopback never exposes the endpoint.
  *
  * @example
- * server.middlewares.use("/mcp", mcpDevServer(context));
+ * server.middlewares.use("/mcp", mcpDevServer(context, bridge));
  */
 export function mcpDevServer(
   context: ProjectContext,
+  bridge: AgentBridge,
 ): Connect.NextHandleFunction {
   const catalog = projectCatalog(context);
   return (req, res, next) => {
-    respondWithMcp(req, res, catalog, context).catch(next);
+    respondWithMcp(req, res, catalog, context, bridge).catch(next);
   };
 }
 
@@ -78,6 +86,7 @@ async function respondWithMcp(
   res: ServerResponse,
   catalog: ProjectCatalog,
   context: ProjectContext,
+  bridge: AgentBridge,
 ): Promise<void> {
   if (!isAllowedMcpRequest(req)) {
     writeJsonRpcError(
@@ -96,7 +105,7 @@ async function respondWithMcp(
     );
     return;
   }
-  await serveMcpRequest(req, res, catalog, context);
+  await serveMcpRequest(req, res, catalog, context, bridge);
 }
 
 async function serveMcpRequest(
@@ -104,8 +113,9 @@ async function serveMcpRequest(
   res: ServerResponse,
   catalog: ProjectCatalog,
   context: ProjectContext,
+  bridge: AgentBridge,
 ): Promise<void> {
-  const server = createMcpServer(catalog, context);
+  const server = createMcpServer(catalog, context, bridge);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -121,6 +131,7 @@ async function serveMcpRequest(
 function createMcpServer(
   catalog: ProjectCatalog,
   context: ProjectContext,
+  bridge: AgentBridge,
 ): McpServer {
   // Declaring `tools` makes the SDK install the tools/list handler now, so
   // tools are advertised as soon as registration completes.
@@ -129,6 +140,7 @@ function createMcpServer(
   registerQueryTools(server, catalog);
   registerSourceTools(server, catalog);
   registerErrorTools(server, context);
+  registerAgentTools(server, bridge);
   return server;
 }
 
@@ -222,6 +234,35 @@ function registerErrorTools(server: McpServer, context: ProjectContext): void {
         "List every project error (config, translations, routes, page compiles, internal links and images) with file, message and position.",
     },
     async () => runJsonTool(() => errorCatalog(context)),
+  );
+}
+
+function registerAgentTools(server: McpServer, bridge: AgentBridge): void {
+  server.registerTool(
+    "run_query",
+    {
+      description:
+        "Run one read-only SELECT or WITH query against the open page's DuckDB runtime; returns columns, rows and whether the result was truncated at the limit.",
+      inputSchema: {
+        sql: z.string().describe("A single read-only SELECT or WITH statement"),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(RUN_QUERY_MAX_LIMIT)
+          .optional()
+          .describe(
+            `Maximum rows to return (default ${RUN_QUERY_DEFAULT_LIMIT}, max ${RUN_QUERY_MAX_LIMIT})`,
+          ),
+      },
+    },
+    async ({ sql, limit }) =>
+      runJsonTool(() =>
+        bridge.request<RunQueryResult>("run_query", {
+          sql,
+          limit,
+        } satisfies RunQueryParams),
+      ),
   );
 }
 

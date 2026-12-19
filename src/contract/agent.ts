@@ -1,3 +1,24 @@
+/** Default row limit for `run_query` when the caller omits `limit`. */
+export const RUN_QUERY_DEFAULT_LIMIT = 100;
+/** Largest row limit `run_query` accepts. */
+export const RUN_QUERY_MAX_LIMIT = 1000;
+
+/** Parameters of the `run_query` agent bridge method. */
+export interface RunQueryParams {
+  readonly sql: string;
+  readonly limit?: number;
+}
+
+/** One row in a `run_query` result. */
+export type RunQueryRow = Readonly<Record<string, unknown>>;
+
+/** Result of the `run_query` agent bridge method. */
+export interface RunQueryResult {
+  readonly columns: readonly string[];
+  readonly rows: readonly RunQueryRow[];
+  readonly truncated: boolean;
+}
+
 /** HMR event `biac dev` sends to a browser tab with an agent request. */
 export const AGENT_BRIDGE_REQUEST_EVENT = "biac:agent-request";
 /** HMR event a browser tab sends back with the outcome of one request. */

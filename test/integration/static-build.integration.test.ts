@@ -218,6 +218,19 @@ describe("biac build", () => {
     expect(buildFilesContaining(outDir, "/__biac/page-source/")).toEqual([]);
   }, 120_000);
 
+  it("ships no agent bridge or run_query handler", async () => {
+    const outDir = await buildInto(markerProject());
+    for (const needle of [
+      "Unknown agent bridge method",
+      "biac:agent-request",
+      "biac:agent-response",
+      "biac:agent-ready",
+      "__biac_agent_query",
+    ]) {
+      expect(buildFilesContaining(outDir, needle)).toEqual([]);
+    }
+  }, 120_000);
+
   it("copies data/ byte-identical into build/data, nested dirs included", async () => {
     const root = markerProject("# Data\n");
     writeProjectFile(root, "data/orders.csv", CSV);

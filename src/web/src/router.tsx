@@ -2,10 +2,11 @@ import { pages, navTree, subscribePageUpdates } from "virtual:biac-pages";
 import { config } from "virtual:biac-config";
 import { getLanguages, subscribeLanguages } from "virtual:biac-languages";
 import { installAgentBridge } from "./features/agent/agent-bridge";
+import { runQueryHandler } from "./features/agent/run-query-handler";
 import { pageSourceClient } from "./features/editor/page-source-client";
 import { hmrDataUpdates } from "./features/pages/data-updates";
 import { buildPageRouter } from "./features/pages/page-router";
-import { warmDuckDb } from "./features/data/runtime";
+import { sharedDuckDbService, warmDuckDb } from "./features/data/runtime";
 
 // Only the dev server mounts the page-source endpoint, and only the dev
 // server defines `import.meta.hot`; every build folds this to `undefined`
@@ -17,7 +18,9 @@ const dataUpdates = import.meta.hot
   ? hmrDataUpdates(import.meta.hot)
   : undefined;
 const uninstallAgentBridge = import.meta.hot
-  ? installAgentBridge(import.meta.hot, {})
+  ? installAgentBridge(import.meta.hot, {
+      run_query: runQueryHandler(() => sharedDuckDbService(config.sources)),
+    })
   : undefined;
 import.meta.hot?.dispose(() => uninstallAgentBridge?.());
 

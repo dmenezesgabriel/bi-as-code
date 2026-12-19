@@ -476,6 +476,11 @@ describe("biac preview", () => {
     expect(unknown.status).toBe(200);
     expect(await unknown.text()).toBe(shell);
 
+    const mcpGet = await fetch(`${server.url}mcp`);
+    const mcpPost = await fetch(`${server.url}mcp`, { method: "POST" });
+    expect(mcpGet.status).toBe(404);
+    expect(mcpPost.status).toBe(404);
+
     expect(await server.stop()).toBe(0);
   }, 60_000);
 

@@ -137,6 +137,17 @@ describe("createAgentBridge", () => {
     await expect(pending).resolves.toBe("fresh");
   });
 
+  it("reads the dev URL lazily when it is supplied as a function", async () => {
+    const hot = new FakeHotChannel();
+    let devUrl = "http://localhost:5100/";
+    const bridge = createAgentBridge(hot, () => devUrl);
+    devUrl = "http://localhost:5175/";
+
+    await expect(bridge.request("run_query", {})).rejects.toMatchObject({
+      message: expect.stringContaining("http://localhost:5175/"),
+    });
+  });
+
   it("fails immediately with no-open-page naming the dev URL when no tab is ready", async () => {
     const { hot, time, bridge } = bridgeFixture();
     const client = new FakeClient();
