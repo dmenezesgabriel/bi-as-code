@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { act } from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { BiacConfig } from "virtual:biac-config";
+import { applyAgentTheme, clearAgentTheme } from "../agent/theme-override";
 import { stubMatchMedia } from "./match-media.stub";
 import { useTheme } from "./use-theme";
 
@@ -20,12 +20,14 @@ function Probe({ configTheme }: { configTheme: BiacConfig["theme"] }) {
 }
 
 beforeEach(() => {
+  clearAgentTheme();
   window.localStorage.clear();
   document.documentElement.classList.remove("dark");
   document.documentElement.style.colorScheme = "";
 });
 
 afterEach(() => {
+  clearAgentTheme();
   vi.unstubAllGlobals();
 });
 
@@ -76,6 +78,19 @@ describe("useTheme", () => {
     fireEvent.click(probe);
 
     expect(mode()).toBe("light");
+    expect(window.localStorage.getItem("biac.theme")).toBe("light");
+  });
+
+  it("lets a transient agent mode win over config and storage without persisting it", () => {
+    window.localStorage.setItem("biac.theme", "light");
+    render(<Probe configTheme="light" />);
+
+    act(() => {
+      applyAgentTheme({ mode: "dark" });
+    });
+
+    expect(mode()).toBe("dark");
+    expect(document.documentElement).toHaveClass("dark");
     expect(window.localStorage.getItem("biac.theme")).toBe("light");
   });
 });

@@ -19,6 +19,7 @@ import {
   type PageControlInputSchema,
 } from "../contract/page-controls.js";
 import type { AgentBridge } from "./agent-bridge.js";
+import { createThemeToolHandlers } from "./agent-theme.js";
 import { errorCatalog } from "./error-catalog.js";
 import type { ProjectContext } from "./project-context.js";
 import { projectCatalog, type ProjectCatalog } from "./project-catalog.js";
@@ -145,6 +146,7 @@ function createMcpServer(
   registerSourceTools(server, catalog);
   registerErrorTools(server, context);
   registerAgentTools(server, bridge);
+  registerThemeTools(server, context, bridge);
   return server;
 }
 
@@ -269,6 +271,42 @@ function registerAgentTools(server: McpServer, bridge: AgentBridge): void {
       ),
   );
   registerPageControlTools(server, bridge);
+}
+
+function registerThemeTools(
+  server: McpServer,
+  context: ProjectContext,
+  bridge: AgentBridge,
+): void {
+  const tools = createThemeToolHandlers(() => context.getConfig(), bridge);
+  server.registerTool(
+    "get_theme",
+    {
+      description:
+        "Read the configured theme and brand, the open page's resolved mode, the effective preview brand and computed token values.",
+    },
+    async () => runJsonTool(() => tools.getTheme()),
+  );
+  server.registerTool(
+    "set_theme",
+    {
+      description:
+        "Preview a validated runtime theme change on the open page: mode (light or dark) and/or a partial brand patch merged over the current preview. Does not write biac.config.ts or stored preferences.",
+      inputSchema: {
+        mode: z
+          .enum(["light", "dark"])
+          .optional()
+          .describe("Runtime mode to preview on the open page"),
+        brand: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(
+            "Partial brand patch; objects merge recursively, arrays and scalars replace",
+          ),
+      },
+    },
+    async (params) => runJsonTool(() => tools.setTheme(params)),
+  );
 }
 
 function registerPageControlTools(

@@ -107,6 +107,7 @@ describe("biac dev MCP endpoint", () => {
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
       "clear_filter",
       "get_errors",
+      "get_theme",
       "list_filters",
       "list_pages",
       "list_queries",
@@ -119,6 +120,7 @@ describe("biac dev MCP endpoint", () => {
       "reset_filters",
       "run_query",
       "set_filter",
+      "set_theme",
     ]);
   });
 

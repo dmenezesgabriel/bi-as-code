@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { BiacConfig } from "virtual:biac-config";
+import { useAgentThemeMode } from "../agent/theme-override";
 import {
   applyTheme,
   readStoredTheme,
@@ -29,7 +30,8 @@ export function useTheme(configTheme: BiacConfig["theme"]): {
 } {
   const systemDark = useMediaQuery(SYSTEM_DARK_QUERY);
   const [stored, setStored] = useState<ThemeMode | null>(readStoredTheme);
-  const mode = resolveTheme(configTheme, stored, systemDark);
+  const override = useAgentThemeMode();
+  const mode = override ?? resolveTheme(configTheme, stored, systemDark);
 
   useEffect(() => applyTheme(mode), [mode]);
 
