@@ -1,5 +1,5 @@
 /** How long the Print control waits for charts to paint before printing anyway. */
-export const PRINT_READY_TIMEOUT_MS = 5_000;
+const PRINT_READY_TIMEOUT_MS = 5_000;
 
 /** The two marks `src/web/src/features/widgets/charts/echart.tsx` puts on a host. */
 const CHART_HOST = "[data-echarts-theme]";

@@ -518,7 +518,7 @@ describe("PrintScope", () => {
     );
 
     expect(
-      screen.getByText("Filters — Region: West · Chart · region = West"),
+      screen.getByText("Filters — Region: West · chart: region = West"),
     ).toBeVisible();
   });
 

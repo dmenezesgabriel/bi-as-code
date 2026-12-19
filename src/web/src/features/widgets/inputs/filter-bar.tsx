@@ -202,12 +202,17 @@ export function PrintScope({
   if (chips.length === 0 && chartSelections.length === 0) return null;
   const parts = [
     ...chips.map((chip) => `${chip.title}: ${chip.display}`),
-    ...chartSelections.map((selection) => `Chart · ${selection.text}`),
+    ...chartSelections.map((selection) => `chart: ${selection.text}`),
   ];
   return (
-    <p data-print-scope="" className="text-caption text-muted-foreground-faded">
+    // A div, not a p: prose styling and its tests read `main p`, and this
+    // line is page chrome rather than a paragraph of the page.
+    <div
+      data-print-scope=""
+      className="text-caption text-muted-foreground-faded"
+    >
       Filters — {parts.join(" · ")}
-    </p>
+    </div>
   );
 }
 

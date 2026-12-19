@@ -55,8 +55,11 @@ const PrintModeContext = createContext<PrintMode>(SCREEN);
  */
 export function PrintModeProvider({
   children,
+  waitForReady = waitForPrintReady,
 }: {
   children: ReactNode;
+  /** How the control waits for charts; a story hands it one that never settles. */
+  waitForReady?: (doc: Document) => Promise<unknown>;
 }): ReactElement {
   const [printing, setPrinting] = useState(false);
   const [paper, setPaper] = useState(false);
@@ -99,13 +102,13 @@ export function PrintModeProvider({
     setPaper(true);
     void (async () => {
       try {
-        await waitForPrintReady(document);
+        await waitForReady(document);
         window.print();
       } finally {
         release();
       }
     })();
-  }, [release]);
+  }, [release, waitForReady]);
 
   const value = useMemo(
     () => ({ printing, preparing, paper, printPage }),
