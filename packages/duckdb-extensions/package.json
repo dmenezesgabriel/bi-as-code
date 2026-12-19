@@ -1,6 +1,6 @@
 {
   "name": "@biac/duckdb-extensions",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The pinned DuckDB-WASM extensions biac serves from a site's own origin",
   "keywords": [
     "duckdb",
