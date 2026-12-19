@@ -1,4 +1,5 @@
 import type { RemoteSource, SourceMap } from "@contract/config";
+import { redactedUrl } from "@contract/redacted-url";
 import type { RegisterOptions } from "./data-service";
 import { dataBaseUrl, dataUrl } from "./data-url";
 import { identifier, stringLiteral } from "./sql-identifier";
@@ -112,21 +113,6 @@ export function attachStatement(name: string, source: RemoteSource): string {
 /** The SQL that drops the catalog an earlier attach created. */
 function detachStatement(name: string): string {
   return `DETACH ${identifier(name)}`;
-}
-
-/**
- * `url` as an error message may carry it: no query string, hence no
- * credential a signed URL put there.
- *
- * @example
- * redactedUrl("https://h/w.duckdb?X-Amz-Signature=abc");
- * // → "https://h/w.duckdb?<redacted>"
- */
-export function redactedUrl(url: string): string {
-  const { origin, pathname, search } = new URL(url);
-  return search === ""
-    ? `${origin}${pathname}`
-    : `${origin}${pathname}?<redacted>`;
 }
 
 /** The sources this attempt still owes: all of them on a refresh. */

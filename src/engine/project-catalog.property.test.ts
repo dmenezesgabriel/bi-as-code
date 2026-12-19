@@ -132,6 +132,49 @@ describe("project catalog source containment", () => {
   });
 });
 
+const secretCredential = fc
+  .array(fc.constantFrom("A", "B", "C", "1", "2", "3"), {
+    minLength: 4,
+    maxLength: 16,
+  })
+  .map((parts) => `SEC${parts.join("")}`);
+
+describe("project catalog URL redaction", () => {
+  it("never returns a declared source's query credential in a result or error", async () => {
+    await fc.assert(
+      fc.asyncProperty(secretCredential, async (secret) => {
+        const catalog = makeCatalog({
+          "biac.config.ts": `export default {
+            sql: { shared: "data/shared.csv" },
+            sources: {
+              shared: { url: "https://example.com/a.duckdb?X-Amz-Signature=${secret}" },
+              other: { url: "https://example.com/b.duckdb?token=${secret}" }
+            }
+          };\n`,
+          "data/shared.csv": "a\n1\n",
+        });
+
+        const listed = JSON.stringify(await catalog.listSources());
+        const read = await catalog.readSource("other");
+        const ambiguous = await settle(() => catalog.readSource("shared"));
+
+        expect(listed).not.toContain(secret);
+        expect(listed).toContain("https://example.com/a.duckdb?<redacted>");
+        expect(listed).toContain("https://example.com/b.duckdb?<redacted>");
+        expect(read).not.toContain(secret);
+        expect(read).toContain("https://example.com/b.duckdb?<redacted>");
+        expect(ambiguous.ok).toBe(false);
+        if (ambiguous.ok) return;
+        expect(ambiguous.message).not.toContain(secret);
+        expect(ambiguous.message).toContain(
+          "https://example.com/a.duckdb?<redacted>",
+        );
+      }),
+      { numRuns: 20 },
+    );
+  });
+});
+
 describe("project catalog query containment", () => {
   it("resolves exactly listed query names and never reads outside queries/", async () => {
     const catalog = makeCatalog({

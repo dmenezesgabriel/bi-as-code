@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SourceMap } from "@contract/config";
-import {
-  attachStatement,
-  redactedUrl,
-  sourceAttachments,
-} from "./attach-source";
+import { attachStatement, sourceAttachments } from "./attach-source";
 import { FakeSqlConnection } from "./fake-sql-connection.fixture";
 
 /** An engine whose connections all answer with the one fake connection. */
@@ -44,22 +40,6 @@ describe("attachStatement", () => {
   it("quotes the name and the URL so neither can break out of its slot", () => {
     expect(attachStatement('we"ird', { url: "https://h/it's.duckdb" })).toBe(
       `ATTACH 'https://h/it''s.duckdb' AS "we""ird" (READ_ONLY)`,
-    );
-  });
-});
-
-describe("redactedUrl", () => {
-  it("drops a query string, and the signature in it, from a signed URL", () => {
-    expect(
-      redactedUrl(
-        "https://data.example.com/w.duckdb?X-Amz-Signature=abc123&X-Amz-Date=x",
-      ),
-    ).toBe("https://data.example.com/w.duckdb?<redacted>");
-  });
-
-  it("keeps a URL that carries no query string as it is", () => {
-    expect(redactedUrl("https://data.example.com/w.duckdb")).toBe(
-      "https://data.example.com/w.duckdb",
     );
   });
 });

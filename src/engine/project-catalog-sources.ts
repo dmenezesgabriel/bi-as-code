@@ -1,3 +1,4 @@
+import { redactedUrl } from "../contract/redacted-url.js";
 import { dataMediaType } from "./data-media-type.js";
 import { listFilesUnder, readFileUnder } from "./disk-files.js";
 import { discoverPages } from "./discover-pages.js";
@@ -51,7 +52,7 @@ export async function listProjectSources(
   const config = await context.getConfig();
   return {
     sources: Object.entries(config.sources)
-      .map(([name, source]) => ({ name, url: source.url }))
+      .map(([name, source]) => ({ name, url: redactedUrl(source.url) }))
       .sort(compareNamed),
     tables: tableCatalog(config.sqlTables, discoverPages(context.paths.root)),
     files: await dataFileNames(context),
@@ -131,7 +132,7 @@ async function sourceCandidates(
   const sources = Object.entries(config.sources).map(([name, source]) => ({
     kind: "source" as const,
     name,
-    url: source.url,
+    url: redactedUrl(source.url),
   }));
   const tables = tableCatalog(
     config.sqlTables,
