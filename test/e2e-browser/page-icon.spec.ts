@@ -9,6 +9,7 @@ const LINK_NAMES = [
   "Orders overview",
   "Cross-filter at scale",
   "Orders dashboard",
+  "Printable report",
   "Quarterly review",
   "Regional orders",
   "Revenue by country",
@@ -39,7 +40,7 @@ test("each page's front-matter icon shows, decorative, before its sidebar link's
   expect((await links.allTextContents()).sort()).toEqual(
     [...LINK_NAMES].sort(),
   );
-  await expect(links.locator("svg")).toHaveCount(11);
+  await expect(links.locator("svg")).toHaveCount(12);
   await expect(links.locator('svg:not([aria-hidden="true"])')).toHaveCount(0);
   // Located by text, so an icon that leaked into the name would show here.
   await expect(links.filter({ hasText: "Weekly review" })).toHaveAccessibleName(

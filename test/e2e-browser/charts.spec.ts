@@ -576,7 +576,8 @@ test("an edited token reaches the charts on the next theme flip", async ({
       .flatMap((sheet) => [...sheet.cssRules])
       .find(
         (r): r is CSSStyleRule =>
-          r instanceof CSSStyleRule && r.selectorText === ":root, .light",
+          r instanceof CSSStyleRule &&
+          r.selectorText === ":root, .light, html[data-print-paper]",
       );
     if (!rule) throw new Error("no `:root, .light` token rule in the page");
     rule.style.setProperty("--border", "#ff00ff");
