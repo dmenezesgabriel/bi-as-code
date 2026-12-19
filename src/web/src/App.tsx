@@ -115,6 +115,7 @@ export function AppShell({
               element's height: a viewport-tall minimum would only let it grow. */}
           <div
             ref={content}
+            data-app-content=""
             className={contentClass(
               framed,
               chrome.sidebar,
@@ -160,12 +161,13 @@ function AppSidebar({
       {visibility.drawerOpen && (
         <div
           data-testid="sidebar-backdrop"
+          data-chrome=""
           aria-hidden
           onClick={visibility.closeDrawer}
           className="fixed inset-0 z-30 bg-overlay lg:hidden"
         />
       )}
-      <aside className={sidebarClass(visibility.visible)}>
+      <aside data-chrome="" className={sidebarClass(visibility.visible)}>
         <SidebarNav
           tree={tree}
           siteTitle={siteTitle}
@@ -206,7 +208,10 @@ function AppHeader({
 }) {
   if (!shown) return <>{toggle}</>;
   return (
-    <header className="sticky top-0 z-20 flex h-12 items-center border-b border-border bg-background px-4">
+    <header
+      data-chrome=""
+      className="sticky top-0 z-20 flex h-12 items-center border-b border-border bg-background px-4"
+    >
       {toggle}
       <Breadcrumbs tree={tree} />
       {editable && <EditPageLink />}
@@ -266,6 +271,7 @@ function SidebarToggle({
 }) {
   return (
     <Button
+      data-chrome=""
       aria-label="Toggle sidebar"
       aria-expanded={expanded}
       onClick={onToggle}

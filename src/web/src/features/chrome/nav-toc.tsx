@@ -113,7 +113,10 @@ export function NavToc({
     // 59rem of page content: the 62rem a 1280px viewport leaves beside the
     // 18rem sidebar, less the page's 3rem of side padding — enough for the
     // 14rem rail plus a readable article.
-    <aside className="sticky top-(--dock-top,4rem) hidden max-h-[calc(100vh-4rem)] w-56 shrink-0 self-start overflow-y-auto @min-[59rem]:block">
+    <aside
+      data-chrome=""
+      className="sticky top-(--dock-top,4rem) hidden max-h-[calc(100vh-4rem)] w-56 shrink-0 self-start overflow-y-auto @min-[59rem]:block"
+    >
       <nav aria-label={label}>
         <p className="pb-2 text-xs font-medium tracking-wide text-muted-foreground-faded">
           {label}

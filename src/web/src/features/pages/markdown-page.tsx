@@ -228,6 +228,7 @@ export function MarkdownPage({
       {/* A size container: the ToC rail shows by the width this page has, not
         the viewport's — the editor's preview pane is half the screen. */}
       <div
+        data-page=""
         className={cn(
           "@container mx-auto flex gap-8 px-6 py-10",
           readingColumn && "max-w-6xl",

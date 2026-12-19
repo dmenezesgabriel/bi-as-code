@@ -12,9 +12,13 @@
    tone leans warm; the canvas stays white because the light series palette
    is tuned for it — --chart-4 measures 3.06:1 on white and 2.96:1 on
    stone-50, under ADR-0016's 3:1 floor. `.light` selects the light set on an
-   element under a dark root — the chart theme's token probe needs it. */
+   element under a dark root — the chart theme's token probe needs it.
+    `html[data-print-paper]` is the Print control's paper copy (ADR-0050): an
+    element plus an attribute outranks `.dark`, so one attribute on the root
+    turns the light set on whatever mode the reader chose. */
 :root,
-.light {
+.light,
+html[data-print-paper] {
   --background: #ffffff; /* white — the series palette's measured floor */
   --foreground: #1c1917; /* stone-900 */
   --muted: #f5f5f4; /* stone-100 */
@@ -424,5 +428,86 @@
   ::selection {
     background-color: var(--brand);
     color: var(--brand-foreground);
+  }
+}
+
+/* Paper. The chrome is a screen affordance — the sidebar, the header's
+   controls, the contents rail and the filter inputs do not belong on a
+   sheet — and the page's own scroll and height clamps would cut a block in
+   half. These rules are unlayered, so they outrank Tailwind's utility
+   layer without `!important`; a widget's inline style (a chart's height)
+   still wins, which is what keeps a chart the size it was drawn at. */
+@media print {
+  :root {
+    /* Backgrounds, series colours and card borders are content: a printer
+       would otherwise drop them and print the dark theme's light ink on
+       white. */
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+
+    @page {
+      margin: 14mm 12mm;
+    }
+  }
+
+  [data-chrome],
+  [data-filter-bar] {
+    display: none;
+  }
+
+  [data-app-content] {
+    min-height: 0;
+    padding-left: 0;
+  }
+
+  /* The screen offsets the page for the header the reader scrolled under;
+     paper has no header and starts at its own margin. */
+  [data-page] {
+    padding-top: 0;
+  }
+
+  /* Card mode tints the page so a white card stands out on screen; on paper
+     the border does that, and a full-sheet tint is ink. */
+  [data-cards] {
+    min-height: 0;
+    background: transparent;
+  }
+
+  * {
+    box-shadow: none;
+    animation: none;
+    transition: none;
+    text-shadow: none;
+  }
+
+  /* A block — a card, a chart, a table row — never straddles two sheets. A
+     block taller than one sheet still breaks: the browser ignores the rule
+     where it cannot honour it. */
+  main > *,
+  tr,
+  img,
+  svg {
+    break-inside: avoid;
+  }
+
+  /* A heading at the foot of a sheet names nothing. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    break-after: avoid;
+  }
+
+  /* A table that outgrows a sheet repeats its header on the next one. */
+  thead {
+    display: table-header-group;
+  }
+
+  p,
+  li {
+    orphans: 2;
+    widows: 2;
   }
 }
