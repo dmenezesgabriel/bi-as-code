@@ -12,6 +12,7 @@ import {
   optionAt,
   readyCharts,
 } from "./echart-hosts.js";
+import { expectCheckedLanguage } from "./language-menu.js";
 import { startShippedPreview, stopShippedPreview } from "./shipped-preview.js";
 import { openWeeklyReview, pickWeeklyReviewRegion } from "./weekly-review.js";
 
@@ -29,9 +30,12 @@ const WEBMCP_TOOL_NAMES = [
   "list_tables",
   "open_page",
   "paginate_table",
+  "read_chrome",
   "reload_page",
   "reset_filters",
   "set_filter",
+  "set_language",
+  "set_theme",
   "sort_table",
 ].sort();
 
@@ -126,14 +130,17 @@ async function callToolRejects(
   }
 }
 
-async function reloadWeeklyReview(page: Page): Promise<void> {
+async function reloadWeeklyReview(
+  page: Page,
+  heading = "Weekly review",
+): Promise<void> {
   const reloaded = page.waitForEvent("load", { timeout: 20_000 });
   expect(await callTool(page, "reload_page")).toEqual({
     route: "/weekly-review",
   });
   await reloaded;
   await expect(
-    page.getByRole("heading", { level: 1, name: "Weekly review" }),
+    page.getByRole("heading", { level: 1, name: heading }),
   ).toBeVisible();
 }
 
@@ -391,6 +398,64 @@ test.describe("WebMCP page controls in the production preview", () => {
     await reloadWeeklyReview(page);
     await expect(table).toContainText("Page 1 of 36 · 355 rows");
     await expect(header).toHaveAttribute("aria-sort", "none");
+    expect(await webMcpToolNames(page)).toEqual(WEBMCP_TOOL_NAMES);
+    expect(errors).toEqual([]);
+  });
+
+  test("chrome tools set the theme and language exactly as the header controls do", async ({
+    page,
+  }) => {
+    test.slow();
+    const errors = await openPolyfilledWeeklyReview(page, preview.preview.url);
+    expect(await webMcpToolNames(page)).toEqual(WEBMCP_TOOL_NAMES);
+
+    expect(await callTool(page, "read_chrome")).toEqual({
+      theme: "light",
+      language: "en",
+      languages: ["en", "fr"],
+    });
+
+    const applied = await callTool(page, "set_theme", { mode: "dark" });
+    expect(applied).toMatchObject({ theme: "dark" });
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    expect(
+      await page.evaluate(() => window.localStorage.getItem("biac.theme")),
+    ).toBe("dark");
+    const toolTheme = await page.evaluate(
+      () => document.documentElement.className,
+    );
+
+    await page.getByRole("button", { name: "Switch to light mode" }).click();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    await page.getByRole("button", { name: "Switch to dark mode" }).click();
+    expect(await page.evaluate(() => document.documentElement.className)).toBe(
+      toolTheme,
+    );
+
+    await callTool(page, "set_language", { language: "fr" });
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Revue hebdomadaire" }),
+    ).toBeVisible();
+    await expect.poll(() => urlParam(page, "lang")).toBe("fr");
+    expect(
+      await page.evaluate(() => [
+        document.documentElement.lang,
+        window.localStorage.getItem("biac.lang"),
+      ]),
+    ).toEqual(["fr", "fr"]);
+
+    await expectCheckedLanguage(page, "Français");
+
+    expect(
+      await callToolRejects(page, "set_language", { language: "de" }),
+    ).toBe(true);
+    await expect.poll(() => urlParam(page, "lang")).toBe("fr");
+
+    await reloadWeeklyReview(page, "Revue hebdomadaire");
+    expect(await callTool(page, "read_chrome")).toMatchObject({
+      theme: "dark",
+      language: "fr",
+    });
     expect(await webMcpToolNames(page)).toEqual(WEBMCP_TOOL_NAMES);
     expect(errors).toEqual([]);
   });

@@ -90,7 +90,7 @@ The `SL-102a/b/c` ledger claims survive: dev-server MCP tools remain dev-only an
 - [x] T1 — WebMCP filter tools: feature-detect `document.modelContext`, register `list_filters`, `set_filter`, `clear_filter` and `reset_filters` from the mounted `Filters` collection, abort on unmount, and prove the tool effect equals a click; tests, e2e preview, manual demo.
 - [x] T2 — WebMCP navigation tools: expose the mounted router's page list and `open_page`/reload so an agent can navigate as the sidebar links do.
 - [x] T3 — WebMCP table tools: expose sort and pagination for the mounted table widget from its local state, scoped to the active table.
-- [ ] T4 — WebMCP chrome tools: expose theme mode and page language through the same state hooks the toggles use.
+- [x] T4 — WebMCP chrome tools: expose theme mode and page language through the same state hooks the toggles use.
 - [ ] T5 — WebMCP search tools: expose site search, sidebar search and filter-backed search inputs through the same query/model state a person edits.
 - [ ] T6 — Docs: document the browser-side WebMCP tool catalog and feature-detection behavior beside `docs/pages/ship/agent-mcp.md`.
 

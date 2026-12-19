@@ -1,12 +1,16 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Row } from "../data/types";
 import { DataTable } from "../widgets/table/data-table";
+import {
+  callTool,
+  expectToolsAbortedOnUnmount,
+  mountedTools,
+} from "./webmcp.dom-fixture";
 import { TableControlProvider } from "./webmcp-table-tools";
 import {
   FakeWebMcpContext,
   installWebMcpContext,
-  toolNamed,
   uninstallWebMcpContext,
 } from "./webmcp.fixture";
 
@@ -33,28 +37,11 @@ function renderTable() {
   );
 }
 
-async function mountedTools(context: FakeWebMcpContext) {
-  await waitFor(() => expect(context.registrations).toHaveLength(3));
-  return context.registrations.map((entry) => entry.tool);
-}
-
-async function call(
-  tools: Awaited<ReturnType<typeof mountedTools>>,
-  name: string,
-  input: Readonly<Record<string, unknown>>,
-): Promise<unknown> {
-  let result: unknown;
-  await act(async () => {
-    result = await toolNamed(tools, name).execute(input);
-  });
-  return result;
-}
-
 async function setupMountedTable() {
   const context = new FakeWebMcpContext();
   installWebMcpContext(context);
   renderTable();
-  return { context, tools: await mountedTools(context) };
+  return { context, tools: await mountedTools(context, 3) };
 }
 
 describe("TableControlProvider", () => {
@@ -65,7 +52,7 @@ describe("TableControlProvider", () => {
     const view = renderTable();
 
     // Act
-    const tools = await mountedTools(context);
+    const tools = await mountedTools(context, 3);
 
     // Assert
     expect(tools.map((tool) => tool.name)).toEqual([
@@ -73,9 +60,7 @@ describe("TableControlProvider", () => {
       "sort_table",
       "paginate_table",
     ]);
-    const signals = context.registrations.map((entry) => entry.signal);
-    view.unmount();
-    expect(signals.every((signal) => signal?.aborted)).toBe(true);
+    expectToolsAbortedOnUnmount(context, view.unmount);
   });
 
   it("still provides the registry, unwritten to, where WebMCP is absent", () => {
@@ -100,7 +85,7 @@ describe("the table tools over a mounted DataTable", () => {
     const { tools } = await setupMountedTable();
 
     // Act
-    const listed = await call(tools, "list_tables", {});
+    const listed = await callTool(tools, "list_tables", {});
 
     // Assert
     expect(listed).toEqual({
@@ -126,7 +111,7 @@ describe("the table tools over a mounted DataTable", () => {
     const { tools } = await setupMountedTable();
 
     // Act
-    await call(tools, "sort_table", {
+    await callTool(tools, "sort_table", {
       table: "orders",
       column: "orders",
       direction: "asc",
@@ -137,10 +122,10 @@ describe("the table tools over a mounted DataTable", () => {
     expect(visibleWeeks()[0]).toBe("w39");
     expect(screen.getByText("Page 1 of 4 · 39 rows")).toBeInTheDocument();
 
-    await call(tools, "paginate_table", { table: "orders", page: 3 });
+    await callTool(tools, "paginate_table", { table: "orders", page: 3 });
     expect(screen.getByText("Page 3 of 4 · 39 rows")).toBeInTheDocument();
 
-    await call(tools, "sort_table", {
+    await callTool(tools, "sort_table", {
       table: "orders",
       column: "orders",
       direction: "desc",
@@ -153,14 +138,14 @@ describe("the table tools over a mounted DataTable", () => {
   it("clears the sort to the query order for direction none", async () => {
     // Arrange
     const { tools } = await setupMountedTable();
-    await call(tools, "sort_table", {
+    await callTool(tools, "sort_table", {
       table: "orders",
       column: "orders",
       direction: "asc",
     });
 
     // Act
-    const cleared = await call(tools, "sort_table", {
+    const cleared = await callTool(tools, "sort_table", {
       table: "orders",
       column: "orders",
       direction: "none",
@@ -181,10 +166,10 @@ describe("the table tools over a mounted DataTable", () => {
         <DataTable downloadName="orders" rows={[]} pageSize={10} />
       </TableControlProvider>,
     );
-    const tools = await mountedTools(context);
+    const tools = await mountedTools(context, 3);
 
     // Act
-    const listed = await call(tools, "list_tables", {});
+    const listed = await callTool(tools, "list_tables", {});
 
     // Assert
     expect(listed).toEqual({ tables: [] });

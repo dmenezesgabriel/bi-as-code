@@ -1,4 +1,6 @@
 import { expect } from "vitest";
+import type { AgentThemeMode, PageChromeState } from "@contract/agent";
+import type { ChromeControlPort } from "./chrome-webmcp-tools";
 import type {
   PageNavigationPort,
   WebMcpNavigationPage,
@@ -47,6 +49,34 @@ export class FakeNavigationPort implements PageNavigationPort {
   };
 
   currentRoute = (): string => this.route;
+}
+
+/** A shell's chrome controls in memory, for tool and hook tests. */
+export class FakeChromeControl implements ChromeControlPort {
+  readonly themeCalls: AgentThemeMode[] = [];
+  readonly languageCalls: string[] = [];
+  private readout: PageChromeState;
+  /** The mode `setTheme` resolves to; defaults to the requested one. */
+  private resolved: AgentThemeMode | undefined;
+
+  constructor(readout: PageChromeState, resolved?: AgentThemeMode) {
+    this.readout = readout;
+    this.resolved = resolved;
+  }
+
+  read = (): PageChromeState => this.readout;
+
+  setTheme = (mode: AgentThemeMode): AgentThemeMode => {
+    this.themeCalls.push(mode);
+    const resolved = this.resolved ?? mode;
+    this.readout = { ...this.readout, theme: resolved };
+    return resolved;
+  };
+
+  setLanguage = (language: string): void => {
+    this.languageCalls.push(language);
+    this.readout = { ...this.readout, language };
+  };
 }
 
 /** A mounted table whose sort and page are in-memory, for registry and tool tests. */

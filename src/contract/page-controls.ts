@@ -42,7 +42,10 @@ export type PageControlToolName =
   | "reset_filters"
   | "list_tables"
   | "sort_table"
-  | "paginate_table";
+  | "paginate_table"
+  | "read_chrome"
+  | "set_theme"
+  | "set_language";
 
 /** One page-control tool's shared definition. */
 export interface PageControlToolDefinition {
@@ -215,6 +218,53 @@ export const PAGINATE_TABLE_TOOL = {
       },
     },
     required: ["table", "page"],
+    additionalProperties: false,
+  },
+} as const satisfies PageControlToolDefinition;
+
+export const READ_CHROME_TOOL = {
+  name: "read_chrome",
+  description:
+    "Read the open page's theme mode and page language, with every language the project declares.",
+  inputSchema: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+} as const satisfies PageControlToolDefinition;
+
+export const SET_THEME_TOOL = {
+  name: "set_theme",
+  description:
+    "Switch the open page between light and dark mode, as the header's theme toggle does; the choice persists for this reader.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      mode: {
+        type: "string",
+        enum: ["light", "dark"],
+        description: 'Theme mode to show, "light" or "dark"',
+      },
+    },
+    required: ["mode"],
+    additionalProperties: false,
+  },
+} as const satisfies PageControlToolDefinition;
+
+export const SET_LANGUAGE_TOOL = {
+  name: "set_language",
+  description:
+    "Show the open page in another declared language, as the header's language menu does; the choice is stored and written to the page URL.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      language: {
+        type: "string",
+        description: "Page language code from read_chrome's languages",
+      },
+    },
+    required: ["language"],
     additionalProperties: false,
   },
 } as const satisfies PageControlToolDefinition;

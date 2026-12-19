@@ -31,6 +31,7 @@ import {
   type SidebarVisibility,
 } from "./features/chrome/use-sidebar-visibility";
 import { useTheme } from "./features/chrome/use-theme";
+import { useWebMcpChromeTools } from "./features/webmcp/webmcp-chrome-tools";
 import { cn } from "./lib/cn";
 
 const NO_LANGUAGES = fixedLanguages([]);
@@ -76,6 +77,13 @@ export function AppShell({
   const languages = useDeclaredLanguages(declaredLanguages);
   const language = useLanguage(languages);
   const sidebar = useSidebarVisibility();
+  useWebMcpChromeTools({
+    theme: theme.mode,
+    language: language.language,
+    languages,
+    setTheme: theme.choose,
+    setLanguage: language.choose,
+  });
   const content = useRef<HTMLDivElement>(null);
   useFrameHeightReporter(content, site.embed.origins, frame);
   const framed = useFramed(frame);

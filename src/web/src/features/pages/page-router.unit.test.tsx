@@ -911,7 +911,7 @@ describe("buildPageRouter WebMCP navigation tools", () => {
       },
     );
     await screen.findByText(/home body/);
-    await waitFor(() => expect(context.registrations).toHaveLength(10));
+    await waitFor(() => expect(context.registrations).toHaveLength(12));
     expect(context.registrations.map((entry) => entry.tool.name)).toEqual(
       expect.arrayContaining([
         "list_pages",
@@ -924,6 +924,8 @@ describe("buildPageRouter WebMCP navigation tools", () => {
         "list_tables",
         "sort_table",
         "paginate_table",
+        "read_chrome",
+        "set_theme",
       ]),
     );
     const tool = (name: string): WebMcpTool => {

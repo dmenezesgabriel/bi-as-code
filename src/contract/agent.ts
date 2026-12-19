@@ -108,6 +108,18 @@ export interface PageTableResult {
   readonly table: PageTableState;
 }
 
+/**
+ * The open page's reader-facing settings, as `read_chrome` reports them: the
+ * mode the header's theme toggle shows and the language the page renders in.
+ */
+export interface PageChromeState {
+  readonly theme: AgentThemeMode;
+  /** The language the page renders; absent when the project declares none. */
+  readonly language?: string;
+  /** Every language the project declares, in `translations.yaml` order. */
+  readonly languages: readonly string[];
+}
+
 /** A runtime theme mode; `system` belongs to config, not a live override. */
 export type AgentThemeMode = "light" | "dark";
 

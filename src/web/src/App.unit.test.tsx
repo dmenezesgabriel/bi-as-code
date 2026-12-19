@@ -18,6 +18,12 @@ import { stubResizeObserver } from "./features/chrome/resize-observer.stub";
 import type { DeclaredLanguages, FrameWindow } from "./features/chrome/types";
 import type { PageChromeEntry } from "./features/pages/types";
 import {
+  FakeWebMcpContext,
+  installWebMcpContext,
+  uninstallWebMcpContext,
+} from "./features/webmcp/webmcp.fixture";
+import { callTool, mountedTools } from "./features/webmcp/webmcp.dom-fixture";
+import {
   FakeSearchDocuments,
   SAMPLE_SEARCH_PAGES,
 } from "./features/search/fake-search-documents";
@@ -74,6 +80,7 @@ async function renderShell(
   });
   render(<RouterProvider router={router} />);
   await screen.findByText(/body/);
+  return router;
 }
 
 async function renderSearchShell() {
@@ -123,6 +130,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   document.documentElement.classList.remove("dark");
   document.documentElement.style.colorScheme = "";
+  document.documentElement.lang = "";
 });
 
 describe("AppShell", () => {
@@ -433,7 +441,102 @@ describe("AppShell — framed", () => {
 
   it("fills the viewport in a tab of its own", async () => {
     await renderShell("/", embeddable);
-
     expect(content()).toHaveClass("min-h-screen");
+  });
+});
+
+describe("AppShell — WebMCP chrome tools", () => {
+  afterEach(uninstallWebMcpContext);
+
+  async function renderChromeShell() {
+    const context = new FakeWebMcpContext();
+    installWebMcpContext(context);
+    const router = await renderShell(
+      "/",
+      site,
+      tree,
+      false,
+      undefined,
+      fixedLanguages(["en", "fr"]),
+    );
+    return { router, tools: await mountedTools(context, 3) };
+  }
+
+  it("registers the chrome tools for the mounted shell", async () => {
+    // Arrange / Act
+    const { tools } = await renderChromeShell();
+
+    // Assert
+    expect(tools.map((tool) => tool.name)).toEqual([
+      "read_chrome",
+      "set_theme",
+      "set_language",
+    ]);
+  });
+
+  it("sets the theme exactly as the header toggle does", async () => {
+    // Arrange
+    const { tools } = await renderChromeShell();
+
+    // Act
+    const applied = await callTool(tools, "set_theme", { mode: "dark" });
+
+    // Assert
+    expect(applied).toEqual({
+      theme: "dark",
+      language: "en",
+      languages: ["en", "fr"],
+    });
+    expect(document.documentElement).toHaveClass("dark");
+    expect(window.localStorage.getItem("biac.theme")).toBe("dark");
+    const toolState = {
+      className: document.documentElement.className,
+      stored: window.localStorage.getItem("biac.theme"),
+    };
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Switch to light mode" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Switch to dark mode" }),
+    );
+
+    expect({
+      className: document.documentElement.className,
+      stored: window.localStorage.getItem("biac.theme"),
+    }).toEqual(toolState);
+  });
+
+  it("chooses a declared language exactly as the header menu does", async () => {
+    // Arrange
+    const { router, tools } = await renderChromeShell();
+
+    // Act
+    const chosen = await callTool(tools, "set_language", { language: "fr" });
+
+    // Assert
+    expect(chosen).toEqual({
+      theme: "light",
+      language: "fr",
+      languages: ["en", "fr"],
+    });
+    expect(document.documentElement.lang).toBe("fr");
+    expect(window.localStorage.getItem("biac.lang")).toBe("fr");
+    expect(router.state.location.search).toEqual({ lang: "fr" });
+    expect(await callTool(tools, "read_chrome", {})).toMatchObject({
+      language: "fr",
+    });
+  });
+
+  it("refuses a language the project does not declare", async () => {
+    // Arrange
+    const { tools } = await renderChromeShell();
+
+    // Act / Assert
+    await expect(
+      callTool(tools, "set_language", { language: "de" }),
+    ).rejects.toThrow(/set_language language "de"; expected one of "en", "fr"/);
+    expect(window.localStorage.getItem("biac.lang")).toBeNull();
+    expect(document.documentElement.lang).toBe("en");
   });
 });
