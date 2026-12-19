@@ -1,7 +1,7 @@
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { dryRunPack } from "../lib/npm-pack.js";
 import { DUCKDB_EXTENSION_FILES } from "../../src/contract/duckdb-extensions.js";
 
 const REPO_ROOT = join(__dirname, "..", "..");
@@ -16,14 +16,6 @@ const PACKAGE_DIR = join(REPO_ROOT, "packages", "duckdb-extensions");
 const MAX_PACKED_BYTES = 1_925_000;
 const MAX_UNPACKED_BYTES = 8_176_000;
 
-interface PackResult {
-  readonly name: string;
-  readonly version: string;
-  readonly size: number;
-  readonly unpackedSize: number;
-  readonly files: { readonly path: string }[];
-}
-
 function readManifest() {
   return JSON.parse(
     readFileSync(join(PACKAGE_DIR, "package.json"), "utf-8"),
@@ -37,20 +29,6 @@ function readManifest() {
     peerDependencies?: Record<string, string>;
     files?: string[];
   };
-}
-
-/** What `npm publish` would upload from the package directory. */
-function dryRunPack(): PackResult {
-  const run = spawnSync(
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- the pack listing is what `npm publish` uploads, so it must come from whichever `npm` the caller has on PATH
-    "npm",
-    ["pack", "--dry-run", "--json", "--ignore-scripts"],
-    { cwd: PACKAGE_DIR, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
-  );
-  if (run.status !== 0) {
-    throw new Error(`npm pack --dry-run failed (${run.status}): ${run.stderr}`);
-  }
-  return (JSON.parse(run.stdout) as PackResult[])[0]!;
 }
 
 describe("the DuckDB extensions package", () => {
@@ -69,7 +47,7 @@ describe("the DuckDB extensions package", () => {
 
   it("ships every pinned extension file, its notice and nothing from the repository", () => {
     // Arrange
-    const packed = dryRunPack();
+    const packed = dryRunPack(PACKAGE_DIR);
     const paths = packed.files.map((file) => file.path);
 
     // Assert
@@ -83,7 +61,7 @@ describe("the DuckDB extensions package", () => {
 
   it("keeps its whole unpacked size to the pinned binaries and the notice", () => {
     // Arrange
-    const packed = dryRunPack();
+    const packed = dryRunPack(PACKAGE_DIR);
     const pinnedBytes = DUCKDB_EXTENSION_FILES.reduce(
       (total, file) => total + file.bytes,
       0,
@@ -97,7 +75,7 @@ describe("the DuckDB extensions package", () => {
 
   it("stays inside its own size budget", () => {
     // Arrange
-    const packed = dryRunPack();
+    const packed = dryRunPack(PACKAGE_DIR);
 
     // Assert
     expect(packed.size).toBeLessThanOrEqual(MAX_PACKED_BYTES);

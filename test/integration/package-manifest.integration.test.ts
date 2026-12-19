@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildCli } from "../lib/dev-server.js";
+import { dryRunPack, type PackResult } from "../lib/npm-pack.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -32,12 +32,6 @@ const RUNTIME_PACKAGES = [
   "yaml",
 ];
 
-interface PackResult {
-  size: number;
-  unpackedSize: number;
-  files: { path: string }[];
-}
-
 interface Manifest {
   name: string;
   private?: boolean;
@@ -62,22 +56,9 @@ function readManifest(): Manifest {
  * its banner lands on stdout ahead of the JSON, so the test builds the CLI
  * itself and packs with scripts off.
  */
-function dryRunPack(): PackResult {
+function packCli(): PackResult {
   buildCli();
-  const run = spawnSync(
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- the pack listing is what `npm publish` uploads, so it must come from whichever `npm` the caller has on PATH
-    "npm",
-    ["pack", "--dry-run", "--json", "--ignore-scripts"],
-    {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-      maxBuffer: 16 * 1024 * 1024,
-    },
-  );
-  if (run.status !== 0) {
-    throw new Error(`npm pack --dry-run failed (${run.status}): ${run.stderr}`);
-  }
-  return (JSON.parse(run.stdout) as PackResult[])[0]!;
+  return dryRunPack(REPO_ROOT);
 }
 
 describe("the published package", () => {
@@ -85,7 +66,7 @@ describe("the published package", () => {
   let packedPaths: string[];
 
   beforeAll(() => {
-    packed = dryRunPack();
+    packed = packCli();
     packedPaths = packed.files.map((file) => file.path);
   }, 120_000);
 
