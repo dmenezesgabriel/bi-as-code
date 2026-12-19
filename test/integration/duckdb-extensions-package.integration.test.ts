@@ -7,6 +7,15 @@ import { DUCKDB_EXTENSION_FILES } from "../../src/contract/duckdb-extensions.js"
 const REPO_ROOT = join(__dirname, "..", "..");
 const PACKAGE_DIR = join(REPO_ROOT, "packages", "duckdb-extensions");
 
+/**
+ * Measured 2026-12-19 at 1,916,065 B packed / 8,159,700 B unpacked in 9 files
+ * by the release method (`npm pack --dry-run --json --ignore-scripts` in the
+ * package directory). The payload is fixed — the six pinned binaries — so the
+ * budget must not drift: a new file in the package is a decision, not a bump.
+ */
+const MAX_PACKED_BYTES = 1_925_000;
+const MAX_UNPACKED_BYTES = 8_176_000;
+
 interface PackResult {
   readonly name: string;
   readonly version: string;
@@ -84,5 +93,14 @@ describe("the DuckDB extensions package", () => {
     expect(packed.unpackedSize).toBeGreaterThanOrEqual(pinnedBytes);
     // README, package.json and NOTICE are the only other files.
     expect(packed.unpackedSize - pinnedBytes).toBeLessThan(16_384);
+  });
+
+  it("stays inside its own size budget", () => {
+    // Arrange
+    const packed = dryRunPack();
+
+    // Assert
+    expect(packed.size).toBeLessThanOrEqual(MAX_PACKED_BYTES);
+    expect(packed.unpackedSize).toBeLessThanOrEqual(MAX_UNPACKED_BYTES);
   });
 });
