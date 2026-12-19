@@ -3,7 +3,6 @@ import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stubIntersectionObserver } from "../../chrome/intersection-observer.stub";
-import { PrintModeProvider } from "../../chrome/print-mode";
 import { stubResizeObserver } from "../../chrome/resize-observer.stub";
 import { FilterBar, PrintScope } from "./filter-bar";
 
@@ -502,25 +501,6 @@ describe("FilterBar", () => {
       expect(inputsPanel().className).not.toContain("max-h-");
       expect(inputsPanel().className).not.toContain("overflow-y-auto");
     });
-  });
-});
-
-describe("FilterBar on paper", () => {
-  it("drops its inputs and the docked trigger from the sheet", () => {
-    render(
-      <PrintModeProvider>
-        <FilterBar>
-          <p>filter field</p>
-        </FilterBar>
-      </PrintModeProvider>,
-    );
-
-    act(() => {
-      window.dispatchEvent(new Event("beforeprint"));
-    });
-
-    expect(screen.queryByText("filter field")).toBeNull();
-    expect(filtersTrigger()).toBeNull();
   });
 });
 

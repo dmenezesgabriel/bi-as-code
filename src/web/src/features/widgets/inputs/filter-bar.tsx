@@ -22,7 +22,6 @@ import {
 } from "../../filters/filter-roster";
 import { FilterRosterProvider } from "../../filters/filter-roster-context";
 import { usePageFilters } from "../../filters/page-filters-context";
-import { usePrinting } from "../../chrome/print-mode";
 import { DockedState, PanelState } from "./filter-bar-state";
 import type { FilterBarProps } from "./types";
 import { useDockedDisclosure } from "./use-docked-disclosure";
@@ -66,7 +65,6 @@ export function FilterBar({ children }: FilterBarProps): ReactElement {
   const sentinel = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const printing = usePrinting();
   const resting = useIsAtRest(sentinel, true);
   const { opened, setOpened, panelFocusProps } = useDockedDisclosure(resting);
   const restingHeight = useRestingHeight(bar, resting);
@@ -87,15 +85,15 @@ export function FilterBar({ children }: FilterBarProps): ReactElement {
     requestResetFocus();
   }, [resetAll, requestResetFocus]);
   useDockedDismissal({ active: !resting && opened, bar, trigger, collapse });
-  // Paper gets the scope, not the controls: a sheet cannot open a dropdown,
-  // and a report that does not say which filters narrowed it misleads.
-  if (printing) {
-    return (
-      <PrintScope chips={snapshot.chips} chartSelections={chartSelections} />
-    );
-  }
   return (
     <>
+      {/* Paper gets the scope, not the controls: a sheet cannot open a
+          dropdown, and a report that does not say which filters narrowed it
+          misleads. The line is rendered for the screen and hidden by CSS, so
+          the browser's own print carries it without a state change. */}
+      <div className="hidden print:block">
+        <PrintScope chips={snapshot.chips} chartSelections={chartSelections} />
+      </div>
       {/* The sentinel's top sits one dock offset above the bar's rest top,
           so it leaves its scroll container exactly when the bar reaches the
           dock line — the floating face fires at the pin moment, never early or
@@ -173,6 +171,7 @@ export function FilterBar({ children }: FilterBarProps): ReactElement {
           spacer has height and its margin stops collapsing. */}
       <div
         aria-hidden="true"
+        data-print-hide=""
         className="mb-0"
         style={{ height: resting ? 0 : heightGivenUp(restingHeight) }}
       />
