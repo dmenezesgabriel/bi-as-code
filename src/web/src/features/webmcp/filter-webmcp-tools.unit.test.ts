@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { filtersWithRegion as fixtures } from "../filters/filter-tool.fixture";
 import { filterWebMcpTools } from "./filter-webmcp-tools";
-import type { WebMcpTool } from "./webmcp-context";
-
-function toolNamed(tools: readonly WebMcpTool[], name: string): WebMcpTool {
-  const tool = tools.find((candidate) => candidate.name === name);
-  if (tool === undefined) throw new Error(`missing tool ${name}`);
-  return tool;
-}
+import { toolNamed } from "./webmcp.fixture";
 
 describe("filterWebMcpTools", () => {
   it("exposes list, set, clear and reset filter tools with their shared schemas", () => {

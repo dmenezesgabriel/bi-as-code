@@ -15,6 +15,7 @@ import {
   setFilterFromToolParams,
 } from "../filters/filter-tool-actions";
 import type { Filters } from "../filters/filters";
+import { routeWithLeadingSlash } from "../pages/route-of-pathname";
 import type { AgentBridgeHandlers } from "./agent-bridge";
 import {
   readPageControls,
@@ -57,7 +58,7 @@ async function openPage(
 ): Promise<PageRouteResult> {
   const { route } = parsePageControlParams(OPEN_PAGE_TOOL, params);
   const router = requireRouter(readControls());
-  const target = withLeadingSlash(route);
+  const target = routeWithLeadingSlash(route);
   await router.navigate(target);
   return { route: target };
 }
@@ -126,9 +127,4 @@ function requireFilters(controls: MountedPageControls): Filters {
   throw new Error(
     "No page filters are mounted in the connected tab; wait for the page to finish loading and retry",
   );
-}
-
-function withLeadingSlash(route: string): string {
-  if (route.startsWith("/")) return route;
-  return `/${route}`;
 }

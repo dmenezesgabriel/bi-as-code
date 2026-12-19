@@ -24,6 +24,12 @@ import type { DeclaredLanguages } from "../chrome/types";
 import type { PageSourcePort } from "../editor/types";
 import { FakeDataUpdates } from "./fake-data-updates";
 import { buildPageRouter } from "./page-router";
+import type { WebMcpTool } from "../webmcp/webmcp-context";
+import {
+  FakeWebMcpContext,
+  installWebMcpContext,
+  uninstallWebMcpContext,
+} from "../webmcp/webmcp.fixture";
 import type {
   CompiledPageModule,
   LoadablePageEntry,
@@ -877,5 +883,79 @@ describe("buildPageRouter languages", () => {
     // Assert
     expect(await screen.findByText("page in")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Language" })).toBeNull();
+  });
+});
+
+describe("buildPageRouter WebMCP navigation tools", () => {
+  afterEach(() => {
+    cleanup();
+    uninstallWebMcpContext();
+  });
+
+  it("registers the router's navigation tools, navigates like a sidebar link and disposes on unmount", async () => {
+    // Arrange
+    const context = new FakeWebMcpContext();
+    installWebMcpContext(context);
+    let reloads = 0;
+    const router = renderRouter(
+      pages,
+      "/",
+      navTree,
+      site,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => {
+        reloads += 1;
+      },
+    );
+    await screen.findByText(/home body/);
+    await waitFor(() => expect(context.registrations).toHaveLength(7));
+    expect(context.registrations.map((entry) => entry.tool.name)).toEqual(
+      expect.arrayContaining([
+        "list_pages",
+        "open_page",
+        "reload_page",
+        "list_filters",
+        "set_filter",
+        "clear_filter",
+        "reset_filters",
+      ]),
+    );
+    const tool = (name: string): WebMcpTool => {
+      const registration = context.registrations.find(
+        (entry) => entry.tool.name === name,
+      );
+      if (registration === undefined) throw new Error(`missing ${name}`);
+      return registration.tool;
+    };
+
+    // Act / Assert
+    expect(await tool("list_pages").execute({})).toEqual({
+      pages: [
+        { route: "/", title: "Home" },
+        { route: "/nested", title: "Nested" },
+      ],
+    });
+    expect(await tool("open_page").execute({ route: "nested" })).toEqual({
+      route: "/nested",
+    });
+    await screen.findByText("nested body");
+    expect(router.state.location.pathname).toBe("/nested/");
+    const navigationNames = ["list_pages", "open_page", "reload_page"];
+    expect(
+      context.registrations.filter((entry) =>
+        navigationNames.includes(entry.tool.name),
+      ),
+    ).toHaveLength(3);
+    expect(await tool("reload_page").execute({})).toEqual({ route: "/nested" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(reloads).toBe(1);
+
+    cleanup();
+    expect(
+      context.registrations.every((entry) => entry.signal?.aborted === true),
+    ).toBe(true);
   });
 });

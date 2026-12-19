@@ -26,3 +26,15 @@ export function routeOfPathname(pathname: string): string {
   if (pathname === "/" || !pathname.endsWith("/")) return pathname;
   return pathname.slice(0, -1);
 }
+
+/**
+ * Normalizes an `open_page` route to the leading slash every router link
+ * uses, keeping any query string intact.
+ *
+ * @example
+ * routeWithLeadingSlash("regional-orders"); // → "/regional-orders"
+ */
+export function routeWithLeadingSlash(route: string): string {
+  if (route.startsWith("/")) return route;
+  return `/${route}`;
+}

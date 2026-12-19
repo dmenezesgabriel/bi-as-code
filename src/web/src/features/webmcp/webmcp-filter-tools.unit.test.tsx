@@ -7,22 +7,12 @@ import {
   usePageFilters,
 } from "../filters/page-filters-context";
 import { WebMcpFilterTools } from "./webmcp-filter-tools";
-import type { WebMcpContext, WebMcpTool } from "./webmcp-context";
-
-class FakeWebMcpContext implements WebMcpContext {
-  readonly registrations: {
-    tool: WebMcpTool;
-    signal: AbortSignal | undefined;
-  }[] = [];
-
-  registerTool(
-    tool: WebMcpTool,
-    options?: { readonly signal?: AbortSignal },
-  ): Promise<void> {
-    this.registrations.push({ tool, signal: options?.signal });
-    return Promise.resolve();
-  }
-}
+import {
+  FakeWebMcpContext,
+  expectAbsentWebMcpIsSilent,
+  installWebMcpContext,
+  uninstallWebMcpContext,
+} from "./webmcp.fixture";
 
 function SeedRegion() {
   const filters = usePageFilters();
@@ -32,21 +22,12 @@ function SeedRegion() {
   return null;
 }
 
-function installContext(context: WebMcpContext | undefined): void {
-  Object.defineProperty(document, "modelContext", {
-    configurable: true,
-    value: context,
-  });
-}
-
-afterEach(() => {
-  Reflect.deleteProperty(document, "modelContext");
-});
+afterEach(uninstallWebMcpContext);
 
 describe("WebMcpFilterTools", () => {
   it("registers the mounted filter tools and disposes them on unmount", async () => {
     const context = new FakeWebMcpContext();
-    installContext(context);
+    installWebMcpContext(context);
     const port = new FakeFilterUrlPort("?");
     const view = render(
       <FiltersProvider port={port}>
@@ -68,20 +49,12 @@ describe("WebMcpFilterTools", () => {
   });
 
   it("renders nothing and logs nothing when WebMCP is absent", () => {
-    installContext(undefined);
-    const log = console.error;
-    const messages: unknown[][] = [];
-    console.error = (...args: unknown[]) => messages.push(args);
-    try {
-      const view = render(
+    expectAbsentWebMcpIsSilent(() =>
+      render(
         <FiltersProvider port={new FakeFilterUrlPort()}>
           <WebMcpFilterTools />
         </FiltersProvider>,
-      );
-      expect(view.container.innerHTML).toBe("");
-      expect(messages).toEqual([]);
-    } finally {
-      console.error = log;
-    }
+      ),
+    );
   });
 });

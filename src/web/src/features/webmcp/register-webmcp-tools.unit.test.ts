@@ -4,21 +4,7 @@ import {
   type WebMcpContext,
   type WebMcpTool,
 } from "./register-webmcp-tools";
-
-class FakeWebMcpContext implements WebMcpContext {
-  readonly registrations: {
-    tool: WebMcpTool;
-    signal: AbortSignal | undefined;
-  }[] = [];
-
-  registerTool(
-    tool: WebMcpTool,
-    options?: { readonly signal?: AbortSignal },
-  ): Promise<void> {
-    this.registrations.push({ tool, signal: options?.signal });
-    return Promise.resolve();
-  }
-}
+import { FakeWebMcpContext } from "./webmcp.fixture";
 
 class RejectingWebMcpContext implements WebMcpContext {
   constructor(private readonly error: unknown) {}

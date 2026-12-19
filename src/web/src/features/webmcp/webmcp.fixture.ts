@@ -1,0 +1,89 @@
+import { expect } from "vitest";
+import type {
+  PageNavigationPort,
+  WebMcpNavigationPage,
+} from "./navigation-webmcp-tools";
+import type { WebMcpContext, WebMcpTool } from "./webmcp-context";
+
+export class FakeWebMcpContext implements WebMcpContext {
+  readonly registrations: {
+    tool: WebMcpTool;
+    signal: AbortSignal | undefined;
+  }[] = [];
+
+  registerTool(
+    tool: WebMcpTool,
+    options?: { readonly signal?: AbortSignal },
+  ): Promise<void> {
+    this.registrations.push({ tool, signal: options?.signal });
+    return Promise.resolve();
+  }
+}
+
+export class FakeNavigationPort implements PageNavigationPort {
+  readonly navigated: string[] = [];
+  reloads = 0;
+  route = "/weekly-review";
+
+  constructor(
+    readonly pages: readonly WebMcpNavigationPage[] = [
+      { route: "/", title: "Home" },
+      { route: "/weekly-review", title: "Weekly review" },
+      { route: "/nested/page", title: "Nested page" },
+    ],
+  ) {}
+
+  navigate = (route: string): void => {
+    this.navigated.push(route);
+    this.route = route;
+  };
+
+  reload = (): void => {
+    this.reloads += 1;
+  };
+
+  currentRoute = (): string => this.route;
+}
+
+export function installWebMcpContext(context: WebMcpContext | undefined): void {
+  Object.defineProperty(document, "modelContext", {
+    configurable: true,
+    value: context,
+  });
+}
+
+export function uninstallWebMcpContext(): void {
+  Reflect.deleteProperty(document, "modelContext");
+}
+
+export function toolNamed(
+  tools: readonly WebMcpTool[],
+  name: string,
+): WebMcpTool {
+  const tool = tools.find((candidate) => candidate.name === name);
+  if (tool === undefined) throw new Error(`missing tool ${name}`);
+  return tool;
+}
+
+function captureConsoleErrors(run: () => void): unknown[][] {
+  const log = console.error;
+  const messages: unknown[][] = [];
+  console.error = (...args: unknown[]) => messages.push(args);
+  try {
+    run();
+  } finally {
+    console.error = log;
+  }
+  return messages;
+}
+
+export function expectAbsentWebMcpIsSilent(
+  renderView: () => { container: { innerHTML: string } },
+): void {
+  installWebMcpContext(undefined);
+  const messages = captureConsoleErrors(() => {
+    const view = renderView();
+    expect(view.container.innerHTML).toBe("");
+  });
+  expect(messages).toEqual([]);
+}
