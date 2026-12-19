@@ -32,6 +32,21 @@ export function extensionRepositoryUrl(dataBase: string): string {
 }
 
 /**
+ * Whether this build serves the pinned extensions from the site's origin.
+ * `biac dev` and `biac build` bake the answer in from whether the project
+ * installs `@biac/duckdb-extensions`; when it does not, the browser leaves
+ * extension installs to duckdb-wasm, which fetches from DuckDB's host.
+ *
+ * @example
+ * if (bundledExtensionsEnabled()) await installBundledExtensions(…);
+ */
+export function bundledExtensionsEnabled(
+  env: { readonly BIAC_DUCKDB_EXTENSIONS?: boolean } = import.meta.env,
+): boolean {
+  return env.BIAC_DUCKDB_EXTENSIONS === true;
+}
+
+/**
  * Installs and loads every shipped extension from the site's own repository,
  * then turns off DuckDB's implicit auto-install and auto-load so a query
  * cannot reach the public extension host later. A failure names the

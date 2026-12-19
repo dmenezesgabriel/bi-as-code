@@ -238,3 +238,96 @@ select
     }
   });
 });
+
+/**
+ * Reads the probe page from a site built without `@biac/duckdb-extensions`:
+ * the extension comes from DuckDB's host, the page renders and the console
+ * stays clean.
+ */
+async function expectProbeFromHost(page: Page, siteUrl: string): Promise<void> {
+  const requests: string[] = [];
+  const errors = collectConsoleErrors(page);
+  page.on("request", (request) => {
+    if (request.url().startsWith("http")) requests.push(request.url());
+  });
+  await page.goto(`${siteUrl}extensions-probe/`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Extensions probe",
+  );
+  const probe = resultTables(page);
+  await expect(probe).toContainText("true");
+  await expect(probe).toContainText("2");
+  await expect(page.locator('[role="alert"]')).toHaveCount(0);
+  expect(
+    requests.filter((url) => new URL(url).pathname.includes("/_duckdb/")),
+  ).toEqual([]);
+  expect(
+    requests.some((url) => new URL(url).hostname === "extensions.duckdb.org"),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+}
+
+test.describe("DuckDB extensions without the opt-in package", () => {
+  let dir: string;
+  let projectDir: string;
+
+  test.beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "biac-extensions-host-"));
+    projectDir = join(dir, "project");
+    copyShippedProject(projectDir, { installDuckDBExtensions: false });
+    writeFileSync(
+      join(projectDir, "data/extensions-probe.json"),
+      '[{"id":1},{"id":2}]\n',
+    );
+    writeFileSync(
+      join(projectDir, "pages/extensions-probe.md"),
+      `---
+title: Extensions probe
+sql:
+  probe_json: data/extensions-probe.json
+---
+
+# Extensions probe
+
+\`\`\`sql extensions_state
+select
+  (select count(*) from probe_json) as json_rows,
+  json_valid('{"a":1}') as json_ok
+\`\`\`
+
+<Table data="extensions_state" title="Extensions state" />
+`,
+    );
+    buildProject(projectDir);
+  });
+
+  test.afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("biac build emits no extension tree of its own", () => {
+    expect(existsSync(join(projectDir, "build", "_duckdb"))).toBe(false);
+  });
+
+  test("biac dev leaves extension installs to DuckDB's host", async ({
+    page,
+  }) => {
+    const server = await startDevServer(projectDir);
+    try {
+      await expectProbeFromHost(page, server.url);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  test("biac preview leaves extension installs to DuckDB's host", async ({
+    page,
+  }) => {
+    const server = await startBiacServer("preview", projectDir);
+    try {
+      await expectProbeFromHost(page, server.url);
+    } finally {
+      await server.stop();
+    }
+  });
+});

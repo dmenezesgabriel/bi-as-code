@@ -1,5 +1,6 @@
 import type { Plugin } from "vite";
 import { buildOutputPlugin } from "./build-output-plugin.js";
+import { resolveDuckDBExtensionSourceDir } from "./duckdb-extensions.js";
 import { devServerPlugin } from "./dev-server-plugin.js";
 import { hotUpdatePlugin } from "./hot-update-plugin.js";
 import { indexHtmlPlugin } from "./index-html-plugin.js";
@@ -36,7 +37,10 @@ import { virtualModulesPlugin } from "./virtual-modules-plugin.js";
 export function pagesPlugin(projectRoot: string): Plugin[] {
   const context = projectContext(projectPaths(projectRoot));
   return [
-    pipelineCorePlugin(context),
+    pipelineCorePlugin(
+      context,
+      resolveDuckDBExtensionSourceDir(projectRoot) !== null,
+    ),
     virtualModulesPlugin(context),
     pageTransformPlugin(context),
     buildOutputPlugin(context),
@@ -51,7 +55,10 @@ export function pagesPlugin(projectRoot: string): Plugin[] {
  * empty-project fallback disarms itself on (`src/web/vite.config.ts`), and
  * owns the two config hooks every other part of the pipeline depends on.
  */
-function pipelineCorePlugin(context: ProjectContext): Plugin {
+function pipelineCorePlugin(
+  context: ProjectContext,
+  hasDuckDBExtensions: boolean,
+): Plugin {
   return {
     name: "biac:pages",
     config() {
@@ -66,6 +73,13 @@ function pipelineCorePlugin(context: ProjectContext): Plugin {
         // response, pages and modules included; `/data/` answers only the
         // origins `embed.dataOrigins` lists instead (ADR-0025).
         server: { cors: false },
+        // The SPA bakes in whether the project serves the pinned extensions
+        // same-origin. Without the opt-in package, `installBundledExtensions`
+        // is skipped and duckdb-wasm fetches from DuckDB's host.
+        define: {
+          "import.meta.env.BIAC_DUCKDB_EXTENSIONS":
+            JSON.stringify(hasDuckDBExtensions),
+        },
       };
     },
     configResolved(config) {

@@ -469,3 +469,46 @@ describe("the Page editor guide", () => {
     expect([...documented].sort()).toEqual([...answered].sort());
   });
 });
+
+describe("the DuckDB extensions package guides", () => {
+  const INSTALL = "pnpm add -D @biac/duckdb-extensions";
+
+  it.each([
+    ["deploy-on-aws.md", readShipPage("deploy-on-aws.md")],
+    ["agent-mcp.md", readShipPage("agent-mcp.md")],
+    ["build-preview-serve.md", readShipPage("build-preview-serve.md")],
+    ["sso-behind-a-proxy.md", readShipPage("sso-behind-a-proxy.md")],
+  ])("%s never claims the extensions always ship", (_file, page) => {
+    expect(page).not.toContain("ship with the build");
+    expect(page).not.toContain("ship inside `build/`");
+  });
+
+  it("gives the blocked-host section and its install line in the deploy guide", () => {
+    // Arrange
+    const page = readShipPage("deploy-on-aws.md");
+
+    // Assert
+    expect(page).toContain(
+      "## Behind a proxy that blocks extensions.duckdb.org",
+    );
+    expect(page).toContain(INSTALL);
+    expect(page).toContain("connect-src 'self' https://extensions.duckdb.org");
+  });
+
+  it("carries the same section into the Storybook twin", () => {
+    // Arrange
+    const page = readFileSync(
+      new URL(
+        "../../src/web/src/features/pages/deploy-on-aws.mdx",
+        import.meta.url,
+      ),
+      "utf-8",
+    );
+
+    // Assert
+    expect(page).toContain(
+      "## Behind a proxy that blocks extensions.duckdb.org",
+    );
+    expect(page).toContain(INSTALL);
+  });
+});

@@ -4,8 +4,8 @@
  * that same-origin repository before any page query runs, so neither side
  * touches the public extension host.
  *
- * The files live at the repository root under `duckdb-extensions/` in the
- * layout DuckDB's custom extension repository expects: a request for
+ * The files live in the `@biac/duckdb-extensions` package in the layout
+ * DuckDB's custom extension repository expects: a request for
  * `<repository>/` appends `v<version>/wasm_<platform>/<name>.duckdb_extension.wasm`.
  */
 const DUCKDB_EXTENSION_VERSION = "1.4.3";

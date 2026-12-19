@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { copyFile, mkdir } from "node:fs/promises";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   DUCKDB_EXTENSION_FILES,
   duckdbExtensionRepositoryPath,
@@ -10,18 +10,50 @@ import {
 } from "../contract/duckdb-extensions.js";
 
 /**
- * The bundled `duckdb-extensions/` directory, at the package root. Both the
- * source module (`src/engine/`) and its compiled twin (`dist/engine/`) sit
- * two levels below it, so one relative URL finds the verified tree in the
- * repository and in the published package alike.
+ * The `@biac/duckdb-extensions` package installed in `projectRoot`, whose
+ * `v<version>/wasm_<platform>/` tree is the repository DuckDB reads. The
+ * project resolves it like any other dependency, so a project that never
+ * installs the package has no extension tree here; `@biac/cli` carries no
+ * copy of its own.
  *
  * @example
- * duckdbExtensionSourceDir(); // "<package root>/duckdb-extensions"
+ * duckdbExtensionSourceDir(); // "<project>/node_modules/@biac/duckdb-extensions"
  */
-export function duckdbExtensionSourceDir(): string {
-  return join(
-    fileURLToPath(new URL("../..", import.meta.url)),
-    "duckdb-extensions",
+export function duckdbExtensionSourceDir(
+  projectRoot: string = process.cwd(),
+): string {
+  return dirname(
+    createRequire(join(projectRoot, "package.json")).resolve(
+      "@biac/duckdb-extensions/package.json",
+    ),
+  );
+}
+
+/**
+ * The project's extension tree, or `null` when the project never installed
+ * `@biac/duckdb-extensions`. The package is opt-in, so absence is a normal
+ * state: the browser then fetches extensions from DuckDB's host.
+ *
+ * @example
+ * resolveDuckDBExtensionSourceDir("/srv/site"); // null, or the installed tree
+ */
+export function resolveDuckDBExtensionSourceDir(
+  projectRoot: string = process.cwd(),
+): string | null {
+  try {
+    return duckdbExtensionSourceDir(projectRoot);
+  } catch (error) {
+    if (isModuleNotFound(error)) return null;
+    throw error;
+  }
+}
+
+function isModuleNotFound(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "MODULE_NOT_FOUND"
   );
 }
 

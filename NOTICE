@@ -26,8 +26,8 @@ here as they require.
 
   DuckDB and its WASM extensions — https://github.com/duckdb/duckdb
   Copyright 2018-2025 Stichting DuckDB Foundation
-  Licensed under the MIT License. The pinned extension binaries ship in
-  duckdb-extensions/ with their version and checksums in
+  Licensed under the MIT License. The pinned extension binaries ship in the
+  @biac/duckdb-extensions package, with their version and checksums in
   src/contract/duckdb-extensions.ts.
 
 

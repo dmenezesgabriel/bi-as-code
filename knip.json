@@ -28,7 +28,12 @@
     // library-mode build) — never statically imported, so knip can't see it.
     "src/web/src/features/widget-module/module-runtime.ts"
   ],
-  "ignoreDependencies": ["msw"],
+  "ignoreDependencies": [
+    "msw",
+    // Resolved from the project at runtime with createRequire when biac serves
+    // the DuckDB extensions same-origin; never a static import.
+    "@biac/duckdb-extensions"
+  ],
   "ignoreBinaries": [
     // A systemd tool, not an npm dependency: test/integration/run-capped
     // .integration.test.ts probes it the way scripts/run-capped.sh runs it.

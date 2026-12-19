@@ -21,7 +21,13 @@
     // Read by Stryker, never imported.
     "vitest.stryker.config.ts"
   ],
-  "ignoreDependencies": ["@vitejs/plugin-react", "msw"],
+  // Resolved from the project at run time with createRequire when biac
+  // serves the DuckDB extensions same-origin; never a static import.
+  "ignoreDependencies": [
+    "@vitejs/plugin-react",
+    "msw",
+    "@biac/duckdb-extensions"
+  ],
   // The uuid floor in `pnpm-workspace.yaml` is a GHSA backstop for the
   // cucumber→messages chain, which no longer resolves uuid; the lockfile
   // still records the override, so it stays until that chain or the

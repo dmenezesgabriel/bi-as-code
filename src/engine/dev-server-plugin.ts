@@ -6,7 +6,10 @@ import {
 import { createAgentBridge } from "./agent-bridge.js";
 import { createDataLoaderCache } from "./data-loader.js";
 import { dataCorsMiddleware } from "./data-cors.js";
-import { verifyDuckDBExtensionFiles } from "./duckdb-extensions.js";
+import {
+  resolveDuckDBExtensionSourceDir,
+  verifyDuckDBExtensionFiles,
+} from "./duckdb-extensions.js";
 import { frameAncestorsMiddleware } from "./frame-ancestors.js";
 import { mcpDevServer } from "./mcp-dev-server.js";
 import { pageSourceEndpoint } from "./page-source-endpoint.js";
@@ -39,16 +42,21 @@ export function devServerPlugin(context: ProjectContext): Plugin {
         dataCorsMiddleware(async () => (await getConfig()).embed.dataOrigins),
       );
       // The pinned DuckDB extension repository: verified once at startup and
-      // served from the package so the browser never contacts its public host.
-      verifyDuckDBExtensionFiles();
-      server.middlewares.use(
-        `/${DUCKDB_EXTENSION_ROOT}`,
-        dataCorsMiddleware(async () => (await getConfig()).embed.dataOrigins),
-      );
-      server.middlewares.use(
-        `/${duckdbExtensionRepositoryPath()}`,
-        duckdbExtensionMiddleware(),
-      );
+      // served same-origin only when the project installs
+      // `@biac/duckdb-extensions`. Without it, duckdb-wasm fetches from the
+      // public host as it did before extensions were vendored.
+      const extensionSourceDir = resolveDuckDBExtensionSourceDir(paths.root);
+      if (extensionSourceDir !== null) {
+        verifyDuckDBExtensionFiles(extensionSourceDir);
+        server.middlewares.use(
+          `/${DUCKDB_EXTENSION_ROOT}`,
+          dataCorsMiddleware(async () => (await getConfig()).embed.dataOrigins),
+        );
+        server.middlewares.use(
+          `/${duckdbExtensionRepositoryPath()}`,
+          duckdbExtensionMiddleware(extensionSourceDir),
+        );
+      }
       // sql: sources resolve to /data/<path> — served from the real
       // directory so dev and the copied build/data/ stay identical.
       server.middlewares.use(
