@@ -26,10 +26,13 @@ const WEBMCP_TOOL_NAMES = [
   "clear_filter",
   "list_filters",
   "list_pages",
+  "list_tables",
   "open_page",
+  "paginate_table",
   "reload_page",
   "reset_filters",
   "set_filter",
+  "sort_table",
 ].sort();
 
 async function openPolyfilledWeeklyReview(
@@ -108,6 +111,41 @@ async function callTool(
     },
     { toolName: name, toolInput: input },
   );
+}
+
+async function callToolRejects(
+  page: Page,
+  name: string,
+  input: Readonly<Record<string, unknown>>,
+): Promise<boolean> {
+  try {
+    await callTool(page, name, input);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+async function reloadWeeklyReview(page: Page): Promise<void> {
+  const reloaded = page.waitForEvent("load", { timeout: 20_000 });
+  expect(await callTool(page, "reload_page")).toEqual({
+    route: "/weekly-review",
+  });
+  await reloaded;
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Weekly review" }),
+  ).toBeVisible();
+}
+
+/** The first three body rows' text, to compare a tool call with a click. */
+async function firstRows(table: Locator): Promise<string[]> {
+  return table
+    .locator("tbody tr")
+    .evaluateAll((rows) =>
+      rows
+        .slice(0, 3)
+        .map((row) => (row as HTMLElement).innerText.replace(/\s+/g, " ")),
+    );
 }
 
 test.describe("WebMCP page controls in the production preview", () => {
@@ -247,18 +285,113 @@ test.describe("WebMCP page controls in the production preview", () => {
     await callTool(page, "set_filter", { id: "region", value: "West" });
     await expect.poll(() => urlParam(page, "region")).toBe("West");
 
-    const reloaded = page.waitForEvent("load", { timeout: 20_000 });
-    expect(await callTool(page, "reload_page")).toEqual({
-      route: "/weekly-review",
-    });
-    await reloaded;
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Weekly review" }),
-    ).toBeVisible();
+    await reloadWeeklyReview(page);
     await expect.poll(() => urlParam(page, "region")).toBe("West");
     expect((await webMcpTools(page)).map((tool) => tool.name)).toEqual(
       expect.arrayContaining(["list_pages", "open_page", "reload_page"]),
     );
+    expect(errors).toEqual([]);
+  });
+
+  test("table tools sort and paginate the preview page exactly as a click does", async ({
+    page,
+  }) => {
+    test.slow();
+    const errors = await openPolyfilledWeeklyReview(page, preview.preview.url);
+    await expect(readyCharts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT);
+    const table = orderDetailTable(page);
+    await expect(table).toContainText("Page 1 of 36 · 355 rows");
+    expect(await webMcpToolNames(page)).toEqual(WEBMCP_TOOL_NAMES);
+
+    interface ListedTable {
+      id: string;
+      name: string;
+      columns: { id: string; title: string }[];
+      sort: { column: string; direction: string } | null;
+      page: number;
+      pageCount: number;
+      rowCount: number;
+    }
+    const listed = (await callTool(page, "list_tables")) as {
+      tables: ListedTable[];
+    };
+    const detail = listed.tables.find((entry) => entry.id === "order_detail");
+    expect(detail).toMatchObject({
+      name: "order_detail",
+      sort: null,
+      page: 1,
+      pageCount: 36,
+      rowCount: 355,
+    });
+    expect(detail?.columns.map((column) => column.id)).toEqual([
+      "order_id",
+      "order_date",
+      "region",
+      "amount",
+    ]);
+
+    const header = table.getByRole("columnheader", { name: "Amount" });
+    const sorted = await callTool(page, "sort_table", {
+      table: "order_detail",
+      column: "amount",
+      direction: "asc",
+    });
+    expect(sorted).toMatchObject({
+      table: {
+        id: "order_detail",
+        sort: { column: "amount", direction: "asc" },
+        page: 1,
+      },
+    });
+    await expect(header).toHaveAttribute("aria-sort", "ascending");
+    await expect(table).toContainText("Page 1 of 36 · 355 rows");
+    const toolSorted = await firstRows(table);
+
+    await callTool(page, "sort_table", {
+      table: "order_detail",
+      column: "amount",
+      direction: "none",
+    });
+    await expect(header).toHaveAttribute("aria-sort", "none");
+    await table.getByRole("button", { name: "Amount" }).click();
+    await expect(header).toHaveAttribute("aria-sort", "descending");
+    await table.getByRole("button", { name: "Amount" }).click();
+    await expect(header).toHaveAttribute("aria-sort", "ascending");
+    expect(await firstRows(table)).toEqual(toolSorted);
+
+    const paged = await callTool(page, "paginate_table", {
+      table: "order_detail",
+      page: 2,
+    });
+    expect(paged).toMatchObject({ table: { page: 2, pageCount: 36 } });
+    await expect(table).toContainText("Page 2 of 36 · 355 rows");
+    const toolPaged = await firstRows(table);
+
+    await table.getByRole("button", { name: "First page" }).click();
+    await expect(table).toContainText("Page 1 of 36 · 355 rows");
+    await table.getByRole("button", { name: "Next page" }).click();
+    await expect(table).toContainText("Page 2 of 36 · 355 rows");
+    expect(await firstRows(table)).toEqual(toolPaged);
+
+    expect(
+      await callToolRejects(page, "sort_table", {
+        table: "order_detail",
+        column: "revenue",
+        direction: "asc",
+      }),
+    ).toBe(true);
+    expect(
+      await callToolRejects(page, "paginate_table", {
+        table: "order_detail",
+        page: 99,
+      }),
+    ).toBe(true);
+    await expect(table).toContainText("Page 2 of 36 · 355 rows");
+
+    await reloadWeeklyReview(page);
+    await expect(table).toContainText("Page 1 of 36 · 355 rows");
+    await expect(header).toHaveAttribute("aria-sort", "none");
+    expect(await webMcpToolNames(page)).toEqual(WEBMCP_TOOL_NAMES);
     expect(errors).toEqual([]);
   });
 });

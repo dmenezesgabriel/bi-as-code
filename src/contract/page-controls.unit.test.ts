@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   CLEAR_FILTER_TOOL,
   LIST_FILTERS_TOOL,
+  LIST_TABLES_TOOL,
   OPEN_PAGE_TOOL,
   PAGE_CONTROL_TOOLS,
+  PAGINATE_TABLE_TOOL,
   RELOAD_PAGE_TOOL,
   RESET_FILTERS_TOOL,
   SET_FILTER_TOOL,
+  SORT_TABLE_TOOL,
   parsePageControlParams,
 } from "./page-controls.js";
 
@@ -83,5 +86,78 @@ describe("parsePageControlParams", () => {
     expect(() =>
       parsePageControlParams(SET_FILTER_TOOL, { id: "region" }),
     ).toThrow(/set_filter value undefined; expected a string/);
+  });
+});
+
+describe("the table tool definitions", () => {
+  it("stays out of the page-control tools biac dev advertises", () => {
+    for (const tool of [
+      LIST_TABLES_TOOL,
+      SORT_TABLE_TOOL,
+      PAGINATE_TABLE_TOOL,
+    ]) {
+      expect(
+        PAGE_CONTROL_TOOLS.map((definition) => definition.name),
+      ).not.toContain(tool.name);
+      expect(tool.description.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("declares a closed direction enum and a 1-based integer page", () => {
+    expect(SORT_TABLE_TOOL.inputSchema.properties.direction).toEqual({
+      type: "string",
+      description: expect.any(String),
+      enum: ["asc", "desc", "none"],
+    });
+    expect(PAGINATE_TABLE_TOOL.inputSchema.properties.page).toEqual({
+      type: "integer",
+      description: expect.any(String),
+      minimum: 1,
+    });
+  });
+});
+
+describe("parsePageControlParams typed fields", () => {
+  it("accepts a declared enum value and a 1-based integer", () => {
+    expect(
+      parsePageControlParams(SORT_TABLE_TOOL, {
+        table: "order_detail",
+        column: "amount",
+        direction: "none",
+      }),
+    ).toEqual({ table: "order_detail", column: "amount", direction: "none" });
+    expect(
+      parsePageControlParams(PAGINATE_TABLE_TOOL, {
+        table: "order_detail",
+        page: 2,
+      }),
+    ).toEqual({ table: "order_detail", page: 2 });
+  });
+
+  it("rejects a value outside the declared enum, naming the choices", () => {
+    expect(() =>
+      parsePageControlParams(SORT_TABLE_TOOL, {
+        table: "order_detail",
+        column: "amount",
+        direction: "up",
+      }),
+    ).toThrow(
+      /sort_table direction "up"; expected one of "asc", "desc", "none"/,
+    );
+  });
+
+  it("rejects a non-integer or below-minimum page", () => {
+    expect(() =>
+      parsePageControlParams(PAGINATE_TABLE_TOOL, {
+        table: "order_detail",
+        page: 1.5,
+      }),
+    ).toThrow(/paginate_table page 1.5; expected an integer/);
+    expect(() =>
+      parsePageControlParams(PAGINATE_TABLE_TOOL, {
+        table: "order_detail",
+        page: 0,
+      }),
+    ).toThrow(/paginate_table page 0; expected an integer >= 1/);
   });
 });

@@ -3,6 +3,10 @@ import type {
   PageNavigationPort,
   WebMcpNavigationPage,
 } from "./navigation-webmcp-tools";
+import type {
+  TableControlHandle,
+  TableControlReadout,
+} from "./table-control-registry";
 import type { WebMcpContext, WebMcpTool } from "./webmcp-context";
 
 export class FakeWebMcpContext implements WebMcpContext {
@@ -43,6 +47,45 @@ export class FakeNavigationPort implements PageNavigationPort {
   };
 
   currentRoute = (): string => this.route;
+}
+
+/** A mounted table whose sort and page are in-memory, for registry and tool tests. */
+export class FakeTableControl implements TableControlHandle {
+  private current: TableControlReadout;
+
+  constructor(
+    readonly name: string,
+    readout: Partial<Omit<TableControlReadout, "name">> = {},
+  ) {
+    this.current = {
+      name,
+      columns: [{ id: "amount", title: "Amount" }],
+      sort: null,
+      page: 1,
+      pageCount: 2,
+      rowCount: 12,
+      ...readout,
+    };
+  }
+
+  read = (): TableControlReadout => this.current;
+
+  sort = (
+    column: string,
+    direction: "asc" | "desc" | null,
+  ): TableControlReadout => {
+    this.current = {
+      ...this.current,
+      sort: direction === null ? null : { column, direction },
+      page: 1,
+    };
+    return this.current;
+  };
+
+  goToPage = (page: number): TableControlReadout => {
+    this.current = { ...this.current, page };
+    return this.current;
+  };
 }
 
 export function installWebMcpContext(context: WebMcpContext | undefined): void {
