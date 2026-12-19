@@ -1,7 +1,14 @@
-import { renderHook } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ThemeMode } from "../../chrome/theme";
+import { PrintModeProvider, usePrintMode } from "../../chrome/print-mode";
 import { ThemeModeProvider } from "../../chrome/theme-mode";
 import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { tailwindFontStacks } from "../../../../tailwind-font-stacks";
@@ -56,5 +63,48 @@ describe("useChartTokens", () => {
     rerender();
 
     expect(result.current).toBe(first);
+  });
+});
+
+/** Reads the tokens and offers the Print control's entry, as the shell wires it. */
+function PaperProbe() {
+  const { printPage } = usePrintMode();
+  const tokens = useChartTokens();
+  return (
+    <>
+      <output data-testid="background">{tokens.background}</output>
+      <button type="button" onClick={printPage}>
+        print
+      </button>
+    </>
+  );
+}
+
+describe("useChartTokens on paper", () => {
+  it("reads the light set for the paper copy whatever the reader's mode", async () => {
+    let atPrint: string | null = null;
+    vi.spyOn(window, "print").mockImplementation(() => {
+      atPrint = screen.getByTestId("background").textContent;
+    });
+    render(
+      <ThemeModeProvider mode="dark">
+        <PrintModeProvider>
+          <PaperProbe />
+        </PrintModeProvider>
+      </ThemeModeProvider>,
+    );
+    expect(screen.getByTestId("background")).toHaveTextContent(
+      DARK_CHART_TOKENS.background,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "print" }));
+
+    await waitFor(() => expect(atPrint).toBe(LIGHT_CHART_TOKENS.background));
+    await waitFor(() =>
+      expect(screen.getByTestId("background")).toHaveTextContent(
+        DARK_CHART_TOKENS.background,
+      ),
+    );
+    vi.restoreAllMocks();
   });
 });
