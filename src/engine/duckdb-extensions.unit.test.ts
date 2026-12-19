@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   DUCKDB_EXTENSION_FILES,
@@ -19,6 +19,7 @@ import {
 import {
   copyDuckDBExtensions,
   duckdbExtensionSourceDir,
+  resolveDuckDBExtensionSourceDir,
   verifyDuckDBExtensionBytes,
   verifyDuckDBExtensionFiles,
 } from "./duckdb-extensions.js";
@@ -108,10 +109,32 @@ describe("copyDuckDBExtensions", () => {
     expect(existsSync(join(out, duckdbExtensionRepositoryPath()))).toBe(false);
   });
 
-  it("locates the bundled directory from source and compiled module alike", () => {
-    expect(duckdbExtensionSourceDir()).toBe(
-      join(process.cwd(), "duckdb-extensions"),
+  it("locates the extension package the project installs, not a CLI copy", () => {
+    const source = duckdbExtensionSourceDir();
+
+    expect(basename(source)).toBe("duckdb-extensions");
+    expect(existsSync(join(source, DUCKDB_EXTENSION_FILES[0]!.path))).toBe(
+      true,
     );
+  });
+
+  it("answers nothing for a project that does not install the package", () => {
+    // Arrange
+    const project = tempDir();
+
+    // Act
+    const source = resolveDuckDBExtensionSourceDir(project);
+
+    // Assert
+    expect(source).toBeNull();
+  });
+
+  it("answers the installed tree for a project that does", () => {
+    // Act
+    const source = resolveDuckDBExtensionSourceDir();
+
+    // Assert
+    expect(source).toBe(duckdbExtensionSourceDir());
   });
 });
 

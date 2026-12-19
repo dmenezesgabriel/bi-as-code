@@ -1,0 +1,36 @@
+{
+  "name": "@biac/duckdb-extensions",
+  "version": "0.2.0",
+  "description": "The pinned DuckDB-WASM extensions biac serves from a site's own origin",
+  "keywords": [
+    "duckdb",
+    "duckdb-wasm",
+    "extensions",
+    "parquet",
+    "httpfs",
+    "json",
+    "biac"
+  ],
+  "homepage": "https://github.com/dmenezesgabriel/bi-as-code#readme",
+  "bugs": {
+    "url": "https://github.com/dmenezesgabriel/bi-as-code/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dmenezesgabriel/bi-as-code.git",
+    "directory": "packages/duckdb-extensions"
+  },
+  "license": "MIT",
+  "author": "Gabriel Menezes (https://github.com/dmenezesgabriel)",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24.12.0 <25"
+  },
+  "files": [
+    "v1.4.3",
+    "NOTICE",
+    "README.md"
+  ]
+}

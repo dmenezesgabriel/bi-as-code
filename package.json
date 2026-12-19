@@ -39,7 +39,6 @@
     "dist/cli",
     "dist/engine",
     "dist/contract",
-    "duckdb-extensions",
     "src/web",
     "src/contract",
     "!src/web/.storybook",
@@ -90,6 +89,7 @@
     "prepack": "pnpm build:cli"
   },
   "devDependencies": {
+    "@biac/duckdb-extensions": "workspace:*",
     "@commitlint/cli": "^21.2.2",
     "@commitlint/config-conventional": "^21.2.2",
     "@cucumber/cucumber": "13.3.0",

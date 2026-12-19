@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DUCKDB_EXTENSION_NAMES } from "@contract/duckdb-extensions";
 import {
+  bundledExtensionsEnabled,
   extensionRepositoryUrl,
   installBundledExtensions,
 } from "./extension-boot";
@@ -19,6 +20,20 @@ describe("extensionRepositoryUrl", () => {
     expect(extensionRepositoryUrl("https://site.example.com/biac")).toBe(
       "https://site.example.com/biac/_duckdb/fe408f28",
     );
+  });
+});
+
+describe("bundledExtensionsEnabled", () => {
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])("reads the build flag %s as %s", (flag, expected) => {
+    expect(
+      bundledExtensionsEnabled(
+        flag === undefined ? {} : { BIAC_DUCKDB_EXTENSIONS: flag },
+      ),
+    ).toBe(expected);
   });
 });
 
