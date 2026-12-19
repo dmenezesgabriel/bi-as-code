@@ -463,7 +463,7 @@ export const PrintedScope: Story = {
   play: async ({ canvas }) => {
     await expect(
       canvas.getByText(
-        "Filters — Region: West · Amount: 40–80 · Chart · region = West",
+        "Filters — Region: West · Amount: 40–80 · chart: region = West",
       ),
     ).toBeVisible();
   },

@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { act } from "react";
+import {
+  printOnPaper,
+  withPrintMode,
+} from "../../../../.storybook/print-story";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { PrintModeProvider } from "../../chrome/print-mode";
 import { Accordion, AccordionItem } from "./accordion";
 import { carrierChildrenEls } from "./carrier-children.fixture";
 import type { AccordionItemProps, AccordionProps } from "./types";
@@ -183,17 +185,9 @@ export const Dark: Story = {
 
 /** On paper: every item opens, including a single-mode accordion's. */
 export const Print: Story = {
-  decorators: [
-    (Story) => (
-      <PrintModeProvider>
-        <Story />
-      </PrintModeProvider>
-    ),
-  ],
+  decorators: [withPrintMode],
   play: async ({ canvas }) => {
-    await act(async () => {
-      window.dispatchEvent(new Event("beforeprint"));
-    });
+    printOnPaper();
     for (const button of canvas.getAllByRole("button")) {
       await expect(button).toHaveAttribute("aria-expanded", "true");
     }
