@@ -1,6 +1,7 @@
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { discoverPages } from "./discover-pages.js";
+import type { DiscoveredPageEntry } from "./types.js";
 
 /**
  * The top-level names the build output owns: `assets/` (vite's hashed
@@ -20,6 +21,34 @@ const RESERVED_OUTPUT_PATHS: ReadonlySet<string> = new Set([
   "404.html",
 ]);
 
+export interface ReservedRouteError {
+  file: string;
+  message: string;
+}
+
+/**
+ * Every page whose route's first segment is a name the build output owns,
+ * each with the message `assertRoutesBuildable` throws.
+ *
+ * @example
+ * reservedRouteErrors(discoverPages("/site"));
+ * // → [{ file: "pages/data.md", message: 'Reserved route "/data" …' }]
+ */
+export function reservedRouteErrors(
+  pages: readonly DiscoveredPageEntry[],
+): ReservedRouteError[] {
+  const errors: ReservedRouteError[] = [];
+  for (const entry of pages) {
+    const segment = entry.route.split("/")[1];
+    if (segment === undefined || !RESERVED_OUTPUT_PATHS.has(segment)) continue;
+    errors.push({
+      file: entry.file,
+      message: `Reserved route "${entry.route}" from "${entry.file}" — the build output owns the first segment "${segment}"; move the page out of pages/${segment}/ or rename it`,
+    });
+  }
+  return errors;
+}
+
 /**
  * Fails the build when a page route's first segment is a name the build
  * output owns — the shell copy for such a route would land inside a build
@@ -31,13 +60,8 @@ const RESERVED_OUTPUT_PATHS: ReadonlySet<string> = new Set([
  * assertRoutesBuildable(root);
  */
 export function assertRoutesBuildable(projectRoot: string): void {
-  for (const entry of discoverPages(projectRoot)) {
-    const segment = entry.route.split("/")[1];
-    if (segment === undefined || !RESERVED_OUTPUT_PATHS.has(segment)) continue;
-    throw new Error(
-      `Reserved route "${entry.route}" from "${entry.file}" — the build output owns the first segment "${segment}"; move the page out of pages/${segment}/ or rename it`,
-    );
-  }
+  const [error] = reservedRouteErrors(discoverPages(projectRoot));
+  if (error !== undefined) throw new Error(error.message);
 }
 
 /**

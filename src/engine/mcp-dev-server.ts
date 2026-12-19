@@ -8,6 +8,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { Connect } from "vite";
 import { z } from "zod";
+import { errorCatalog } from "./error-catalog.js";
 import type { ProjectContext } from "./project-context.js";
 import { projectCatalog, type ProjectCatalog } from "./project-catalog.js";
 
@@ -29,7 +30,7 @@ export function mcpDevServer(
 ): Connect.NextHandleFunction {
   const catalog = projectCatalog(context);
   return (req, res, next) => {
-    respondWithMcp(req, res, catalog).catch(next);
+    respondWithMcp(req, res, catalog, context).catch(next);
   };
 }
 
@@ -76,6 +77,7 @@ async function respondWithMcp(
   req: IncomingMessage,
   res: ServerResponse,
   catalog: ProjectCatalog,
+  context: ProjectContext,
 ): Promise<void> {
   if (!isAllowedMcpRequest(req)) {
     writeJsonRpcError(
@@ -94,15 +96,16 @@ async function respondWithMcp(
     );
     return;
   }
-  await serveMcpRequest(req, res, catalog);
+  await serveMcpRequest(req, res, catalog, context);
 }
 
 async function serveMcpRequest(
   req: IncomingMessage,
   res: ServerResponse,
   catalog: ProjectCatalog,
+  context: ProjectContext,
 ): Promise<void> {
-  const server = createMcpServer(catalog);
+  const server = createMcpServer(catalog, context);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -115,13 +118,17 @@ async function serveMcpRequest(
   await transport.handleRequest(req, res);
 }
 
-function createMcpServer(catalog: ProjectCatalog): McpServer {
+function createMcpServer(
+  catalog: ProjectCatalog,
+  context: ProjectContext,
+): McpServer {
   // Declaring `tools` makes the SDK install the tools/list handler now, so
   // tools are advertised as soon as registration completes.
   const server = new McpServer(SERVER_INFO, { capabilities: { tools: {} } });
   registerPageTools(server, catalog);
   registerQueryTools(server, catalog);
   registerSourceTools(server, catalog);
+  registerErrorTools(server, context);
   return server;
 }
 
@@ -204,6 +211,17 @@ function registerSourceTools(server: McpServer, catalog: ProjectCatalog): void {
     },
     async ({ name, kind, page }) =>
       runTextTool(() => catalog.readSource(name, kind, page)),
+  );
+}
+
+function registerErrorTools(server: McpServer, context: ProjectContext): void {
+  server.registerTool(
+    "get_errors",
+    {
+      description:
+        "List every project error (config, translations, routes, page compiles, internal links and images) with file, message and position.",
+    },
+    async () => runJsonTool(() => errorCatalog(context)),
   );
 }
 

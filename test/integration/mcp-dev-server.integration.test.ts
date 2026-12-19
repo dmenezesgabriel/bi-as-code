@@ -7,7 +7,11 @@ import {
   listenPagesServer,
   makePagesServer,
 } from "../lib/pages-vite-server.js";
-import { makeTempProject, writeProjectFiles } from "../lib/temp-project.js";
+import {
+  makeTempProject,
+  writeProjectFile,
+  writeProjectFiles,
+} from "../lib/temp-project.js";
 
 registerDevServerLifecycle();
 
@@ -24,6 +28,7 @@ const INITIALIZE_BODY = JSON.stringify({
 
 interface McpSite {
   url: string;
+  root: string;
 }
 
 const CATALOG_FILES: Record<string, string> = {
@@ -46,7 +51,7 @@ async function startSite(
   writeProjectFiles(root, files);
   const dev = await makePagesServer(root);
   const listener = await listenPagesServer(dev);
-  return { url: listener.url };
+  return { url: listener.url, root };
 }
 
 async function connectClient(url: string): Promise<Client> {
@@ -127,6 +132,7 @@ describe("biac dev MCP endpoint", () => {
     await client.close();
 
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
+      "get_errors",
       "list_pages",
       "list_queries",
       "list_sources",
@@ -134,6 +140,35 @@ describe("biac dev MCP endpoint", () => {
       "read_query",
       "read_source",
     ]);
+  });
+
+  it("lists a broken page and returns an empty list once fixed", async () => {
+    const site = await startSite({
+      "pages/index.md": "# Home\n",
+      "pages/broken.md": "---\ntitle: Broken\n---\n\n# Broken\n\n<Callout\n",
+    });
+    const client = await connectClient(site.url);
+
+    const broken = await client.callTool({
+      name: "get_errors",
+      arguments: {},
+    });
+    const errors = JSON.parse(textOf(broken)) as unknown[];
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      file: "pages/broken.md",
+      line: 8,
+      column: 1,
+    });
+
+    writeProjectFile(site.root, "pages/broken.md", "# Fixed\n");
+    const fixed = await client.callTool({
+      name: "get_errors",
+      arguments: {},
+    });
+    await client.close();
+
+    expect(JSON.parse(textOf(fixed))).toEqual([]);
   });
 
   it("round-trips every project catalog tool over Streamable HTTP", async () => {
