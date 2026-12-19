@@ -1,0 +1,218 @@
+import { describe, expect, it } from "vitest";
+import {
+  AGENT_BRIDGE_READY_EVENT,
+  AGENT_BRIDGE_REQUEST_EVENT,
+  AGENT_BRIDGE_RESPONSE_EVENT,
+  type AgentBridgeRequest,
+  type AgentBridgeResponse,
+} from "../contract/agent.js";
+import {
+  AgentBridgeCallError,
+  createAgentBridge,
+  type AgentBridgeClient,
+  type AgentBridgeHotChannel,
+} from "./agent-bridge.js";
+
+type HotListener = (payload: unknown, client: AgentBridgeClient) => void;
+
+/** Records server listeners and lets tests play connected browser tabs. */
+class FakeHotChannel implements AgentBridgeHotChannel {
+  readonly listeners = new Map<string, Set<HotListener>>();
+
+  on(event: string, listener: HotListener): void {
+    const set = this.listeners.get(event) ?? new Set<HotListener>();
+    set.add(listener);
+    this.listeners.set(event, set);
+  }
+
+  off(event: string, listener: HotListener): void {
+    this.listeners.get(event)?.delete(listener);
+  }
+
+  emit(event: string, payload: unknown, client: AgentBridgeClient): void {
+    for (const listener of this.listeners.get(event) ?? []) {
+      listener(payload, client);
+    }
+  }
+}
+
+/** One browser tab's side of the HMR connection. */
+class FakeClient implements AgentBridgeClient {
+  readonly sent: Array<{ event: string; payload: unknown }> = [];
+
+  send(event: string, payload?: unknown): void {
+    this.sent.push({ event, payload });
+  }
+
+  requests(): AgentBridgeRequest[] {
+    return this.sent
+      .filter((message) => message.event === AGENT_BRIDGE_REQUEST_EVENT)
+      .map((message) => message.payload as AgentBridgeRequest);
+  }
+}
+
+interface ScheduledTimeout {
+  readonly run: () => void;
+  readonly ms: number;
+  cancelled: boolean;
+}
+
+/** Manual timer queue, so a test decides when the 2 s deadline passes. */
+function manualTimeouts() {
+  const timeouts: ScheduledTimeout[] = [];
+  return {
+    timeouts,
+    scheduleTimeout: (run: () => void, ms: number) => {
+      const timeout: ScheduledTimeout = { run, ms, cancelled: false };
+      timeouts.push(timeout);
+      return () => {
+        timeout.cancelled = true;
+      };
+    },
+  };
+}
+
+function sequentialIds(): () => string {
+  let next = 0;
+  return () => `request-${++next}`;
+}
+
+function bridgeFixture() {
+  const hot = new FakeHotChannel();
+  const time = manualTimeouts();
+  const bridge = createAgentBridge(hot, "http://localhost:5175/", {
+    createId: sequentialIds(),
+    scheduleTimeout: time.scheduleTimeout,
+  });
+  return { hot, time, bridge };
+}
+
+function registerReady(hot: FakeHotChannel, client: FakeClient): void {
+  hot.emit(AGENT_BRIDGE_READY_EVENT, undefined, client);
+}
+
+function answer(
+  hot: FakeHotChannel,
+  client: FakeClient,
+  response: AgentBridgeResponse,
+): void {
+  hot.emit(AGENT_BRIDGE_RESPONSE_EVENT, response, client);
+}
+
+describe("createAgentBridge", () => {
+  it("sends a request to the ready tab and resolves its matching success", async () => {
+    const { hot, time, bridge } = bridgeFixture();
+    const client = new FakeClient();
+    registerReady(hot, client);
+
+    const pending = bridge.request<number>("run_query", { sql: "select 1" });
+    const request = client.requests()[0];
+    expect(request).toEqual({
+      id: "request-1",
+      method: "run_query",
+      params: { sql: "select 1" },
+    });
+    expect(time.timeouts[0]?.ms).toBe(2000);
+
+    answer(hot, client, { id: request!.id, ok: true, result: 42 });
+
+    await expect(pending).resolves.toBe(42);
+    expect(time.timeouts[0]?.cancelled).toBe(true);
+  });
+
+  it("uses the most recently ready tab and ignores replies from another tab", async () => {
+    const { hot, bridge } = bridgeFixture();
+    const older = new FakeClient();
+    const newer = new FakeClient();
+    registerReady(hot, older);
+    registerReady(hot, newer);
+
+    const pending = bridge.request<string>("run_query", {});
+    const request = newer.requests()[0];
+    expect(older.requests()).toEqual([]);
+
+    answer(hot, older, { id: request!.id, ok: true, result: "stale" });
+    answer(hot, newer, { id: request!.id, ok: true, result: "fresh" });
+
+    await expect(pending).resolves.toBe("fresh");
+  });
+
+  it("fails immediately with no-open-page naming the dev URL when no tab is ready", async () => {
+    const { hot, time, bridge } = bridgeFixture();
+    const client = new FakeClient();
+    registerReady(hot, client);
+    hot.emit("vite:client:disconnect", undefined, client);
+
+    await expect(bridge.request("run_query", {})).rejects.toMatchObject({
+      code: "no-open-page",
+      message: expect.stringContaining("http://localhost:5175/"),
+    });
+    expect(time.timeouts).toEqual([]);
+  });
+
+  it("fails pending work immediately when the selected tab disconnects", async () => {
+    const { hot, time, bridge } = bridgeFixture();
+    const client = new FakeClient();
+    registerReady(hot, client);
+
+    const pending = bridge.request("run_query", {});
+    hot.emit("vite:client:disconnect", undefined, client);
+
+    await expect(pending).rejects.toBeInstanceOf(AgentBridgeCallError);
+    await expect(pending).rejects.toMatchObject({ code: "no-open-page" });
+    expect(time.timeouts[0]?.cancelled).toBe(true);
+  });
+
+  it("times out after 2 s with a structured timeout error naming the dev URL", async () => {
+    const { hot, time, bridge } = bridgeFixture();
+    const client = new FakeClient();
+    registerReady(hot, client);
+
+    const pending = bridge.request("run_query", {});
+    expect(time.timeouts[0]?.ms).toBe(2000);
+    time.timeouts[0]!.run();
+
+    await expect(pending).rejects.toMatchObject({
+      code: "timeout",
+      message: expect.stringContaining("http://localhost:5175/"),
+    });
+
+    const request = client.requests()[0];
+    answer(hot, client, { id: request!.id, ok: true, result: "late" });
+  });
+
+  it("rejects a browser-reported failure with its code and message", async () => {
+    const { hot, bridge } = bridgeFixture();
+    const client = new FakeClient();
+    registerReady(hot, client);
+
+    const pending = bridge.request("run_query", {});
+    const request = client.requests()[0];
+    answer(hot, client, {
+      id: request!.id,
+      ok: false,
+      error: { code: "handler-error", message: "query failed" },
+    });
+
+    await expect(pending).rejects.toMatchObject({
+      code: "handler-error",
+      message: "query failed",
+    });
+  });
+
+  it("correlates two concurrent requests independently", async () => {
+    const { hot, bridge } = bridgeFixture();
+    const client = new FakeClient();
+    registerReady(hot, client);
+
+    const first = bridge.request<string>("run_query", { sql: "a" });
+    const second = bridge.request<string>("run_query", { sql: "b" });
+    const [firstRequest, secondRequest] = client.requests();
+
+    answer(hot, client, { id: secondRequest!.id, ok: true, result: "b" });
+    answer(hot, client, { id: firstRequest!.id, ok: true, result: "a" });
+
+    await expect(first).resolves.toBe("a");
+    await expect(second).resolves.toBe("b");
+  });
+});

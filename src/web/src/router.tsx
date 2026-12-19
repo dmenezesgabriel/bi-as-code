@@ -1,6 +1,7 @@
 import { pages, navTree, subscribePageUpdates } from "virtual:biac-pages";
 import { config } from "virtual:biac-config";
 import { getLanguages, subscribeLanguages } from "virtual:biac-languages";
+import { installAgentBridge } from "./features/agent/agent-bridge";
 import { pageSourceClient } from "./features/editor/page-source-client";
 import { hmrDataUpdates } from "./features/pages/data-updates";
 import { buildPageRouter } from "./features/pages/page-router";
@@ -15,6 +16,10 @@ const pageSource = import.meta.hot
 const dataUpdates = import.meta.hot
   ? hmrDataUpdates(import.meta.hot)
   : undefined;
+const uninstallAgentBridge = import.meta.hot
+  ? installAgentBridge(import.meta.hot, {})
+  : undefined;
+import.meta.hot?.dispose(() => uninstallAgentBridge?.());
 
 // A dynamic import, so the search documents are their own chunk, fetched
 // when a reader first focuses the sidebar's search box.
