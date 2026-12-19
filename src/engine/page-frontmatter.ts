@@ -25,11 +25,21 @@ export function readPageFrontmatter(
   try {
     parseFrontmatterBlock(file);
   } catch (error) {
-    throw new Error(
-      `Invalid front-matter in ${frontmatterErrorText(error, displayPath)}`,
-    );
+    throw locatedFrontmatterError(error, displayPath);
   }
   return pageFrontmatter(file);
+}
+
+/** The syntax error carries `id`/`loc` so an error catalog can report its file and position. */
+function locatedFrontmatterError(error: unknown, displayPath: string): Error {
+  const message = `Invalid front-matter in ${frontmatterErrorText(error, displayPath)}`;
+  const located = Object.assign(new Error(message), { id: displayPath });
+  if (error instanceof FrontmatterSyntaxError) {
+    Object.assign(located, {
+      loc: { file: displayPath, line: error.line, column: error.column },
+    });
+  }
+  return located;
 }
 
 function frontmatterErrorText(error: unknown, displayPath: string): string {

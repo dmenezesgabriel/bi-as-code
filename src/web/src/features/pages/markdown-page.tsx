@@ -1,9 +1,19 @@
 import { useRouterState, useSearch } from "@tanstack/react-router";
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { cn } from "../../lib/cn";
 import { searchWithoutEditorKey } from "../editor/edit-search";
 import { browserFilterUrlPort } from "../filters/filter-url-port";
-import { FiltersProvider } from "../filters/page-filters-context";
+import type { Filters } from "../filters/filters";
+import {
+  FiltersProvider,
+  usePageFilters,
+} from "../filters/page-filters-context";
 import { NavToc } from "../chrome/nav-toc";
 import { usePageLanguage } from "../chrome/page-language";
 import { CardsProvider } from "../widgets/card/card-scope";
@@ -198,11 +208,14 @@ export function MarkdownPage({
   page,
   siteTitle,
   dataUpdates,
+  registerPageFilters,
 }: {
   page: CompiledPageModule;
   siteTitle: string;
   /** `biac dev`'s data-change channel; absent in a build. */
   dataUpdates?: DataUpdateSubscription;
+  /** `biac dev`'s agent-control hook for the mounted filter scope; absent in a build. */
+  registerPageFilters?: (filters: Filters) => () => void;
 }) {
   useDocumentTitle(page.title, siteTitle);
   const [article, setArticle] = useState<HTMLElement | null>(null);
@@ -231,7 +244,11 @@ export function MarkdownPage({
           )}
         >
           <CardsProvider cards={cards}>
-            <PageBody page={page} dataUpdates={dataUpdates} />
+            <PageBody
+              page={page}
+              dataUpdates={dataUpdates}
+              registerPageFilters={registerPageFilters}
+            />
           </CardsProvider>
         </main>
         {page.layout.table_of_contents !== false && article && (
@@ -310,6 +327,20 @@ function usePageParams(): [PageParams, (held: PageParams) => void] {
   return [params, setHeld];
 }
 
+/** Registers the enclosing provider's filters for its mounted lifetime; dev only. */
+function PageFiltersRegistration({
+  register,
+}: {
+  register: (filters: Filters) => () => void;
+}) {
+  const filters = usePageFilters();
+  useEffect(
+    () => (filters === undefined ? undefined : register(filters)),
+    [filters, register],
+  );
+  return null;
+}
+
 /**
  * The registry sits outside the filter scope so a page swap re-runs only
  * the fences whose SQL changed.
@@ -317,9 +348,11 @@ function usePageParams(): [PageParams, (held: PageParams) => void] {
 function PageBody({
   page,
   dataUpdates,
+  registerPageFilters,
 }: {
   page: CompiledPageModule;
   dataUpdates: DataUpdateSubscription | undefined;
+  registerPageFilters: ((filters: Filters) => () => void) | undefined;
 }) {
   const [params, setHeldParams] = usePageParams();
   // Filter writes use `replaceState`, which the router never sees, so its
@@ -343,6 +376,9 @@ function PageBody({
       onHeldParamsChange={setHeldParams}
       navigationKey={navigationKey}
     >
+      {registerPageFilters && (
+        <PageFiltersRegistration register={registerPageFilters} />
+      )}
       <Content components={mdxComponents} language={language} />
     </FiltersProvider>
   );

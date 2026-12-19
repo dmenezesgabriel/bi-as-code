@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { discoverPages } from "./discover-pages.js";
 import { pageReferences } from "./page-references.js";
+import type { DiscoveredPageEntry } from "./types.js";
 
 // A scheme (`https:`, `mailto:`), a protocol-relative `//host`, or a
 // same-page `#anchor` / `?query` names no page route.
@@ -41,6 +42,32 @@ function routePath(href: string): string {
   }
 }
 
+export interface BrokenInternalLink {
+  file: string;
+  line: number;
+  href: string;
+  reason: string;
+}
+
+/**
+ * Every link in `pages` that names a route no page serves, each with its
+ * page-file line, href and reason.
+ *
+ * @example
+ * await brokenLinks("/site", discoverPages("/site"));
+ * // → [{ file: "pages/a.md", line: 3, href: "/gone", reason: "no page serves this route" }]
+ */
+export async function brokenLinks(
+  projectRoot: string,
+  pages: readonly DiscoveredPageEntry[],
+): Promise<BrokenInternalLink[]> {
+  const routes = new Set(pages.map((page) => page.route));
+  const perPage = await Promise.all(
+    pages.map(({ file }) => brokenLinksOfPage(projectRoot, file, routes)),
+  );
+  return perPage.flat();
+}
+
 /**
  * Fails the build when any page links to a route no page serves, listing
  * every broken link as `pages/<file>:<line> → <href>` with the reason. Runs
@@ -54,29 +81,26 @@ function routePath(href: string): string {
 export async function assertInternalLinksResolve(
   projectRoot: string,
 ): Promise<void> {
-  const pages = discoverPages(projectRoot);
-  const routes = new Set(pages.map((page) => page.route));
-  const perPage = await Promise.all(
-    pages.map(({ file }) => brokenLinksOfPage(projectRoot, file, routes)),
-  );
-  const broken = perPage.flat();
+  const broken = await brokenLinks(projectRoot, discoverPages(projectRoot));
   if (broken.length === 0) return;
   throw new Error(
-    `${broken.length} broken internal link${broken.length === 1 ? "" : "s"} — each must name a page route:\n${broken.join("\n")}`,
+    `${broken.length} broken internal link${broken.length === 1 ? "" : "s"} — each must name a page route:\n${broken.map(formatBrokenLink).join("\n")}`,
   );
+}
+
+function formatBrokenLink(link: BrokenInternalLink): string {
+  return `  ${link.file}:${link.line} → ${link.href} (${link.reason})`;
 }
 
 async function brokenLinksOfPage(
   projectRoot: string,
   file: string,
   routes: ReadonlySet<string>,
-): Promise<string[]> {
+): Promise<BrokenInternalLink[]> {
   const markdown = await readFile(join(projectRoot, file), "utf8");
   const { links } = await pageReferences(markdown, file);
   return links.flatMap(({ href, line }) => {
     const reason = brokenLinkReason(href, routes);
-    return reason === undefined
-      ? []
-      : [`  ${file}:${line} → ${href} (${reason})`];
+    return reason === undefined ? [] : [{ file, line, href, reason }];
   });
 }

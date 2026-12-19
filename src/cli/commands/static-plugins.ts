@@ -28,7 +28,28 @@ export function staticHostPlugins(
     previewFramingPolicy(embed.origins),
     ...previewCorsGrants(base, embed.dataOrigins),
     previewDataMediaTypes(base, join(outDir, "data")),
+    previewMcpEndpointAbsent(base),
   ];
+}
+
+/**
+ * The MCP endpoint exists only on the dev server (ADR-0010); a static host
+ * answers `/mcp` with 404 instead of the preview's SPA shell fallback.
+ *
+ * @example
+ * // in staticHostPlugins: previewMcpEndpointAbsent("/sales/") // 404 on /sales/mcp
+ */
+function previewMcpEndpointAbsent(base: string): Plugin {
+  return {
+    name: "biac:preview-mcp-absent",
+    configurePreviewServer(server) {
+      server.middlewares.use(`${base}mcp`, (_req, res) => {
+        res.statusCode = 404;
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.end("Not found");
+      });
+    },
+  };
 }
 
 /**
