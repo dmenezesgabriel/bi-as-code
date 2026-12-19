@@ -114,7 +114,7 @@ No implementation files exist in the feature references to port; the local filte
 ## Tasks
 
 - [x] T1 — Add the dev-only page control registry: `src/web/src/features/agent/page-controls.tsx` plus registration from `src/web/src/router.tsx` (navigate + reload) and `src/web/src/features/pages/markdown-page.tsx` (mounted `Filters`); unit tests with fake router/filters; confirm nothing mounts in production builds.
-- [ ] T2 — Add `src/contract/page-controls.ts` (shared names, descriptions and input schemas for `open_page`, `reload_page`, `list_filters`, `set_filter`, `clear_filter`, `reset_filters`; SL-103 extends it) and implement bridge handlers and MCP tools from those definitions over `applySerialized`/`resetAll`; errors name unknown id and available ids; unit and server integration tests.
+- [x] T2 — Add `src/contract/page-controls.ts` (shared names, descriptions and input schemas for `open_page`, `reload_page`, `list_filters`, `set_filter`, `clear_filter`, `reset_filters`; SL-103 extends it) and implement bridge handlers and MCP tools from those definitions over `applySerialized`/`resetAll`; errors name unknown id and available ids; unit and server integration tests.
 - [ ] T3 — e2e-browser test on `bin/biac dev` + real MCP client + real page: `open_page` changes route, `set_filter` narrows table/chart rows and writes the URL, `clear_filter`/`reset_filters` restore them, a `{{params.*}}` input re-queries; close with a `playwright-cli` pass and the demo above.
 
 ## Out of scope
