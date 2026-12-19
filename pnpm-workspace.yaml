@@ -1,4 +1,5 @@
 packages:
+  - "packages/*"
   - "src/web"
 # apache-arrow@17.0.0's manifest declares bin.arrow2csv as bin/arrow2csv.cjs,
 # but the package ships bin/arrow2csv.js (and .mjs), so pnpm warns "Failed to

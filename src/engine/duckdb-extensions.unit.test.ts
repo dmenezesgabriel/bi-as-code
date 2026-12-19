@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   DUCKDB_EXTENSION_FILES,
@@ -108,9 +108,12 @@ describe("copyDuckDBExtensions", () => {
     expect(existsSync(join(out, duckdbExtensionRepositoryPath()))).toBe(false);
   });
 
-  it("locates the bundled directory from source and compiled module alike", () => {
-    expect(duckdbExtensionSourceDir()).toBe(
-      join(process.cwd(), "duckdb-extensions"),
+  it("locates the extension package the project installs, not a CLI copy", () => {
+    const source = duckdbExtensionSourceDir();
+
+    expect(basename(source)).toBe("duckdb-extensions");
+    expect(existsSync(join(source, DUCKDB_EXTENSION_FILES[0]!.path))).toBe(
+      true,
     );
   });
 });

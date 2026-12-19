@@ -147,8 +147,6 @@ describe("the published package", () => {
     "dist/cli/main.js",
     "dist/engine/pages-plugin.js",
     "dist/engine/duckdb-extensions.js",
-    "duckdb-extensions/v1.4.3/wasm_eh/parquet.duckdb_extension.wasm",
-    "duckdb-extensions/v1.4.3/wasm_mvp/httpfs.duckdb_extension.wasm",
     "src/web/vite.config.ts",
     "src/web/vite-plugins/chart-source-fixes.ts",
     "src/web/index.html",
@@ -159,6 +157,8 @@ describe("the published package", () => {
   it.each([
     /^dist\/web\//,
     /^dist\/storybook\//,
+    /^duckdb-extensions\//,
+    /^packages\//,
     /^test\//,
     /^maintainer\//,
     /^data\//,
