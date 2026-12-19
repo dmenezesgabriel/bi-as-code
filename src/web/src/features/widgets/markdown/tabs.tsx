@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { BaseTabs as TabsPrimitive } from "../../../components/tabs";
 import { cardSurface } from "../../../components/card-surface";
 import { cn } from "../../../lib/cn";
+import { usePrinting } from "../../chrome/print-mode";
 import { requireItemChildren } from "./collect-children";
 import { WidgetError } from "./states";
 import type { TabProps, TabsProps, TabsVariant } from "./types";
@@ -79,7 +80,9 @@ function collectTabs(
  * or widgets. `default` on a `<Tab>` picks the initially selected panel
  * (first tab otherwise); arrow keys move between tabs, and panels stay
  * mounted while hidden so the widgets inside keep their state across
- * switches.
+ * switches. On paper every panel prints under its own title: a tab row is
+ * a screen affordance, and a sheet that showed one panel would drop the
+ * rest without saying so.
  *
  * @example
  * <Tabs>
@@ -92,6 +95,7 @@ export function Tabs({
   fullWidth = false,
   children,
 }: TabsProps): ReactElement {
+  const printing = usePrinting();
   if (LIST_VARIANTS[variant] === undefined) {
     return (
       <WidgetError
@@ -105,6 +109,23 @@ export function Tabs({
     return <WidgetError name="Tabs" message={tabs} />;
   }
   const defaultIndex = tabs.findIndex((tab) => tab.props.default);
+  if (printing) {
+    return (
+      <div className="flex w-full flex-col gap-4">
+        {tabs.map((tab) => (
+          <section key={tab.key} className="flex flex-col gap-1">
+            {/* A real heading for assistive tech; `data-slot` keeps it out
+                of the page's table of contents, which lists document
+                sections rather than a panel's label. */}
+            <h3 data-slot="print-tab-title" className="text-subheading">
+              {tab.props.title}
+            </h3>
+            {tab.props.children}
+          </section>
+        ))}
+      </div>
+    );
+  }
   return (
     <TabsPrimitive.Root
       defaultValue={String(defaultIndex === -1 ? 0 : defaultIndex)}

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stubMatchMedia } from "../../chrome/match-media.stub";
+import { PrintModeProvider } from "../../chrome/print-mode";
 import { Details } from "./details";
 import type { DetailsProps } from "./types";
 
@@ -112,5 +113,26 @@ describe("Details", () => {
     act(() => mql.setMatches(true));
 
     expect(trigger()).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("Details on paper", () => {
+  it("opens a collapsed panel for the sheet, then restores the reader's choice", () => {
+    render(
+      <PrintModeProvider>
+        <Details title="Methodology">methodology panel</Details>
+      </PrintModeProvider>,
+    );
+    expect(screen.queryByText("methodology panel")).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(new Event("beforeprint"));
+    });
+    expect(screen.getByText("methodology panel")).toBeVisible();
+
+    act(() => {
+      window.dispatchEvent(new Event("afterprint"));
+    });
+    expect(screen.queryByText("methodology panel")).toBeNull();
   });
 });

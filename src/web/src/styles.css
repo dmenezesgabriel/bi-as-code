@@ -451,6 +451,7 @@ html[data-print-paper] {
   }
 
   [data-chrome],
+  [data-print-hide],
   [data-filter-bar] {
     display: none;
   }

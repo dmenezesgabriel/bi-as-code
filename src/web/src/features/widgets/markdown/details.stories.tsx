@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { act } from "react";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { expect, userEvent } from "storybook/test";
+import { PrintModeProvider } from "../../chrome/print-mode";
 import { Details } from "./details";
 import type { DetailsProps } from "./types";
 
@@ -115,5 +117,24 @@ export const Dark: Story = {
     await expect(getComputedStyle(trigger).getPropertyValue("--label")).toBe(
       "#d6d3d1",
     );
+  },
+};
+
+/** On paper: a collapsed panel opens, so the sheet keeps its content. */
+export const Print: Story = {
+  decorators: [
+    (Story) => (
+      <PrintModeProvider>
+        <Story />
+      </PrintModeProvider>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    await act(async () => {
+      window.dispatchEvent(new Event("beforeprint"));
+    });
+    await expect(
+      canvas.getByText(/Sales includes all core products/),
+    ).toBeVisible();
   },
 };

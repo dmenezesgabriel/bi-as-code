@@ -1,8 +1,9 @@
-import type { ReactElement, ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { BaseAccordion as AccordionPrimitive } from "../../../components/accordion";
 import { cardSurface } from "../../../components/card-surface";
 import { ChevronDownIcon } from "../../../components/icons";
 import { cn } from "../../../lib/cn";
+import { usePrinting } from "../../chrome/print-mode";
 import { NoCardScope } from "../card/card-scope";
 import { requireItemChildren } from "./collect-children";
 import { WidgetError } from "./states";
@@ -58,18 +59,42 @@ export function Accordion({
   if (typeof items === "string") {
     return <WidgetError name="Accordion" message={items} />;
   }
+  return <OpenAccordion variant={variant} single={single} items={items} />;
+}
+
+/** The validated accordion: hooks live here, past the error returns above. */
+function OpenAccordion({
+  variant,
+  single,
+  items,
+}: {
+  variant: AccordionVariant;
+  single: boolean;
+  items: readonly ReactElement<AccordionItemProps>[];
+}): ReactElement {
+  const printing = usePrinting();
   // Evidence seeds single mode with only the first `open` item; base-ui
   // would start every defaultValue entry expanded until the next toggle.
   const openValues = items.flatMap((item, i) =>
     item.props.open ? [String(i)] : [],
   );
+  const allValues = items.map((_, i) => String(i));
+  const [opened, setOpened] = useState<string[]>(
+    single ? openValues.slice(0, 1) : openValues,
+  );
   return (
     <AccordionPrimitive.Root
       data-slot="accordion-root"
       className={cn("w-full", VARIANTS[variant])}
-      multiple={!single}
+      // Paper opens every item, so a single-mode accordion prints all of
+      // them too; `hiddenUntilFound` keeps a closed panel searchable.
+      multiple={printing || !single}
       hiddenUntilFound
-      defaultValue={single ? openValues.slice(0, 1) : openValues}
+      value={printing ? allValues : opened}
+      onValueChange={(next) => {
+        if (printing) return;
+        setOpened(Array.isArray(next) ? next : [next]);
+      }}
     >
       {items.map((item, i) => (
         <AccordionPrimitive.Item
@@ -86,7 +111,10 @@ export function Accordion({
           >
             <AccordionPrimitive.Trigger className="group flex flex-1 cursor-pointer items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-colors hover:underline">
               <span>{item.props.title}</span>
-              <ChevronDownIcon className="shrink-0 translate-y-0.5 text-muted-foreground-faded transition-transform group-data-panel-open:rotate-180" />
+              <ChevronDownIcon
+                data-print-hide=""
+                className="shrink-0 translate-y-0.5 text-muted-foreground-faded transition-transform group-data-panel-open:rotate-180"
+              />
             </AccordionPrimitive.Trigger>
           </AccordionPrimitive.Header>
           <AccordionPrimitive.Panel
