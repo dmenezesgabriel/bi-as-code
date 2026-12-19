@@ -92,7 +92,7 @@ The `SL-102a/b/c` ledger claims survive: dev-server MCP tools remain dev-only an
 - [x] T3 — WebMCP table tools: expose sort and pagination for the mounted table widget from its local state, scoped to the active table.
 - [x] T4 — WebMCP chrome tools: expose theme mode and page language through the same state hooks the toggles use.
 - [x] T5 — WebMCP search tools: expose site search, sidebar search and filter-backed search inputs through the same query/model state a person edits.
-- [ ] T6 — Docs: document the browser-side WebMCP tool catalog and feature-detection behavior beside `docs/pages/ship/agent-mcp.md`.
+- [x] T6 — Docs: document the browser-side WebMCP tool catalog and feature-detection behavior beside `docs/pages/ship/agent-mcp.md`.
 
 ## Out of scope
 
