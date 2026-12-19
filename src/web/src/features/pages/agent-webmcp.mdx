@@ -43,7 +43,9 @@ An unknown filter id, table id, column, route or language returns an error namin
 
 ```js
 const tools = await document.modelContext.getTools();
-await tools
-  .find((tool) => tool.name === "set_filter")
-  .execute({ id: "region", value: "West" });
+const setFilter = tools.find((tool) => tool.name === "set_filter");
+await document.modelContext.executeTool(setFilter, {
+  id: "region",
+  value: "West",
+});
 ```

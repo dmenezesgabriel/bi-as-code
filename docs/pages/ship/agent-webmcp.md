@@ -81,14 +81,13 @@ bin/biac dev
 Then list the tools the page registered and call one the way an agent would:
 
 ```js
-const tools = await document.modelContext.getTools();
+const context = document.modelContext;
+const tools = await context.getTools();
 tools.map((tool) => tool.name);
 // ["list_pages", "open_page", "reload_page", "list_filters", "set_filter", ...]
 
-await document.modelContext
-  .getTools()
-  .then((tools) => tools.find((tool) => tool.name === "set_filter"))
-  .then((tool) => tool.execute({ id: "region", value: "West" }));
+const setFilter = tools.find((tool) => tool.name === "set_filter");
+await context.executeTool(setFilter, { id: "region", value: "West" });
 // The Region input selects West, ?region=West appears in the URL,
 // and the table and charts narrow exactly as choosing West by hand does.
 ```

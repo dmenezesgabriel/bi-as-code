@@ -79,19 +79,24 @@ describe("the WebMCP guide", () => {
     expect([...documented].sort()).toEqual(registered);
   });
 
-  it("names the API whose presence decides whether anything registers", () => {
+  it.each([
+    [
+      "document.modelContext",
+      "names the API whose presence decides registration",
+    ],
+    [
+      "no error is thrown and nothing is logged",
+      "says a browser without WebMCP gets a page, not an error or a log",
+    ],
+    [
+      "executeTool(",
+      "calls a tool the way the WebMCP context exposes it, not a method on the tool",
+    ],
+  ])("mentions %s: %s", (phrase) => {
     // Arrange
     const page = readGuide();
 
     // Assert
-    expect(page).toContain("document.modelContext");
-  });
-
-  it("says a browser without WebMCP gets a page, not an error or a log", () => {
-    // Arrange
-    const page = readGuide();
-
-    // Assert
-    expect(page).toContain("no error is thrown and nothing is logged");
+    expect(page).toContain(phrase);
   });
 });
