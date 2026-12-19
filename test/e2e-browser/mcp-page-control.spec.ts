@@ -3,7 +3,12 @@ import type {
   PageFiltersResult,
   PageRouteResult,
 } from "../../src/contract/agent.js";
-import { connectMcpClient, toolText } from "../lib/mcp-client.js";
+import {
+  callError,
+  callJson,
+  connectMcpClient,
+  type McpClient,
+} from "../lib/mcp-client.js";
 import {
   collectConsoleErrors,
   expect,
@@ -16,8 +21,6 @@ import {
   readyCharts,
 } from "./echart-hosts.js";
 import { openWeeklyReview } from "./weekly-review.js";
-
-type McpClient = Awaited<ReturnType<typeof connectMcpClient>>;
 
 const WEEKLY_REVIEW_FILTER_IDS = [
   "amount",
@@ -36,26 +39,6 @@ function orderDetailTable(page: Page): Locator {
       has: page.getByRole("columnheader", { name: "Order ID" }),
     })
     .locator("..");
-}
-
-async function callJson<T>(
-  client: McpClient,
-  name: string,
-  args: Record<string, unknown> = {},
-): Promise<T> {
-  const result = await client.callTool({ name, arguments: args });
-  expect(result.isError).toBeUndefined();
-  return JSON.parse(toolText(result)) as T;
-}
-
-async function callError(
-  client: McpClient,
-  name: string,
-  args: Record<string, unknown>,
-): Promise<string> {
-  const result = await client.callTool({ name, arguments: args });
-  expect(result.isError).toBe(true);
-  return toolText(result);
 }
 
 async function openWeeklyReviewOverMcp(

@@ -20,6 +20,46 @@ export async function connectMcpClient(baseUrl: string): Promise<Client> {
   return client;
 }
 
+/** A connected dev MCP client, as returned by {@link connectMcpClient}. */
+export type McpClient = Client;
+
+/**
+ * Calls one MCP tool and parses its JSON text result, throwing when the tool
+ * reports an error.
+ *
+ * @example
+ * const theme = await callJson<AgentThemeResult>(client, "get_theme");
+ */
+export async function callJson<T>(
+  client: McpClient,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<T> {
+  const result = await client.callTool({ name, arguments: args });
+  const text = toolText(result);
+  if (result.isError === true) throw new Error(`${name} failed: ${text}`);
+  return JSON.parse(text) as T;
+}
+
+/**
+ * Calls one MCP tool expected to fail and returns its error text.
+ *
+ * @example
+ * const message = await callError(client, "set_theme", { mode: "system" });
+ */
+export async function callError(
+  client: McpClient,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<string> {
+  const result = await client.callTool({ name, arguments: args });
+  const text = toolText(result);
+  if (result.isError !== true) {
+    throw new Error(`Expected ${name} to fail, got ${text}`);
+  }
+  return text;
+}
+
 /** The text block of an MCP tool result, or a failure naming the content. */
 export function toolText(
   result: Awaited<ReturnType<Client["callTool"]>>,
