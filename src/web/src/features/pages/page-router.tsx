@@ -10,6 +10,7 @@ import {
 import { AppShell } from "../../App";
 import { browserSession } from "../../lib/safe-storage";
 import type { DeclaredLanguages } from "../chrome/types";
+import type { Filters } from "../filters/filters";
 import type { LoadPageSearchDocuments } from "../search/types";
 import type { PageSourcePort } from "../editor/types";
 import { CompileErrorPage } from "./compile-error-page";
@@ -69,6 +70,7 @@ export function buildPageRouter(
   loadSearchDocuments?: LoadPageSearchDocuments,
   warmTables?: (tables: SqlTableMap) => void,
   reloadPage?: () => void,
+  registerPageFilters?: (filters: Filters) => () => void,
 ) {
   const reload = reloadPage ?? reloadWindow;
   const rootRoute = createRootRoute({
@@ -94,6 +96,7 @@ export function buildPageRouter(
         dataUpdates,
         warmTables,
         reload,
+        registerPageFilters,
       ),
     ),
   );
@@ -132,6 +135,7 @@ function pageRoute(
   dataUpdates: DataUpdateSubscription | undefined,
   warmTables: ((tables: SqlTableMap) => void) | undefined,
   reload: () => void,
+  registerPageFilters: ((filters: Filters) => () => void) | undefined,
 ): AnyRoute {
   const route = createRoute({
     getParentRoute: () => rootRoute,
@@ -165,7 +169,12 @@ function pageRoute(
           {"compileError" in mod ? (
             <CompileErrorPage error={mod.compileError} />
           ) : (
-            <CompiledPage mod={mod} site={site} dataUpdates={dataUpdates} />
+            <CompiledPage
+              mod={mod}
+              site={site}
+              dataUpdates={dataUpdates}
+              registerPageFilters={registerPageFilters}
+            />
           )}
         </EditablePage>
       );
@@ -183,9 +192,15 @@ type CompiledPageProps = {
   mod: CompiledPageModule;
   site: BiacConfig;
   dataUpdates: DataUpdateSubscription | undefined;
+  registerPageFilters: ((filters: Filters) => () => void) | undefined;
 };
 
-function CompiledPage({ mod, site, dataUpdates }: CompiledPageProps) {
+function CompiledPage({
+  mod,
+  site,
+  dataUpdates,
+  registerPageFilters,
+}: CompiledPageProps) {
   // The loader resolves to the compiled page module, so named exports
   // (title, sqlBlocks) reach the renderer alongside the MDX component.
   // Config-level tables merge under the page's own — a name collision
@@ -207,6 +222,7 @@ function CompiledPage({ mod, site, dataUpdates }: CompiledPageProps) {
         page={{ ...mod, sqlTables, layout }}
         siteTitle={site.title}
         dataUpdates={dataUpdates}
+        registerPageFilters={registerPageFilters}
       />
     </PageBrandStyle>
   );

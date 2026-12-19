@@ -18,6 +18,7 @@ import { FakeDuckDb } from "../data/fake-duckdb";
 import { DuckDbProvider } from "../data/runtime";
 import { mountedView } from "../editor/editor-test-view";
 import { FakePageSourcePort } from "../editor/fake-page-source-port";
+import type { Filters } from "../filters/filters";
 import { fixedLanguages } from "../chrome/declared-languages";
 import type { DeclaredLanguages } from "../chrome/types";
 import type { PageSourcePort } from "../editor/types";
@@ -133,6 +134,7 @@ function renderRouter(
   dataUpdates?: FakeDataUpdates,
   languages?: DeclaredLanguages,
   reloadPage?: () => void,
+  registerPageFilters?: (filters: Filters) => () => void,
 ) {
   const router = buildPageRouter(
     entries,
@@ -145,6 +147,7 @@ function renderRouter(
     undefined,
     undefined,
     reloadPage,
+    registerPageFilters,
   );
   const app = <RouterProvider router={router} />;
   render(db ? <DuckDbProvider db={db}>{app}</DuckDbProvider> : app);
@@ -157,6 +160,33 @@ describe("buildPageRouter", () => {
 
     expect(await screen.findByText(/home body/)).toBeInTheDocument();
     expect(document.title).toBe("Home");
+  });
+
+  it("hands the mounted page filters to the dev registration and disposes them on unmount", async () => {
+    const registered: Filters[] = [];
+    let disposed = 0;
+    renderRouter(
+      pages,
+      "/",
+      navTree,
+      site,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (filters) => {
+        registered.push(filters);
+        return () => {
+          disposed += 1;
+        };
+      },
+    );
+
+    await screen.findByText(/home body/);
+    await waitFor(() => expect(registered).toHaveLength(1));
+    cleanup();
+    expect(disposed).toBe(1);
   });
 
   it("renders the manifest page matched to a nested route", async () => {
