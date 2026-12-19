@@ -125,7 +125,7 @@ Run by the agent with `playwright-cli` (prompt-execution.md §5) unless a step n
 - [x] T3 — e2e: with the package installed, blocked outbound shows 0 requests to the extension host; without it, requests go to the host and the page still renders; the CSP test stays truthful for both.
 - [x] T4 — Release plumbing: release-please multi-package config and a publish job for `@biac/duckdb-extensions` with npm provenance on the reviewer-gated `npm` environment; no publish attempted; learnings recorded for SL-107 (Phase 21 D5).
 - [x] T5 — Re-measure tarball and unpacked size of `@biac/cli` by the budget test's method, lower `MAX_PACKED_BYTES` and `MAX_UNPACKED_BYTES` to the new reading plus the usual margin, and add the same budget to the new package.
-- [ ] T6 — Docs: the deploy guide's CSP difference (`connect-src` needs `https://extensions.duckdb.org` without the package) and a "Behind a proxy that blocks extensions.duckdb.org" section whose install line is `pnpm add -D @biac/duckdb-extensions`.
+- [x] T6 — Docs: the deploy guide's CSP difference (`connect-src` needs `https://extensions.duckdb.org` without the package) and a "Behind a proxy that blocks extensions.duckdb.org" section whose install line is `pnpm add -D @biac/duckdb-extensions`.
 - [ ] T7 — Install-footprint ledger: fresh on-disk scratch, `npm install` the packed tarball, total `node_modules` size and top 20 packages, then delete the directory; add GAP rows (GAP-110 onward) for lucide-react, source maps, duplicate apache-arrow and anything `biac build` never loads, each with a measured alternative and its own follow-up candidate. No code change beyond the ledger.
 
 ## Out of scope

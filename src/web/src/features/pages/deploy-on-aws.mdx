@@ -74,8 +74,18 @@ Pass that line as `BIAC_RESPONSE_HEADERS` in the task definition's `environment`
 - The policy has no `frame-ancestors`. `biac serve` sends the project's framing policy from `embed.origins` as its own `Content-Security-Policy` header; browsers enforce both headers, so the operator policy cannot widen `embed.origins`. `curl -I` shows both.
 - The four `sha256-…` hashes cover the shell's two inline scripts: the fixed theme bootstrap and the project's `theme` value (`light`, `dark` or `system`). Change the shell's inline script text or add a theme, and those hashes must be regenerated from `build/index.html`; the browser test pins this policy.
 - `'unsafe-inline'` in `style-src` is required because charts and React set style attributes. `'wasm-unsafe-eval'` lets DuckDB-WASM compile WebAssembly, and `worker-src 'self' blob:` lets its worker start, including one started from a blob URL by an exported widget.
-- `connect-src` is `'self'` because the DuckDB extensions ship with the build and load from the site's own origin; no request goes to the DuckDB extension host. A project with remote `sources` or a remote `warehouse` URL must also list those origins in `connect-src`.
+- `connect-src` is `'self'` when the project installs `@biac/duckdb-extensions`: the extensions load from the site's own origin and no request goes to the DuckDB extension host. Without that package the browser fetches them from `https://extensions.duckdb.org`, so the policy needs `connect-src 'self' https://extensions.duckdb.org`. A project with remote `sources` or a remote `warehouse` URL must also list those origins in `connect-src`.
 - Changing the policy reaches pages on their next load. A worker script cached under the previous policy keeps its old policy until its hashed asset changes or the browser cache is cleared.
+
+## Behind a proxy that blocks extensions.duckdb.org
+
+A project that installs `@biac/duckdb-extensions` needs nothing from the extension host: `biac build` verifies the pinned binaries against their checksums and copies them under `_duckdb/<revision>/`, and the browser reads them from the site's own origin.
+
+```sh
+pnpm add -D @biac/duckdb-extensions
+```
+
+Install it, then rebuild. Without it, duckdb-wasm fetches parquet, httpfs and json from `https://extensions.duckdb.org` on first use, and the policy above has to allow that origin.
 
 ## Task definition
 
