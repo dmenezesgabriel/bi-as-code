@@ -7,10 +7,10 @@ import { dryRunPack, type PackResult } from "../lib/npm-pack.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Measured 2026-12-20 at 736,617 B packed by the release method (`pnpm build:cli` then `npm pack --dry-run --json --ignore-scripts`): paper ink and chart geometry, the tab panel that stays laid out and the print relayout added about 3 KB (2,951 B packed) to the print slice's own measurement; the six pinned extension binaries live in `@biac/duckdb-extensions` and are no part of this tarball. What remains is the CLI, SPA source and two self-hosted Geist faces, including the dev MCP and WebMCP tools, with their source maps. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB) or an inlined extension tree. */
-const MAX_PACKED_BYTES = 739_000;
-/** Measured 2026-12-20 at 2,184,551 B unpacked in 611 files by the release method: the 8,156,271 B of pinned DuckDB extensions are the opt-in package's payload now, and what remains is the CLI, SPA source and included assets. The budget keeps room for a widget, not for `dist/web` (102 MB) or a re-added extension tree. */
-const MAX_UNPACKED_BYTES = 2_192_000;
+/** Measured 2026-12-20 at 740,822 B packed by the release method (`pnpm build:cli` then `npm pack --dry-run --json --ignore-scripts`): the dimension grid's model module added 4,205 B packed to the print slice's 736,617 B; the six pinned extension binaries live in `@biac/duckdb-extensions` and are no part of this tarball. What remains is the CLI, SPA source and two self-hosted Geist faces, including the dev MCP and WebMCP tools, with their source maps. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB) or an inlined extension tree. */
+const MAX_PACKED_BYTES = 743_000;
+/** Measured 2026-12-20 at 2,197,739 B unpacked in 612 files by the release method: the dimension grid's model module is one of those files; the 8,156,271 B of pinned DuckDB extensions are the opt-in package's payload now, and what remains is the CLI, SPA source and included assets. The budget keeps room for a widget, not for `dist/web` (102 MB) or a re-added extension tree. */
+const MAX_UNPACKED_BYTES = 2_205_000;
 
 /** Packages the CLI, the page pipeline and the SPA's Vite config import at run time. */
 const RUNTIME_PACKAGES = [
