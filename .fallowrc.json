@@ -16,9 +16,6 @@
     "data/**/*.js",
     // Run by `examples/s3-sso/smoke.sh`.
     "examples/s3-sso/smoke.ts",
-    // Run by path, never imported: the gate, the CI setup action, the browser
-    // tier's global setup, `prepack` and the release workflow spawn each one.
-    "scripts/*.mjs",
     // Imported only by the widget-module entry the build generates.
     "src/web/src/features/widget-module/module-runtime.ts",
     // Read by Stryker, never imported.
