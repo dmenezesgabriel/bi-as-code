@@ -50,7 +50,7 @@ The PRD exists so the next session **never guesses and never assumes**. Three se
 
 ## Slice order
 
-The order slices are worked in, independent of the phase sections below: SL-096 → SL-098 → SL-099 → SL-100 → SL-101 → SL-102a → SL-102b → SL-102c → SL-103 → SL-118 → SL-091 → SL-092 → SL-093 → SL-094 → SL-095 → SL-104 → SL-105 → SL-106 → SL-107 → SL-108 → SL-109 → SL-110 → SL-111 → SL-112 → SL-113 → SL-114 → SL-115 → SL-116 → SL-117. When a slice ships, move `**open ← next**` to the next row in this line.
+The order slices are worked in, independent of the phase sections below: SL-096 → SL-098 → SL-099 → SL-100 → SL-101 → SL-102a → SL-102b → SL-102c → SL-103 → SL-118 → SL-091 → SL-119 → SL-092 → SL-093 → SL-094 → SL-095 → SL-104 → SL-105 → SL-106 → SL-107 → SL-108 → SL-109 → SL-110 → SL-111 → SL-112 → SL-113 → SL-114 → SL-115 → SL-116 → SL-117. When a slice ships, move `**open ← next**` to the next row in this line.
 
 ## Phase 0 — Foundations · shipped
 
@@ -273,12 +273,13 @@ Sources beyond files, behind the same `data=` references.
 
 Capabilities around the page, not in it.
 
-| Id     | Slice                                                                                                                                                                                                                                                 | State           |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| SL-091 | A page prints or exports to PDF with page breaks and no interactive chrome — demo entry: `bin/biac build` → open the built page and print it                                                                                                          | shipped         |
-| SL-092 | A dimension grid lets the reader group a table by chosen dimensions and measures — demo entry: `bin/biac dev` → a page with a `dimension_grid` block                                                                                                  | **open ← next** |
-| SL-093 | A query console runs ad hoc SQL against the project's tables under `bin/biac dev` — demo entry: the console route                                                                                                                                     | open            |
-| SL-094 | A project registers its own component and a page uses it like a built-in — when its PRD is written, design that component registry as the first kernel contribution point of Phase 21 — demo entry: `bin/biac dev` → a page using a project component | open            |
+| Id     | Slice                                                                                                                                                                                                                                                                                                                                   | State           |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| SL-091 | A page prints or exports to PDF with page breaks and no interactive chrome — demo entry: `bin/biac build` → open the built page and print it                                                                                                                                                                                            | shipped         |
+| SL-119 | The six pinned DuckDB extension binaries leave git: one fetch script downloads and verifies them from the manifest, the package packs the same nine files, and a guard fails on any tracked binary — demo entry: delete `packages/duckdb-extensions/v1.4.3/`, fetch, corrupt one cached file and see it fail, then `npm pack --dry-run` | **open ← next** |
+| SL-092 | A dimension grid lets the reader group a table by chosen dimensions and measures — demo entry: `bin/biac dev` → a page with a `dimension_grid` block                                                                                                                                                                                    | open            |
+| SL-093 | A query console runs ad hoc SQL against the project's tables under `bin/biac dev` — demo entry: the console route                                                                                                                                                                                                                       | open            |
+| SL-094 | A project registers its own component and a page uses it like a built-in — when its PRD is written, design that component registry as the first kernel contribution point of Phase 21 — demo entry: `bin/biac dev` → a page using a project component                                                                                   | open            |
 
 ## Phase 17 — Known debt, closed
 
