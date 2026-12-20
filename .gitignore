@@ -11,6 +11,10 @@ build/
 .biac/
 /.autopilot-run/
 
+# The pinned DuckDB extension binaries: fetched and verified by
+# scripts/fetch-duckdb-extensions.mjs, never tracked.
+packages/duckdb-extensions/v1.4.3/
+
 # Python bytecode from the in-repo doc-framework skills' unit tests
 __pycache__/
 *.pyc

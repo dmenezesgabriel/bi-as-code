@@ -27,6 +27,14 @@ runs:
       shell: bash
       run: pnpm install --frozen-lockfile
 
+    # The pinned DuckDB extension binaries are not in git. Every job here that
+    # builds a project, packs the extensions package or runs the tests reads
+    # them from `packages/duckdb-extensions`, so fetch and verify them once,
+    # before anything else runs.
+    - name: Fetch the pinned DuckDB extensions
+      shell: bash
+      run: node scripts/fetch-duckdb-extensions.mjs
+
     # Only chromium: playwright.config.ts has a single chromium project.
     # `--with-deps` installs the system libraries it needs through apt.
     - name: Install the browser

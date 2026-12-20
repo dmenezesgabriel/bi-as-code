@@ -98,6 +98,14 @@ jobs:
       - name: Publish biac to npm
         if: ${{ contains(fromJSON(needs.release-please.outputs.paths_released || '[]'), '.') }}
         run: npm publish
+      # `prepack` in the package fetches and verifies the pinned binaries
+      # before `npm publish` packs it, and this step runs the same script
+      # first, so a release can never pack an empty package even if npm is
+      # told to skip lifecycle scripts.
+      - name: Fetch the pinned extension binaries
+        if: ${{ contains(fromJSON(needs.release-please.outputs.paths_released || '[]'), 'packages/duckdb-extensions') }}
+        working-directory: packages/duckdb-extensions
+        run: node ../../scripts/fetch-duckdb-extensions.mjs
       - name: Publish the DuckDB extensions to npm
         if: ${{ contains(fromJSON(needs.release-please.outputs.paths_released || '[]'), 'packages/duckdb-extensions') }}
         working-directory: packages/duckdb-extensions

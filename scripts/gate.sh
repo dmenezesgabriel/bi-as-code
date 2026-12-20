@@ -29,6 +29,11 @@ for script in typecheck lint lint:style format:check knip dep:cruise jscpd fallo
   step "$script" pnpm -s "$script"
 done
 
+# The pinned DuckDB extension binaries are not tracked: vitest, cucumber and
+# the browser tier all read them from `packages/duckdb-extensions`, so fetch
+# and verify them first — a warm cache makes this a few milliseconds.
+step "fetch duckdb extensions" node scripts/fetch-duckdb-extensions.mjs
+
 # A devjob already waited for a slot and a quiet host before the gate started
 # (devjob's own load gate, scripts/run-capped.sh's reasoning for dropping its
 # caps). Waiting a second time spends the 90m runtime cap on a decision
