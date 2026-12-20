@@ -13,6 +13,8 @@ pnpm gate
 
 `pnpm gate` is the whole quality gate, fail-fast, cheapest step first; `scripts/gate.sh` lists the steps: typecheck, lint, lint:style, format:check, knip, dep:cruise, jscpd, then the unit, web-unit, integration and e2e tests, cucumber and the browser e2e tests. The commit hooks in `.husky/` run a lighter chain (commitlint, lint-staged, typecheck) on every commit.
 
+The six pinned DuckDB extension binaries are not in git: `node scripts/fetch-duckdb-extensions.mjs` downloads them from DuckDB's host into `packages/duckdb-extensions/`, verifying each against the committed manifest ([ADR-0052](maintainer/adr/0052-the-pinned-extension-binaries-are-fetched-and-verified-never-tracked.md)). The gate runs it before its test tiers and so does `pnpm test:e2e-browser`, so only a single test file run on a fresh clone needs the command by hand.
+
 The gate loads the host: run one at a time, and re-run a failure alone before calling it a regression.
 
 ## How changes land

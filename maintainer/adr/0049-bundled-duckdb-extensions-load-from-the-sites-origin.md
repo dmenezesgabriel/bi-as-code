@@ -2,6 +2,7 @@
 
 Status: accepted
 Date: 2026-12-18
+Amended by: [ADR-0052](0052-the-pinned-extension-binaries-are-fetched-and-verified-never-tracked.md) — the binaries are fetched and verified, never tracked
 
 ## Context
 
