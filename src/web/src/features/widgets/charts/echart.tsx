@@ -33,8 +33,9 @@ import {
 } from "echarts/components";
 import { LabelLayout } from "echarts/features";
 import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import { cn } from "../../../lib/cn";
+import { PRINT_LAYOUT_EVENT } from "../../chrome/print-mode";
 import { useThemeMode } from "../../chrome/theme-mode";
 import { DEFAULT_CHART_HEIGHT } from "./chart-height";
 import { fitCategoryAxisLabels } from "./fit-category-axis-labels";
@@ -199,11 +200,13 @@ export function EChart({
   const tokens = useChartTokens();
   const hostRef = useRef<EChartHostElement>(null);
   // The init effect's deps exclude `option` (a changed option must not
-  // re-init the engine), so it reads the latest through a ref — synced in
-  // an effect declared first, because mutating a ref during render is
-  // unsound (React can replay or discard uncommitted render work).
+  // re-init the engine), so it reads the latest through a ref — synced in a
+  // layout effect declared first, because mutating a ref during render is
+  // unsound (React can replay or discard uncommitted render work), and
+  // because the paper option a print applies must land in the same commit
+  // that revealed the panel.
   const optionRef = useRef(option);
-  useEffect(() => {
+  useLayoutEffect(() => {
     optionRef.current = option;
   });
   const eventsRef = useRef<EChartProps["events"]>(events);
@@ -211,24 +214,45 @@ export function EChart({
     eventsRef.current = events;
   });
   const appliedOption = useRef<ChartOption | null>(null);
+  // The token set the live instance was created with: the axis, grid and
+  // text colours come from the ECharts theme, which only `init` sets, so a
+  // print that switches to the light set needs a re-init, not a `setOption`.
+  const mountedTokens = useRef<ChartTokens | null>(null);
+  const tokensRef = useRef(tokens);
+  useLayoutEffect(() => {
+    tokensRef.current = tokens;
+  });
+
+  // Mounts on the host as it is right now. Callable from the effect below
+  // and from the print relayout, which must finish synchronously.
+  const mountHere = (el: EChartHostElement) => {
+    const applied = chartOptionForPaper(optionRef.current);
+    el.echartsInstance = mountChart(
+      el,
+      applied,
+      tokensRef.current,
+      renderer,
+      eventsRef,
+    );
+    appliedOption.current = applied;
+    mountedTokens.current = tokensRef.current;
+  };
 
   useEffect(() => {
     const el = hostRef.current;
     if (!el) return;
     el.removeAttribute("data-echarts-ready");
-    const init = () => {
-      const applied = chartOptionForPaper(optionRef.current);
-      el.echartsInstance = mountChart(el, applied, tokens, renderer, eventsRef);
-      appliedOption.current = applied;
-    };
-    // display:none hosts (an inactive keepMounted tab panel, a
-    // hidden=until-found accordion body) have no box — echarts warns on a
-    // 0×0 init, so defer to the first nonzero ResizeObserver report.
-    // jsdom has no checkVisibility: the deferral can't engage, unit tests
-    // init eagerly.
-    const hidden =
-      typeof el.checkVisibility === "function" && !el.checkVisibility();
-    if (!hidden) init();
+    const init = () => mountHere(el);
+    // A host with no box — any `display:none` subtree, a closed accordion
+    // body — has nothing to paint into, and echarts warns on a 0×0 init, so
+    // init defers to the first ResizeObserver report of a real box. A tab
+    // panel that is only `visibility:hidden` keeps its box, so its chart
+    // inits and paints before the reader prints it; jsdom has no
+    // `checkVisibility`, and a unit test's host counts as a box.
+    const hasBox =
+      typeof el.checkVisibility !== "function" ||
+      el.checkVisibility({ visibilityProperty: false });
+    if (hasBox) init();
     whenFontsSettle(() => {
       const chart = el.echartsInstance;
       if (!chart || chart.isDisposed()) return;
@@ -246,6 +270,7 @@ export function EChart({
     observer.observe(el);
     return () => {
       observer.disconnect();
+      mountedTokens.current = null;
       const chart = el.echartsInstance;
       if (!chart) return;
       chart.off("finished");
@@ -255,12 +280,52 @@ export function EChart({
     };
   }, [tokens, renderer]);
 
-  useEffect(() => {
+  // A changed option lands synchronously so a print's paper option — applied
+  // in the commit that `beforeprint` flushes — reaches the canvas before the
+  // browser copies the sheet, not one task later.
+  useLayoutEffect(() => {
     const instance = hostRef.current?.echartsInstance;
     if (!instance || appliedOption.current === option) return;
     appliedOption.current = option;
-    applyOption(instance, option, eventsRef);
+    applyOption(instance, chartOptionForPaper(option), eventsRef);
   }, [option]);
+
+  // Paper is a different box: the sheet is narrower than the screen and a
+  // panel the print reveals was not laid out a moment ago, so the canvas is
+  // still the screen's size. `PRINT_LAYOUT_EVENT` fires after that commit,
+  // so the option is applied for paper — no entry animation, whose first
+  // frame is empty — and the chart is re-laid out, both synchronously, since
+  // the browser copies the sheet as soon as this listener returns.
+  useEffect(() => {
+    const relayout = () => {
+      const el = hostRef.current;
+      const chart = el?.echartsInstance;
+      if (!el || !chart || chart.isDisposed()) return;
+      if (mountedTokens.current !== tokensRef.current) {
+        chart.off("finished");
+        delete el.echartsInstance;
+        el.removeAttribute("data-echarts-ready");
+        chart.dispose();
+        mountHere(el);
+        return;
+      }
+      applyOption(chart, chartOptionForPaper(optionRef.current), eventsRef);
+      refitChart(chart);
+    };
+    window.addEventListener(PRINT_LAYOUT_EVENT, relayout);
+    // A print preview switches the media, lays the page out for paper and
+    // only then draws the sheet, so the flip is the one moment a chart can
+    // still measure the paper's width. A headless `printToPDF` copies its
+    // sheet before this listener runs — the print stylesheet scales the
+    // canvas into the card for that path.
+    const media = window.matchMedia?.("print");
+    const onMedia = () => relayout();
+    media?.addEventListener("change", onMedia);
+    return () => {
+      window.removeEventListener(PRINT_LAYOUT_EVENT, relayout);
+      media?.removeEventListener("change", onMedia);
+    };
+  }, []);
 
   // echarts@6.1.0 `TooltipHTMLContent.hide` sets only `visibility` and
   // `opacity`: a tooltip shown once keeps its last box inside the host, and

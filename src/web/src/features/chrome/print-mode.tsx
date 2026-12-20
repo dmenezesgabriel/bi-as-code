@@ -36,6 +36,22 @@ function markPrinting(on: boolean): void {
   else delete root.dataset.printing;
 }
 
+/** `data-print-paper` puts the light token set on whatever mode the reader chose. */
+function markPaper(on: boolean): void {
+  const root = document.documentElement;
+  if (on) root.dataset.printPaper = "";
+  else delete root.dataset.printPaper;
+}
+
+/**
+ * Fired on `window` after the print layout has been committed, before the
+ * browser copies the sheet. A chart re-lays itself out on this event rather
+ * than on `beforeprint` itself: this provider's listener may be registered
+ * after a chart's — a child's effects run before its parent's — and a chart
+ * that resized before the panels were revealed would measure the screen.
+ */
+export const PRINT_LAYOUT_EVENT = "biac:print-layout";
+
 /** Provider-less mounts (stories, unit tests) print nothing and expand nothing. */
 const SCREEN: PrintMode = {
   printing: false,
@@ -52,10 +68,12 @@ const PrintModeContext = createContext<PrintMode>(SCREEN);
  * for fonts and charts), prints, and releases; a browser- or
  * keyboard-initiated print reaches `beforeprint`, which must have its state
  * on screen before the listener returns, so it commits through `flushSync`.
- * The paper copy's light theme is deliberately not applied on that second
- * path: a chart canvas cannot repaint in that window — only a paint made
- * synchronously inside `beforeprint` reaches the sheet (ADR-0050) — so the
- * browser-initiated print keeps the charts the reader already sees.
+ * Both paths put the light token set on the root, so a sheet is dark ink on
+ * white whatever mode the reader chose — a printer's paper is white and a
+ * browser may drop backgrounds. The `PRINT_LAYOUT_EVENT` that follows the
+ * commit is what lets a chart re-lay itself out for paper: a canvas paints
+ * synchronously inside that event, which is the only window the browser's
+ * own print command gives it.
  *
  * @example
  * <PrintModeProvider><AppShell /></PrintModeProvider>
@@ -76,9 +94,11 @@ export function PrintModeProvider({
   const release = useCallback(() => {
     inFlight.current = false;
     markPrinting(false);
+    markPaper(false);
     setPrinting(false);
     setPaper(false);
     setPreparing(false);
+    window.dispatchEvent(new Event(PRINT_LAYOUT_EVENT));
   }, []);
 
   useEffect(() => {
@@ -87,7 +107,13 @@ export function PrintModeProvider({
       // panel the print just revealed — so the canvas reads this attribute
       // rather than a React value it may see one commit late.
       markPrinting(true);
-      flushSync(() => setPrinting(true));
+      markPaper(true);
+      flushSync(() => {
+        setPrinting(true);
+        setPaper(true);
+      });
+      // After the commit, so a listener measures the print layout.
+      window.dispatchEvent(new Event(PRINT_LAYOUT_EVENT));
     };
     window.addEventListener("beforeprint", before);
     window.addEventListener("afterprint", release);
@@ -101,12 +127,7 @@ export function PrintModeProvider({
   // The stylesheet's light set answers to this attribute; React's own value
   // reaches the charts, whose canvas cannot read a class.
   useEffect(() => {
-    if (!paper) return;
-    const root = document.documentElement;
-    root.dataset.printPaper = "";
-    return () => {
-      delete root.dataset.printPaper;
-    };
+    markPaper(paper);
   }, [paper]);
 
   const printPage = useCallback(() => {

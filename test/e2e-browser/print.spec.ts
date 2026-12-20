@@ -22,6 +22,31 @@ function computed(
     );
 }
 
+/** The channel triple of a CSS colour written `#rrggbb` or `rgb(r, g, b)`. */
+function channels(colour: string): [number, number, number] {
+  const hex = colour.trim().match(/^#([0-9a-f]{6})$/i);
+  if (hex !== null) {
+    const value = Number.parseInt(hex[1]!, 16);
+    return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  }
+  const [r = 0, g = 0, b = 0] = (colour.match(/\d+/g) ?? []).map(Number);
+  return [r, g, b];
+}
+
+/** WCAG contrast of a CSS colour against white paper. */
+function contrastOnWhite(colour: string): number {
+  const [r, g, b] = channels(colour);
+  const linear = (value: number): number => {
+    const channel = value / 255;
+    return channel <= 0.03928
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance =
+    0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  return 1.05 / (luminance + 0.05);
+}
+
 /** The rows the report's first result table holds before printing. */
 async function tableTotal(page: Page): Promise<number> {
   const footer = await resultTables(page)
@@ -208,7 +233,7 @@ test("the Print control prepares the whole report, then prints it", async ({
   expect(errors).toEqual([]);
 });
 
-test("the browser's own print lays the report out without preparing its theme", async ({
+test("the browser's own print puts the light set on the page", async ({
   page,
   biacDev,
 }) => {
@@ -229,7 +254,7 @@ test("the browser's own print lays the report out without preparing its theme", 
     await page.evaluate(() =>
       document.documentElement.hasAttribute("data-print-paper"),
     ),
-  ).toBe(false);
+  ).toBe(true);
 
   await page.evaluate(() => {
     window.dispatchEvent(new Event("afterprint"));
@@ -237,6 +262,158 @@ test("the browser's own print lays the report out without preparing its theme", 
   await expect(
     page.locator("main table").first().locator("tbody tr"),
   ).toHaveCount(10);
+  expect(
+    await page.evaluate(() =>
+      document.documentElement.hasAttribute("data-print-paper"),
+    ),
+  ).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("a dark reader's browser print is dark ink on white, charts included", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${biacDev.url}/printable-report/`);
+  await page.locator('button[aria-label="Switch to dark mode"]').click();
+  await expect(page.locator("main [role=status]")).toHaveCount(0);
+  await expect(page.locator("html.dark")).toHaveCount(1);
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("beforeprint"));
+  });
+
+  // A sheet is white whatever the reader's mode, so the ink must be the
+  // light set's: #1c1917 body, #57534e chart axis labels, both ≥ 4.5:1.
+  const ink = await page.evaluate(() => {
+    type ChartHost = HTMLDivElement & {
+      echartsInstance?: {
+        getOption(): { xAxis?: readonly { axisLabel?: { color?: string } }[] };
+      };
+    };
+    const host = document.querySelector<ChartHost>("[data-echarts-theme]");
+    return {
+      body: getComputedStyle(document.querySelector("main p")!).color,
+      value: getComputedStyle(
+        document.querySelector("main [data-kpi-value]") ?? document.body,
+      ).color,
+      axis:
+        host?.echartsInstance?.getOption().xAxis?.[0]?.axisLabel?.color ?? null,
+      background: getComputedStyle(document.body).backgroundColor,
+    };
+  });
+  for (const colour of [ink.body, ink.axis, ink.background]) {
+    expect(colour, JSON.stringify(ink)).not.toBeNull();
+  }
+  expect(contrastOnWhite(ink.body!)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastOnWhite(ink.axis!)).toBeGreaterThanOrEqual(4.5);
+  expect(errors).toEqual([]);
+});
+
+test("every chart is laid out at its host's print width", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await openPrintView(page, `${biacDev.url}/orders-dashboard/`);
+
+  const widths = await page.evaluate(() => {
+    type ChartHost = HTMLDivElement & {
+      echartsInstance?: { getWidth(): number; getHeight(): number };
+    };
+    return [
+      ...document.querySelectorAll<ChartHost>("[data-echarts-theme]"),
+    ].map((host) => ({
+      chart: Math.round(host.echartsInstance?.getWidth() ?? -1),
+      host: Math.round(host.getBoundingClientRect().width),
+      ready: host.hasAttribute("data-echarts-ready"),
+    }));
+  });
+  expect(widths.length).toBeGreaterThan(5);
+  for (const width of widths) {
+    expect(width, JSON.stringify(widths)).toMatchObject({ ready: true });
+    expect(Math.abs(width.chart - width.host)).toBeLessThanOrEqual(1);
+  }
+
+  // The full x domain prints: the weekly chart's thirteen categories.
+  const categories = await page.evaluate(() => {
+    type ChartHost = HTMLDivElement & {
+      echartsInstance?: {
+        getOption(): {
+          xAxis?: readonly { data?: readonly unknown[] }[];
+          series?: readonly { data?: readonly unknown[] }[];
+        };
+      };
+    };
+    const hosts = [
+      ...document.querySelectorAll<ChartHost>("[data-echarts-theme]"),
+    ];
+    return hosts.flatMap((host) => {
+      const option = host.echartsInstance?.getOption();
+      const axis = option?.xAxis?.[0]?.data?.length;
+      const series = option?.series?.[0]?.data?.length;
+      return [axis, series].filter(
+        (length): length is number => typeof length === "number",
+      );
+    });
+  });
+  expect(categories).toContain(13);
+  expect(errors).toEqual([]);
+});
+
+test("a tab the reader never opened still prints its chart, full width", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${biacDev.url}/printable-report/`);
+  await expect(page.locator("main [role=status]")).toHaveCount(0);
+
+  await expect(page.locator('[data-slot="print-tab-panel"]')).toHaveCount(2);
+
+  // On screen the closed panel is laid out but invisible, so its chart has
+  // a box to paint in before any print asks for it.
+  const closed = page.evaluate(() => {
+    type ChartHost = HTMLDivElement & {
+      echartsInstance?: { getWidth(): number };
+    };
+    const panel = document.querySelector<HTMLElement>(
+      '[data-slot="print-tab-panel"][hidden]',
+    );
+    const host = panel?.querySelector<ChartHost>("[data-echarts-theme]");
+    return {
+      visibility: panel === null ? null : getComputedStyle(panel).visibility,
+      width: panel?.getBoundingClientRect().width ?? 0,
+      chart: Math.round(host?.echartsInstance?.getWidth() ?? -1),
+      host: Math.round(host?.getBoundingClientRect().width ?? -1),
+      ready: host?.hasAttribute("data-echarts-ready") ?? false,
+    };
+  });
+  const closedPanel = await closed;
+  expect(closedPanel).toMatchObject({ visibility: "hidden" });
+  await expect(
+    page.locator('[data-slot="print-tab-panel"][hidden] [data-echarts-ready]'),
+  ).toHaveCount(1);
+  expect(closedPanel.width).toBeGreaterThan(200);
+  expect(Math.abs(closedPanel.chart - closedPanel.host)).toBeLessThanOrEqual(1);
+
+  // Switched away from: the panel is hidden again, and its chart keeps the
+  // width it will print at rather than collapsing.
+  await page.getByRole("tab", { name: "Orders by week" }).click();
+  const afterSwitch = await page.evaluate(() => {
+    type ChartHost = HTMLDivElement & {
+      echartsInstance?: { getWidth(): number };
+    };
+    const host = document.querySelector<ChartHost>("[data-echarts-theme]");
+    return {
+      chart: Math.round(host?.echartsInstance?.getWidth() ?? -1),
+      host: Math.round(host?.getBoundingClientRect().width ?? -1),
+    };
+  });
+  expect(Math.abs(afterSwitch.chart - afterSwitch.host)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
 

@@ -515,12 +515,16 @@ html[data-print-paper] {
   /* A disclosure or tab panel is mounted but hidden while closed; paper
      shows every one, so content the reader collapsed still prints. The
      panels stay mounted for this reason — a remount at print time would
-     restart a widget's query and print its loading placeholder. */
+     restart a widget's query and print its loading placeholder. A tab
+     panel is only `visibility:hidden` on screen (see the rule at the end of
+     this file), so paper puts it back in the flow. */
   [data-slot="print-disclosure"],
   [data-slot="print-tab-panel"] {
     height: auto;
     overflow: visible;
     content-visibility: visible;
+    position: static;
+    visibility: visible;
   }
 
   p,
@@ -530,29 +534,39 @@ html[data-print-paper] {
   }
 }
 
-/* Paper reveals a panel the primitive keeps `hidden`: a tab panel that is
-   not showing and a disclosure the reader collapsed are both mounted, so
-   their content (and a chart's data) is already there. The rule lives in
-   the `print` layer declared at the top of this file, because only an
+/* A closed tab panel keeps its box on screen: it is laid out at the panel
+   area's width and hidden from sight, pointer and assistive technology with
+   `visibility`, not `display`. A chart inside it therefore has a real width
+   and height, inits, and paints — so paper copies the chart it already
+   drew, whichever tab the reader left active. The rule lives in the
+   `print` layer declared at the top of this file, because only an
    `!important` in an earlier layer outranks preflight's own. */
 @layer print {
+  [data-slot="print-tab-panel"][hidden] {
+    display: block !important;
+    position: absolute;
+    inset-inline: 0;
+    visibility: hidden;
+  }
+}
+
+/* Paper reveals a panel the primitive keeps `hidden`: a disclosure the
+   reader collapsed is mounted, so its content (and its charts) are already
+   there. */
+@layer print {
   @media print {
-    [data-slot="print-disclosure"][hidden],
-    [data-slot="print-tab-panel"][hidden] {
+    [data-slot="print-disclosure"][hidden] {
       display: block !important;
     }
   }
 }
 
 /* The print state widens the page on screen as well: the Print control waits
-   for charts before it opens the dialog, and a chart in a panel that is
-   still hidden has no box to paint in. A canvas cannot paint after the
-   browser has asked to print (ADR-0050), so this is the only window in
-   which a paper copy of a tab's chart can be drawn. */
+   for charts before it opens the dialog, and a closed disclosure has no box
+   to paint in until it is revealed. */
 @layer print {
   @media screen {
-    html[data-printing] [data-slot="print-disclosure"][hidden],
-    html[data-printing] [data-slot="print-tab-panel"][hidden] {
+    html[data-printing] [data-slot="print-disclosure"][hidden] {
       display: block !important;
     }
   }

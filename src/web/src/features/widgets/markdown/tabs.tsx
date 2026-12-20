@@ -112,7 +112,7 @@ export function Tabs({
   return (
     <TabsPrimitive.Root
       defaultValue={String(defaultIndex === -1 ? 0 : defaultIndex)}
-      className="flex w-full flex-col gap-1"
+      className="relative flex w-full flex-col gap-1"
     >
       <div data-print-hide="" className="overflow-x-auto">
         <TabsPrimitive.List
