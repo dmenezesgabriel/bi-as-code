@@ -34,6 +34,8 @@ Cross-filtering is implemented natively in `src/web/src/features/crossfilter/` a
 - A widget's effective predicate is pushed into SQL as `SELECT * FROM (<named_query>) WHERE <predicate>`; queries that cannot accept a predicate (DDL, unfilterable shapes) are rejected at the widget boundary.
 - The React bridge follows the reference's `makeClient` pattern: a hook creates a client inside `useEffect` with `query`/`queryResult`/`queryPending`/`queryError` handlers.
 
+The coordinator withholds a query in two states — a client its active clause names, and a client whose selections compose no predicate (the bridge then serves the registry's unfiltered rows). Both assume the client's answer is its fence's rows under the predicate. A client may declare `readsPageState` when it is not: its query reads the page's own filter values too, so it is queried with no predicate when nothing narrows it, and again on a publish whose active clause names it — that clause changed an input the query reads, though it does not filter the client.
+
 Chart interactions map to clauses: brush ranges → `interval`, click on a mark → `point`, legend/category toggles → `list`, search-as-you-type → `match`. Filter inputs own named selections; `filters=["id"]` on a widget includes those selections' clauses; `select: crossfilter` declares a chart-published selection.
 
 Chart-published selections follow the reference's semantics, not the input model's:

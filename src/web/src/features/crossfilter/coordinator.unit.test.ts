@@ -19,13 +19,17 @@ class FakeClient implements QueryClient {
   pendingCount = 0;
   readonly results: Row[][] = [];
   readonly errors: string[] = [];
-  readonly asked: FilterPredicate[] = [];
+  /** Every predicate the coordinator asked for; `undefined` = nothing composed. */
+  readonly asked: (FilterPredicate | undefined)[] = [];
   /** When set, `query` returns undefined — the client has nothing to run. */
   constructor(readonly omitQuery = false) {}
 
-  query(predicate: FilterPredicate): InterpolatedQuery | undefined {
+  query(predicate: FilterPredicate | undefined): InterpolatedQuery | undefined {
     this.asked.push(predicate);
     if (this.omitQuery) return undefined;
+    if (!predicate) {
+      return { sql: "select * from (base)", params: [], errors: [] };
+    }
     return {
       sql: `select * from (base) where ${predicate.sql}`,
       params: [...predicate.params],
@@ -44,6 +48,15 @@ class FakeClient implements QueryClient {
   queryError(message: string): void {
     this.errors.push(message);
   }
+}
+
+/**
+ * A client whose answer is not the fence's rows under the predicate — a grid
+ * column's aggregate reads the page's own filter values too, so it answers in
+ * every state.
+ */
+class PageStateClient extends FakeClient {
+  readonly readsPageState = true;
 }
 
 /**
@@ -122,15 +135,6 @@ describe("Coordinator", () => {
     ]);
   });
 
-  it("connect issues no query when the selections compose no predicate", async () => {
-    const { db, coordinator, run } = makeHarness();
-    const client = connectClient(coordinator, run, [new Selection()]);
-
-    await tick();
-    expect(client.pendingCount).toBe(0);
-    expect(db.queries).toEqual([]);
-  });
-
   it("publish re-queries every client in the selection's group", async () => {
     const { db, coordinator, run } = makeHarness();
     const selection = new Selection();
@@ -179,27 +183,6 @@ describe("Coordinator", () => {
       sql: '("region" = ?) AND ("amount" >= ?)',
       params: ["West", 10],
     });
-  });
-
-  it("skips a client the published clause names and re-queries the others", async () => {
-    const { db, coordinator, run } = makeHarness();
-    const selection = Selection.crossfilter();
-    const publisher = connectClient(coordinator, run, [selection]);
-    const other = connectClient(coordinator, run, [selection]);
-
-    selection.update(
-      clausePoint("region", "West", {
-        source: {},
-        clients: new Set([publisher]),
-      }),
-    );
-    await vi.waitFor(() => expect(other.results).toHaveLength(1));
-
-    expect(publisher.pendingCount).toBe(0);
-    expect(publisher.asked).toEqual([]);
-    expect(db.queries).toEqual([
-      { sql: `select * from (base) where "region" = ?`, params: ["West"] },
-    ]);
   });
 
   it("re-queries with the replacement clause when a source republishes", async () => {
@@ -399,4 +382,65 @@ describe("Coordinator", () => {
     expect(client.results).toEqual([]);
     expect(client.errors).toEqual([]);
   });
+});
+
+describe("Coordinator query policy", () => {
+  /**
+   * The two guards that withhold a query — nothing composes a predicate, and
+   * a publish whose active clause names the client. A client answering with
+   * its fence's rows under the predicate is spared both round trips; one
+   * that also reads the page's filter values is spared neither.
+   */
+  const POLICY = [
+    {
+      kind: "a predicate-only client",
+      make: () => new FakeClient(),
+      asksUnfiltered: 0,
+      asksWhenNamed: 0,
+    },
+    {
+      kind: "a page-state client",
+      make: () => new PageStateClient(),
+      asksUnfiltered: 1,
+      asksWhenNamed: 1,
+    },
+  ];
+
+  it.each(POLICY)(
+    "asks $kind $asksUnfiltered time(s) when no clause composes a predicate",
+    async ({ make, asksUnfiltered }) => {
+      const { coordinator, run } = makeHarness();
+      const client = connectClient(coordinator, run, [new Selection()], make());
+
+      await tick();
+      expect(client.asked).toHaveLength(asksUnfiltered);
+      expect(client.pendingCount).toBe(asksUnfiltered);
+    },
+  );
+
+  it.each(POLICY)(
+    "asks $kind $asksWhenNamed time(s) more when a publish names it",
+    async ({ make, asksWhenNamed }) => {
+      const { coordinator, run } = makeHarness();
+      const selection = Selection.crossfilter();
+      const publisher = connectClient(coordinator, run, [selection], make());
+      const other = connectClient(coordinator, run, [selection]);
+      await tick();
+      const asked = publisher.asked.length;
+
+      selection.update(
+        clausePoint("region", "West", {
+          source: {},
+          clients: new Set([publisher]),
+        }),
+      );
+      await vi.waitFor(() => expect(other.results).toHaveLength(1));
+      await vi.waitFor(() =>
+        expect(publisher.asked).toHaveLength(asked + asksWhenNamed),
+      );
+
+      expect(publisher.pendingCount).toBe(asked + asksWhenNamed);
+      expect(other.asked).toEqual([{ sql: `"region" = ?`, params: ["West"] }]);
+    },
+  );
 });
