@@ -262,7 +262,10 @@ export class Filters {
     const entries: ChartSelectionEntry[] = [];
     for (const filter of this.#filters.values()) {
       for (const clause of filter.selection.clauses) {
-        if (clause.source === filter || clause.predicate === null) continue;
+        // The filter's own clauses — one value clause, or one per dimension
+        // — are the filter's chip, not a chart's.
+        if (filter.ownsSource(clause.source) || clause.predicate === null)
+          continue;
         const text = describeClause(clause);
         if (text === "") continue;
         entries.push({

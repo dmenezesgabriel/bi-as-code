@@ -226,6 +226,90 @@ describe("Selection", () => {
   });
 });
 
+describe("Selection.updateAll", () => {
+  it("resolves a joined clause set in one delivery", () => {
+    const selection = new Selection();
+    const listener = vi.fn();
+    selection.subscribe(listener);
+    const region = clausePoint("region", "West", { source: sourceA });
+    const channel = clausePoint("channel", "Direct", { source: sourceB });
+
+    selection.updateAll([region, channel]);
+
+    expect(listener).toHaveBeenCalledOnce();
+    expect(selection.clauses).toEqual([region, channel]);
+  });
+
+  it("clears a source whose member carries no predicate", () => {
+    const selection = new Selection();
+    selection.updateAll([
+      clausePoint("region", "West", { source: sourceA }),
+      clausePoint("channel", "Direct", { source: sourceB }),
+    ]);
+
+    selection.updateAll([
+      clausePoint("region", "East", { source: sourceA }),
+      clauseNone(sourceB),
+    ]);
+
+    expect(selection.clauses.map((clause) => clause.value)).toEqual(["East"]);
+  });
+
+  it("names no active clause for a joined set, so no client is short-circuited", () => {
+    const selection = Selection.crossfilter();
+    const skip = new Set([client]);
+
+    selection.updateAll([
+      clausePoint("region", "West", { source: sourceA, clients: skip }),
+      clausePoint("channel", "Direct", { source: sourceB }),
+    ]);
+
+    expect(selection.active).toBeUndefined();
+    expect(selection.skip(client, selection.active)).toBe(false);
+  });
+
+  it("names the sole clause active when the publish carries one", () => {
+    const selection = new Selection();
+    const region = clausePoint("region", "West", { source: sourceA });
+
+    selection.updateAll([region]);
+
+    expect(selection.active).toBe(region);
+  });
+
+  it("changes nothing for an empty publish", () => {
+    const selection = new Selection();
+    selection.updateAll([clausePoint("region", "West", { source: sourceA })]);
+    const listener = vi.fn();
+    selection.subscribe(listener);
+
+    selection.updateAll([]);
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(selection.clauses).toHaveLength(1);
+  });
+
+  it("relays every clause of the set downstream", () => {
+    const { upstream, selectionA } = linkedSelections();
+    const region = clausePoint("region", "West", { source: sourceA });
+    const channel = clausePoint("channel", "Direct", { source: sourceB });
+
+    selectionA.updateAll([region, channel]);
+
+    expect(upstream.clauses).toEqual([region, channel]);
+  });
+
+  it("keeps only the last clause of the set under the single strategy", () => {
+    const selection = Selection.single();
+    const region = clausePoint("region", "West", { source: sourceA });
+    const channel = clausePoint("channel", "Direct", { source: sourceB });
+
+    selection.updateAll([region, channel]);
+
+    expect(selection.clauses).toEqual([channel]);
+  });
+});
+
 describe("Selection include relay", () => {
   it("relays upstream updates into the downstream selection", () => {
     const { upstream, clauseA, clauseB } = seededLinkedSelections();

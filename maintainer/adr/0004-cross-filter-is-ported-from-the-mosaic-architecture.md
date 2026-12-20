@@ -2,6 +2,7 @@
 
 Status: accepted
 Date: 2026-10-03
+Amended by: [ADR-0053](0053-one-named-filter-publishes-one-clause-per-dimension.md) — one named filter publishes one clause per dimension
 
 ## Context
 

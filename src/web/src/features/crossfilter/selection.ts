@@ -124,9 +124,32 @@ export class Selection {
    * selection.update(clausePoint("region", "West", { source: filter }));
    */
   update(clause: SelectionClause): this {
-    const clauses = this.#resolve(this.#latest.clauses, clause, true);
-    for (const downstream of this.#relay) downstream.update(clause);
-    this.#emit({ clauses, active: clause });
+    return this.updateAll([clause]);
+  }
+
+  /**
+   * Publish a whole clause set as one delivery — the state transition a
+   * filter that narrows several columns makes at once. Clauses resolve in
+   * order (replace by source, a null predicate clears its source). The
+   * set's `active` is its sole clause when it carries one and nothing when
+   * it carries several: a delivery that touched more than one clause has
+   * changed the predicate of every client that was not skipped by all of
+   * them, so the active clause's skip set must not short-circuit anyone.
+   *
+   * @example
+   * selection.updateAll([regionClause, channelClause]);
+   */
+  updateAll(clauses: readonly SelectionClause[]): this {
+    if (clauses.length === 0) return this;
+    const resolved = clauses.reduce(
+      (held, clause) => this.#resolve(held, clause, true),
+      this.#latest.clauses,
+    );
+    for (const downstream of this.#relay) downstream.updateAll(clauses);
+    this.#emit({
+      clauses: resolved,
+      active: clauses.length === 1 ? clauses[0] : undefined,
+    });
     return this;
   }
 

@@ -5,6 +5,12 @@ import type {
   IntervalExtent,
   QueryClient,
 } from "../crossfilter/types";
+import {
+  deserializeDimensionGrid,
+  dimensionGridClauses,
+  serializeDimensionGrid,
+  type DimensionGridValue,
+} from "../widgets/inputs/dimension-grid-model";
 import { FakeFilterUrlPort } from "./fake-url-port";
 import { Filter, type FilterOptions } from "./filter";
 
@@ -431,6 +437,199 @@ function rangeExtent(
   if (typeof value === "number") return [value, undefined];
   if (Array.isArray(value) && value.length === 2) return [value[0], value[1]];
   return null;
+}
+
+describe("Filter clause publication — one clause per keyed dimension", () => {
+  // The grid's own factory and codec — the exact wiring its component
+  // passes. `column: false` because the factory names its own columns.
+  const gridOptions: FilterOptions<DimensionGridValue> = {
+    column: false,
+    serialize: serializeDimensionGrid,
+    deserialize: (raw) => deserializeDimensionGrid(raw) ?? {},
+    clauses: dimensionGridClauses,
+  };
+
+  it("publishes one clause per picked dimension, each on its own source", () => {
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      gridOptions,
+      new FakeFilterUrlPort(""),
+    );
+
+    filter.value = { region: ["West", "East"], channel: ["Direct"] };
+
+    expect(publishedFields(filter)).toEqual(["region", "channel"]);
+    expect(publishedPredicates(filter)).toEqual([
+      { sql: `"region" IN (?, ?)`, params: ["West", "East"] },
+      { sql: `"channel" IN (?)`, params: ["Direct"] },
+    ]);
+  });
+
+  it("publishes for a value the URL seeded at construction", () => {
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      gridOptions,
+      new FakeFilterUrlPort(
+        `?grid=${encodeURIComponent('{"region":["West"]}')}`,
+      ),
+    );
+
+    expect(publishedFields(filter)).toEqual(["region"]);
+  });
+
+  it("clears only the dimension whose picks emptied", () => {
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      gridOptions,
+      new FakeFilterUrlPort(""),
+    );
+    filter.value = { region: ["West"], channel: ["Direct"] };
+
+    filter.value = { region: ["West"] };
+
+    expect(publishedFields(filter)).toEqual(["region"]);
+  });
+
+  it("clears every clause when the value clears", () => {
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      gridOptions,
+      new FakeFilterUrlPort(""),
+    );
+    filter.value = { region: ["West"], channel: ["Direct"] };
+
+    filter.value = undefined;
+
+    expect(filter.selection.clauses).toEqual([]);
+  });
+
+  it("mints one source per dimension, the same object across publishes", () => {
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      gridOptions,
+      new FakeFilterUrlPort(""),
+    );
+    filter.value = { region: ["West"] };
+    const [first] = filter.selection.clauses;
+
+    filter.value = { region: ["East"] };
+
+    expect(filter.selection.clauses).toHaveLength(1);
+    expect(filter.selection.clauses[0]?.source).toBe(first?.source);
+  });
+
+  it("publishes nothing for an equal joined set — a reordered record stays silent", () => {
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      gridOptions,
+      new FakeFilterUrlPort(""),
+    );
+    filter.value = { region: ["West"], channel: ["Direct"] };
+    let deliveries = 0;
+    filter.selection.subscribe(() => {
+      deliveries += 1;
+    });
+
+    filter.value = { channel: ["Direct"], region: ["West"] };
+
+    expect(deliveries).toBe(0);
+  });
+
+  it("skips a dimension's own client on that dimension's clause only", () => {
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      gridOptions,
+      new FakeFilterUrlPort(""),
+    );
+    const regionClient: QueryClient = { ...stubClient };
+    filter.registerClient(regionClient, "region");
+
+    filter.value = { region: ["West"], channel: ["Direct"] };
+
+    expect(filter.selection.predicate(regionClient)).toEqual({
+      sql: `"channel" IN (?)`,
+      params: ["Direct"],
+    });
+  });
+
+  it("skips an unkeyed client on every dimension's clause", () => {
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      gridOptions,
+      new FakeFilterUrlPort(""),
+    );
+    const ownClient: QueryClient = { ...stubClient };
+    filter.registerClient(ownClient);
+
+    filter.value = { region: ["West"], channel: ["Direct"] };
+
+    expect(filter.selection.predicate(ownClient)).toBeUndefined();
+  });
+
+  it("applies a keyed registration to a clause already published", () => {
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      gridOptions,
+      new FakeFilterUrlPort(""),
+    );
+    filter.value = { region: ["West"] };
+    const regionClient: QueryClient = { ...stubClient };
+
+    filter.registerClient(regionClient, "region");
+
+    expect(filter.selection.predicate(regionClient)).toBeUndefined();
+  });
+
+  it("republishes under a configured factory on an unchanged value, without writing the URL", () => {
+    const port = new FakeFilterUrlPort("");
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      {
+        column: false,
+        serialize: gridOptions.serialize,
+        deserialize: gridOptions.deserialize,
+      },
+      port,
+    );
+    filter.value = { region: ["West"] };
+    expect(filter.selection.clauses).toEqual([]);
+
+    filter.configure({ clauses: gridOptions.clauses });
+
+    expect(publishedFields(filter)).toEqual(["region"]);
+    expect(port.written).toHaveLength(1);
+  });
+
+  it("owns the sources it mints and nothing else", () => {
+    const filter = new Filter<DimensionGridValue>(
+      "grid",
+      gridOptions,
+      new FakeFilterUrlPort(""),
+    );
+    const other = new Filter<DimensionGridValue>(
+      "other",
+      gridOptions,
+      new FakeFilterUrlPort(""),
+    );
+    filter.value = { region: ["West"], channel: ["Direct"] };
+    other.value = { region: ["East"] };
+
+    expect(filter.ownsSource(filter)).toBe(true);
+    for (const clause of filter.selection.clauses)
+      expect(filter.ownsSource(clause.source)).toBe(true);
+    expect(filter.ownsSource({})).toBe(false);
+    expect(filter.ownsSource(other.selection.clauses[0]!.source)).toBe(false);
+  });
+});
+
+/** The columns the filter's published clauses narrow, in publication order. */
+function publishedFields<V>(filter: Filter<V>): (string | undefined)[] {
+  return filter.selection.clauses.map((clause) => clause.fields[0]);
+}
+
+/** The filter's published predicates, in publication order. */
+function publishedPredicates<V>(filter: Filter<V>): (FilterPredicate | null)[] {
+  return filter.selection.clauses.map((clause) => clause.predicate);
 }
 
 describe("Filter.configure — late-arriving options", () => {

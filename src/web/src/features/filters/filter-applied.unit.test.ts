@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  dimensionGridClauses,
+  type DimensionGridValue,
+} from "../widgets/inputs/dimension-grid-model";
 import { FakeFilterUrlPort } from "./fake-url-port";
 import { Filter } from "./filter";
 
@@ -73,6 +77,32 @@ describe("Filter.isApplied", () => {
       const filter = filterOn("", false);
 
       filter.value = false;
+
+      expect(filter.isApplied).toBe(false);
+    });
+  });
+
+  describe("a filter publishing one clause per key", () => {
+    const gridFilter = () =>
+      new Filter<DimensionGridValue>(
+        "grid",
+        { column: false, clauses: dimensionGridClauses },
+        new FakeFilterUrlPort(""),
+      );
+
+    it("is true while any dimension holds a clause", () => {
+      const filter = gridFilter();
+
+      filter.value = { region: ["West"] };
+
+      expect(filter.isApplied).toBe(true);
+    });
+
+    it("is false once every dimension clears", () => {
+      const filter = gridFilter();
+      filter.value = { region: ["West"], channel: ["Direct"] };
+
+      filter.value = {};
 
       expect(filter.isApplied).toBe(false);
     });
