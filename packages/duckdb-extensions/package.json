@@ -32,5 +32,8 @@
     "v1.4.3",
     "NOTICE",
     "README.md"
-  ]
+  ],
+  "scripts": {
+    "prepack": "node ../../scripts/fetch-duckdb-extensions.mjs"
+  }
 }

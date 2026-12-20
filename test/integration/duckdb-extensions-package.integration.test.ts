@@ -1,11 +1,17 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { dryRunPack } from "../lib/npm-pack.js";
-import { DUCKDB_EXTENSION_FILES } from "../../src/contract/duckdb-extensions.js";
+import {
+  DUCKDB_EXTENSION_FILES,
+  DUCKDB_EXTENSION_REVISION,
+  DUCKDB_EXTENSION_VERSION,
+} from "../../src/contract/duckdb-extensions.js";
 
 const REPO_ROOT = join(__dirname, "..", "..");
 const PACKAGE_DIR = join(REPO_ROOT, "packages", "duckdb-extensions");
+const MANIFEST_PATH = join(PACKAGE_DIR, "extensions.json");
 
 /**
  * Measured 2026-12-19 at 1,916,065 B packed / 8,159,700 B unpacked in 9 files
@@ -32,6 +38,45 @@ function readManifest() {
 }
 
 describe("the DuckDB extensions package", () => {
+  it("commits the manifest its files are fetched from, equal to the contract", async () => {
+    // Arrange
+    const manifest = {
+      version: DUCKDB_EXTENSION_VERSION,
+      revision: DUCKDB_EXTENSION_REVISION,
+      files: DUCKDB_EXTENSION_FILES.map(({ path, bytes, sha256 }) => ({
+        path,
+        bytes,
+        sha256,
+      })),
+    };
+
+    // Act + Assert — the snapshot is the file the fetch script reads; `-u`
+    // regenerates it when the pinned extension set changes.
+    await expect(`${JSON.stringify(manifest, null, 2)}\n`).toMatchFileSnapshot(
+      MANIFEST_PATH,
+    );
+  });
+
+  it("packs exactly the bytes its manifest pins", () => {
+    // Arrange
+    const packed = dryRunPack(PACKAGE_DIR);
+    const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf-8")) as {
+      files: { path: string; bytes: number; sha256: string }[];
+    };
+    const paths = packed.files.map((file) => file.path);
+
+    // Act + Assert
+    for (const entry of manifest.files) {
+      expect(paths).toContain(entry.path);
+      const bytes = readFileSync(join(PACKAGE_DIR, entry.path));
+      expect(bytes.byteLength, entry.path).toBe(entry.bytes);
+      expect(createHash("sha256").update(bytes).digest("hex"), entry.path).toBe(
+        entry.sha256,
+      );
+    }
+    expect(paths).not.toContain("extensions.json");
+  });
+
   it("is a published package with no dependencies of its own", () => {
     // Arrange
     const manifest = readManifest();

@@ -119,13 +119,13 @@ export async function copyDuckDBExtensions(
   }
 }
 
-/** Reads one extension file or throws naming the path and pinned shape. */
+/** Reads one extension file or throws naming the path, pinned shape and the command that fetches it. */
 function readExtensionFile(path: string, file: DuckDBExtensionFile): Buffer {
   try {
     return readFileSync(path);
   } catch (cause) {
     throw new Error(
-      `missing DuckDB extension ${path} (expected ${file.bytes} bytes, sha256 ${file.sha256})`,
+      `missing DuckDB extension ${path} (expected ${file.bytes} bytes, sha256 ${file.sha256}); node scripts/fetch-duckdb-extensions.mjs fetches and verifies the pinned files`,
       { cause },
     );
   }

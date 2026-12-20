@@ -13,6 +13,8 @@ pnpm gate
 
 `pnpm gate` is the whole quality gate, fail-fast, cheapest step first; `scripts/gate.sh` lists the steps: typecheck, lint, lint:style, format:check, knip, dep:cruise, jscpd, then the unit, web-unit, integration and e2e tests, cucumber and the browser e2e tests. The commit hooks in `.husky/` run a lighter chain (commitlint, lint-staged, typecheck) on every commit.
 
+The six pinned DuckDB extension binaries are not in git: `node scripts/fetch-duckdb-extensions.mjs` downloads them from DuckDB's host into `packages/duckdb-extensions/`, verifying each against the committed manifest ([ADR-0052](maintainer/adr/0052-the-pinned-extension-binaries-are-fetched-and-verified-never-tracked.md)). The gate runs it before its test tiers and so does `pnpm test:e2e-browser`, so only a single test file run on a fresh clone needs the command by hand.
+
 The gate loads the host: run one at a time, and re-run a failure alone before calling it a regression.
 
 ## How changes land
@@ -53,7 +55,7 @@ The merge rules, the ruleset and the Actions policy live in GitHub, not in the r
 
 ## Releasing
 
-A merged `fix:` or `feat:` opens a release pull request; merging it tags the release, and approving the `npm` environment publishes `@biac/cli` to npm with provenance. The design and the reasons are in [ADR-0037](maintainer/adr/0037-releases-come-from-conventional-commits-and-publish-behind-an-environment.md). The owner does these once, in this order:
+A merged `fix:` or `feat:` opens one release pull request per package it changed; merging one tags that release, and approving the `npm` environment publishes it to npm with provenance. The design and the reasons are in [ADR-0037](maintainer/adr/0037-releases-come-from-conventional-commits-and-publish-behind-an-environment.md). The owner does these once, in this order:
 
 - Create a GitHub App with **Contents**, **Issues** and **Pull requests** read and write (`release.yml` requests all three, and the token step fails if the installation lacks one), install it on this repository, and store its client id as the Actions secret `RELEASE_APP_ID` and its private key as `RELEASE_APP_PRIVATE_KEY`. Without them the `release-please` job fails.
 - Settings → Environments → New environment `npm`, tick **Required reviewers** and add yourself.
@@ -63,7 +65,7 @@ A merged `fix:` or `feat:` opens a release pull request; merging it tags the rel
 - Add `"bootstrap-sha": "<the full SHA of the commit 0.1.0 was published from>"` to `release-please-config.json`, so the first release pull request is `0.1.1` after a `fix:` rather than `0.2.0`.
 - Make the repository public before the first publish from Actions: provenance needs a public repository.
 
-To release: merge a `fix:` or `feat:` pull request, merge the release pull request that appears, approve the `npm` environment in the Actions run, then check `npm view @biac/cli version` and, in an empty directory, `npm i @biac/cli && npm audit signatures`. Renaming `release.yml` or the `npm` environment breaks the trust until `npm trust` is run again.
+To release: merge a `fix:` or `feat:` pull request, merge each release pull request that appears (one per package), approve the `npm` environment in that package's Actions run, then check `npm view @biac/cli version` and, in an empty directory, `npm i @biac/cli && npm audit signatures`. Renaming `release.yml` or the `npm` environment breaks the trust until `npm trust` is run again.
 
 ## Picking up work
 

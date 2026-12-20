@@ -8,7 +8,7 @@
  * DuckDB's custom extension repository expects: a request for
  * `<repository>/` appends `v<version>/wasm_<platform>/<name>.duckdb_extension.wasm`.
  */
-const DUCKDB_EXTENSION_VERSION = "1.4.3";
+export const DUCKDB_EXTENSION_VERSION = "1.4.3";
 
 /** DuckDB-WASM's two browser bundles: `eh` uses exception handling, `mvp` does not. */
 const DUCKDB_EXTENSION_PLATFORMS = ["eh", "mvp"] as const;

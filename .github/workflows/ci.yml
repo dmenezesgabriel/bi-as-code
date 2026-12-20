@@ -48,6 +48,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      # `scripts/gate.sh` runs this as its first step too; the explicit step
+      # names the failure in the check's own log before the gate's output
+      # starts, and costs a tenth of a second.
+      - name: No tracked binary or oversized file
+        run: node scripts/check-tracked-file-sizes.mjs
       - name: Gate
         run: pnpm gate
 

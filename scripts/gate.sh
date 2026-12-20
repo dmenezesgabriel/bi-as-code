@@ -19,6 +19,11 @@ step() {
   echo "gate: ${name} passed ($((SECONDS - start))s)"
 }
 
+# A tracked binary cannot be reviewed and an oversized tracked file is
+# usually build output: refuse both before any other step spends time. The
+# same check is a CI step, so a pull request cannot merge with either.
+step "tracked files" node scripts/check-tracked-file-sizes.mjs
+
 # `jscpd` runs .jscpd.json with --silent (see its script in package.json), which
 # hides the clone listing. Silencing does not disable the step: the threshold
 # reporter is registered whenever `threshold` is set, independently of
@@ -28,6 +33,11 @@ step() {
 for script in typecheck lint lint:style format:check knip dep:cruise jscpd fallow:dead-code fallow:score; do
   step "$script" pnpm -s "$script"
 done
+
+# The pinned DuckDB extension binaries are not tracked: vitest, cucumber and
+# the browser tier all read them from `packages/duckdb-extensions`, so fetch
+# and verify them first — a warm cache makes this a few milliseconds.
+step "fetch duckdb extensions" node scripts/fetch-duckdb-extensions.mjs
 
 # A devjob already waited for a slot and a quiet host before the gate started
 # (devjob's own load gate, scripts/run-capped.sh's reasoning for dropping its

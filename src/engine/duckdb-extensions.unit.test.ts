@@ -59,12 +59,15 @@ describe("verifyDuckDBExtensionFiles", () => {
     expect(() => verifyDuckDBExtensionFiles()).not.toThrow();
   });
 
-  it("names a missing extension and the expected bytes and hash", () => {
+  it("names a missing extension, the expected bytes and hash, and the fetch command", () => {
     const source = tempDir();
     const first = DUCKDB_EXTENSION_FILES[0]!;
 
     expect(() => verifyDuckDBExtensionFiles(source)).toThrow(
       `${first.path} (expected ${first.bytes} bytes, sha256 ${first.sha256})`,
+    );
+    expect(() => verifyDuckDBExtensionFiles(source)).toThrow(
+      "node scripts/fetch-duckdb-extensions.mjs",
     );
   });
 
