@@ -51,6 +51,7 @@ No component carries a per-component break prop: every top-level block already a
 - A reader who prints from the browser's menu gets the data and no chrome; a reader who wants a paper-ready PDF uses the control. `docs/pages/pages/print-and-pdf.md` states both.
 - A chart added later inherits both paths by using `useChartTokens` and the `[data-echarts-ready]` mark; nothing per-widget is needed for the theme.
 - A widget that hides content behind state must answer `usePrinting()`, or it silently prints one slice.
-- The readiness wait is bounded at 5 s: a chart that never settles delays the dialog, then prints the page anyway. It cost 1.5 s on the example report (3 chart hosts) at 1440×900.
+- The readiness wait is bounded at 5 s and counts only chart hosts the page shows: a panel the print state reveals is shown on screen while preparing, so it is counted; a chart that never settles delays the dialog, then prints the page anyway.
+- A browser-initiated print of a panel the reader never opened prints its frame with no series: the chart's first paint lands after the browser asked to print, which no CSS or state can wait out. The Print control covers this case, and the reference page states it.
 - `print-color-adjust: exact` is what makes a reader's dark theme printable at all; without it the browser would drop the background and print light ink on white.
 - The paper copy is a screen-state render, not a separate document: anything the page can render on screen can print, and an export to PDF is the browser's Save as PDF.

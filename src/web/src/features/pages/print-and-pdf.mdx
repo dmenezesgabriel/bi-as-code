@@ -26,7 +26,7 @@ A heading never ends a sheet alone, and a paragraph keeps at least two lines tog
 
 The **Print** control prepares the page before the dialog opens: it switches to the light theme, expands every row and panel, and waits for every chart to finish drawing. Use it when the page carries charts — that is the copy whose charts are drawn for paper.
 
-The browser's own print command still does the layout work — chrome out, every row, every panel — but it cannot wait, and a chart's canvas cannot be redrawn in the time a print command allows. Charts therefore print as the reader sees them: a page read in dark mode prints its charts in the dark theme. The filter inputs are replaced by the scope line here too, because that line is part of the page's layout.
+The browser's own print command still does the layout work — chrome out, every row, every panel — but it cannot wait, and a chart's canvas cannot be redrawn in the time a print command allows. Charts therefore print as the reader sees them: a page read in dark mode prints its charts in the dark theme. A chart in a tab the reader never opened, or inside a collapsed `<Details>`, has never been drawn: the browser's own command prints its frame without a series. The Print control draws every one of them before the dialog opens. The filter inputs are replaced by the scope line here too, because that line is part of the page's layout.
 
 ## Page breaks
 
