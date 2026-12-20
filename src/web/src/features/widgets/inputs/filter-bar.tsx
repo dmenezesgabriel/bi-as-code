@@ -17,6 +17,7 @@ import { cn } from "../../../lib/cn";
 import type { ChartSelectionEntry, Filters } from "../../filters/filters";
 import {
   FilterRoster,
+  type FilterChipEntry,
   type FilterRosterSnapshot,
 } from "../../filters/filter-roster";
 import { FilterRosterProvider } from "../../filters/filter-roster-context";
@@ -86,6 +87,13 @@ export function FilterBar({ children }: FilterBarProps): ReactElement {
   useDockedDismissal({ active: !resting && opened, bar, trigger, collapse });
   return (
     <>
+      {/* Paper gets the scope, not the controls: a sheet cannot open a
+          dropdown, and a report that does not say which filters narrowed it
+          misleads. The line is rendered for the screen and hidden by CSS, so
+          the browser's own print carries it without a state change. */}
+      <div className="hidden print:block">
+        <PrintScope chips={snapshot.chips} chartSelections={chartSelections} />
+      </div>
       {/* The sentinel's top sits one dock offset above the bar's rest top,
           so it leaves its scroll container exactly when the bar reaches the
           dock line — the floating face fires at the pin moment, never early or
@@ -163,6 +171,7 @@ export function FilterBar({ children }: FilterBarProps): ReactElement {
           spacer has height and its margin stops collapsing. */}
       <div
         aria-hidden="true"
+        data-print-hide=""
         className="mb-0"
         style={{ height: resting ? 0 : heightGivenUp(restingHeight) }}
       />
@@ -172,6 +181,39 @@ export function FilterBar({ children }: FilterBarProps): ReactElement {
 
 function heightGivenUp(restingHeight: number): string {
   return `max(0px, ${restingHeight}px - ${DOCKED_ROW_HEIGHT})`;
+}
+
+/**
+ * What a sheet says instead of the filter controls: the applied scope as one
+ * line of text. Nothing applied prints nothing — an unfiltered page needs no
+ * line saying so.
+ *
+ * @example
+ * <PrintScope chips={[{ id: "region", title: "Region", display: "West", clear }]} chartSelections={[]} />
+ * // Filters — Region: West
+ */
+export function PrintScope({
+  chips,
+  chartSelections,
+}: {
+  chips: readonly FilterChipEntry[];
+  chartSelections: readonly ChartSelectionEntry[];
+}): ReactElement | null {
+  if (chips.length === 0 && chartSelections.length === 0) return null;
+  const parts = [
+    ...chips.map((chip) => `${chip.title}: ${chip.display}`),
+    ...chartSelections.map((selection) => `chart: ${selection.text}`),
+  ];
+  return (
+    // A div, not a p: prose styling and its tests read `main p`, and this
+    // line is page chrome rather than a paragraph of the page.
+    <div
+      data-print-scope=""
+      className="text-caption text-muted-foreground-faded"
+    >
+      Filters — {parts.join(" · ")}
+    </div>
+  );
 }
 
 /** The bar's roster of its inputs' filters, and what a chip row reads. */

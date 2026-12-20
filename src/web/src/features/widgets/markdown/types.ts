@@ -124,3 +124,16 @@ export interface StackProps {
   readonly align?: StackAlign;
   readonly children?: ReactNode;
 }
+
+/** The `<PageBreak>` MDX widget takes no props — it marks where a sheet ends. */
+export type PageBreakProps = Record<never, never>;
+
+/**
+ * Props of the `<PrintGroup>` MDX widget — `hide` keeps the group off paper
+ * while the page keeps it on screen; the group's children are the content
+ * that stays on one sheet.
+ */
+export interface PrintGroupProps {
+  readonly hide?: boolean;
+  readonly children?: ReactNode;
+}

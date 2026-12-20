@@ -77,6 +77,10 @@ session:
         find /tmp -maxdepth 1 -name 'biac-*' -mmin +120 -exec rm -rf {} + 2>/dev/null || true;
         command -v docker >/dev/null 2>&1 && docker builder prune -f --filter until=6h >/dev/null 2>&1 || true
       timeout_seconds: 30
+# A question the loop asks stays open until someone answers it; nothing is
+# auto-picked after the timeout.
+answers:
+  on_timeout: wait
 # How a rate limit is handled: wait, then rotate through the chain in order.
 limits:
   probe: cam

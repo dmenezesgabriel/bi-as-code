@@ -17,6 +17,9 @@ const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
  * `defaultOpen`, which the primitive reads only at mount, so crossing the
  * breakpoint later does not override the reader's own toggle. A missing or
  * empty `title` renders an inline alert rather than an unlabeled button.
+ * On paper the panel is open whatever the reader left it as: it stays
+ * mounted while closed (`keepMounted`) so paper reveals loaded content
+ * rather than remounting widgets and printing their loading placeholders.
  *
  * @example
  * <Details title="Metric definitions">…</Details>
@@ -29,10 +32,8 @@ export function Details({
   children,
 }: DetailsProps): ReactElement {
   const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
-  // Frozen at the first render: base-ui warns when an uncontrolled
-  // Collapsible sees its defaultOpen change after init, and the
-  // mount-time resolution semantic means a later breakpoint crossing
-  // must not touch it anyway.
+  // Frozen at the first render: the mount-time resolution semantic means a
+  // later breakpoint crossing must not touch the reader's own choice.
   const [defaultOpen] = useState(
     () => (isMobile ? (openMobile ?? open) : open) ?? false,
   );
@@ -42,10 +43,17 @@ export function Details({
   return (
     <Collapsible.Root defaultOpen={defaultOpen} className="flex flex-col">
       <Collapsible.Trigger className="group flex min-h-6 max-w-full cursor-pointer items-center gap-0.5 text-left text-sm text-label hover:text-foreground">
-        <ChevronDownIcon className="shrink-0 -rotate-90 transition-transform group-data-panel-open:rotate-0" />
+        <ChevronDownIcon
+          data-print-hide=""
+          className="shrink-0 -rotate-90 transition-transform group-data-panel-open:rotate-0"
+        />
         <span className="min-w-0 truncate">{title}</span>
       </Collapsible.Trigger>
-      <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] data-ending-style:h-0 data-starting-style:h-0">
+      <Collapsible.Panel
+        keepMounted
+        data-slot="print-disclosure"
+        className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] data-ending-style:h-0 data-starting-style:h-0"
+      >
         <div className="pt-1 pl-4.5 text-sm">{children}</div>
       </Collapsible.Panel>
     </Collapsible.Root>

@@ -67,6 +67,9 @@ export function Accordion({
     <AccordionPrimitive.Root
       data-slot="accordion-root"
       className={cn("w-full", VARIANTS[variant])}
+      // `hiddenUntilFound` keeps a closed panel mounted and searchable, and
+      // lets paper reveal it (`styles.css`) where a single-mode accordion
+      // would otherwise print one item.
       multiple={!single}
       hiddenUntilFound
       defaultValue={single ? openValues.slice(0, 1) : openValues}
@@ -86,10 +89,14 @@ export function Accordion({
           >
             <AccordionPrimitive.Trigger className="group flex flex-1 cursor-pointer items-start justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-colors hover:underline">
               <span>{item.props.title}</span>
-              <ChevronDownIcon className="shrink-0 translate-y-0.5 text-muted-foreground-faded transition-transform group-data-panel-open:rotate-180" />
+              <ChevronDownIcon
+                data-print-hide=""
+                className="shrink-0 translate-y-0.5 text-muted-foreground-faded transition-transform group-data-panel-open:rotate-180"
+              />
             </AccordionPrimitive.Trigger>
           </AccordionPrimitive.Header>
           <AccordionPrimitive.Panel
+            data-slot="print-disclosure"
             className={cn(
               "h-[var(--accordion-panel-height)] overflow-hidden transition-[height] data-ending-style:h-0 data-starting-style:h-0",
               variant !== "default" && "pb-3",

@@ -7,7 +7,7 @@ import {
 } from "./default-theme-tokens.js";
 
 const MODES = [
-  ["light", ":root,\n.light"],
+  ["light", ":root,\n.light,\nhtml[data-print-paper]"],
   ["dark", ".dark"],
 ] as const;
 

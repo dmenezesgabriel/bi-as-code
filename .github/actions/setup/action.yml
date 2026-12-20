@@ -33,3 +33,22 @@ runs:
       if: ${{ inputs.browser == 'true' }}
       shell: bash
       run: pnpm exec playwright install --with-deps chromium
+
+    # The print specs rasterise the sheet a page.pdf() produces, and
+    # poppler's pdftoppm is what turns it into pixels they can assert on.
+    # The ubuntu-24.04 image does not ship it, so it is installed here and
+    # held to the major version the assertions were written against: a
+    # rasteriser bump changes anti-aliasing and can move a measured edge.
+    - name: Install the PDF rasteriser
+      if: ${{ inputs.browser == 'true' }}
+      shell: bash
+      env:
+        POPPLER_UTILS_MAJOR: "24"
+      run: |
+        sudo apt-get install -y poppler-utils
+        installed="$(pdftoppm -v 2>&1 | sed -n 's/^pdftoppm version \([0-9]*\)\..*/\1/p')"
+        if [ "$installed" != "$POPPLER_UTILS_MAJOR" ]; then
+          echo "print specs pin poppler $POPPLER_UTILS_MAJOR.x; this image installed ${installed:-nothing}." >&2
+          echo "Bump POPPLER_UTILS_MAJOR and re-run the print specs before merging." >&2
+          exit 1
+        fi

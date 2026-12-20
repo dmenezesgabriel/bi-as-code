@@ -18,6 +18,8 @@ import {
 import { LanguageMenu } from "./features/chrome/language-menu";
 import { usePageChrome } from "./features/chrome/page-chrome";
 import { PageLanguageProvider } from "./features/chrome/page-language";
+import { PrintButton } from "./features/chrome/print-button";
+import { PrintModeProvider } from "./features/chrome/print-mode";
 import { SidebarNav } from "./features/chrome/sidebar-nav";
 import type { ThemeMode } from "./features/chrome/theme";
 import { ThemeModeProvider } from "./features/chrome/theme-mode";
@@ -103,38 +105,41 @@ export function AppShell({
     <ThemeModeProvider mode={theme.mode}>
       <AgentThemeStyle />
       <PageLanguageProvider language={language.language}>
-        <div className="min-h-screen bg-background text-foreground">
-          <AppSidebar
-            shown={chrome.sidebar}
-            visibility={sidebar}
-            tree={tree}
-            siteTitle={site.title}
-            loadSearchDocuments={loadSearchDocuments}
-          />
-          {/* Framed, the viewport is the iframe the host sized from this
-              element's height: a viewport-tall minimum would only let it grow. */}
-          <div
-            ref={content}
-            className={contentClass(
-              framed,
-              chrome.sidebar,
-              sidebar.desktopVisible,
-            )}
-          >
-            <AppHeader
-              shown={chrome.header}
-              toggle={toggle}
+        <PrintModeProvider>
+          <div className="min-h-screen bg-background text-foreground">
+            <AppSidebar
+              shown={chrome.sidebar}
+              visibility={sidebar}
               tree={tree}
-              editable={editable}
-              languages={languages}
-              language={language.language}
-              onChooseLanguage={language.choose}
-              themeMode={theme.mode}
-              onToggleTheme={theme.toggle}
+              siteTitle={site.title}
+              loadSearchDocuments={loadSearchDocuments}
             />
-            <Outlet />
+            {/* Framed, the viewport is the iframe the host sized from this
+              element's height: a viewport-tall minimum would only let it grow. */}
+            <div
+              ref={content}
+              data-app-content=""
+              className={contentClass(
+                framed,
+                chrome.sidebar,
+                sidebar.desktopVisible,
+              )}
+            >
+              <AppHeader
+                shown={chrome.header}
+                toggle={toggle}
+                tree={tree}
+                editable={editable}
+                languages={languages}
+                language={language.language}
+                onChooseLanguage={language.choose}
+                themeMode={theme.mode}
+                onToggleTheme={theme.toggle}
+              />
+              <Outlet />
+            </div>
           </div>
-        </div>
+        </PrintModeProvider>
       </PageLanguageProvider>
     </ThemeModeProvider>
   );
@@ -160,12 +165,13 @@ function AppSidebar({
       {visibility.drawerOpen && (
         <div
           data-testid="sidebar-backdrop"
+          data-chrome=""
           aria-hidden
           onClick={visibility.closeDrawer}
           className="fixed inset-0 z-30 bg-overlay lg:hidden"
         />
       )}
-      <aside className={sidebarClass(visibility.visible)}>
+      <aside data-chrome="" className={sidebarClass(visibility.visible)}>
         <SidebarNav
           tree={tree}
           siteTitle={siteTitle}
@@ -206,7 +212,10 @@ function AppHeader({
 }) {
   if (!shown) return <>{toggle}</>;
   return (
-    <header className="sticky top-0 z-20 flex h-12 items-center border-b border-border bg-background px-4">
+    <header
+      data-chrome=""
+      className="sticky top-0 z-20 flex h-12 items-center border-b border-border bg-background px-4"
+    >
       {toggle}
       <Breadcrumbs tree={tree} />
       {editable && <EditPageLink />}
@@ -215,6 +224,7 @@ function AppHeader({
         language={language}
         onChoose={onChooseLanguage}
       />
+      <PrintButton />
       <ThemeToggle mode={themeMode} onToggle={onToggleTheme} />
     </header>
   );
@@ -266,6 +276,7 @@ function SidebarToggle({
 }) {
   return (
     <Button
+      data-chrome=""
       aria-label="Toggle sidebar"
       aria-expanded={expanded}
       onClick={onToggle}
