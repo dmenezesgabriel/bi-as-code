@@ -28,10 +28,12 @@ jobs:
     if: ${{ github.repository == 'dmenezesgabriel/bi-as-code' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # Multi-package outputs: `releases_created` is true when any package was
-    # released, and `paths_released` is the JSON array of package paths that
-    # were (`.` and `packages/duckdb-extensions`). `tag_name` is set only when
-    # exactly one release was created.
+    # One release pull request per package, so a run releases at most one
+    # package: `releases_created` is true when a release happened,
+    # `paths_released` is the JSON array of released paths (`["."]` or
+    # `["packages/duckdb-extensions"]`), and `tag_name` is set for the root
+    # path only — release-please prefixes every other path's outputs with that
+    # path.
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}
       paths_released: ${{ steps.release.outputs.paths_released }}
@@ -81,8 +83,11 @@ jobs:
     env:
       HUSKY: "0"
     steps:
-      # The tagged commit: with one package released, its tag; with several,
-      # both tags point at the release PR merge commit, which is this push.
+      # The tagged commit. A root release carries `tag_name`; an
+      # extensions-only release prefixes its tag as
+      # `packages/duckdb-extensions--tag_name`, so it falls back to this push,
+      # which is the release pull request's merge commit — the commit its tag
+      # points at.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release-please.outputs.tag_name || github.sha }}
