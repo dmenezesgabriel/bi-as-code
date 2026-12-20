@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.20.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.19.0...v0.20.0) (2026-12-20)
+
+
+### Features
+
+* **pages:** add PageBreak and PrintGroup to shape the printed page ([48ea9e1](https://github.com/dmenezesgabriel/bi-as-code/commit/48ea9e1f94e2e93d581c9e6b06151e786e207c7a))
+* **web:** fit every chart to the paper width when printing ([48ea9e1](https://github.com/dmenezesgabriel/bi-as-code/commit/48ea9e1f94e2e93d581c9e6b06151e786e207c7a))
+* **web:** hide the sidebar, header and controls on the printed page ([48ea9e1](https://github.com/dmenezesgabriel/bi-as-code/commit/48ea9e1f94e2e93d581c9e6b06151e786e207c7a))
+* **web:** print a page or save it as a PDF as a clean report ([#88](https://github.com/dmenezesgabriel/bi-as-code/issues/88)) ([48ea9e1](https://github.com/dmenezesgabriel/bi-as-code/commit/48ea9e1f94e2e93d581c9e6b06151e786e207c7a))
+* **web:** print every tab and disclosure open, under its own title ([48ea9e1](https://github.com/dmenezesgabriel/bi-as-code/commit/48ea9e1f94e2e93d581c9e6b06151e786e207c7a))
+* **web:** print every table row, with the header row on each sheet ([48ea9e1](https://github.com/dmenezesgabriel/bi-as-code/commit/48ea9e1f94e2e93d581c9e6b06151e786e207c7a))
+* **web:** print in the light theme whatever the reader's theme ([48ea9e1](https://github.com/dmenezesgabriel/bi-as-code/commit/48ea9e1f94e2e93d581c9e6b06151e786e207c7a))
+* **web:** print the active filters as one line of text ([48ea9e1](https://github.com/dmenezesgabriel/bi-as-code/commit/48ea9e1f94e2e93d581c9e6b06151e786e207c7a))
+
 ## [0.19.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.18.0...v0.19.0) (2026-12-19)
 
 
