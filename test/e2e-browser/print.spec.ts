@@ -101,6 +101,21 @@ async function printSnapshot(page: Page): Promise<PrintSnapshot> {
   );
 }
 
+/**
+ * Opens the report at a settled screen, then switches to the print layout the
+ * way the browser's own print command does: print media plus `beforeprint`.
+ */
+async function openPrintView(page: Page, url: string): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url);
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.locator("main [role=status]")).toHaveCount(0);
+  await page.emulateMedia({ media: "print" });
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("beforeprint"));
+  });
+}
+
 test("print media hides the chrome, unclamps the page and avoids splitting a block", async ({
   page,
   biacDev,
@@ -222,5 +237,34 @@ test("the browser's own print lays the report out without preparing its theme", 
   await expect(
     page.locator("main table").first().locator("tbody tr"),
   ).toHaveCount(10);
+  expect(errors).toEqual([]);
+});
+
+test("print media reveals every tab panel, a collapsed disclosure and hides a print group", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  // The rows and the scope line arrive with the browser's own print state;
+  // the panel reveal is print CSS and needs no state at all.
+  await openPrintView(page, `${biacDev.url}/printable-report/`);
+
+  const panels = page.locator('[data-slot="print-tab-panel"]');
+  await expect(panels).toHaveCount(2);
+  for (const panel of await panels.all()) {
+    await expect(panel).toBeVisible();
+  }
+  await expect(
+    page.getByRole("heading", { level: 3, name: "Revenue by week" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 3, name: "Orders by week" }),
+  ).toBeVisible();
+
+  // A collapsed disclosure keeps its panel mounted, so paper shows it.
+  await expect(page.getByText(/Revenue sums the order amounts/)).toBeVisible();
+
+  // The group marked off-paper stays off it.
+  await expect(page.getByText(/left off paper/)).toBeHidden();
   expect(errors).toEqual([]);
 });

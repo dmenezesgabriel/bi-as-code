@@ -1,8 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-  printOnPaper,
-  withPrintMode,
-} from "../../../../.storybook/print-story";
 import { expect, userEvent, waitFor } from "storybook/test";
 import { EChart } from "../charts/echart";
 import { carrierChildrenEls } from "./carrier-children.fixture";
@@ -237,20 +233,5 @@ export const Dark: Story = {
         "--accent",
       ),
     ).toBe("#292524");
-  },
-};
-
-/** On paper: the tab row is gone and every panel prints under its title. */
-export const Print: Story = {
-  decorators: [withPrintMode],
-  play: async ({ canvas }) => {
-    printOnPaper();
-    await expect(canvas.queryByRole("tablist")).not.toBeInTheDocument();
-    await expect(
-      canvas.getByRole("heading", { level: 3, name: "Chart" }),
-    ).toBeVisible();
-    await expect(
-      canvas.getByRole("heading", { level: 3, name: "Table" }),
-    ).toBeVisible();
   },
 };

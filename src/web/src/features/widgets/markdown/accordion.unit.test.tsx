@@ -1,7 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { PrintModeProvider } from "../../chrome/print-mode";
 import { CardsProvider } from "../card/card-scope";
 import { withCard } from "../card/with-card";
 import { Accordion, AccordionItem } from "./accordion";
@@ -249,27 +248,5 @@ describe("AccordionItem", () => {
     expect(alert).toHaveTextContent("AccordionItem");
     expect(alert).toHaveTextContent("Accordion");
     expect(screen.queryByText("content")).toBeNull();
-  });
-});
-
-describe("Accordion on paper", () => {
-  it("opens every item, single mode included, then restores the reader's choice", () => {
-    render(
-      <PrintModeProvider>
-        <Accordion single>{TWO_ITEMS}</Accordion>
-      </PrintModeProvider>,
-    );
-    expect(screen.getByText("methodology panel")).not.toBeVisible();
-
-    act(() => {
-      window.dispatchEvent(new Event("beforeprint"));
-    });
-    expect(screen.getByText("methodology panel")).toBeVisible();
-    expect(screen.getByText("quality panel")).toBeVisible();
-
-    act(() => {
-      window.dispatchEvent(new Event("afterprint"));
-    });
-    expect(screen.getByText("methodology panel")).not.toBeVisible();
   });
 });

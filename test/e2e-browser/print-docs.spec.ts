@@ -27,3 +27,21 @@ test("a print group hides on paper and a page break asks for a new sheet", async
   ).toBe("page");
   expect(errors).toEqual([]);
 });
+
+test("a closed accordion item prints every panel", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto(`${biacDev.url}/layout/accordion`);
+  await expect(page.locator("main h1")).toBeVisible();
+
+  await page.emulateMedia({ media: "print" });
+
+  const panels = page.locator('[data-slot="print-disclosure"]');
+  expect(await panels.count()).toBeGreaterThan(0);
+  for (const panel of await panels.all()) {
+    await expect(panel).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});

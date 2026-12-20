@@ -1,9 +1,8 @@
-import { useState, type ReactElement, type ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { BaseAccordion as AccordionPrimitive } from "../../../components/accordion";
 import { cardSurface } from "../../../components/card-surface";
 import { ChevronDownIcon } from "../../../components/icons";
 import { cn } from "../../../lib/cn";
-import { usePrinting } from "../../chrome/print-mode";
 import { NoCardScope } from "../card/card-scope";
 import { requireItemChildren } from "./collect-children";
 import { WidgetError } from "./states";
@@ -59,42 +58,21 @@ export function Accordion({
   if (typeof items === "string") {
     return <WidgetError name="Accordion" message={items} />;
   }
-  return <OpenAccordion variant={variant} single={single} items={items} />;
-}
-
-/** The validated accordion: hooks live here, past the error returns above. */
-function OpenAccordion({
-  variant,
-  single,
-  items,
-}: {
-  variant: AccordionVariant;
-  single: boolean;
-  items: readonly ReactElement<AccordionItemProps>[];
-}): ReactElement {
-  const printing = usePrinting();
   // Evidence seeds single mode with only the first `open` item; base-ui
   // would start every defaultValue entry expanded until the next toggle.
   const openValues = items.flatMap((item, i) =>
     item.props.open ? [String(i)] : [],
   );
-  const allValues = items.map((_, i) => String(i));
-  const [opened, setOpened] = useState<string[]>(
-    single ? openValues.slice(0, 1) : openValues,
-  );
   return (
     <AccordionPrimitive.Root
       data-slot="accordion-root"
       className={cn("w-full", VARIANTS[variant])}
-      // Paper opens every item, so a single-mode accordion prints all of
-      // them too; `hiddenUntilFound` keeps a closed panel searchable.
-      multiple={printing || !single}
+      // `hiddenUntilFound` keeps a closed panel mounted and searchable, and
+      // lets paper reveal it (`styles.css`) where a single-mode accordion
+      // would otherwise print one item.
+      multiple={!single}
       hiddenUntilFound
-      value={printing ? allValues : opened}
-      onValueChange={(next) => {
-        if (printing) return;
-        setOpened(Array.isArray(next) ? next : [next]);
-      }}
+      defaultValue={single ? openValues.slice(0, 1) : openValues}
     >
       {items.map((item, i) => (
         <AccordionPrimitive.Item
@@ -118,6 +96,7 @@ function OpenAccordion({
             </AccordionPrimitive.Trigger>
           </AccordionPrimitive.Header>
           <AccordionPrimitive.Panel
+            data-slot="print-disclosure"
             className={cn(
               "h-[var(--accordion-panel-height)] overflow-hidden transition-[height] data-ending-style:h-0 data-starting-style:h-0",
               variant !== "default" && "pb-3",

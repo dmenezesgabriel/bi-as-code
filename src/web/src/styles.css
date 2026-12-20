@@ -1,3 +1,9 @@
+/* A layer declared first outranks every later layer's `!important` rule —
+   the one place where overriding Tailwind's preflight is the point:
+   preflight pins `[hidden]` with `!important`, and paper has to reveal a
+   panel the primitive keeps hidden. */
+@layer print;
+
 @import "tailwindcss";
 
 /* Class-strategy dark mode: `useTheme` toggles `.dark` on <html>, and the
@@ -506,9 +512,48 @@ html[data-print-paper] {
     display: table-header-group;
   }
 
+  /* A disclosure or tab panel is mounted but hidden while closed; paper
+     shows every one, so content the reader collapsed still prints. The
+     panels stay mounted for this reason — a remount at print time would
+     restart a widget's query and print its loading placeholder. */
+  [data-slot="print-disclosure"],
+  [data-slot="print-tab-panel"] {
+    height: auto;
+    overflow: visible;
+    content-visibility: visible;
+  }
+
   p,
   li {
     orphans: 2;
     widows: 2;
+  }
+}
+
+/* Paper reveals a panel the primitive keeps `hidden`: a tab panel that is
+   not showing and a disclosure the reader collapsed are both mounted, so
+   their content (and a chart's data) is already there. The rule lives in
+   the `print` layer declared at the top of this file, because only an
+   `!important` in an earlier layer outranks preflight's own. */
+@layer print {
+  @media print {
+    [data-slot="print-disclosure"][hidden],
+    [data-slot="print-tab-panel"][hidden] {
+      display: block !important;
+    }
+  }
+}
+
+/* The print state widens the page on screen as well: the Print control waits
+   for charts before it opens the dialog, and a chart in a panel that is
+   still hidden has no box to paint in. A canvas cannot paint after the
+   browser has asked to print (ADR-0050), so this is the only window in
+   which a paper copy of a tab's chart can be drawn. */
+@layer print {
+  @media screen {
+    html[data-printing] [data-slot="print-disclosure"][hidden],
+    html[data-printing] [data-slot="print-tab-panel"][hidden] {
+      display: block !important;
+    }
   }
 }

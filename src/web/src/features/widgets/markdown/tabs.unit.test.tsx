@@ -1,7 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { PrintModeProvider } from "../../chrome/print-mode";
 import { carrierChildrenEls } from "./carrier-children.fixture";
 import { Tab, Tabs } from "./tabs";
 import type { TabProps, TabsProps, TabsVariant } from "./types";
@@ -193,26 +192,5 @@ describe("Tab", () => {
     expect(alert).toHaveTextContent("Tab");
     expect(alert).toHaveTextContent("Tabs");
     expect(screen.queryByText("content")).toBeNull();
-  });
-});
-
-describe("Tabs on paper", () => {
-  it("unfurls every panel under its own title, with no tab row", () => {
-    render(
-      <PrintModeProvider>
-        <Tabs>{TWO_TABS}</Tabs>
-      </PrintModeProvider>,
-    );
-
-    act(() => {
-      window.dispatchEvent(new Event("beforeprint"));
-    });
-
-    expect(screen.queryByRole("tablist")).toBeNull();
-    expect(
-      screen.getByRole("heading", { level: 3, name: "Chart" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("chart panel")).toBeVisible();
-    expect(screen.getByText("table panel")).toBeVisible();
   });
 });

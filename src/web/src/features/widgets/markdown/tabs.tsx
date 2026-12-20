@@ -2,7 +2,6 @@ import type { ReactElement } from "react";
 import { BaseTabs as TabsPrimitive } from "../../../components/tabs";
 import { cardSurface } from "../../../components/card-surface";
 import { cn } from "../../../lib/cn";
-import { usePrinting } from "../../chrome/print-mode";
 import { requireItemChildren } from "./collect-children";
 import { WidgetError } from "./states";
 import type { TabProps, TabsProps, TabsVariant } from "./types";
@@ -82,7 +81,9 @@ function collectTabs(
  * mounted while hidden so the widgets inside keep their state across
  * switches. On paper every panel prints under its own title: a tab row is
  * a screen affordance, and a sheet that showed one panel would drop the
- * rest without saying so.
+ * rest without saying so. The panel's content is already mounted, so paper
+ * reveals it (`styles.css`) rather than remounting it — a remount would
+ * start its widgets' queries again and print their loading placeholders.
  *
  * @example
  * <Tabs>
@@ -95,7 +96,6 @@ export function Tabs({
   fullWidth = false,
   children,
 }: TabsProps): ReactElement {
-  const printing = usePrinting();
   if (LIST_VARIANTS[variant] === undefined) {
     return (
       <WidgetError
@@ -109,29 +109,12 @@ export function Tabs({
     return <WidgetError name="Tabs" message={tabs} />;
   }
   const defaultIndex = tabs.findIndex((tab) => tab.props.default);
-  if (printing) {
-    return (
-      <div className="flex w-full flex-col gap-4">
-        {tabs.map((tab) => (
-          <section key={tab.key} className="flex flex-col gap-1">
-            {/* A real heading for assistive tech; `data-slot` keeps it out
-                of the page's table of contents, which lists document
-                sections rather than a panel's label. */}
-            <h3 data-slot="print-tab-title" className="text-subheading">
-              {tab.props.title}
-            </h3>
-            {tab.props.children}
-          </section>
-        ))}
-      </div>
-    );
-  }
   return (
     <TabsPrimitive.Root
       defaultValue={String(defaultIndex === -1 ? 0 : defaultIndex)}
       className="flex w-full flex-col gap-1"
     >
-      <div className="overflow-x-auto">
+      <div data-print-hide="" className="overflow-x-auto">
         <TabsPrimitive.List
           activateOnFocus
           className={listClasses(variant, fullWidth)}
@@ -155,8 +138,18 @@ export function Tabs({
           key={tab.key}
           value={String(i)}
           keepMounted
+          data-slot="print-tab-panel"
           className="mt-2"
         >
+          {/* A real heading for assistive tech; `data-slot` keeps it out of
+              the page's table of contents, which lists document sections
+              rather than a panel's label. Hidden on screen, printed. */}
+          <h3
+            data-slot="print-tab-title"
+            className="hidden text-subheading print:block"
+          >
+            {tab.props.title}
+          </h3>
           {tab.props.children}
         </TabsPrimitive.Panel>
       ))}

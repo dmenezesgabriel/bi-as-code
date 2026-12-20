@@ -1,8 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-  printOnPaper,
-  withPrintMode,
-} from "../../../../.storybook/print-story";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { expect, userEvent } from "storybook/test";
 import { Details } from "./details";
@@ -26,7 +22,9 @@ export const Closed: Story = {
   play: async ({ canvas }) => {
     const trigger = canvas.getByRole("button", { name: "Metric definitions" });
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await expect(canvas.queryByText(/Sales includes/)).toBeNull();
+    // The panel stays mounted while closed so paper can reveal loaded
+    // content; on screen it is not shown.
+    await expect(canvas.getByText(/Sales includes/)).not.toBeVisible();
     // WCAG 2.2 SC 2.5.8: a stacked trigger needs a 24 px tall box.
     const { height } = trigger.getBoundingClientRect();
     await expect(height).toBeGreaterThanOrEqual(24);
@@ -119,16 +117,5 @@ export const Dark: Story = {
     await expect(getComputedStyle(trigger).getPropertyValue("--label")).toBe(
       "#d6d3d1",
     );
-  },
-};
-
-/** On paper: a collapsed panel opens, so the sheet keeps its content. */
-export const Print: Story = {
-  decorators: [withPrintMode],
-  play: async ({ canvas }) => {
-    printOnPaper();
-    await expect(
-      canvas.getByText(/Sales includes all core products/),
-    ).toBeVisible();
   },
 };
