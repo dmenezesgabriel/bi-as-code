@@ -40,11 +40,14 @@ function fireWindowEvent(name: string): void {
 beforeEach(() => {
   vi.spyOn(window, "print").mockImplementation(() => {});
   delete document.documentElement.dataset.printPaper;
+  document.documentElement.style.colorScheme = "";
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   delete document.documentElement.dataset.printPaper;
+  document.documentElement.classList.remove("dark");
+  document.documentElement.style.colorScheme = "";
 });
 
 describe("PrintModeProvider", () => {
@@ -73,6 +76,38 @@ describe("PrintModeProvider", () => {
     // legible one on paper, and a browser may drop the dark background.
     expect(flag("paper")).toBe("true");
     expect(document.documentElement.dataset.printPaper).toBe("");
+  });
+
+  it("prints a light canvas whatever the reader's colour scheme", () => {
+    document.documentElement.classList.add("dark");
+    render(
+      <PrintModeProvider>
+        <Probe />
+      </PrintModeProvider>,
+    );
+
+    fireWindowEvent("beforeprint");
+
+    // The browser paints its own canvas with `color-scheme`, and a dark one
+    // prints a black margin around the sheet even with backgrounds exact.
+    expect(document.documentElement.style.colorScheme).toBe("light");
+
+    fireWindowEvent("afterprint");
+
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+  });
+
+  it("leaves a light reader in the light scheme after printing", () => {
+    render(
+      <PrintModeProvider>
+        <Probe />
+      </PrintModeProvider>,
+    );
+
+    fireWindowEvent("beforeprint");
+    fireWindowEvent("afterprint");
+
+    expect(document.documentElement.style.colorScheme).toBe("light");
   });
 
   it("announces the committed print layout, after the panels are revealed", () => {
@@ -153,6 +188,39 @@ describe("PrintModeProvider", () => {
     await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(flag("printing")).toBe("false"));
     expect(document.documentElement.dataset.printPaper).toBeUndefined();
+  });
+
+  it("announces the print layout before it opens the dialog", async () => {
+    // A chart sizes itself from its host, and the host is only the paper's
+    // width once the print layout is on screen. The control must announce
+    // that layout before it waits for charts — and certainly before print.
+    const order: string[] = [];
+    const listener = () => {
+      order.push(
+        document.documentElement.hasAttribute("data-printing")
+          ? "layout:printing"
+          : "layout:screen",
+      );
+    };
+    window.addEventListener(PRINT_LAYOUT_EVENT, listener);
+    vi.mocked(window.print).mockImplementation(() => {
+      order.push(
+        document.documentElement.hasAttribute("data-printing")
+          ? "print:printing"
+          : "print:screen",
+      );
+    });
+    render(
+      <PrintModeProvider waitForReady={() => Promise.resolve()}>
+        <Probe />
+      </PrintModeProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "print" }));
+
+    await waitFor(() => expect(window.print).toHaveBeenCalled());
+    expect(order.slice(0, 2)).toEqual(["layout:printing", "print:printing"]);
+    window.removeEventListener(PRINT_LAYOUT_EVENT, listener);
   });
 
   it("ignores a second request while the first is still preparing", async () => {

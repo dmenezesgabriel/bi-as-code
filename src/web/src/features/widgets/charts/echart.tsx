@@ -313,11 +313,12 @@ export function EChart({
       refitChart(chart);
     };
     window.addEventListener(PRINT_LAYOUT_EVENT, relayout);
-    // A print preview switches the media, lays the page out for paper and
-    // only then draws the sheet, so the flip is the one moment a chart can
-    // still measure the paper's width. A headless `printToPDF` copies its
-    // sheet before this listener runs — the print stylesheet scales the
-    // canvas into the card for that path.
+    // The print state puts the page at the sheet's content width before the
+    // browser copies it, so this relayout normally finds the host already
+    // right. The media flip covers the rest: a print preview lays the page
+    // out for paper there, and a chart the print just revealed measures its
+    // host for the first time. A headless `printToPDF` copies its sheet
+    // before that, which is why the width is settled up front.
     const media = window.matchMedia?.("print");
     const onMedia = () => relayout();
     media?.addEventListener("change", onMedia);

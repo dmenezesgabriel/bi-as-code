@@ -1,6 +1,6 @@
 # ADR-0050 — Printing is a prepared light-theme render, and a canvas keeps what it drew
 
-Status: accepted
+Status: accepted — browser-initiated-print theme and the paper width superseded by [ADR-0051](0051-paper-is-laid-out-at-the-sheets-content-width.md)
 Date: 2026-12-19
 
 ## Context

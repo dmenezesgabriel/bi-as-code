@@ -36,11 +36,23 @@ function markPrinting(on: boolean): void {
   else delete root.dataset.printing;
 }
 
-/** `data-print-paper` puts the light token set on whatever mode the reader chose. */
+/**
+ * `data-print-paper` puts the light token set on whatever mode the reader
+ * chose. `color-scheme` is what the browser paints its own canvas, form
+ * controls and scrollbars with — the root keeps the reader's `dark` there,
+ * and a dark canvas survives `print-color-adjust: exact` as a black margin
+ * around the sheet. The release restores the reader's resolved mode rather
+ * than clearing the style, which `applyTheme` owns.
+ */
 function markPaper(on: boolean): void {
   const root = document.documentElement;
-  if (on) root.dataset.printPaper = "";
-  else delete root.dataset.printPaper;
+  if (on) {
+    root.dataset.printPaper = "";
+    root.style.colorScheme = "light";
+    return;
+  }
+  delete root.dataset.printPaper;
+  root.style.colorScheme = root.classList.contains("dark") ? "dark" : "light";
 }
 
 /**
@@ -134,9 +146,16 @@ export function PrintModeProvider({
     if (inFlight.current) return;
     inFlight.current = true;
     markPrinting(true);
-    setPreparing(true);
-    setPrinting(true);
-    setPaper(true);
+    flushSync(() => {
+      setPreparing(true);
+      setPrinting(true);
+      setPaper(true);
+    });
+    // The print layout is on screen — paper's content width, every panel and
+    // row — before the wait ends and the dialog opens. A chart sizes itself
+    // from its host, so a chart resized only at the media flip would still be
+    // the screen's width when the browser copies the sheet.
+    window.dispatchEvent(new Event(PRINT_LAYOUT_EVENT));
     void (async () => {
       try {
         await waitForReady(document);

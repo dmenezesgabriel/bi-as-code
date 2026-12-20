@@ -56,6 +56,14 @@ function carriersOf(build: string, text: string): string[] {
   );
 }
 
+/** Every stylesheet the build wrote, concatenated. */
+function builtCss(assets: string): string {
+  return readdirSync(assets)
+    .filter((name) => name.endsWith(".css"))
+    .map((name) => readFileSync(join(assets, name), "utf8"))
+    .join("");
+}
+
 describe("biac build", () => {
   it("builds the shipped project into <project>/build and names it", () => {
     const root = makeTempProject("biac-e2e-build-");
@@ -181,13 +189,28 @@ describe("biac build", () => {
     execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
 
     const assets = join(root, "build", "assets");
-    const css = readdirSync(assets)
-      .filter((name) => name.endsWith(".css"))
-      .map((name) => readFileSync(join(assets, name), "utf8"))
-      .join("");
+    const css = builtCss(assets);
     for (const token of ["--font-sans", "--font-serif", "--font-mono"]) {
       expect(css).toMatch(new RegExp(`${token}:\\s*\\S`));
     }
+  }, 120_000);
+
+  it("ships the paper rules the print tests rely on in the built stylesheet", () => {
+    const root = makeTempProject("biac-e2e-build-paper-");
+    writeProjectFile(root, "pages/index.md", "# Plain\n");
+
+    expectBuildSucceeds(root);
+
+    const assets = join(root, "build", "assets");
+    const css = builtCss(assets);
+    // The minifier dropped a nested `@page` and the declarations beside it,
+    // which printed without margins while the dev server looked right. The
+    // sheet's size, its margins and the width a chart is drawn at are the
+    // built artifact's contract.
+    expect(css).toMatch(/@page\s*\{[^}]*size:\s*8\.5in 11in[^}]*\}/);
+    expect(css).toMatch(/@page\s*\{[^}]*margin:\s*14mm 12mm[^}]*\}/);
+    expect(css).toMatch(/--paper-content-width:\s*calc\(8\.5in - 24mm\)/);
+    expect(css).toContain("print-color-adjust:exact");
   }, 120_000);
 
   it("ships the two self-hosted Geist faces as files the stylesheet names", () => {
@@ -789,10 +812,7 @@ describe("biac preview under a configured base", () => {
   it("serves the self-hosted Geist face under the base, with the host origin's CORS grant", async () => {
     server = await startBiacServer("preview", root);
     const assets = join(root, "build", "assets");
-    const css = readdirSync(assets)
-      .filter((name) => name.endsWith(".css"))
-      .map((name) => readFileSync(join(assets, name), "utf8"))
-      .join("");
+    const css = builtCss(assets);
     // The base is baked into every asset URL in the built stylesheet.
     const href = /(\/bi-as-code\/assets\/Geist-Variable-[^)"']+\.woff2)/.exec(
       css,

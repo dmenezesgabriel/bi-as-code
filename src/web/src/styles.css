@@ -267,6 +267,12 @@ html[data-print-paper] {
 :root {
   --motion-duration: 150ms;
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* The sheet's content box: Letter, less the @page side margins declared
+     with the print rules. A chart draws itself at this width before the
+     browser copies the sheet — a canvas cannot repaint while the sheet is
+     being copied — so the size, the margins and this width move together. */
+  --paper-content-width: calc(8.5in - 24mm);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -450,10 +456,14 @@ html[data-print-paper] {
        white. */
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
 
-    @page {
-      margin: 14mm 12mm;
-    }
+  /* The sheet's size and margins. Declared at this level, not nested in a
+     style rule: the production CSS minifier drops a nested `@page` and the
+     declarations beside it, which silently prints without margins. */
+  @page {
+    size: 8.5in 11in;
+    margin: 14mm 12mm;
   }
 
   [data-chrome],
@@ -467,9 +477,13 @@ html[data-print-paper] {
     padding-left: 0;
   }
 
-  /* The screen offsets the page for the header the reader scrolled under;
-     paper has no header and starts at its own margin. */
+  /* One content box on paper, whatever the screen laid out: a chart drawn at
+     the screen's width would otherwise meet a narrower sheet. The width is
+     also what the print state puts on screen before the sheet is copied.
+     Paper has no header, so the offset the screen gives it goes. */
   [data-page] {
+    width: var(--paper-content-width);
+    margin-inline: auto;
     padding-top: 0;
   }
 
@@ -563,11 +577,25 @@ html[data-print-paper] {
 
 /* The print state widens the page on screen as well: the Print control waits
    for charts before it opens the dialog, and a closed disclosure has no box
-   to paint in until it is revealed. */
+   to paint in until it is revealed. The page takes the sheet's content width
+   for the same reason — a chart sizes itself from its host, and the host is
+   only the paper's width if the page is already that wide. The contents rail
+   is a flex sibling of the article, so it leaves the row here as it does on
+   paper; the sidebar and header only offset the page, which a fixed width
+   already answers. */
 @layer print {
   @media screen {
     html[data-printing] [data-slot="print-disclosure"][hidden] {
       display: block !important;
+    }
+
+    html[data-printing] [data-page] {
+      width: var(--paper-content-width);
+      margin-inline: auto;
+    }
+
+    html[data-printing] [data-page] > [data-chrome] {
+      display: none;
     }
   }
 }

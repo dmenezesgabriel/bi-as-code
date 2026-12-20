@@ -27,7 +27,7 @@ A heading never ends a sheet alone, and a paragraph keeps at least two lines tog
 
 The **Print** control prepares the page before the dialog opens: it switches to the light theme, expands every row and panel, and waits for every chart to finish drawing. Use it when the page carries charts — that is the copy whose charts are drawn for paper.
 
-The browser's own print command still does the layout work — chrome out, every row, every panel — but it cannot wait, and a chart's canvas cannot be redrawn in the time a print command allows. Charts therefore print as the reader sees them: a page read in dark mode prints its charts in the dark theme. A chart in a tab the reader never opened, or inside a collapsed `<Details>`, has never been drawn: the browser's own command prints its frame without a series. The Print control draws every one of them before the dialog opens. The filter inputs are replaced by the scope line here too, because that line is part of the page's layout.
+The browser's own print command does the same work in the moment the browser gives it — chrome out, every row, every panel, every chart in the light palette — but it cannot wait. A chart still drawing when the command arrives prints as its frame; the **Print** control waits for every chart, so it prints the finished page. The rest is the same sheet either way: the filter inputs become the scope line on this path too, because that line is part of the page's layout.
 
 ## Page breaks
 
@@ -35,7 +35,11 @@ The browser's own print command still does the layout work — chrome out, every
 
 ## The theme on paper
 
-The Print control's copy is always light, whatever theme the reader uses: dark ink on a white sheet, with the chart palette's measured colours. The browser's own print command keeps the reader's theme, so a dark-mode page prints as a dark page rather than as pale ink on white paper.
+Both entries print the light set, whatever theme the reader uses: dark ink on a white sheet, with the chart palette's measured colours. A chart paints its own ink and a printer may drop backgrounds, so the reader's mode cannot decide what a sheet looks like.
+
+## The sheet
+
+A sheet is **Letter**, 8.5 by 11 inches, with 14 mm at the top and bottom and 12 mm at the sides. The page's content is laid out at the sheet's width before the sheet is copied, so a chart is drawn at the size it prints rather than scaled down afterwards. Printing on a narrower paper overrides that size and cuts the page's right edge, so leave the paper size at the default when a page carries charts.
 
 ## Try it
 

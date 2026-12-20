@@ -37,6 +37,12 @@
   "ignoreBinaries": [
     // A systemd tool, not an npm dependency: test/integration/run-capped
     // .integration.test.ts probes it the way scripts/run-capped.sh runs it.
-    "systemd-run"
+    "systemd-run",
+    // Poppler's PDF tools, not npm dependencies: the browser print specs
+    // rasterise a page.pdf() sheet to assert what a reader would get. The CI
+    // setup action installs the package.
+    "pdftoppm",
+    "pdftotext",
+    "pdfinfo"
   ]
 }
