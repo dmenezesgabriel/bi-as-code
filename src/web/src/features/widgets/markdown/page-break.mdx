@@ -1,0 +1,20 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as PageBreakStories from "./page-break.stories";
+
+<Meta of={PageBreakStories} />
+
+# Page break
+
+`<PageBreak>` starts the next block on a new sheet. It draws nothing on screen — `break-after: page` is a paged-media property, so a page that has one looks the same in the browser and prints in two parts.
+
+The reader-facing reference is `docs/pages/layout/page-break.md` (`/layout/page-break` in `bin/biac dev docs`); each example there has a story here.
+
+## Examples
+
+### Break between two sections
+
+<Canvas of={PageBreakStories.Default} />
+
+## Props
+
+`<PageBreak>` takes no props.

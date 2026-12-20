@@ -27,7 +27,9 @@ describe("Details", () => {
     renderDetails();
 
     expect(trigger()).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("body copy")).toBeNull();
+    // Mounted while closed so paper can reveal loaded content; the hidden
+    // panel is not shown on screen.
+    expect(screen.getByText("body copy")).not.toBeVisible();
   });
 
   it("starts expanded when open is set", () => {

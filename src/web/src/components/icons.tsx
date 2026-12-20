@@ -16,6 +16,7 @@ import ListFilter from "lucide-react/icons/list-filter";
 import LoaderCircle from "lucide-react/icons/loader-circle";
 import Moon from "lucide-react/icons/moon";
 import PanelLeft from "lucide-react/icons/panel-left";
+import Printer from "lucide-react/icons/printer";
 import Search from "lucide-react/icons/search";
 import Sun from "lucide-react/icons/sun";
 import X from "lucide-react/icons/x";
@@ -141,4 +142,9 @@ export function LoaderCircleIcon(props: LucideProps) {
       {...props}
     />
   );
+}
+
+/** Printer glyph — the header's print control. */
+export function PrinterIcon(props: LucideProps) {
+  return <Printer aria-hidden size={14} {...props} />;
 }

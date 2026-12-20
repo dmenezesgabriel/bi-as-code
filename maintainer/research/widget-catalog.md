@@ -88,8 +88,8 @@ Status vocabulary: `SL-NNN` backlog row · `later` deferred milestone · `—` n
 | `<Repeat>`       | evidence `repeat`                         | SL-087           |
 | `<If>`/`<Else>`  | evidence `if`/`else`/`else_if`            | SL-087           |
 | `<Partial>`      | evidence `partial`                        | SL-088           |
-| `<PageBreak>`    | evidence `page_break`                     | later            |
-| `<PrintGroup>`   | evidence `print_group`                    | later            |
+| `<PageBreak>`    | evidence `page_break`                     | SL-091           |
+| `<PrintGroup>`   | evidence `print_group`                    | SL-091           |
 | `<LineBreak>`    | evidence `line_break`                     | SL-008 (trivial) |
 
 ## Markdown content

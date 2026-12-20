@@ -22,7 +22,9 @@ export const Closed: Story = {
   play: async ({ canvas }) => {
     const trigger = canvas.getByRole("button", { name: "Metric definitions" });
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await expect(canvas.queryByText(/Sales includes/)).toBeNull();
+    // The panel stays mounted while closed so paper can reveal loaded
+    // content; on screen it is not shown.
+    await expect(canvas.getByText(/Sales includes/)).not.toBeVisible();
     // WCAG 2.2 SC 2.5.8: a stacked trigger needs a 24 px tall box.
     const { height } = trigger.getBoundingClientRect();
     await expect(height).toBeGreaterThanOrEqual(24);

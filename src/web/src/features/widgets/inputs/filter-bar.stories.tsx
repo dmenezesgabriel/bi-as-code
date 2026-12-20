@@ -9,7 +9,7 @@ import {
   withPageFilters,
   withQueryData,
 } from "../../../../.storybook/decorators";
-import { FilterBar } from "./filter-bar";
+import { FilterBar, PrintScope } from "./filter-bar";
 import { Slider } from "./slider";
 import { TextInput } from "./text-input";
 import { Toggle } from "./toggle";
@@ -443,5 +443,28 @@ export const DockedOpenedNarrow: Story = {
     expect(openedHeight).toBeLessThanOrEqual(window.innerHeight / 2);
     expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
     expect(panel.scrollWidth).toBe(panel.clientWidth);
+  },
+};
+
+/** On paper the bar is one line naming the scope it applied — no inputs, no
+ * reset, no docked trigger. */
+export const PrintedScope: Story = {
+  render: () => (
+    <PrintScope
+      chips={[
+        { id: "region", title: "Region", display: "West", clear: () => {} },
+        { id: "amount", title: "Amount", display: "40–80", clear: () => {} },
+      ]}
+      chartSelections={[
+        { key: "point:region", text: "region = West", clear: () => {} },
+      ]}
+    />
+  ),
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText(
+        "Filters — Region: West · Amount: 40–80 · chart: region = West",
+      ),
+    ).toBeVisible();
   },
 };

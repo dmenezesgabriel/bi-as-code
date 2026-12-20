@@ -63,6 +63,8 @@ import { ElseIf, If } from "../widgets/logic/if";
 import { Repeat } from "../widgets/logic/repeat";
 import { LineBreak } from "../widgets/markdown/line-break";
 import { Note } from "../widgets/markdown/note";
+import { PageBreak } from "../widgets/markdown/page-break";
+import { PrintGroup } from "../widgets/markdown/print-group";
 import { Row } from "../widgets/markdown/row";
 import { Stack } from "../widgets/markdown/stack";
 import { Tab, Tabs } from "../widgets/markdown/tabs";
@@ -112,7 +114,8 @@ import { useDocumentTitle } from "./use-document-title";
  * consumers declare, and `FilterBar` is their presentational sticky
  * container; the markdown
  * widgets (`Callout`, `Note`, `LineBreak`, `Details`, `Tabs`, `Tab`,
- * `Accordion`, `AccordionItem`, `Row`, `Stack`) render prose chrome, and
+ * `Accordion`, `AccordionItem`, `Row`, `Stack`, `PageBreak`, `PrintGroup`)
+ * render prose chrome and paper control, and
  * the logic blocks (`Conditional` with `If`/`ElseIf`/`Else`) branch a
  * section on a fence's row count or a filter's value, while `Repeat`
  * repeats a section once per distinct value of a column.
@@ -177,6 +180,8 @@ const mdxComponents: MdxComponentMap = {
   Callout,
   Note,
   LineBreak,
+  PageBreak,
+  PrintGroup,
   Details,
   Tabs,
   Tab,
@@ -228,6 +233,7 @@ export function MarkdownPage({
       {/* A size container: the ToC rail shows by the width this page has, not
         the viewport's — the editor's preview pane is half the screen. */}
       <div
+        data-page=""
         className={cn(
           "@container mx-auto flex gap-8 px-6 py-10",
           readingColumn && "max-w-6xl",

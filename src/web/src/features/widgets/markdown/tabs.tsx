@@ -79,7 +79,11 @@ function collectTabs(
  * or widgets. `default` on a `<Tab>` picks the initially selected panel
  * (first tab otherwise); arrow keys move between tabs, and panels stay
  * mounted while hidden so the widgets inside keep their state across
- * switches.
+ * switches. On paper every panel prints under its own title: a tab row is
+ * a screen affordance, and a sheet that showed one panel would drop the
+ * rest without saying so. The panel's content is already mounted, so paper
+ * reveals it (`styles.css`) rather than remounting it — a remount would
+ * start its widgets' queries again and print their loading placeholders.
  *
  * @example
  * <Tabs>
@@ -108,9 +112,9 @@ export function Tabs({
   return (
     <TabsPrimitive.Root
       defaultValue={String(defaultIndex === -1 ? 0 : defaultIndex)}
-      className="flex w-full flex-col gap-1"
+      className="relative flex w-full flex-col gap-1"
     >
-      <div className="overflow-x-auto">
+      <div data-print-hide="" className="overflow-x-auto">
         <TabsPrimitive.List
           activateOnFocus
           className={listClasses(variant, fullWidth)}
@@ -134,8 +138,18 @@ export function Tabs({
           key={tab.key}
           value={String(i)}
           keepMounted
+          data-slot="print-tab-panel"
           className="mt-2"
         >
+          {/* A real heading for assistive tech; `data-slot` keeps it out of
+              the page's table of contents, which lists document sections
+              rather than a panel's label. Hidden on screen, printed. */}
+          <h3
+            data-slot="print-tab-title"
+            className="hidden text-subheading print:block"
+          >
+            {tab.props.title}
+          </h3>
           {tab.props.children}
         </TabsPrimitive.Panel>
       ))}

@@ -49,7 +49,7 @@ function belowContrast(
 }
 
 describe.each([
-  ["light", ":root,\n.light"],
+  ["light", ":root,\n.light,\nhtml[data-print-paper]"],
   ["dark", ".dark"],
 ])("the %s series palette in styles.css", (_mode, selector) => {
   const palette = modePalette(selector);

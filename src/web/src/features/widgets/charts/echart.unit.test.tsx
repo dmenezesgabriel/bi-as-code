@@ -1,8 +1,9 @@
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EChartsType } from "echarts/core";
 import { ThemeModeProvider } from "../../chrome/theme-mode";
 import { LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
+import { PRINT_LAYOUT_EVENT } from "../../chrome/print-mode";
 import { EChart } from "./echart";
 import { toCategoryShares } from "./to-category-shares";
 import { toCandlestick } from "./to-candlestick";
@@ -351,6 +352,25 @@ describe("<EChart>", () => {
       };
       expect(applied.series[0]?.data).toEqual([9, 9, 9]);
     });
+  });
+
+  it("re-lays the chart out for paper when the print layout is announced", async () => {
+    const { container } = render(<EChart option={OPTION} renderer="svg" />);
+    const el = host(container);
+    await waitFor(() => instanceOf(el));
+    const resized = vi.spyOn(instanceOf(el), "resize");
+
+    act(() => {
+      document.documentElement.dataset.printing = "";
+      window.dispatchEvent(new Event(PRINT_LAYOUT_EVENT));
+    });
+
+    // Synchronous: the browser copies the sheet as soon as the listener
+    // returns, so the resize cannot wait for the ResizeObserver.
+    expect(resized).toHaveBeenCalled();
+    const applied = instanceOf(el).getOption() as { animation?: boolean };
+    expect(applied.animation).toBe(false);
+    delete document.documentElement.dataset.printing;
   });
 
   it("re-fits once the webfont arrives, so canvas labels leave the fallback face", async () => {

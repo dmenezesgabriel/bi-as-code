@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stubIntersectionObserver } from "../../chrome/intersection-observer.stub";
 import { stubResizeObserver } from "../../chrome/resize-observer.stub";
-import { FilterBar } from "./filter-bar";
+import { FilterBar, PrintScope } from "./filter-bar";
 
 const REST_HEIGHT = 190;
 
@@ -501,5 +501,30 @@ describe("FilterBar", () => {
       expect(inputsPanel().className).not.toContain("max-h-");
       expect(inputsPanel().className).not.toContain("overflow-y-auto");
     });
+  });
+});
+
+describe("PrintScope", () => {
+  it("names every applied filter and chart clause on one line", () => {
+    render(
+      <PrintScope
+        chips={[
+          { id: "region", title: "Region", display: "West", clear: () => {} },
+        ]}
+        chartSelections={[
+          { key: "point:region", text: "region = West", clear: () => {} },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByText("Filters — Region: West · chart: region = West"),
+    ).toBeVisible();
+  });
+
+  it("prints nothing when the page is not narrowed", () => {
+    render(<PrintScope chips={[]} chartSelections={[]} />);
+
+    expect(screen.queryByText(/^Filters/)).toBeNull();
   });
 });
