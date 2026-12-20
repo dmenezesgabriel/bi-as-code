@@ -29,6 +29,13 @@ export interface PrintMode {
   readonly printPage: () => void;
 }
 
+/** `data-printing` on the root is what a canvas checks before it animates. */
+function markPrinting(on: boolean): void {
+  const root = document.documentElement;
+  if (on) root.dataset.printing = "";
+  else delete root.dataset.printing;
+}
+
 /** Provider-less mounts (stories, unit tests) print nothing and expand nothing. */
 const SCREEN: PrintMode = {
   printing: false,
@@ -68,18 +75,26 @@ export function PrintModeProvider({
 
   const release = useCallback(() => {
     inFlight.current = false;
+    markPrinting(false);
     setPrinting(false);
     setPaper(false);
     setPreparing(false);
   }, []);
 
   useEffect(() => {
-    const before = () => flushSync(() => setPrinting(true));
+    const before = () => {
+      // A chart inits outside React's commit — a ResizeObserver report on a
+      // panel the print just revealed — so the canvas reads this attribute
+      // rather than a React value it may see one commit late.
+      markPrinting(true);
+      flushSync(() => setPrinting(true));
+    };
     window.addEventListener("beforeprint", before);
     window.addEventListener("afterprint", release);
     return () => {
       window.removeEventListener("beforeprint", before);
       window.removeEventListener("afterprint", release);
+      markPrinting(false);
     };
   }, [release]);
 
@@ -97,6 +112,7 @@ export function PrintModeProvider({
   const printPage = useCallback(() => {
     if (inFlight.current) return;
     inFlight.current = true;
+    markPrinting(true);
     setPreparing(true);
     setPrinting(true);
     setPaper(true);

@@ -1,33 +1,44 @@
 import { describe, expect, it } from "vitest";
 import { waitForPrintReady, type PrintDocument } from "./print-ready";
 
+/** A chart host the fake document reports: whether it shows, whether it painted. */
+interface FakeHost {
+  shown: boolean;
+  ready: boolean;
+  checkVisibility(): boolean;
+}
+
+function host(shown: boolean, ready: boolean): FakeHost {
+  return { shown, ready, checkVisibility: () => shown };
+}
+
 /**
- * A document that answers the module's two selectors with counts — the whole
- * contract `waitForPrintReady` reads — and settles fonts on demand.
+ * A document that answers the module's two selectors from `hosts` — the
+ * whole contract `waitForPrintReady` reads — and settles fonts on demand.
  */
 class FakePrintDocument implements PrintDocument {
   fonts?: { readonly ready: Promise<unknown> };
   readonly defaultView = null;
-  #hosts = 0;
-  #ready = 0;
+  readonly hosts: FakeHost[];
+  readonly #readyAfter: number;
   #polls = 0;
-  readonly readyAfter: number;
 
-  constructor({ hosts = 0, ready = 0, readyAfter = 0 } = {}) {
-    this.#hosts = hosts;
-    this.#ready = ready;
-    this.readyAfter = readyAfter;
+  constructor(hosts: FakeHost[] = [], readyAfter = 0) {
+    this.hosts = hosts;
+    this.#readyAfter = readyAfter;
   }
 
   querySelectorAll(selector: string): ArrayLike<Element> {
     if (selector === "[data-echarts-ready]") {
       this.#polls += 1;
-      if (this.readyAfter > 0 && this.#polls >= this.readyAfter) {
-        this.#ready = this.#hosts;
+      if (this.#readyAfter > 0 && this.#polls >= this.#readyAfter) {
+        this.hosts.forEach((entry) => {
+          entry.ready = true;
+        });
       }
-      return { length: this.#ready };
+      return this.hosts.filter((entry) => entry.ready) as unknown as Element[];
     }
-    return { length: this.#hosts };
+    return this.hosts as unknown as Element[];
   }
 }
 
@@ -40,7 +51,7 @@ describe("waitForPrintReady", () => {
 
   it("waits for fonts before it looks at the charts", async () => {
     let settled = false;
-    const doc = new FakePrintDocument({ hosts: 1, ready: 0 });
+    const doc = new FakePrintDocument([host(true, false)]);
     doc.fonts = {
       ready: new Promise((resolve) => {
         settled = true;
@@ -53,14 +64,22 @@ describe("waitForPrintReady", () => {
     expect(settled).toBe(true);
   });
 
-  it("resolves true once every host carries its ready mark", async () => {
-    const doc = new FakePrintDocument({ hosts: 2, ready: 1, readyAfter: 2 });
+  it("resolves true once every shown host carries its ready mark", async () => {
+    const doc = new FakePrintDocument([host(true, true), host(true, false)], 2);
 
     await expect(waitForPrintReady(doc, 500)).resolves.toBe(true);
   });
 
-  it("gives up at the deadline and says the charts never settled", async () => {
-    const doc = new FakePrintDocument({ hosts: 2, ready: 1 });
+  it("does not wait on a host the page keeps hidden", async () => {
+    const hiddenPanel = host(false, false);
+    const doc = new FakePrintDocument([host(true, true), hiddenPanel]);
+
+    await expect(waitForPrintReady(doc, 500)).resolves.toBe(true);
+    expect(hiddenPanel.ready).toBe(false);
+  });
+
+  it("gives up at the deadline and says a shown chart never settled", async () => {
+    const doc = new FakePrintDocument([host(true, true), host(true, false)]);
 
     await expect(waitForPrintReady(doc, 40)).resolves.toBe(false);
   });

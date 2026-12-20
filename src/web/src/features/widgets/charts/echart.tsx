@@ -41,6 +41,7 @@ import { fitCategoryAxisLabels } from "./fit-category-axis-labels";
 import { fitTimeAxisLabels } from "./fit-time-axis-labels";
 import { chartTheme } from "./theme";
 import { useChartTokens } from "./use-chart-tokens";
+import { chartOptionForPaper } from "./paper-option";
 import type {
   ChartBrushEndParams,
   ChartBrushSelectedParams,
@@ -174,6 +175,9 @@ function whenFontsSettle(mark: () => void): void {
  * `checkVisibility`, so the deferral never engages under unit tests.
  * A mode flip re-reads the theme tokens and re-inits with them — `setTheme`
  * swaps are subtler than a recreate and theme toggles are rare user actions.
+ * A host that first gets a box during a print — a tab panel the print
+ * unfurled — draws without its entry animation: the sheet is copied from the
+ * first painted frame, so an animated series would print as empty axes.
  * `data-echarts-ready` marks the first finished paint of the applied
  * option — the option is `setOption`'d in the same synchronous block as
  * `init` because init's own empty paint can emit `finished` first, which
@@ -213,14 +217,9 @@ export function EChart({
     if (!el) return;
     el.removeAttribute("data-echarts-ready");
     const init = () => {
-      el.echartsInstance = mountChart(
-        el,
-        optionRef.current,
-        tokens,
-        renderer,
-        eventsRef,
-      );
-      appliedOption.current = optionRef.current;
+      const applied = chartOptionForPaper(optionRef.current);
+      el.echartsInstance = mountChart(el, applied, tokens, renderer, eventsRef);
+      appliedOption.current = applied;
     };
     // display:none hosts (an inactive keepMounted tab panel, a
     // hidden=until-found accordion body) have no box — echarts warns on a

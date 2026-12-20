@@ -18,11 +18,11 @@ export interface PrintDocument {
 }
 
 /**
- * Waits until every chart host on the page has painted, so a print started
- * from the page's own control carries finished charts rather than the empty
- * box a host shows before its first paint. Bounded: a chart that never
- * settles must not hold the reader's print forever, so a timed-out wait
- * resolves the page for printing anyway and reports that it did.
+ * Waits until every shown chart host has painted, so a print started from
+ * the page's own control carries finished charts rather than the empty box a
+ * host shows before its first paint. Bounded: a chart that never settles
+ * must not hold the reader's print forever, so a timed-out wait resolves the
+ * page for printing anyway and reports that it did.
  *
  * @example
  * const ready = await waitForPrintReady(document);
@@ -48,12 +48,24 @@ async function fontsSettled(doc: PrintDocument): Promise<void> {
   if (ready !== undefined) await ready;
 }
 
-/** A host without its ready mark has not painted the applied option yet. */
+/**
+ * A host in the print layout without its ready mark has not painted yet. A
+ * hidden host — inside a closed disclosure — paints only once paper reveals
+ * it, which no screen-side wait can observe, so it is not counted; waiting
+ * on it would spend the whole deadline on every such page.
+ */
 function chartsPending(doc: PrintDocument): boolean {
-  return (
-    doc.querySelectorAll(CHART_HOST).length !==
-    doc.querySelectorAll(CHART_READY).length
+  const ready = new Set(Array.from(doc.querySelectorAll(CHART_READY)));
+  return Array.from(doc.querySelectorAll(CHART_HOST)).some(
+    (host) => isShown(host) && !ready.has(host),
   );
+}
+
+/** Visibility where the platform reports it; a fake document counts as shown. */
+function isShown(element: Element): boolean {
+  const check = (element as { checkVisibility?: () => boolean })
+    .checkVisibility;
+  return typeof check === "function" ? check.call(element) : true;
 }
 
 function nextFrame(doc: PrintDocument): Promise<void> {
