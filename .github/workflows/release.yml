@@ -28,6 +28,8 @@ jobs:
     if: ${{ github.repository == 'dmenezesgabriel/bi-as-code' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # The job writes through a GitHub App token, so its own token needs no scope.
+    permissions: {}
     # One release pull request per package, so a run releases at most one
     # package: `releases_created` is true when a release happened,
     # `paths_released` is the JSON array of released paths (`["."]` or
