@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { RUN_QUERY_DEFAULT_LIMIT } from "@contract/agent";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeModeProvider } from "../chrome/theme-mode";
@@ -9,6 +9,17 @@ import {
   pressModEnter,
   typeKeyByKey,
 } from "../editor/editor-test-view";
+import {
+  callTool,
+  expectToolsAbortedOnUnmount,
+  mountedTools,
+} from "../webmcp/webmcp.dom-fixture";
+import {
+  FakeWebMcpContext,
+  installWebMcpContext,
+  uninstallWebMcpContext,
+} from "../webmcp/webmcp.fixture";
+import { readConsoleControls } from "./console-controls-registry";
 import { CannedDuckDb, numberedRows } from "./console-query.fixture";
 import { ConsolePage } from "./console-page";
 
@@ -20,14 +31,14 @@ const REGIONS = arrowTableOf([
 const STATEMENT = "select region, n from orders";
 
 function renderConsole(db: CannedDuckDb, tables = ["orders", "shared"]) {
-  render(
+  const view = render(
     <ThemeModeProvider mode="light">
       <DuckDbProvider db={db}>
         <ConsolePage tables={tables} />
       </DuckDbProvider>
     </ThemeModeProvider>,
   );
-  return db;
+  return { db, view };
 }
 
 /** Types `statement` into the console's editor, as a reader does. */
@@ -55,6 +66,8 @@ function replaceStatement(statement: string): void {
 function pressRunKey(): void {
   act(() => pressModEnter(mountedView("SQL statement")));
 }
+
+afterEach(uninstallWebMcpContext);
 
 describe("ConsolePage", () => {
   it("lists the tables the console can query", () => {
@@ -91,7 +104,7 @@ describe("ConsolePage", () => {
 
   it("shows the result skeleton and disables Run while a query runs", () => {
     // Arrange
-    const db = renderConsole(CannedDuckDb.pending());
+    const { db } = renderConsole(CannedDuckDb.pending());
     typeStatement(STATEMENT);
 
     // Act
@@ -109,7 +122,7 @@ describe("ConsolePage", () => {
 
   it("runs the statement once when the run key fires again mid-run", () => {
     // Arrange
-    const db = renderConsole(CannedDuckDb.pending());
+    const { db } = renderConsole(CannedDuckDb.pending());
     typeStatement(STATEMENT);
 
     // Act
@@ -123,7 +136,7 @@ describe("ConsolePage", () => {
 
   it("runs the statement the editor holds and shows the engine's rows", async () => {
     // Arrange
-    const db = renderConsole(new CannedDuckDb(REGIONS));
+    const { db } = renderConsole(new CannedDuckDb(REGIONS));
     typeStatement(STATEMENT);
 
     // Act
@@ -138,7 +151,7 @@ describe("ConsolePage", () => {
 
   it("runs on Mod-Enter as the Run button does", async () => {
     // Arrange
-    const db = renderConsole(new CannedDuckDb(REGIONS));
+    const { db } = renderConsole(new CannedDuckDb(REGIONS));
     typeStatement(STATEMENT);
 
     // Act
@@ -217,7 +230,7 @@ describe("ConsolePage", () => {
 
   it("replaces the previous rows when the next Run fails", async () => {
     // Arrange
-    const db = renderConsole(new CannedDuckDb(REGIONS));
+    const { db } = renderConsole(new CannedDuckDb(REGIONS));
     typeStatement(STATEMENT);
     clickRun();
     expect(await screen.findByText("West")).toBeInTheDocument();
@@ -236,7 +249,7 @@ describe("ConsolePage", () => {
 
   it("recovers with rows one Run after a failure", async () => {
     // Arrange
-    const db = renderConsole(
+    const { db } = renderConsole(
       new CannedDuckDb(
         new Error("Catalog Error: Table with name nowhere does not exist"),
       ),
@@ -258,7 +271,7 @@ describe("ConsolePage", () => {
 
   it("refuses a write before it reaches the engine, naming the statement", async () => {
     // Arrange
-    const db = renderConsole(new CannedDuckDb(REGIONS));
+    const { db } = renderConsole(new CannedDuckDb(REGIONS));
     typeStatement("delete from orders");
 
     // Act
@@ -269,5 +282,131 @@ describe("ConsolePage", () => {
     expect(alert).toHaveTextContent("Refusing to run SQL");
     expect(alert).toHaveTextContent("delete from orders");
     expect(db.queries).toEqual([]);
+  });
+});
+
+describe("ConsolePage — agent surface", () => {
+  it("registers the mounted console for the dev MCP and clears it on unmount", () => {
+    // Arrange / Act
+    const { view } = renderConsole(new CannedDuckDb(REGIONS));
+
+    // Assert
+    expect(readConsoleControls()).toBeDefined();
+    view.unmount();
+    expect(readConsoleControls()).toBeUndefined();
+  });
+
+  it("registers its own three tools beside the result table's three", async () => {
+    // Arrange
+    const context = new FakeWebMcpContext();
+    installWebMcpContext(context);
+
+    // Act
+    renderConsole(new CannedDuckDb(REGIONS));
+    const tools = await mountedTools(context, 6);
+
+    // Assert
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      "list_tables",
+      "paginate_table",
+      "read_console",
+      "run_console_query",
+      "set_console_sql",
+      "sort_table",
+    ]);
+  });
+
+  it("puts a statement into the editor through set_console_sql", async () => {
+    // Arrange
+    const context = new FakeWebMcpContext();
+    installWebMcpContext(context);
+    renderConsole(new CannedDuckDb(REGIONS));
+    const tools = await mountedTools(context, 6);
+
+    // Act
+    await callTool(tools, "set_console_sql", { sql: STATEMENT });
+
+    // Assert
+    expect(mountedView("SQL statement").state.doc.toString()).toBe(STATEMENT);
+    expect(screen.getByRole("button", { name: "Run" })).toBeEnabled();
+  });
+
+  it("runs the statement through run_console_query, where read_console finds it", async () => {
+    // Arrange
+    const context = new FakeWebMcpContext();
+    installWebMcpContext(context);
+    const { db } = renderConsole(new CannedDuckDb(REGIONS));
+    const tools = await mountedTools(context, 6);
+    await callTool(tools, "set_console_sql", { sql: STATEMENT });
+
+    // Act
+    const ran = await callTool(tools, "run_console_query");
+    const read = await callTool(tools, "read_console");
+
+    // Assert
+    expect(await screen.findByText("West")).toBeInTheDocument();
+    expect(db.queries).toHaveLength(1);
+    expect(ran).toMatchObject({
+      sql: STATEMENT,
+      status: "rows",
+      columns: ["region", "n"],
+      rows: [
+        { region: "West", n: 140 },
+        { region: "North", n: 120 },
+      ],
+      truncated: false,
+    });
+    expect(read).toEqual(ran);
+  });
+
+  it("refuses a write through the tools, naming the statement", async () => {
+    // Arrange
+    const context = new FakeWebMcpContext();
+    installWebMcpContext(context);
+    const { db } = renderConsole(new CannedDuckDb(REGIONS));
+    const tools = await mountedTools(context, 6);
+    await callTool(tools, "set_console_sql", { sql: "delete from orders" });
+
+    // Act
+    const refused = await callTool(tools, "run_console_query");
+
+    // Assert
+    expect(refused).toMatchObject({ status: "error" });
+    expect(String((refused as { error: string }).error)).toContain(
+      "delete from orders",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("delete from orders");
+    expect(db.queries).toEqual([]);
+  });
+
+  it("lists its result table for the table tools it provides", async () => {
+    // Arrange
+    const context = new FakeWebMcpContext();
+    installWebMcpContext(context);
+    renderConsole(new CannedDuckDb(REGIONS));
+    const tools = await mountedTools(context, 6);
+    await callTool(tools, "set_console_sql", { sql: STATEMENT });
+    await callTool(tools, "run_console_query");
+
+    // Act
+    const listed = (await callTool(tools, "list_tables")) as {
+      tables: { id: string; rowCount: number }[];
+    };
+
+    // Assert
+    expect(listed.tables).toEqual([
+      expect.objectContaining({ id: "console", rowCount: 2 }),
+    ]);
+  });
+
+  it("aborts every registration when the console unmounts", async () => {
+    // Arrange
+    const context = new FakeWebMcpContext();
+    installWebMcpContext(context);
+    const { view } = renderConsole(new CannedDuckDb(REGIONS));
+    await mountedTools(context, 6);
+
+    // Act / Assert
+    expectToolsAbortedOnUnmount(context, view.unmount);
   });
 });
