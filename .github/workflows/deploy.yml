@@ -53,21 +53,16 @@ jobs:
   # Its own job, so the runner starts after the upload finished: `deploy-pages`
   # looks the artifact up by name, and run inside the uploading job it asked
   # for it within half a second of the upload, before GitHub listed it
-  # ("Found 0 artifact(s)"), and the deploy failed.
+  # ("Found 0 artifact(s)"), and the deploy failed. Delegates the deploy to
+  # dmenezesgabriel/reusable-actions at a full commit SHA; the check appears as
+  # `deploy / deploy`. The reusable workflow's job carries the `github-pages`
+  # environment, whose branch policy limits deploys to `master`.
   deploy:
     name: deploy
     needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    # The environment's branch policy limits deploys to `master`; its url is
-    # what the run page links to.
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     permissions:
       pages: write # publish the artifact
       id-token: write # `deploy-pages` proves the deploy comes from this workflow
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+    uses: dmenezesgabriel/reusable-actions/.github/workflows/pages-deploy.yml@e7848639730b48aae6d1cd2eb0b642aa8a2eee95 # v0.1.2
+    with:
+      environment: github-pages

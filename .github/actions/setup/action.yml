@@ -1,3 +1,7 @@
+# Kept repo-local instead of dmenezesgabriel/reusable-actions
+# actions/setup-node-pnpm: this composite also fetches the pinned DuckDB
+# extension binaries and installs poppler-utils at the major the print specs
+# assert against, both of which the CI, deploy and release jobs depend on.
 name: Set up the workspace
 description: Node, the pinned pnpm, the locked dependencies and chromium.
 
