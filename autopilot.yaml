@@ -81,6 +81,10 @@ session:
 # auto-picked after the timeout.
 answers:
   on_timeout: wait
+# Wake the orchestrator on every finished iteration, so each landed commit is
+# reported as it happens rather than discovered at the next question.
+wake:
+  - +iteration_done
 # How a rate limit is handled: wait, then rotate through the chain in order.
 limits:
   probe: cam
