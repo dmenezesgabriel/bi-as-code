@@ -1,0 +1,10 @@
+region,segment,orders,revenue
+North,Enterprise,18,21600
+North,Small business,42,9450
+South,Small business,31,6820
+South,Consumer,64,5760
+West,Enterprise,27,35100
+West,Consumer,88,7920
+East,Enterprise,12,14400
+East,Small business,21,4725
+East,Consumer,37,3330

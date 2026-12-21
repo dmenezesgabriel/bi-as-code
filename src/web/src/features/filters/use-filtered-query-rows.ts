@@ -1,10 +1,14 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useQueryResults, useQuerySource } from "../pages/query-registry";
-import { runBlock } from "../pages/run-block";
+import { runBlock, type RegistrationOutcome } from "../pages/run-block";
+import type { InterpolatedQuery } from "../pages/interpolate";
 import type { QueryResult } from "../pages/types";
+import type { DuckDbService } from "../data/data-service";
 import { useOptionalDuckDb } from "../data/runtime";
 import type { FilterIds } from "./filter-ids";
 import { toFilterIds } from "./filter-ids";
+import type { Filter } from "./filter";
+import type { Filters } from "./filters";
 import { composeAnd } from "../crossfilter/clause";
 import type { Selection } from "../crossfilter/selection";
 import type {
@@ -14,7 +18,7 @@ import type {
 } from "../crossfilter/types";
 import { usePageFilters } from "./page-filters-context";
 
-/** Id-list key separator — NUL cannot appear in a filter id. */
+/** Id-list key separator — NUL cannot appear in a filter id or a column name. */
 const IDS_SEPARATOR = "\u0000";
 const LOADING: QueryResult = { status: "loading" };
 
@@ -29,6 +33,58 @@ interface FilteredQueryRead {
 
 const idsFromKey = (key: string): string[] =>
   key ? key.split(IDS_SEPARATOR) : [];
+
+/** The page state a filtered read starts from. */
+interface PageRead {
+  readonly registryResult: QueryResult | undefined;
+  readonly block: InterpolatedQuery | undefined;
+  readonly registered: Promise<RegistrationOutcome> | null;
+  readonly pageFilters: Filters | undefined;
+  readonly db: DuckDbService | null;
+}
+
+/**
+ * What every filtered read is built from: the registry's own result for
+ * `name`, the fence's interpolated SQL, the page's filters, and the runtime
+ * and table registration a filtered query waits for.
+ *
+ * @example
+ * const { block, pageFilters } = usePageRead("orders");
+ */
+function usePageRead(name: string): PageRead {
+  const { interpolated, registered } = useQuerySource();
+  return {
+    registryResult: useQueryResults()[name],
+    block: interpolated[name],
+    registered,
+    pageFilters: usePageFilters(),
+    db: useOptionalDuckDb(),
+  };
+}
+
+/** The page state a filtered consumer's own query needs, once it can run. */
+interface QueryableFence {
+  readonly pageFilters: Filters;
+  readonly block: InterpolatedQuery;
+  readonly registered: Promise<RegistrationOutcome>;
+  readonly db: DuckDbService;
+}
+
+/**
+ * The page state a filtered consumer's own query waits for — the page's
+ * filters, a fence whose `{{…}}` tokens all resolved, the runtime and the
+ * table registration — or `undefined` while any of them is missing.
+ */
+function queryableFence(
+  pageFilters: Filters | undefined,
+  block: InterpolatedQuery | undefined,
+  registered: Promise<RegistrationOutcome> | null,
+  db: DuckDbService | null,
+): QueryableFence | undefined {
+  if (!pageFilters || !block || block.errors.length > 0) return undefined;
+  if (!registered || !db) return undefined;
+  return { pageFilters, block, registered, db };
+}
 
 const wrappedQuery: QueryShape = (block, predicate) => {
   return {
@@ -105,11 +161,8 @@ export function useFilteredQueryClient(
   owner?: string,
   shape: QueryShape = wrappedQuery,
 ): FilteredQueryRead {
-  const registryResult = useQueryResults()[name];
-  const { interpolated, registered } = useQuerySource();
-  const pageFilters = usePageFilters();
-  const db = useOptionalDuckDb();
-  const block = interpolated[name];
+  const { registryResult, block, registered, pageFilters, db } =
+    usePageRead(name);
   const idsKey = toFilterIds(filters).join(IDS_SEPARATOR);
   // A publish that skips this client or clears its last clause never reaches
   // a client callback, so the selections themselves force the re-render that
@@ -128,7 +181,7 @@ export function useFilteredQueryClient(
   clientRef.current ??= {
     query: (predicate) => {
       const current = blockRef.current;
-      if (!current || current.errors.length > 0) return undefined;
+      if (!current || current.errors.length > 0 || !predicate) return undefined;
       return shapeRef.current(current, predicate);
     },
     queryPending: () => setPending(true),
@@ -151,26 +204,19 @@ export function useFilteredQueryClient(
     : [];
 
   useEffect(() => {
-    if (
-      !pageFilters ||
-      !block ||
-      block.errors.length > 0 ||
-      !registered ||
-      !db
-    ) {
-      return;
-    }
+    const live = queryableFence(pageFilters, block, registered, db);
+    if (!live) return;
     const selections = idsFromKey(idsKey).map((id) =>
-      pageFilters.selection(id),
+      live.pageFilters.selection(id),
     );
     // Register before connect: the owner client lands in every clause's live
     // skip set first, so a URL-seeded own clause is skipped on connect.
     const unregister = owner
-      ? pageFilters.ensure(owner).registerClient(client)
+      ? live.pageFilters.ensure(owner).registerClient(client)
       : undefined;
     const unsubscribeAll = subscribeAll(selections, forceRender);
-    pageFilters.coordinator.connect(client, selections, (query, signal) =>
-      runBlock(db, registered, name, query, signal),
+    live.pageFilters.coordinator.connect(client, selections, (query, signal) =>
+      runBlock(live.db, live.registered, name, query, signal),
     );
     // registerClient mutates clauses' live skip sets without a publish, and
     // connect may early-return on a fully skipped predicate — no callback
@@ -179,7 +225,7 @@ export function useFilteredQueryClient(
     return () => {
       unsubscribeAll();
       unregister?.();
-      pageFilters.coordinator.disconnect(client);
+      live.pageFilters.coordinator.disconnect(client);
     };
   }, [pageFilters, idsKey, block, name, registered, db, owner, client]);
 
@@ -210,4 +256,204 @@ function unfilteredRead(
   client: QueryClient,
 ): FilteredQueryRead {
   return { result, settled: result, pending: false, client, filtered: false };
+}
+
+/** One column's read: its query's last landed result, `loading` until one lands. */
+export interface FilteredColumnRead {
+  readonly result: QueryResult | undefined;
+  readonly pending: boolean;
+}
+
+/**
+ * How a keyed consumer turns one column's fence and the composed predicate
+ * into that column's query. `predicate` is `undefined` when no clause
+ * narrows the column, which the query must still answer; `value` is the
+ * owner filter's value as it stands when the query runs, so a query built by
+ * a publish already holds the picks that publish made.
+ */
+export type ColumnQuery<Value> = (
+  block: InterpolatedQuery,
+  column: string,
+  predicate: FilterPredicate | undefined,
+  value: Value | undefined,
+) => InterpolatedQuery;
+
+/** A column's read so far; a column with no entry yet is loading. */
+interface ColumnState {
+  readonly result: QueryResult;
+  readonly pending: boolean;
+}
+
+const UNASKED: ColumnState = { result: LOADING, pending: false };
+const NO_COLUMNS: ReadonlyMap<string, ColumnState> = new Map();
+
+type ColumnAction =
+  | { readonly kind: "pending"; readonly column: string }
+  | {
+      readonly kind: "result";
+      readonly column: string;
+      readonly result: QueryResult;
+    };
+
+/**
+ * One column's next state: a pending query keeps the result it will replace,
+ * so a re-query never blanks the rows a reader is looking at.
+ */
+function nextColumnStates(
+  states: ReadonlyMap<string, ColumnState>,
+  action: ColumnAction,
+): ReadonlyMap<string, ColumnState> {
+  const held = states.get(action.column) ?? UNASKED;
+  const next = new Map(states);
+  next.set(
+    action.column,
+    action.kind === "pending"
+      ? { result: held.result, pending: true }
+      : { result: action.result, pending: false },
+  );
+  return next;
+}
+
+/**
+ * A column's read while the hook cannot query: the fence's failure, named,
+ * or nothing at all — the fence's own rows are not a column's answer, so
+ * they never stand in for one.
+ */
+function unavailableRead(fence: QueryResult | undefined): FilteredColumnRead {
+  return {
+    result: fence?.status === "error" ? fence : undefined,
+    pending: false,
+  };
+}
+
+/**
+ * One shaped query client per column of a single filter's value, each
+ * skipping the clause its own column published — a dimension grid's
+ * columns. `filter` owns the value the columns read: its clauses are the
+ * picks, and each column's client is registered under its own column so the
+ * clause for that column never narrows the column itself. `queryFor` builds
+ * each column's query from the fence, the column, the other columns'
+ * composed predicate and the filter's value at query time. The filter's own
+ * selection is always consumed beside the `filters` ids, so the columns see
+ * each other's picks without the author listing the grid's id.
+ *
+ * @example
+ * const filter = usePageFilter<DimensionGridValue>("grid", dimensionGridFilterOptions);
+ * const columns = useFilteredQueryColumns("orders", ["region"], filter, dimensions,
+ *   (block, dimension, predicate, value) =>
+ *     dimensionGridQuery({ block, dimension, metric, predicate, selected: dimensionGridValueFor(value, dimension) }));
+ * columns.get("region")?.result;
+ */
+export function useFilteredQueryColumns<Value>(
+  name: string,
+  filters: FilterIds | undefined,
+  filter: Filter<Value> | undefined,
+  columns: readonly string[],
+  queryFor: ColumnQuery<Value>,
+): ReadonlyMap<string, FilteredColumnRead> {
+  const { registryResult, block, registered, pageFilters, db } =
+    usePageRead(name);
+  const idsKey = toFilterIds(filters).join(IDS_SEPARATOR);
+  const columnsKey = columns.join(IDS_SEPARATOR);
+  const [states, dispatch] = useReducer(nextColumnStates, NO_COLUMNS);
+
+  const blockRef = useRef(block);
+  const queryForRef = useRef(queryFor);
+  const filterRef = useRef(filter);
+  useEffect(() => {
+    blockRef.current = block;
+    queryForRef.current = queryFor;
+    filterRef.current = filter;
+  });
+  const clientsRef = useRef(new Map<string, QueryClient>());
+  const clientFor = useCallback(
+    (column: string): QueryClient => {
+      const cached = clientsRef.current.get(column);
+      if (cached) return cached;
+      const created: QueryClient = {
+        readsPageState: true,
+        query: (predicate) => {
+          const current = blockRef.current;
+          if (!current || current.errors.length > 0) return undefined;
+          // The value is read here, not from a render: a publish re-queries
+          // before the render that would carry its picks reaches a closure.
+          return queryForRef.current(
+            current,
+            column,
+            predicate,
+            filterRef.current?.value,
+          );
+        },
+        queryPending: () => dispatch({ kind: "pending", column }),
+        queryResult: (rows) =>
+          dispatch({
+            kind: "result",
+            column,
+            result: { status: "success", rows: [...rows] },
+          }),
+        queryError: (message) =>
+          dispatch({
+            kind: "result",
+            column,
+            result: { status: "error", message },
+          }),
+      };
+      clientsRef.current.set(column, created);
+      return created;
+    },
+    [dispatch],
+  );
+
+  useEffect(() => {
+    const live = queryableFence(pageFilters, block, registered, db);
+    if (!live || !filter) return;
+    // The filter's own selection holds the grid's clauses; a `filters` id that
+    // names the grid again resolves to the same selection, so dedupe by
+    // identity before composing one predicate from it twice.
+    const selections = [
+      ...new Set([
+        filter.selection,
+        ...idsFromKey(idsKey).map((id) => live.pageFilters.selection(id)),
+      ]),
+    ];
+    const liveColumns = idsFromKey(columnsKey);
+    const run = (query: InterpolatedQuery, signal: AbortSignal) =>
+      runBlock(live.db, live.registered, name, query, signal);
+    const releases = liveColumns.map((column) => {
+      const client = clientFor(column);
+      // Register before connect: the column's own clause lands in its live
+      // skip set first, so a URL-seeded pick never narrows its own column.
+      const release = filter.registerClient(client, column);
+      live.pageFilters.coordinator.connect(client, selections, run);
+      return release;
+    });
+    return () => {
+      for (const column of liveColumns)
+        live.pageFilters.coordinator.disconnect(clientFor(column));
+      for (const release of releases) release();
+    };
+  }, [
+    pageFilters,
+    filter,
+    idsKey,
+    columnsKey,
+    block,
+    name,
+    registered,
+    db,
+    clientFor,
+  ]);
+
+  const unavailable =
+    !pageFilters || !filter || !block || block.errors.length > 0;
+  const reads = new Map<string, FilteredColumnRead>();
+  for (const column of columns) {
+    if (unavailable) {
+      reads.set(column, unavailableRead(registryResult));
+      continue;
+    }
+    const held = states.get(column) ?? UNASKED;
+    reads.set(column, { result: held.result, pending: held.pending });
+  }
+  return reads;
 }

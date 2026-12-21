@@ -211,3 +211,31 @@ export interface ToggleProps {
 export interface FilterBarProps {
   readonly children?: ReactNode;
 }
+
+/**
+ * Props of the `<DimensionGrid>` MDX widget — one column per dimension, each
+ * listing that dimension's top values with the measure beside them, where a
+ * pick narrows the page and the other columns. `data` names a ```sql fence
+ * the columns aggregate over; `dimensions` names the columns explicitly and
+ * defaults to the fence's text columns (five at most); `metric` is the
+ * aggregate expression shown (`count(*)` by default), `fmt` its format code,
+ * `limit` how many values a column lists; `multiple` allows several picks per
+ * column; `filters` cascades other page filters into every column's query.
+ * The picks persist as one JSON param, `?id={"dimension":["a","b"]}`.
+ *
+ * @example
+ * <DimensionGrid id="lines" data="order_lines" dimensions={["region", "channel"]} metric="sum(amount)" fmt="usd" title="Order lines" />
+ */
+export interface DimensionGridProps {
+  readonly id: string;
+  readonly data: string;
+  readonly dimensions?: readonly string[];
+  /** The aggregate expression, inserted into the query as written; page-authored, never URL input. */
+  readonly metric?: string;
+  readonly fmt?: string;
+  readonly limit?: number;
+  readonly multiple?: boolean;
+  readonly filters?: FilterIds;
+  readonly title?: string;
+  readonly subtitle?: string;
+}

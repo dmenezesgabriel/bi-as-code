@@ -60,11 +60,23 @@ export interface ClauseOptions {
  * };
  */
 export interface QueryClient {
-  /** The wrapped query to run under the given predicate; `undefined` = nothing to run. */
-  query(predicate: FilterPredicate): InterpolatedQuery | undefined;
+  /**
+   * The wrapped query to run under the given predicate — `undefined` when no
+   * clause narrows this client; `undefined` back = nothing to run.
+   */
+  query(predicate: FilterPredicate | undefined): InterpolatedQuery | undefined;
   queryPending(): void;
   queryResult(rows: readonly Row[]): void;
   queryError(message: string): void;
+  /**
+   * True when this client's answer is not its fence's rows under the
+   * predicate — an aggregate column also reads the values picked in its own
+   * column, to keep them listed below the top values. The coordinator then
+   * queries it in every state: with no predicate when no clause narrows it,
+   * and again on a publish whose active clause names it, because that clause
+   * changed an input its query reads even though it does not filter it.
+   */
+  readonly readsPageState?: boolean;
 }
 
 /**

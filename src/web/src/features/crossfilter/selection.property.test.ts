@@ -62,13 +62,14 @@ const conjuncts = (
         params: [...predicate.params].sort(),
       };
 
+const toClause = (item: Publication) =>
+  clausePoint(item.column, item.value, {
+    source: item.source,
+    clients: new Set(item.skip),
+  });
+
 const publish = (selection: Selection, item: Publication) =>
-  selection.update(
-    clausePoint(item.column, item.value, {
-      source: item.source,
-      clients: new Set(item.skip),
-    }),
-  );
+  selection.update(toClause(item));
 
 const publishAll = (selection: Selection, items: readonly Publication[]) => {
   for (const item of items) publish(selection, item);
@@ -182,6 +183,40 @@ describe("Selection.reset invariants", () => {
           }
         },
       ),
+    );
+  });
+});
+
+describe("Selection.updateAll invariants", () => {
+  it("resolves the same clauses and predicates as publishing one at a time", () => {
+    fc.assert(
+      fc.property(publications, (items) => {
+        const batched = Selection.crossfilter().updateAll(items.map(toClause));
+        const sequential = publishAll(Selection.crossfilter(), items);
+
+        expect(batched.clauses).toEqual(sequential.clauses);
+        for (const client of clients) {
+          expect(conjuncts(batched.predicate(client))).toEqual(
+            conjuncts(sequential.predicate(client)),
+          );
+        }
+      }),
+    );
+  });
+
+  it("delivers once however many clauses the publish carries", () => {
+    fc.assert(
+      fc.property(publications, (items) => {
+        const selection = Selection.crossfilter();
+        let deliveries = 0;
+        selection.subscribe(() => {
+          deliveries += 1;
+        });
+
+        selection.updateAll(items.map(toClause));
+
+        expect(deliveries).toBe(1);
+      }),
     );
   });
 });

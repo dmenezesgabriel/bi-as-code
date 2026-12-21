@@ -1,9 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import { clausePoint } from "../crossfilter/clause";
 import { Coordinator } from "../crossfilter/coordinator";
+import {
+  dimensionGridClauses,
+  type DimensionGridValue,
+} from "../widgets/inputs/dimension-grid-model";
 import { FakeFilterUrlPort } from "./fake-url-port";
 import type { Filter, FilterOptions } from "./filter";
 import { Filters } from "./filters";
+
+/** The grid's own factory — the wiring its component passes. */
+const GRID_OPTIONS: FilterOptions<DimensionGridValue> = {
+  column: false,
+  clauses: dimensionGridClauses,
+};
 
 const ARRAY_CODEC: FilterOptions<string | string[]> = {
   serialize: (value) => {
@@ -315,6 +325,33 @@ describe("Filters.chartSelections", () => {
     filters.ensure("region");
 
     expect(filters.chartSelections).toEqual([]);
+  });
+
+  it("leaves out every clause a filter mints for its own keys", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const filter = filters.ensure<DimensionGridValue>("grid", GRID_OPTIONS);
+
+    filter.value = { region: ["West"], channel: ["Direct"] };
+
+    expect(filter.selection.clauses).toHaveLength(2);
+    expect(filters.chartSelections).toEqual([]);
+  });
+
+  it("still names a chart clause published into a multi-clause filter's selection", () => {
+    const filters = new Filters(new FakeFilterUrlPort(""));
+    const filter = filters.ensure<DimensionGridValue>("grid", GRID_OPTIONS);
+    filter.value = { region: ["West"] };
+    filter.selection.update(clausePoint("segment", "SMB", { source: {} }));
+
+    expect(filters.chartSelections.map((entry) => entry.text)).toEqual([
+      "segment = SMB",
+    ]);
+
+    filters.chartSelections[0]?.clear();
+
+    expect(filter.selection.clauses.map((clause) => clause.fields[0])).toEqual([
+      "region",
+    ]);
   });
 
   it("clears one chart clause without touching its filter's value", () => {

@@ -28,7 +28,9 @@ interface ClientEntry {
  * group can query still paints each completed result; a clause
  * that names a client skips it (no query), and a client whose selections
  * compose no predicate gets none either — the bridge serves the unfiltered
- * registry result in that case.
+ * registry result in that case. A client declaring `readsPageState` is the
+ * exception to both: its answer is not the fence's rows under the predicate,
+ * so it is queried in every state.
  *
  * @example
  * const coordinator = new Coordinator();
@@ -113,9 +115,17 @@ export class Coordinator {
   ): Promise<void> {
     const entry = this.#clients.get(client);
     if (!entry) return;
-    if (published && published.skip(client, published.active)) return;
+    // A page-state client answers from more than the predicate, so neither
+    // guard may withhold its query: the active clause names it because it
+    // does not filter it, not because nothing it reads changed.
+    if (
+      published &&
+      !client.readsPageState &&
+      published.skip(client, published.active)
+    )
+      return;
     const predicate = this.#predicateFor(entry, client);
-    if (!predicate) return;
+    if (!predicate && !client.readsPageState) return;
     const query = client.query(predicate);
     if (!query) return;
     // A selection never overlaps its own re-queries, so this abort only

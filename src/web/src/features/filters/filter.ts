@@ -9,19 +9,42 @@
  * `setDefault` is programmatic (never writes); `normalize` corrects a
  * constrained value and writes only when the param is already there.
  *
- * Every value change also publishes a `SelectionClause` into the filter's
- * own `Selection` (ADR-0004) — the coordinator's clients re-query under the
- * clauses that survive skip resolution.
+ * Every value change also publishes what its value names into the filter's
+ * own `Selection` (ADR-0004): one clause for a single-column value, one
+ * clause per key for a value that narrows several columns (ADR-0053). The
+ * coordinator's clients re-query under the clauses that survive skip
+ * resolution.
  */
 import { clauseList, clauseNone, clausePoint } from "../crossfilter/clause";
 import { Selection } from "../crossfilter/selection";
 import type {
   ClauseOptions,
+  ClauseSource,
+  FilterPredicate,
   QueryClient,
   SelectionClause,
 } from "../crossfilter/types";
 import type { FilterUrlPort } from "./filter-url-port";
 import { holdsFilterValue } from "./filter-value";
+
+/**
+ * The sources and skip sets a multi-clause factory publishes under, minted
+ * by the filter so every clause replaces itself and every key's own query
+ * escapes its own clause.
+ */
+export interface ClauseSetContext {
+  /**
+   * A source this filter owns for `key` — the same object on every
+   * publish, so that key's clause replaces itself instead of accumulating.
+   */
+  sourceFor(key: string): ClauseSource;
+  /**
+   * The clients `key`'s clause must skip: those registered under the key,
+   * plus every client registered without one. Live, so a client that
+   * registers after the clause was published is still skipped by it.
+   */
+  clientsFor(key: string): ReadonlySet<QueryClient>;
+}
 
 export interface FilterOptions<Value = unknown> {
   /**
@@ -48,19 +71,28 @@ export interface FilterOptions<Value = unknown> {
     value: Value | undefined,
     context: ClauseOptions,
   ): SelectionClause;
+  /**
+   * Publishes one clause per key for a value that narrows several columns
+   * at once — a dimension grid's `{dimension: values}` record. Replaces
+   * `clause` and `column` for predication: the filter publishes exactly
+   * the clauses this returns, each on the source `sourceFor` mints for its
+   * key, so every column's own query can skip the one clause that would
+   * narrow the column it lists (ADR-0053).
+   *
+   * @example
+   * clauses: (value, context) => dimensionGridClauses(value, context);
+   */
+  clauses?(
+    value: Value | undefined,
+    context: ClauseSetContext,
+  ): readonly SelectionClause[];
 }
 
-interface ResolvedOptions<Value> {
-  column?: string | false;
-  initialValue?: Value;
+/** The options a filter holds: the author's, with its codec filled in. */
+type ResolvedOptions<Value> = FilterOptions<Value> & {
   serialize(value: Value | undefined): string | undefined;
   deserialize(raw: string): Value;
-  clause?(
-    column: string,
-    value: Value | undefined,
-    context: ClauseOptions,
-  ): SelectionClause;
-}
+};
 
 const defaultSerialize = (value: unknown): string | undefined =>
   value === undefined ? undefined : String(value);
@@ -76,6 +108,38 @@ function defaultClause<Value>(
 ): SelectionClause {
   if (Array.isArray(value)) return clauseList(column, value, context);
   return clausePoint(column, value === "" ? null : value, context);
+}
+
+/**
+ * The clause source a filter mints for one key of a multi-clause value —
+ * one object per key, so that key's clause replaces itself, and tagged
+ * with its owner, so a reader can tell a filter's own clause from a
+ * chart's.
+ */
+class OwnedClauseSource {
+  constructor(readonly owner: object) {}
+}
+
+/** A clause that narrows its clients — what a publish keeps and `isApplied` counts. */
+type PredicatingClause = SelectionClause & {
+  readonly predicate: FilterPredicate;
+};
+
+const isPredicating = (clause: SelectionClause): clause is PredicatingClause =>
+  clause.predicate !== null;
+
+/**
+ * The published set's identity: its predicates' bound forms, order-free so
+ * a value that lists the same picks differently never re-queries.
+ */
+function clausesKey(clauses: readonly PredicatingClause[]): string {
+  return clauses
+    .map(
+      (clause) =>
+        `${clause.predicate.sql}|${JSON.stringify(clause.predicate.params)}`,
+    )
+    .sort()
+    .join("\n");
 }
 
 export class Filter<Value = unknown> {
@@ -95,6 +159,12 @@ export class Filter<Value = unknown> {
    * value precedes any mount effect) is still excluded by it.
    */
   readonly #clients = new Set<QueryClient>();
+  /** One key's skip set — the column query that must escape its own clause. */
+  readonly #clientsByKey = new Map<string, Set<QueryClient>>();
+  /** The source each key's clause publishes under, minted once and kept. */
+  readonly #ownedSources = new Map<string, OwnedClauseSource>();
+  /** The sources whose clause the last publish left in the selection. */
+  #publishedSources: ReadonlySet<ClauseSource> = new Set();
   #value: Value | undefined;
   #lastSerialized: string | undefined;
   #lastClauseKey = "";
@@ -108,6 +178,7 @@ export class Filter<Value = unknown> {
       serialize: opts.serialize ?? defaultSerialize,
       deserialize: opts.deserialize ?? ((raw) => raw as Value),
       clause: opts.clause,
+      clauses: opts.clauses,
     };
     this.#port = port;
     const raw = port.read()?.searchParams.get(id);
@@ -151,16 +222,18 @@ export class Filter<Value = unknown> {
   }
 
   /**
-   * Whether this filter changes what the page shows: a filter on a column
-   * is applied while a predicate of its own is published — a value held
-   * only for display (a silent `normalize`) filters nothing — and a filter
-   * read through `{{params.id}}` alone is applied while it holds a value.
+   * Whether this filter changes what the page shows: a filter that
+   * predicates is applied while a predicate of its own is published — a
+   * value held only for display (a silent `normalize`) filters nothing —
+   * and a filter read through `{{params.id}}` alone is applied while it
+   * holds a value.
    *
    * @example
    * filters.ensure("region").isApplied; // true when the URL has ?region=West
    */
   get isApplied(): boolean {
-    if (this.#opts.column) return this.#lastClauseKey !== "";
+    if (this.#opts.clauses || this.#opts.column)
+      return this.#lastClauseKey !== "";
     return holdsFilterValue(this.#value);
   }
 
@@ -172,8 +245,9 @@ export class Filter<Value = unknown> {
    * consumer's bare `ensure` beat the input's) without writing the URL —
    * evidence's `addOrUpdateFilters` reaches the same end state by recreating
    * the filter. `initialValue` seeds via `setDefault` only when nothing is
-   * held, so a cleared `""`/`[]` never snaps back. A `column`/`clause` swap
-   * on an unchanged value republishes the held clause under the new shape.
+   * held, so a cleared `""`/`[]` never snaps back. A `column`/`clause`/
+   * `clauses` swap on an unchanged value republishes the held clauses under
+   * the new shape.
    */
   configure(opts?: FilterOptions<Value>) {
     if (!opts) return;
@@ -181,6 +255,7 @@ export class Filter<Value = unknown> {
     if (opts.column !== undefined) this.#opts.column = opts.column;
     if (opts.serialize) this.#opts.serialize = opts.serialize;
     if (opts.clause) this.#opts.clause = opts.clause;
+    if (opts.clauses) this.#opts.clauses = opts.clauses;
     if (opts.deserialize) {
       this.#opts.deserialize = opts.deserialize;
       const raw = this.#port.read()?.searchParams.get(this.id);
@@ -190,7 +265,9 @@ export class Filter<Value = unknown> {
       this.setDefault(opts.initialValue);
     }
     if (
-      (opts.column !== undefined || opts.clause !== undefined) &&
+      (opts.column !== undefined ||
+        opts.clause !== undefined ||
+        opts.clauses !== undefined) &&
       Object.is(valueBefore, this.#value)
     ) {
       this.#publish();
@@ -242,16 +319,38 @@ export class Filter<Value = unknown> {
   /**
    * Register a client this filter's clauses must skip under `cross` — the
    * input's own data query (an options or bounds source) so it is never
-   * narrowed by its own pick. Returns the unregister cleanup.
+   * narrowed by its own pick. A `key` registers the client for one key's
+   * clause alone (a grid column's own query); without one it is skipped by
+   * every clause the filter publishes. Returns the unregister cleanup.
    *
    * @example
-   * useEffect(() => filter.registerClient(client), [filter, client]);
+   * useEffect(() => filter.registerClient(client, "region"), [filter, client]);
    */
-  registerClient(client: QueryClient): () => void {
-    this.#clients.add(client);
+  registerClient(client: QueryClient, key?: string): () => void {
+    const keyed = key === undefined ? undefined : this.#keyedClients(key);
+    (keyed ?? this.#clients).add(client);
+    if (!keyed)
+      for (const held of this.#clientsByKey.values()) held.add(client);
     return () => {
-      this.#clients.delete(client);
+      (keyed ?? this.#clients).delete(client);
+      if (!keyed)
+        for (const held of this.#clientsByKey.values()) held.delete(client);
     };
+  }
+
+  /**
+   * Whether this filter published the clause: its own value clause (the
+   * filter is its source) or one of the per-key clauses it minted. The
+   * page bar leaves these out — the filter's own chip names them.
+   *
+   * @example
+   * filter.ownsSource(clause.source); // true for a grid's own clauses
+   */
+  ownsSource(source: ClauseSource): boolean {
+    return (
+      source === this ||
+      (source instanceof OwnedClauseSource && source.owner === this)
+    );
   }
 
   subscribe(listener: () => void): () => void {
@@ -260,26 +359,66 @@ export class Filter<Value = unknown> {
   }
 
   /**
-   * Publish the held value's clause into the page selection — `column:
-   * false` emits `clauseNone`, which only clears. An identical predicate
-   * skips the update entirely: the serialized key stands in for mosaic's
-   * `Param.distinct()`, so a `column: false` keystroke or a same-content
-   * array write never re-queries the selection's clients.
+   * Publish the clauses the held value names into the page selection, as
+   * one delivery: every source the last publish held that this one drops is
+   * cleared, and an identical predicate set skips the update entirely. The
+   * serialized key stands in for mosaic's `Param.distinct()`, so a
+   * `column: false` keystroke or a same-content array write never re-queries
+   * the selection's clients.
    */
   #publish() {
-    const column = this.#opts.column;
-    const clause = column
-      ? (this.#opts.clause ?? defaultClause)(column, this.#value, {
-          source: this,
-          clients: this.#clients,
-        })
-      : clauseNone(this);
-    const key = clause.predicate
-      ? `${clause.predicate.sql}|${JSON.stringify(clause.predicate.params)}`
-      : "";
+    const clauses = this.#clausesFor().filter(isPredicating);
+    const key = clausesKey(clauses);
     if (key === this.#lastClauseKey) return;
     this.#lastClauseKey = key;
-    this.selection.update(clause);
+    const held: ReadonlySet<ClauseSource> = new Set(
+      clauses.map((clause) => clause.source),
+    );
+    const cleared = [...this.#publishedSources]
+      .filter((source) => !held.has(source))
+      .map(clauseNone);
+    this.#publishedSources = held;
+    this.selection.updateAll([...cleared, ...clauses]);
+  }
+
+  /**
+   * The clauses the held value publishes: the factory's set for a value
+   * that narrows several columns, the one clause for a single column, and
+   * nothing for a filter that only parameterizes `{{params.id}}`.
+   */
+  #clausesFor(): readonly SelectionClause[] {
+    const { clauses, clause, column } = this.#opts;
+    if (clauses) {
+      return clauses(this.#value, {
+        sourceFor: (key) => this.#sourceFor(key),
+        clientsFor: (key) => this.#keyedClients(key),
+      });
+    }
+    if (!column) return [];
+    return [
+      (clause ?? defaultClause)(column, this.#value, {
+        source: this,
+        clients: this.#clients,
+      }),
+    ];
+  }
+
+  /** The source `key`'s clause publishes under — minted once, stable after. */
+  #sourceFor(key: string): OwnedClauseSource {
+    const existing = this.#ownedSources.get(key);
+    if (existing) return existing;
+    const created = new OwnedClauseSource(this);
+    this.#ownedSources.set(key, created);
+    return created;
+  }
+
+  /** One key's live skip set, seeded with every client registered without a key. */
+  #keyedClients(key: string): Set<QueryClient> {
+    const existing = this.#clientsByKey.get(key);
+    if (existing) return existing;
+    const created = new Set(this.#clients);
+    this.#clientsByKey.set(key, created);
+    return created;
   }
 
   /** Held-value write shared by `setDefault` and `normalize`; true when it changed. */

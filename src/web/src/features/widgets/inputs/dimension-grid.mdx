@@ -1,0 +1,107 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as DimensionGridStories from "./dimension-grid.stories";
+
+<Meta of={DimensionGridStories} />
+
+# DimensionGrid
+
+`<DimensionGrid>` groups a query by chosen dimensions and shows each dimension as a column of its top values, each with its measure and a bar scaled to that column's top. Picking values narrows the page, the other columns and every widget that lists the grid's `id` in `filters`. The picks persist as one JSON URL parameter.
+
+The reader-facing reference is `docs/pages/filters/dimension-grid.md` (`/filters/dimension-grid` in `bin/biac dev docs`); each example there has a story here.
+
+## Examples
+
+### Group a query by its dimensions
+
+`data` names a ```sql fence the grid aggregates over, and the fence's rows name the dimensions: its text columns, five at most, in result order. Each column's bar is that value's share of the column's top value, so two dimensions with different units never share a scale.
+
+<Canvas
+  of={DimensionGridStories.Success}
+  story={{ inline: false, height: "320px" }}
+/>
+
+### Narrow a widget
+
+A widget lists the grid's `id` in `filters` to be narrowed by the picks: the table below keeps the rows a pick names.
+
+<Canvas
+  of={DimensionGridStories.Narrowed}
+  story={{ inline: false, height: "480px" }}
+/>
+
+### Pick and unpick a value
+
+A pick presses its value and re-queries the other columns under it. The picked column keeps its own values — it excludes only its own picks — so a reader can pick a second value there. A reload opens the page with the picks the URL holds.
+
+<Canvas
+  of={DimensionGridStories.Picked}
+  story={{ inline: false, height: "320px" }}
+/>
+
+<Canvas
+  of={DimensionGridStories.Restored}
+  story={{ inline: false, height: "320px" }}
+/>
+
+### Keep a pick outside the top values
+
+`limit` is how many values a column lists. A picked value outside that count stays in its column, below the top values, so it can always be unpicked.
+
+<Canvas
+  of={DimensionGridStories.Pinned}
+  story={{ inline: false, height: "320px" }}
+/>
+
+### Pick one value per column
+
+`multiple={false}` makes each column a single-pick list: a second click replaces the first value.
+
+<Canvas
+  of={DimensionGridStories.Single}
+  story={{ inline: false, height: "320px" }}
+/>
+
+### Name the dimensions yourself
+
+`dimensions` names the columns to group by, in the order the grid shows them. An authored name needs no text column in the result; a date or a number groups through a cast in the query.
+
+<Canvas
+  of={DimensionGridStories.Authored}
+  story={{ inline: false, height: "320px" }}
+/>
+
+### Measure with an aggregate
+
+`metric` is the aggregate shown beside each value — `count(*)` by default, `sum(amount)` or `count(distinct order_id)` as written. `fmt` formats it. The expression is page-authored SQL, never URL input.
+
+<Canvas
+  of={DimensionGridStories.Measured}
+  story={{ inline: false, height: "320px" }}
+/>
+
+### The URL and a reload
+
+The whole state is one URL parameter, `?<id>={"island":["Dream"]}`, and the grid deletes it once nothing is picked. A dimension key the page no longer offers is dropped once the rows load.
+
+### The value a parameter reads
+
+`{{params.<id>}}` binds the JSON object of picks, not a SQL value, so a comparison against a column never matches. Consume the picks through `filters`.
+
+## States
+
+A fence whose rows offer no text column, and no authored `dimensions`, leaves nothing to group by.
+
+<Canvas
+  of={DimensionGridStories.NoDimensions}
+  story={{ inline: false, height: "220px" }}
+/>
+
+<Canvas
+  of={DimensionGridStories.Loading}
+  story={{ inline: false, height: "280px" }}
+/>
+
+<Canvas
+  of={DimensionGridStories.QueryError}
+  story={{ inline: false, height: "220px" }}
+/>

@@ -4,10 +4,11 @@ import { join } from "node:path";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
 
 // The shipped example: every page but pages/nested/allocation.md names an
-// icon, so the sidebar draws 9 of its 10 links with a glyph.
+// icon, so the sidebar draws 13 of its 14 links with a glyph.
 const LINK_NAMES = [
   "Orders overview",
   "Cross-filter at scale",
+  "Dimension grid",
   "Orders dashboard",
   "Printable report",
   "Quarterly review",
@@ -40,7 +41,7 @@ test("each page's front-matter icon shows, decorative, before its sidebar link's
   expect((await links.allTextContents()).sort()).toEqual(
     [...LINK_NAMES].sort(),
   );
-  await expect(links.locator("svg")).toHaveCount(12);
+  await expect(links.locator("svg")).toHaveCount(13);
   await expect(links.locator('svg:not([aria-hidden="true"])')).toHaveCount(0);
   // Located by text, so an icon that leaked into the name would show here.
   await expect(links.filter({ hasText: "Weekly review" })).toHaveAccessibleName(
