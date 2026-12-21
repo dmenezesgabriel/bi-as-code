@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   CLEAR_FILTER_TOOL,
+  CONSOLE_TOOLS,
   LIST_FILTERS_TOOL,
   LIST_TABLES_TOOL,
   OPEN_PAGE_TOOL,
   PAGE_CONTROL_TOOLS,
   PAGINATE_TABLE_TOOL,
+  READ_CONSOLE_TOOL,
   RELOAD_PAGE_TOOL,
   RESET_FILTERS_TOOL,
+  RUN_CONSOLE_QUERY_TOOL,
   SEARCH_PAGES_TOOL,
+  SET_CONSOLE_SQL_TOOL,
   SET_FILTER_TOOL,
   SORT_TABLE_TOOL,
   parsePageControlParams,
@@ -87,6 +91,52 @@ describe("parsePageControlParams", () => {
     expect(() =>
       parsePageControlParams(SET_FILTER_TOOL, { id: "region" }),
     ).toThrow(/set_filter value undefined; expected a string/);
+  });
+});
+
+describe("the console tool definitions", () => {
+  it("registers the three console tools in set-run-read order", () => {
+    expect(CONSOLE_TOOLS.map((tool) => tool.name)).toEqual([
+      "set_console_sql",
+      "run_console_query",
+      "read_console",
+    ]);
+    for (const tool of CONSOLE_TOOLS)
+      expect(tool.description.length).toBeGreaterThan(0);
+  });
+
+  it("stays out of the page-control tools, which the page alone answers", () => {
+    for (const tool of CONSOLE_TOOLS) {
+      expect(
+        PAGE_CONTROL_TOOLS.map((definition) => definition.name),
+      ).not.toContain(tool.name);
+    }
+  });
+
+  it("declares one required statement and two tools that take no input", () => {
+    expect(SET_CONSOLE_SQL_TOOL.inputSchema).toEqual({
+      type: "object",
+      properties: { sql: { type: "string", description: expect.any(String) } },
+      required: ["sql"],
+      additionalProperties: false,
+    });
+    for (const tool of [RUN_CONSOLE_QUERY_TOOL, READ_CONSOLE_TOOL]) {
+      expect(tool.inputSchema).toEqual({
+        type: "object",
+        properties: {},
+        required: [],
+        additionalProperties: false,
+      });
+    }
+  });
+
+  it("accepts the statement the console's editor holds, empty one included", () => {
+    expect(
+      parsePageControlParams(SET_CONSOLE_SQL_TOOL, { sql: "select 1" }),
+    ).toEqual({ sql: "select 1" });
+    expect(parsePageControlParams(SET_CONSOLE_SQL_TOOL, { sql: "" })).toEqual({
+      sql: "",
+    });
   });
 });
 
