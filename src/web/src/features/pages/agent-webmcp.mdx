@@ -10,24 +10,31 @@ A biac page registers one tool per interactive control through `document.modelCo
 
 ## Tools
 
-| Tool             | Input                                                         | Returns                                                                |
-| ---------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `list_pages`     | none                                                          | `{ pages: [{ route, title }] }`                                        |
-| `open_page`      | `{ route }`                                                   | `{ route }` after the tab navigates                                    |
-| `reload_page`    | none                                                          | `{ route }`, then the tab reloads                                      |
-| `list_filters`   | none                                                          | `{ filters: [{ id, serializedValue?, applied }] }`                     |
-| `set_filter`     | `{ id, value }`                                               | `{ filters }` after the page, charts and URL update                    |
-| `clear_filter`   | `{ id }`                                                      | `{ filters }` after that filter clears                                 |
-| `reset_filters`  | none                                                          | `{ filters }` after every filter, input and chart selection clears     |
-| `list_tables`    | none                                                          | `{ tables: [{ id, name, columns, sort, page, pageCount, rowCount }] }` |
-| `sort_table`     | `{ table, column, direction }`, direction `asc`/`desc`/`none` | `{ table }` after the sort; any sort returns to page 1                 |
-| `paginate_table` | `{ table, page }`, a 1-based page                             | `{ table }` after the pager moves                                      |
-| `read_chrome`    | none                                                          | `{ theme, language?, languages }`                                      |
-| `set_theme`      | `{ mode }`, `light` or `dark`                                 | `{ theme, language?, languages }` after the mode applies and persists  |
-| `set_language`   | `{ language }` from `read_chrome`                             | `{ theme, language?, languages }` after the page renders in it         |
-| `search_pages`   | `{ query }`; `""` clears the box                              | `{ query, results: [{ route, title }] }` ranked                        |
+| Tool                | Input                                                         | Returns                                                                |
+| ------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `list_pages`        | none                                                          | `{ pages: [{ route, title }] }`                                        |
+| `open_page`         | `{ route }`                                                   | `{ route }` after the tab navigates                                    |
+| `reload_page`       | none                                                          | `{ route }`, then the tab reloads                                      |
+| `list_filters`      | none                                                          | `{ filters: [{ id, serializedValue?, applied }] }`                     |
+| `set_filter`        | `{ id, value }`                                               | `{ filters }` after the page, charts and URL update                    |
+| `clear_filter`      | `{ id }`                                                      | `{ filters }` after that filter clears                                 |
+| `reset_filters`     | none                                                          | `{ filters }` after every filter, input and chart selection clears     |
+| `list_tables`       | none                                                          | `{ tables: [{ id, name, columns, sort, page, pageCount, rowCount }] }` |
+| `sort_table`        | `{ table, column, direction }`, direction `asc`/`desc`/`none` | `{ table }` after the sort; any sort returns to page 1                 |
+| `paginate_table`    | `{ table, page }`, a 1-based page                             | `{ table }` after the pager moves                                      |
+| `read_chrome`       | none                                                          | `{ theme, language?, languages }`                                      |
+| `set_theme`         | `{ mode }`, `light` or `dark`                                 | `{ theme, language?, languages }` after the mode applies and persists  |
+| `set_language`      | `{ language }` from `read_chrome`                             | `{ theme, language?, languages }` after the page renders in it         |
+| `search_pages`      | `{ query }`; `""` clears the box                              | `{ query, results: [{ route, title }] }` ranked                        |
+| `set_console_sql`   | `{ sql }`, the whole statement                                | `{ sql, tables, status }` after the console's editor holds it          |
+| `run_console_query` | none                                                          | `{ sql, tables, status, columns?, rows?, truncated?, error? }`         |
+| `read_console`      | none                                                          | `{ sql, tables, status, columns?, rows?, truncated?, error? }`         |
 
 `set_language` registers only when the project declares two or more languages.
+
+## The query console
+
+The console at `/__biac/console/` registers `set_console_sql`, `run_console_query` and `read_console` beside the tools its result grid registers as a table. They exist only under `biac dev`: `biac build`, `biac preview` and `biac serve` have no console route. `status` is `empty`, `running`, `rows` with `columns`, `rows` and `truncated`, or `error` with the engine's message or the refusal that named the statement; rows and an error never arrive together.
 
 ## Scope and lifecycle
 

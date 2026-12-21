@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { consoleWebMcpTools } from "../console/console-webmcp-tools";
 import { filtersWithRegion } from "../filters/filter-tool.fixture";
 import { chromeWebMcpTools } from "./chrome-webmcp-tools";
 import { filterWebMcpTools } from "./filter-webmcp-tools";
@@ -26,7 +27,11 @@ function readGuide(): string {
   );
 }
 
-/** Every tool the mounted page registers, built from the fakes the unit tests use. */
+/**
+ * Every tool a mounted page registers, built from the fakes the unit tests
+ * use. The console's three register only on its dev-only route, and the guide
+ * documents them beside the tools every page lights up.
+ */
 function registeredTools(): readonly WebMcpTool[] {
   const registry = createTableControlRegistry();
   registry.register(new FakeTableControl("order_detail"));
@@ -44,6 +49,7 @@ function registeredTools(): readonly WebMcpTool[] {
       }),
     ),
     ...searchWebMcpTools(new FakeSearchPort()),
+    ...consoleWebMcpTools(() => undefined),
   ];
 }
 

@@ -17,13 +17,15 @@ keywords:
     language,
     search,
     navigation,
+    console,
+    sql,
     accessibility,
   ]
 ---
 
 # Operate a page from an in-browser agent (WebMCP)
 
-A biac page registers one tool per interactive control through the browser's WebMCP API, so an agent running in the page's own browser can list the filters, set one, sort a table, switch the theme or language, search the site and navigate. Each call changes the page exactly as the visible control does. The tools belong to the page, not to a server: they work under `biac dev`, `biac preview`, `biac serve` and a static `build/` alike.
+A biac page registers one tool per interactive control through the browser's WebMCP API, so an agent running in the page's own browser can list the filters, set one, sort a table, switch the theme or language, search the site and navigate. Each call changes the page exactly as the visible control does. The tools belong to the page, not to a server: they work under `biac dev`, `biac preview`, `biac serve` and a static `build/` alike. The query console's three are the exception — they exist only under `biac dev`, because the console does.
 
 The dev server's own tools are a different surface, for an agent on the same machine: see [Drive biac dev from an agent (MCP)](/ship/agent-mcp).
 
@@ -37,22 +39,25 @@ Tools are built from the state the visible controls already use: the filter coll
 
 ## Tools
 
-| Tool             | Input                                                                         | Returns                                                                                             |
-| ---------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `list_pages`     | none                                                                          | JSON `{ pages: [{ route, title }] }` for the pages the sidebar links                                |
-| `open_page`      | `{ route }` — a route such as `"/weekly-review"`                              | JSON `{ route }` after the tab navigates                                                            |
-| `reload_page`    | none                                                                          | JSON `{ route }` for the current route, then the tab reloads                                        |
-| `list_filters`   | none                                                                          | JSON `{ filters: [{ id, serializedValue?, applied }] }`                                             |
-| `set_filter`     | `{ id, value }` — a filter id and its URL-param value                         | JSON `{ filters }` after the page, charts and URL update                                            |
-| `clear_filter`   | `{ id }` — a filter id from `list_filters`                                    | JSON `{ filters }` after that filter clears and its URL param goes                                  |
-| `reset_filters`  | none                                                                          | JSON `{ filters }` after every filter, input and chart selection clears                             |
-| `list_tables`    | none                                                                          | JSON `{ tables: [{ id, name, columns, sort, page, pageCount, rowCount }] }` for every mounted table |
-| `sort_table`     | `{ table, column, direction }` — `direction` is `"asc"`, `"desc"` or `"none"` | JSON `{ table }` after the sort; any sort returns to page 1                                         |
-| `paginate_table` | `{ table, page }` — a 1-based page from `list_tables`                         | JSON `{ table }` after the pager moves                                                              |
-| `read_chrome`    | none                                                                          | JSON `{ theme, language?, languages }` for the page's reader-facing settings                        |
-| `set_theme`      | `{ mode }` — `"light"` or `"dark"`                                            | JSON `{ theme, language?, languages }` after the mode applies and persists for this reader          |
-| `set_language`   | `{ language }` — a code from `read_chrome`'s `languages`                      | JSON `{ theme, language?, languages }` after the page renders in it and writes the URL              |
-| `search_pages`   | `{ query }` — text; `""` clears the box                                       | JSON `{ query, results: [{ route, title }] }` ranked; open one with `open_page`                     |
+| Tool                | Input                                                                         | Returns                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `list_pages`        | none                                                                          | JSON `{ pages: [{ route, title }] }` for the pages the sidebar links                                |
+| `open_page`         | `{ route }` — a route such as `"/weekly-review"`                              | JSON `{ route }` after the tab navigates                                                            |
+| `reload_page`       | none                                                                          | JSON `{ route }` for the current route, then the tab reloads                                        |
+| `list_filters`      | none                                                                          | JSON `{ filters: [{ id, serializedValue?, applied }] }`                                             |
+| `set_filter`        | `{ id, value }` — a filter id and its URL-param value                         | JSON `{ filters }` after the page, charts and URL update                                            |
+| `clear_filter`      | `{ id }` — a filter id from `list_filters`                                    | JSON `{ filters }` after that filter clears and its URL param goes                                  |
+| `reset_filters`     | none                                                                          | JSON `{ filters }` after every filter, input and chart selection clears                             |
+| `list_tables`       | none                                                                          | JSON `{ tables: [{ id, name, columns, sort, page, pageCount, rowCount }] }` for every mounted table |
+| `sort_table`        | `{ table, column, direction }` — `direction` is `"asc"`, `"desc"` or `"none"` | JSON `{ table }` after the sort; any sort returns to page 1                                         |
+| `paginate_table`    | `{ table, page }` — a 1-based page from `list_tables`                         | JSON `{ table }` after the pager moves                                                              |
+| `read_chrome`       | none                                                                          | JSON `{ theme, language?, languages }` for the page's reader-facing settings                        |
+| `set_theme`         | `{ mode }` — `"light"` or `"dark"`                                            | JSON `{ theme, language?, languages }` after the mode applies and persists for this reader          |
+| `set_language`      | `{ language }` — a code from `read_chrome`'s `languages`                      | JSON `{ theme, language?, languages }` after the page renders in it and writes the URL              |
+| `search_pages`      | `{ query }` — text; `""` clears the box                                       | JSON `{ query, results: [{ route, title }] }` ranked; open one with `open_page`                     |
+| `set_console_sql`   | `{ sql }` — the whole statement the console's editor should hold              | JSON `{ sql, tables, status }` after the editor holds it; it does not run                           |
+| `run_console_query` | none                                                                          | JSON `{ sql, tables, status, columns?, rows?, truncated?, error? }` after the console's Run settles |
+| `read_console`      | none                                                                          | JSON `{ sql, tables, status, columns?, rows?, truncated?, error? }` for the console as it stands    |
 
 Each table's `columns` are `{ id, title }` in header order, and only those columns can be sorted by. `set_language` registers only when the project declares two or more languages.
 
@@ -61,6 +66,12 @@ Each table's `columns` are `{ id, title }` in header order, and only those colum
 The mounted page owns its tools. Navigating unregisters the tools of the page being left and registers the tools of the page being entered, so `list_filters` after `open_page` reports the new page's filters rather than the old ones.
 
 Filters are written to the URL in the same URL-param form `set_filter` takes, so a call survives a reload and can be shared as a link. A sort and a page are local to the open table and reset when the page reloads. The theme choice persists for this reader; the language choice is written to the page URL.
+
+## The query console
+
+The console at `/__biac/console/` registers `set_console_sql`, `run_console_query` and `read_console` beside the tools the result grid registers as a table. They exist only under `biac dev`: `biac build`, `biac preview` and `biac serve` have no console route, so a built report lights up none of them.
+
+`status` is `"empty"` before a statement runs, `"running"` while one is in flight, `"rows"` with `columns`, `rows` and `truncated`, or `"error"` with the engine's message or the refusal that named the statement. Rows and an error never arrive together. A statement that writes is refused before DuckDB sees it, as it is for a person pressing Run, and the editor keeps it so it can be corrected.
 
 ## What a call refuses
 
