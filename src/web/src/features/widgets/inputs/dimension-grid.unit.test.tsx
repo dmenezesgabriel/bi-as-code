@@ -233,6 +233,14 @@ describe("DimensionGrid — cascade", () => {
 });
 
 describe("DimensionGrid — faces", () => {
+  it("marks its root so a sweep can count the grids a page draws", async () => {
+    renderGrid();
+
+    await valueButton("Region", "West");
+
+    expect(document.querySelectorAll("[data-dimension-grid]")).toHaveLength(1);
+  });
+
   it("says so when the fence's rows offer no dimension", async () => {
     renderGrid({}, { db: gridDb([{ amount: 1 }]) });
 

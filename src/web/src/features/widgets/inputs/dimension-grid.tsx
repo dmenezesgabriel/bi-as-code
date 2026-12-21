@@ -85,7 +85,7 @@ export function DimensionGrid(props: DimensionGridProps): ReactElement {
   const result = useQueryResults()[props.data];
   const face = gridFace(props.data, result, scope);
   return (
-    <div>
+    <div data-dimension-grid>
       <GridHeading title={props.title} subtitle={props.subtitle} />
       <GridBody face={face} fmt={props.fmt} scope={scope} />
     </div>

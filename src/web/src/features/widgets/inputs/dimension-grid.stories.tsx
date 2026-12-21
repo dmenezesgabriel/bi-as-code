@@ -10,6 +10,7 @@ import {
   withPageFilters,
   withQueryData,
 } from "../../../../.storybook/decorators";
+import { Table } from "../table/table";
 import { DimensionGrid } from "./dimension-grid";
 import type { DimensionGridProps } from "./types";
 
@@ -71,6 +72,22 @@ function pinnedDb(): FakeDuckDb {
   });
 }
 
+/** The narrowed case: the fence answers the table with the rows a pick leaves. */
+function narrowedDb(): FakeDuckDb {
+  return FakeDuckDb.withRowsWhen(FENCE_ROWS, (sql, params) => {
+    if (sql.includes('"region" as dimension_value')) return REGION_COLUMN;
+    if (sql.includes('"channel" as dimension_value')) {
+      return params.includes("West") ? WEST_CHANNELS : CHANNEL_COLUMN;
+    }
+    return params.includes("West")
+      ? FENCE_ROWS.filter((row) => row.region === "West")
+      : FENCE_ROWS;
+  });
+}
+
+/** The narrow story's port, read by its play to prove the URL write. */
+const narrowedPort = new FakeFilterUrlPort("");
+
 /** The grid's wiring, with a fresh URL port the story's play may read. */
 function gridDecorators(
   port: FakeFilterUrlPort,
@@ -101,6 +118,31 @@ export const Success: Story = {
       await within(region).findByRole("button", { name: /^West/ }),
     ).toBeVisible();
     await expect(canvas.getByRole("group", { name: "Channel" })).toBeVisible();
+  },
+};
+
+/** A grid and a table naming its id: a pick narrows the table under the same value. */
+export const Narrowed: Story = {
+  decorators: [
+    withQueryData([LINES], narrowedDb()),
+    withPageFilters(narrowedPort),
+  ],
+  render: (args) => (
+    <>
+      <DimensionGrid {...args} />
+      <Table data="lines" filters="lines" />
+    </>
+  ),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findAllByRole("row")).toHaveLength(5);
+
+    await userEvent.click(await canvas.findByRole("button", { name: /^West/ }));
+
+    await waitFor(() => expect(canvas.getAllByRole("row")).toHaveLength(2));
+    await expect(canvas.getByRole("row", { name: /West/ })).toBeVisible();
+    expect(narrowedPort.written.at(-1)?.searchParams.get("lines")).toBe(
+      '{"region":["West"]}',
+    );
   },
 };
 
@@ -180,6 +222,31 @@ export const Pinned: Story = {
     await expect(
       within(region).getByRole("button", { name: "Clear Region" }),
     ).toBeVisible();
+  },
+};
+
+/** Authored dimensions: the grid groups by the named columns in the authored order. */
+export const Authored: Story = {
+  args: { dimensions: ["channel", "region"] },
+  decorators: gridDecorators(new FakeFilterUrlPort("")),
+  play: async ({ canvas }) => {
+    const columns = await canvas.findAllByRole("group");
+
+    expect(columns.map((column) => column.getAttribute("aria-label"))).toEqual([
+      "Channel",
+      "Region",
+    ]);
+  },
+};
+
+/** An authored metric and its format: every value shows the aggregate as `fmt` writes it. */
+export const Measured: Story = {
+  args: { metric: "sum(amount)", fmt: "usd" },
+  decorators: gridDecorators(new FakeFilterUrlPort("")),
+  play: async ({ canvas }) => {
+    const west = await canvas.findByRole("button", { name: /^West/ });
+
+    expect(west.textContent).toContain("$46");
   },
 };
 

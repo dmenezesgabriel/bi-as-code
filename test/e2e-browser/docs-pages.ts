@@ -349,6 +349,17 @@ export const WIDGET_PAGES: readonly WidgetPage[] = [
     ],
   },
   {
+    route: "/filters/dimension-grid",
+    file: "pages/filters/dimension-grid.md",
+    drawn: [
+      {
+        tag: /<DimensionGrid\b/g,
+        live: (page) => page.locator("main [data-dimension-grid]"),
+      },
+      { tag: /<Table\b/g, live: resultTables },
+    ],
+  },
+  {
     route: "/filters/filter-bar",
     file: "pages/filters/filter-bar.md",
     drawn: [
