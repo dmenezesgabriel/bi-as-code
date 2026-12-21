@@ -1,11 +1,6 @@
 import { RUN_QUERY_DEFAULT_LIMIT, RUN_QUERY_MAX_LIMIT } from "@contract/agent";
+import type { ReadOnlyQuery } from "../data/limited-query";
 import { singleReadOnlyStatement } from "./read-only-sql";
-
-/** Validated `run_query` arguments: one read-only statement and its row limit. */
-export interface ReadOnlyQuery {
-  readonly sql: string;
-  readonly limit: number;
-}
 
 /**
  * Parses untrusted `run_query` params into one read-only statement and an

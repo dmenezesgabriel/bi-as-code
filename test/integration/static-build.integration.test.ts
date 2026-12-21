@@ -230,7 +230,7 @@ describe("biac build", () => {
       "biac:agent-request",
       "biac:agent-response",
       "biac:agent-ready",
-      "__biac_agent_query",
+      "__biac_limited_query",
     ]) {
       expect(buildFilesContaining(outDir, needle)).toEqual([]);
     }
