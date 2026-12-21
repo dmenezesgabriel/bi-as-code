@@ -134,6 +134,20 @@ describe("ConsolePage", () => {
     expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
   });
 
+  it("keeps the caret where the reader types, closing a bracket as typed", () => {
+    // Arrange
+    renderConsole(new CannedDuckDb(REGIONS));
+
+    // Act
+    typeStatement("select count(*) from orders");
+
+    // Assert — a rewritten buffer would land the caret after the closing
+    // bracket, turning `count(*)` into `count()*)`.
+    expect(mountedView("SQL statement").state.doc.toString()).toBe(
+      "select count(*) from orders",
+    );
+  });
+
   it("runs the statement the editor holds and shows the engine's rows", async () => {
     // Arrange
     const { db } = renderConsole(new CannedDuckDb(REGIONS));

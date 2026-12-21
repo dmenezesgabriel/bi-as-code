@@ -123,13 +123,17 @@ export function CodeEditor({
 
   // The only way into the buffer from outside: `doc` seeds it once and a
   // re-render must not clobber typing. One transaction, so undo restores what
-  // was replaced, exactly as a paste over a selection of all would.
+  // was replaced, exactly as a paste over a selection of all would. Text the
+  // buffer already holds is not a replacement: the console writes its own
+  // statement back on every edit, and a rewrite would move the caret to the
+  // end mid-word and defeat the editor's bracket auto-close.
   useImperativeHandle(
     ref,
     () => ({
       replaceDocument: (text: string) => {
         const view = viewRef.current;
         if (view === null) return;
+        if (view.state.doc.toString() === text) return;
         view.dispatch({
           changes: { from: 0, to: view.state.doc.length, insert: text },
           selection: { anchor: text.length },

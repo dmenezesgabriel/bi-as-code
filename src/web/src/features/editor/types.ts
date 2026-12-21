@@ -7,7 +7,11 @@ import type { Extension } from "@codemirror/state";
  * transaction, as pasting over a selection of all is.
  */
 export interface CodeEditorHandle {
-  /** Replaces the whole document and leaves the cursor at its end. */
+  /**
+   * Replaces the whole document and leaves the cursor at its end; a no-op
+   * when the buffer already holds `text`, so a surface that writes back the
+   * statement it just read keeps the caret a reader is typing at.
+   */
   replaceDocument(text: string): void;
 }
 
