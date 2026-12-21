@@ -33,6 +33,17 @@ const uninstallAgentBridge = import.meta.hot
   : undefined;
 import.meta.hot?.dispose(() => uninstallAgentBridge?.());
 
+// The query console is a dev-only route, and this fold is what keeps it out
+// of every build: with `import.meta.hot` gone, no loader reaches the router
+// and the page's module — with the editor and the table it renders — never
+// enters a bundle.
+const loadConsole = import.meta.hot
+  ? () =>
+      import("./features/console/console-page").then(
+        (module) => module.ConsolePage,
+      )
+  : undefined;
+
 // A dynamic import, so the search documents are their own chunk, fetched
 // when a reader first focuses the sidebar's search box.
 const loadSearchDocuments = () =>
@@ -53,6 +64,7 @@ export const router = buildPageRouter(
   warmDuckDb,
   undefined,
   import.meta.hot ? registerPageFilters : undefined,
+  loadConsole,
 );
 
 const uninstallPageRouter = import.meta.hot

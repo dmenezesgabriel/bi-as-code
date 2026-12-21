@@ -8,6 +8,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { FakeDuckDb } from "../src/features/data/fake-duckdb";
+import type { DuckDbService } from "../src/features/data/data-service";
 import type { Row } from "../src/features/data/types";
 import { DuckDbProvider } from "../src/features/data/runtime";
 import { FakeFilterUrlPort } from "../src/features/filters/fake-url-port";
@@ -69,7 +70,7 @@ function buildStubRouter(
  * @example
  * decorators: [withDataRuntime(new FakeDuckDb())]
  */
-export function withDataRuntime(fake: FakeDuckDb): Decorator {
+export function withDataRuntime(fake: DuckDbService): Decorator {
   return (Story) => (
     <DuckDbProvider db={fake}>
       <Story />

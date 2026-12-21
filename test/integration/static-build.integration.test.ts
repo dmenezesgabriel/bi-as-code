@@ -117,6 +117,9 @@ describe("biac build", () => {
     // The manifest's dev-only HMR accept list spells page ids out as
     // literals; their absence proves the `import.meta.hot` block was dropped.
     expect(assetsContaining(outDir, "virtual:biac-page/")).toEqual([]);
+    // The dev-only query console is gated the same way, and this string lives
+    // only in its page: no console chunk may reach a build.
+    expect(assetsContaining(outDir, "No statement has run.")).toEqual([]);
   }, 120_000);
 
   it("keeps the entry chunk within its budget and the heavy libraries in their own chunks", async () => {

@@ -30,7 +30,7 @@ const WEB_UNIT_DOM_TESTS = [
   "src/web/src/features/data/duckdb-live.unit.test.ts",
   "src/web/src/features/data/register-source.unit.test.ts",
   "src/web/src/features/editor/page-source-language.unit.test.ts",
-  "src/web/src/features/editor/save-keymap.unit.test.ts",
+  "src/web/src/features/editor/editor-keymap.unit.test.ts",
   "src/web/src/features/filters/filter-url-port.unit.test.ts",
   "src/web/src/features/filters/settled-result.unit.test.ts",
   "src/web/src/features/widgets/charts/css-token-reader.unit.test.ts",

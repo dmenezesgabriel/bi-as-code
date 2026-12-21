@@ -14,8 +14,12 @@ export type CodeEditorProps = {
   language?: () => Extension;
   /** Called with the whole document after every edit. */
   onChange?: (doc: string) => void;
-  /** Called with the whole document on `Mod-s`. */
-  onSave: (doc: string) => void;
+  /** Called with the whole document on `Mod-s`. A surface with nothing to
+   * save passes none and the key stays the browser's. */
+  onSave?: (doc: string) => void;
+  /** Called with the whole document on `Mod-Enter` — the run key of a
+   * surface that executes what it holds, such as the query console. */
+  onRun?: (doc: string) => void;
 };
 
 /**

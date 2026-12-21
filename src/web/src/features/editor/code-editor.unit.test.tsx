@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { EditorView } from "@codemirror/view";
+import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { ThemeModeProvider } from "../chrome/theme-mode";
 import type { ThemeMode } from "../chrome/theme";
 import { CodeEditor } from "./code-editor";
 import { syntaxNodeNames } from "./editor-test-syntax";
-import { mountedView, pressModS } from "./editor-test-view";
+import { mountedView, pressModEnter, pressModS } from "./editor-test-view";
 import { sqlLanguage } from "./sql-language";
 import type { CodeEditorProps } from "./types";
 
@@ -78,6 +78,37 @@ describe("CodeEditor", () => {
     expect(view).toBe(viewBefore);
     expect(view.state.facet(EditorView.darkTheme)).toBe(true);
     expect(view.state.doc.toString()).toBe("edited # Orders\n");
+  });
+
+  it("runs the document on Mod-Enter when the surface gives onRun", () => {
+    // Arrange
+    const onRun = vi.fn();
+    render(editorUnder("light", { onRun }));
+
+    // Act
+    pressModEnter(mountedView(LABEL));
+
+    // Assert
+    expect(onRun).toHaveBeenCalledExactlyOnceWith("# Orders\n");
+  });
+
+  it("claims no Mod-s when the surface has nothing to save", () => {
+    // Arrange
+    render(editorUnder("light", { onSave: undefined }));
+
+    // Act
+    const handled = runScopeHandlers(
+      mountedView(LABEL),
+      new KeyboardEvent("keydown", {
+        key: "s",
+        ctrlKey: true,
+        cancelable: true,
+      }),
+      "editor",
+    );
+
+    // Assert
+    expect(handled).toBe(false);
   });
 
   it("highlights with the language it is given", () => {

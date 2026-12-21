@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -35,7 +35,9 @@ import type {
   LoadablePageEntry,
   PageLayout,
   PageModule,
+  SqlTableMap,
 } from "./types";
+import type { ConsolePageProps } from "../console/types";
 
 function pageEntry(
   route: string,
@@ -141,6 +143,8 @@ function renderRouter(
   languages?: DeclaredLanguages,
   reloadPage?: () => void,
   registerPageFilters?: (filters: Filters) => () => void,
+  warmTables?: (tables: SqlTableMap) => void,
+  loadConsole?: () => Promise<ComponentType<ConsolePageProps>>,
 ) {
   const router = buildPageRouter(
     entries,
@@ -151,9 +155,10 @@ function renderRouter(
     dataUpdates?.subscription,
     languages,
     undefined,
-    undefined,
+    warmTables,
     reloadPage,
     registerPageFilters,
+    loadConsole,
   );
   const app = <RouterProvider router={router} />;
   render(db ? <DuckDbProvider db={db}>{app}</DuckDbProvider> : app);
@@ -783,6 +788,136 @@ describe("buildPageRouter edit mode", () => {
     expect(await screen.findByText("new body")).toBeInTheDocument();
     expect(mountedView("Page source")).toBe(viewBefore);
     expect(router.state.location.searchStr).toBe("?region=West&edit=true");
+  });
+
+  it("offers the Edit link on a page's route", async () => {
+    // Arrange / Act
+    renderRouter(pages, "/nested", navTree, site, undefined, editorPort());
+
+    // Assert
+    expect(await screen.findByText("nested body")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Edit" })).toBeInTheDocument();
+  });
+
+  it("offers no Edit link on the console route, which has no source", async () => {
+    // Arrange / Act
+    renderRouter(
+      pages,
+      "/__biac/console/",
+      navTree,
+      site,
+      undefined,
+      editorPort(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async () => () => <p>console body</p>,
+    );
+
+    // Assert
+    expect(await screen.findByText("console body")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+  });
+});
+
+describe("buildPageRouter query console", () => {
+  const consoleBody: ComponentType<ConsolePageProps> = ({ tables }) => (
+    <p>console body {tables.join(",")}</p>
+  );
+  const loadConsole = async () => consoleBody;
+
+  it("renders the console at its route when the dev server passes one", async () => {
+    // Arrange / Act
+    renderRouter(
+      pages,
+      "/__biac/console/",
+      navTree,
+      site,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      loadConsole,
+    );
+
+    // Assert
+    expect(await screen.findByText(/console body/)).toBeInTheDocument();
+  });
+
+  it("renders the not-found page at that route in a build, which passes none", async () => {
+    // Arrange / Act
+    renderRouter(pages, "/__biac/console/");
+
+    // Assert
+    expect(
+      await screen.findByRole("heading", { name: "Page not found" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hands the console every table the project and its pages declare", async () => {
+    // Arrange
+    const ordersPage: LoadablePageEntry = {
+      ...pageEntry("/orders", async () => textPage("o", "O")),
+      sqlTables: { orders: "data/orders.parquet" },
+    };
+
+    // Act
+    renderRouter(
+      [...pages, ordersPage],
+      "/__biac/console/",
+      navTree,
+      { ...site, sqlTables: { shared: "data/shared.parquet" } },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      loadConsole,
+    );
+
+    // Assert
+    expect(
+      await screen.findByText("console body orders,shared"),
+    ).toBeInTheDocument();
+  });
+
+  it("registers those tables before the console's module loads", async () => {
+    // Arrange
+    const events: string[] = [];
+    const ordersPage: LoadablePageEntry = {
+      ...pageEntry("/orders", async () => textPage("o", "O")),
+      sqlTables: { orders: "data/orders.parquet" },
+    };
+
+    // Act
+    renderRouter(
+      [ordersPage],
+      "/__biac/console/",
+      navTree,
+      site,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (tables) => events.push(`warm ${Object.keys(tables).sort().join(",")}`),
+      async () => {
+        events.push("load");
+        return consoleBody;
+      },
+    );
+
+    // Assert
+    await screen.findByText(/console body/);
+    expect(events).toEqual(["warm orders", "load"]);
   });
 });
 

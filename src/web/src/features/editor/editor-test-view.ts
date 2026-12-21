@@ -12,8 +12,20 @@ export function mountedView(label: string): EditorView {
 
 /** Fires `Mod-s` through the view's keymaps, as a real keypress would. */
 export function pressModS(view: EditorView): void {
-  const event = new KeyboardEvent("keydown", { key: "s", ctrlKey: true });
-  runScopeHandlers(view, event, "editor");
+  pressModKey(view, "s");
+}
+
+/** Fires `Mod-Enter` through the view's keymaps, as a real keypress would. */
+export function pressModEnter(view: EditorView): void {
+  pressModKey(view, "Enter");
+}
+
+function pressModKey(view: EditorView, key: string): void {
+  runScopeHandlers(
+    view,
+    new KeyboardEvent("keydown", { key, ctrlKey: true }),
+    "editor",
+  );
 }
 
 /**

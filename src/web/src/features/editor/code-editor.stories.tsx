@@ -147,6 +147,10 @@ const SAVE_CHORD = /Mac/.test(navigator.platform)
   ? "{Meta>}s{/Meta}"
   : "{Control>}s{/Control}";
 
+const RUN_CHORD = /Mac/.test(navigator.platform)
+  ? "{Meta>}{Enter}{/Meta}"
+  : "{Control>}{Enter}{/Control}";
+
 /** A widget typed self-closed stays that way; one left open is closed. */
 export const SelfClosedWidget: Story = {
   args: { doc: "" },
@@ -175,5 +179,16 @@ export const SaveKeybinding: Story = {
     await expect(args.onChange).toHaveBeenLastCalledWith("# Orders Weekly");
     await expect(args.onSave).toHaveBeenCalledTimes(1);
     await expect(args.onSave).toHaveBeenCalledWith("# Orders Weekly");
+  },
+};
+
+/** A surface with a run key — the query console — hands its statement to
+ * onRun on `Mod-Enter`, which wins over `basicSetup`'s blank-line binding. */
+export const RunKeybinding: Story = {
+  args: { doc: "select 1", onRun: fn() },
+  play: async ({ args, canvas }) => {
+    await focusEditor(canvas.getByRole("textbox", { name: LABEL }));
+    await userEvent.keyboard(RUN_CHORD);
+    await expect(args.onRun).toHaveBeenCalledWith("select 1");
   },
 };
