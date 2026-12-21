@@ -4,7 +4,9 @@ import { EditorView } from "@codemirror/view";
 import { ThemeModeProvider } from "../chrome/theme-mode";
 import type { ThemeMode } from "../chrome/theme";
 import { CodeEditor } from "./code-editor";
+import { syntaxNodeNames } from "./editor-test-syntax";
 import { mountedView, pressModS } from "./editor-test-view";
+import { sqlLanguage } from "./sql-language";
 import type { CodeEditorProps } from "./types";
 
 const LABEL = "Page source";
@@ -76,6 +78,24 @@ describe("CodeEditor", () => {
     expect(view).toBe(viewBefore);
     expect(view.state.facet(EditorView.darkTheme)).toBe(true);
     expect(view.state.doc.toString()).toBe("edited # Orders\n");
+  });
+
+  it("highlights with the language it is given", () => {
+    // Arrange
+    const doc = "# Orders\n";
+
+    // Act
+    const { unmount } = render(
+      editorUnder("light", { doc, language: sqlLanguage }),
+    );
+    const sqlNames = syntaxNodeNames(mountedView(LABEL).state);
+    unmount();
+    render(editorUnder("light", { doc }));
+    const pageNames = syntaxNodeNames(mountedView(LABEL).state);
+
+    // Assert
+    expect(pageNames).toContain("ATXHeading1");
+    expect(sqlNames).not.toContain("ATXHeading1");
   });
 
   it("starts light when the mode is light", () => {

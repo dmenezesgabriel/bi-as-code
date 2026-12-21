@@ -3,6 +3,7 @@ import { expect, fn, userEvent, waitFor } from "storybook/test";
 import { withThemeMode } from "../../../.storybook/decorators";
 import { CodeEditor } from "./code-editor";
 import { focusEditor } from "./focus-editor";
+import { sqlLanguage } from "./sql-language";
 
 const LABEL = "Page source";
 
@@ -82,6 +83,25 @@ async function expectSqlKeywordHighlighted(root: HTMLElement): Promise<void> {
 export const Default: Story = {
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole("textbox", { name: LABEL })).toBeVisible();
+    await expectSqlKeywordHighlighted(canvasElement);
+  },
+};
+
+/** The same editor over a bare SQL statement, as the query console uses it:
+ * the whole document is SQL. Under the default page-source language this
+ * text has no fence, so `select` would render as plain text. */
+export const SqlOnly: Story = {
+  args: {
+    label: "Statement",
+    doc: [
+      "select region, count(*) as orders",
+      "from orders",
+      "group by region",
+      "order by orders desc",
+    ].join("\n"),
+    language: sqlLanguage,
+  },
+  play: async ({ canvasElement }) => {
     await expectSqlKeywordHighlighted(canvasElement);
   },
 };

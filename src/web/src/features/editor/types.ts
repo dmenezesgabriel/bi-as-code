@@ -1,4 +1,6 @@
-/** Props of `CodeEditor`, the page-source editor surface. */
+import type { Extension } from "@codemirror/state";
+
+/** Props of `CodeEditor`, the source editor surface. */
 export type CodeEditorProps = {
   /** The initial document. Later changes to this prop are ignored: the
    * editor owns its buffer so cursor, selection and scroll survive the
@@ -6,6 +8,10 @@ export type CodeEditorProps = {
   doc: string;
   /** Accessible name of the editable region. */
   label: string;
+  /** Builds the highlighting language when the editor mounts; a later change
+   * to this prop is ignored, like `doc`. Defaults to the page-source grammar;
+   * `sqlLanguage` gives a surface a bare SQL statement instead. */
+  language?: () => Extension;
   /** Called with the whole document after every edit. */
   onChange?: (doc: string) => void;
   /** Called with the whole document on `Mod-s`. */

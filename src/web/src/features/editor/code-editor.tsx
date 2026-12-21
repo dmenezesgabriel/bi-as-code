@@ -23,13 +23,14 @@ function editorTheme(mode: ThemeMode): Extension {
  */
 function editorExtensions(
   label: string,
+  language: () => Extension,
   themeSlot: Compartment,
   mode: ThemeMode,
   callbacks: { readonly current: EditorCallbacks },
 ): Extension[] {
   return [
     basicSetup,
-    pageSourceLanguage(),
+    language(),
     saveKeymap((doc) => callbacks.current.onSave(doc)),
     EditorView.updateListener.of((update) => {
       if (update.docChanged)
@@ -41,8 +42,10 @@ function editorExtensions(
 }
 
 /**
- * A CodeMirror editor for a page's markdown source: SQL highlighting inside
- * ```` ```sql ```` fences, the app's light/dark mode, `Mod-s` to save. The
+ * A CodeMirror editor for a source document: SQL highlighted inside
+ * ```` ```sql ```` fences and widget tags closed the JSX way when
+ * `language` is the default page-source grammar, bare SQL when it is
+ * `sqlLanguage`, plus the app's light/dark mode and `Mod-s` to save. The
  * editor owns its buffer — `doc` seeds it once.
  *
  * @example
@@ -51,6 +54,7 @@ function editorExtensions(
 export function CodeEditor({
   doc,
   label,
+  language = pageSourceLanguage,
   onChange,
   onSave,
 }: CodeEditorProps): ReactElement {
@@ -58,8 +62,8 @@ export function CodeEditor({
   const viewRef = useRef<EditorView | null>(null);
   const mode = useThemeMode();
   // Mount-time inputs: the view is built once and must not rebuild when
-  // the parent re-renders with a new `doc`, `label` or `mode`.
-  const [initial] = useState(() => ({ doc, label, mode }));
+  // the parent re-renders with a new `doc`, `label`, `language` or `mode`.
+  const [initial] = useState(() => ({ doc, label, language, mode }));
   const [themeSlot] = useState(() => new Compartment());
   // Synced in an effect, not during render: React can replay or discard
   // uncommitted render work.
@@ -74,6 +78,7 @@ export function CodeEditor({
       doc: initial.doc,
       extensions: editorExtensions(
         initial.label,
+        initial.language,
         themeSlot,
         initial.mode,
         callbacks,

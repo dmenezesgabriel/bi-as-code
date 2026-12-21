@@ -1,20 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ensureSyntaxTree } from "@codemirror/language";
-import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { parsedState, syntaxNodeAt } from "./editor-test-syntax";
 import { typeKeyByKey } from "./editor-test-view";
 import { pageSourceLanguage } from "./page-source-language";
 
-/**
- * The innermost node starting at `text`'s first character. `resolveInner`
- * enters the overlay trees nested-language parsers mount on a fence, which
- * a plain `iterate` over the outer tree skips.
- */
+/** The innermost node starting at `text`'s first character, under a page
+ * source's grammar. */
 function innermostNodeAt(doc: string, text: string): string {
-  const state = EditorState.create({ doc, extensions: [pageSourceLanguage()] });
-  const tree = ensureSyntaxTree(state, doc.length, 5000);
-  if (!tree) throw new Error(`no syntax tree for doc ${JSON.stringify(doc)}`);
-  return tree.resolveInner(doc.indexOf(text), 1).name;
+  return syntaxNodeAt(parsedState(doc, [pageSourceLanguage()]), text);
 }
 
 /** The document after typing `text` key by key into an empty editor. */
