@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 import { basicSetup } from "codemirror";
 import { Compartment, Prec, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -61,11 +67,11 @@ function editorExtensions(
  * `language` is the default page-source grammar, bare SQL when it is
  * `sqlLanguage`, plus the app's light/dark mode and the keys the surface
  * binds — `Mod-s` to save, `Mod-Enter` to run. The editor owns its buffer —
- * `doc` seeds it once.
+ * `doc` seeds it once and `ref` replaces it wholesale.
  *
  * @example
  * <CodeEditor doc={source} label="Page source" onChange={markDirty} onSave={save} />
- * <CodeEditor doc="" label="SQL statement" language={sqlLanguage} onRun={run} />
+ * <CodeEditor doc="" label="SQL statement" language={sqlLanguage} onRun={run} ref={editor} />
  */
 export function CodeEditor({
   doc,
@@ -74,6 +80,7 @@ export function CodeEditor({
   onChange,
   onSave,
   onRun,
+  ref,
 }: CodeEditorProps): ReactElement {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -113,6 +120,24 @@ export function CodeEditor({
       effects: themeSlot.reconfigure(editorTheme(mode)),
     });
   }, [mode, themeSlot]);
+
+  // The only way into the buffer from outside: `doc` seeds it once and a
+  // re-render must not clobber typing. One transaction, so undo restores what
+  // was replaced, exactly as a paste over a selection of all would.
+  useImperativeHandle(
+    ref,
+    () => ({
+      replaceDocument: (text: string) => {
+        const view = viewRef.current;
+        if (view === null) return;
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: text },
+          selection: { anchor: text.length },
+        });
+      },
+    }),
+    [],
+  );
 
   return <div ref={hostRef} className="h-full min-h-0 [&_.cm-editor]:h-full" />;
 }

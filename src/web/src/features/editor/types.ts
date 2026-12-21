@@ -1,10 +1,21 @@
+import type { Ref } from "react";
 import type { Extension } from "@codemirror/state";
+
+/**
+ * A mounted `CodeEditor`'s document, writable from outside the editor. The
+ * editor still owns cursor, selection, scroll and undo: a write is one
+ * transaction, as pasting over a selection of all is.
+ */
+export interface CodeEditorHandle {
+  /** Replaces the whole document and leaves the cursor at its end. */
+  replaceDocument(text: string): void;
+}
 
 /** Props of `CodeEditor`, the source editor surface. */
 export type CodeEditorProps = {
   /** The initial document. Later changes to this prop are ignored: the
    * editor owns its buffer so cursor, selection and scroll survive the
-   * parent's re-renders. */
+   * parent's re-renders. Write through `ref` to replace it. */
   doc: string;
   /** Accessible name of the editable region. */
   label: string;
@@ -20,6 +31,9 @@ export type CodeEditorProps = {
   /** Called with the whole document on `Mod-Enter` — the run key of a
    * surface that executes what it holds, such as the query console. */
   onRun?: (doc: string) => void;
+  /** Receives the mounted editor's writable document, for a surface an agent
+   * writes into such as the query console. */
+  ref?: Ref<CodeEditorHandle>;
 };
 
 /**

@@ -1,5 +1,6 @@
+import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { ThemeModeProvider } from "../chrome/theme-mode";
 import type { ThemeMode } from "../chrome/theme";
@@ -7,7 +8,7 @@ import { CodeEditor } from "./code-editor";
 import { syntaxNodeNames } from "./editor-test-syntax";
 import { mountedView, pressModEnter, pressModS } from "./editor-test-view";
 import { sqlLanguage } from "./sql-language";
-import type { CodeEditorProps } from "./types";
+import type { CodeEditorHandle, CodeEditorProps } from "./types";
 
 const LABEL = "Page source";
 
@@ -45,6 +46,25 @@ describe("CodeEditor", () => {
 
     // Assert
     expect(onChange).toHaveBeenCalledExactlyOnceWith("x# Orders\n");
+  });
+
+  it("replaces the whole document through its handle, cursor at the end", () => {
+    // Arrange
+    const onChange = vi.fn();
+    const handle = createRef<CodeEditorHandle>();
+    render(editorUnder("light", { ref: handle, onChange }));
+    const viewBefore = mountedView(LABEL);
+
+    // Act
+    act(() => handle.current?.replaceDocument("select 1"));
+
+    // Assert
+    expect(mountedView(LABEL)).toBe(viewBefore);
+    expect(mountedView(LABEL).state.doc.toString()).toBe("select 1");
+    expect(mountedView(LABEL).state.selection.main.head).toBe(
+      "select 1".length,
+    );
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("select 1");
   });
 
   it("calls the latest callbacks after a re-render without rebuilding the view", () => {
