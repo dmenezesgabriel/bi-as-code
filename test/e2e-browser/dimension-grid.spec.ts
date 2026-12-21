@@ -152,3 +152,56 @@ test("every value row and each column's Clear is a 24 px pointer target", async 
   );
   expect(errors).toEqual([]);
 });
+
+test("a pick leaves the columns aligned and the page where it was", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  const grid = await openGrid(page, biacDev);
+  const firstRowTop = async (name: string) =>
+    (await column(grid, name).locator("ul li button").first().boundingBox())?.y;
+  const tableTop = async () =>
+    (await resultTables(page).first().boundingBox())?.y;
+  const before = {
+    region: await firstRowTop("Region"),
+    segment: await firstRowTop("Segment"),
+    table: await tableTop(),
+  };
+
+  await value(column(grid, "Region"), "West").click();
+  await expect(
+    page.getByRole("button", { name: "Clear Region" }),
+  ).toBeVisible();
+
+  // The Clear slot is reserved in every column, so one column gaining the
+  // button neither drops its own rows below its neighbour's nor moves the
+  // table under it.
+  expect(await firstRowTop("Region")).toBe(await firstRowTop("Segment"));
+  expect(await firstRowTop("Region")).toBe(before.region);
+  expect(await firstRowTop("Segment")).toBe(before.segment);
+  expect(await tableTop()).toBe(before.table);
+  expect(errors).toEqual([]);
+});
+
+test("a 375 px screen shows every value and measure without sideways scrolling", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const grid = await openGrid(page, biacDev);
+  const fit = await grid.evaluate((el) => ({
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+    clipped: [...el.querySelectorAll("ul li button")].filter(
+      (button) =>
+        button.getBoundingClientRect().right >
+        el.getBoundingClientRect().right + 0.5,
+    ).length,
+  }));
+
+  expect(fit.scrollWidth).toBe(fit.clientWidth);
+  expect(fit.clipped).toBe(0);
+  expect(errors).toEqual([]);
+});

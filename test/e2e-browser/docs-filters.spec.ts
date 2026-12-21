@@ -130,9 +130,9 @@ test("a DimensionGrid pick outside its column's top values stays there, below th
   biacDev,
 }) => {
   const errors = collectConsoleErrors(page);
-  // The reference page's `limit={2}` grid over the grouped fence's eight Adelie
-  // and three Gentoo rows: both are the top two, so only a shared link can pick
-  // Chinstrap, whose two rows fall outside them.
+  // The reference page's `limit={2}` grid sums the penguins each species
+  // holds: Adelie 152 and Gentoo 124 fill the two slots, so only a shared link
+  // can pick Chinstrap, whose 68 penguins fall outside them.
   await page.goto(
     `${biacDev.url}/filters/dimension-grid?grid_limited=${encodeURIComponent('{"species":["Chinstrap"]}')}`,
   );
@@ -144,11 +144,11 @@ test("a DimensionGrid pick outside its column's top values stays there, below th
 
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText("Adelie");
-  await expect(rows.nth(0)).toContainText("8.00");
+  await expect(rows.nth(0)).toContainText("152");
   await expect(rows.nth(1)).toContainText("Gentoo");
-  await expect(rows.nth(1)).toContainText("3.00");
+  await expect(rows.nth(1)).toContainText("124");
   await expect(rows.nth(2)).toContainText("Chinstrap");
-  await expect(rows.nth(2)).toContainText("2.00");
+  await expect(rows.nth(2)).toContainText("68");
   await expect(rows.nth(2)).toHaveAttribute("aria-pressed", "true");
 
   await column.getByRole("button", { name: "Clear Species" }).click();
@@ -157,6 +157,36 @@ test("a DimensionGrid pick outside its column's top values stays there, below th
     0,
   );
   expect(urlParam(page, "grid_limited")).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("a DimensionGrid prints its default count whole and fits a 375 px screen", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${biacDev.url}/filters/dimension-grid`);
+  const grid = gridUnder(page, "Group a query by its dimensions");
+  const species = grid.getByRole("group", { name: "Species" });
+  const first = species.locator("ul li button").first();
+
+  // `count(*)` over the grouped fence: eight rows for Adelie, printed whole.
+  await expect(first).toContainText("Adelie");
+  await expect(first.locator("span").last()).toHaveText("8");
+
+  // Three dimensions on a phone: no value or measure sits past the grid's edge.
+  const fit = await grid.evaluate((el) => ({
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+    clipped: [...el.querySelectorAll("ul li button")].filter(
+      (button) =>
+        button.getBoundingClientRect().right >
+        el.getBoundingClientRect().right + 0.5,
+    ).length,
+  }));
+  expect(fit.scrollWidth).toBe(fit.clientWidth);
+  expect(fit.clipped).toBe(0);
   expect(errors).toEqual([]);
 });
 

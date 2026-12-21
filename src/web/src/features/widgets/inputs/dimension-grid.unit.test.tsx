@@ -101,6 +101,13 @@ describe("DimensionGrid — columns", () => {
     expect((await valueButton("Region", "West")).textContent).toContain("$40");
   });
 
+  it("prints the default measure whole, as the table's numeric cells do", async () => {
+    renderGrid();
+
+    // The default measure is `count(*)`: a count reads 40, never 40.00.
+    expect((await valueButton("Region", "West")).textContent).toBe("West40");
+  });
+
   it("heads the grid with the authored title and subtitle", async () => {
     renderGrid({ title: "Orders", subtitle: "By dimension" });
 

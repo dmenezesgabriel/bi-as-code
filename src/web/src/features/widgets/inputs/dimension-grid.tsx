@@ -144,7 +144,7 @@ function GridBody({
   return <GridColumns columns={face.columns} fmt={fmt} scope={scope} />;
 }
 
-/** The ready grid: its columns scroll sideways together on a narrow screen. */
+/** The ready grid: one column per dimension, each taking the whole width on a narrow screen. */
 function GridColumns({
   columns,
   fmt,
@@ -155,7 +155,7 @@ function GridColumns({
   readonly scope: GridScope;
 }): ReactElement {
   return (
-    <div className="flex flex-nowrap gap-4 overflow-x-auto sm:flex-wrap">
+    <div className="flex flex-wrap gap-4">
       {columns.map((column) => (
         <DimensionCut
           key={column.dimension}
@@ -179,9 +179,9 @@ function GridSkeleton({
 }): ReactElement {
   const columns = dimensions.length === 0 ? [undefined] : dimensions;
   return (
-    <LoadingStatus className="flex gap-4">
+    <LoadingStatus className="flex flex-wrap gap-4">
       {columns.map((dimension) => (
-        <div key={dimension ?? "grid"} className="w-44 shrink-0 sm:w-1/5">
+        <div key={dimension ?? "grid"} className="w-full sm:w-1/5">
           <div className="border-b border-border pb-1 text-xs font-medium text-muted-foreground">
             {dimension === undefined ? "Loading" : formatTitle(dimension)}
           </div>

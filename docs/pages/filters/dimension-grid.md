@@ -51,7 +51,12 @@ A click presses a value and re-queries the other columns under it; a second clic
 `limit` is how many values a column lists, 10 by default. A picked value outside that count stays in its column below the top values, so it can always be unpicked.
 
 ```mdx echo
-<DimensionGrid id="grid_limited" data="species_island_sex" limit={2} />
+<DimensionGrid
+  id="grid_limited"
+  data="species_island_sex"
+  metric="sum(penguins)"
+  limit={2}
+/>
 ```
 
 ### Pick one value per column

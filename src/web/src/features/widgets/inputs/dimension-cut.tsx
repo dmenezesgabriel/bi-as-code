@@ -27,6 +27,13 @@ export interface DimensionCutProps {
 const LOADING_ROWS = 4;
 
 /**
+ * The measure's format when the page names none — whole numbers, as the
+ * table's own numeric cells default (`table-columns.ts`): the grid's default
+ * measure is `count(*)`, and a count is never `8.00`.
+ */
+const DEFAULT_METRIC_FMT = "num0";
+
+/**
  * One dimension's column: its title, a clear affordance once anything is
  * picked, and one bar per value scaled to this column's own top measure. The
  * column keeps its title while its values re-query, so a reader always knows
@@ -48,22 +55,17 @@ export function DimensionCut({
     <div
       role="group"
       aria-label={title}
-      className="w-44 shrink-0 sm:w-1/5 sm:min-w-32"
+      className="w-full sm:w-1/5 sm:min-w-32"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border pb-1">
         <span className="truncate text-xs font-medium" title={dimension}>
           {title}
         </span>
-        {picked.length > 0 && (
-          <button
-            type="button"
-            className="shrink-0 py-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-            aria-label={`Clear ${title}`}
-            onClick={() => onClear(dimension)}
-          >
-            Clear
-          </button>
-        )}
+        <ClearButton
+          title={title}
+          onClick={() => onClear(dimension)}
+          hidden={picked.length === 0}
+        />
       </div>
       <ColumnBody
         dimension={dimension}
@@ -73,6 +75,35 @@ export function DimensionCut({
         onToggle={onToggle}
       />
     </div>
+  );
+}
+
+/**
+ * A column's Clear. Always rendered, hidden while nothing is picked: a header
+ * that grew a row taller when it gained the button would sit its values lower
+ * than a neighbour's and shift the page below on the first pick.
+ */
+function ClearButton({
+  title,
+  onClick,
+  hidden,
+}: {
+  readonly title: string;
+  readonly onClick: () => void;
+  readonly hidden: boolean;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "shrink-0 py-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground",
+        hidden && "invisible",
+      )}
+      aria-label={`Clear ${title}`}
+      onClick={onClick}
+    >
+      Clear
+    </button>
   );
 }
 
@@ -159,7 +190,7 @@ function DimensionRow({
       />
       <span className="relative min-w-0 flex-1 truncate">{bar.value}</span>
       <span className="relative shrink-0 tabular-nums text-muted-foreground">
-        {formatValue(bar.metric, fmt)}
+        {formatValue(bar.metric, fmt ?? DEFAULT_METRIC_FMT)}
       </span>
     </button>
   );
