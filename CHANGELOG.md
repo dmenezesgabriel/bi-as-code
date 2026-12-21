@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.21.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.20.0...v0.21.0) (2026-12-21)
+
+
+### Features
+
+* **web:** add a dimension grid that slices a query by its dimensions ([#91](https://github.com/dmenezesgabriel/bi-as-code/issues/91)) ([d778527](https://github.com/dmenezesgabriel/bi-as-code/commit/d778527164094e71a6067dfd715e1b8a7f0f3598))
+* **web:** add DimensionGrid to group a query by its dimensions ([d778527](https://github.com/dmenezesgabriel/bi-as-code/commit/d778527164094e71a6067dfd715e1b8a7f0f3598))
+* **web:** keep a grid's picks in one URL parameter ([d778527](https://github.com/dmenezesgabriel/bi-as-code/commit/d778527164094e71a6067dfd715e1b8a7f0f3598))
+* **web:** narrow every widget that names a grid from its picks ([d778527](https://github.com/dmenezesgabriel/bi-as-code/commit/d778527164094e71a6067dfd715e1b8a7f0f3598))
+
 ## [0.20.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.19.0...v0.20.0) (2026-12-20)
 
 
