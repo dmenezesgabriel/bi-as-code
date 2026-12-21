@@ -6,28 +6,17 @@ import {
   RUN_CONSOLE_QUERY_TOOL,
   SET_CONSOLE_SQL_TOOL,
 } from "@contract/page-controls";
-import type { AgentBridgeHandlers } from "../agent/agent-bridge";
+import {
+  handlersOver,
+  invoke,
+  toolParams,
+} from "./console-control-handlers.fixture";
 import { CANNED_RESULT, consoleUnder } from "./console-controls.fixture";
-import { consoleControlHandlers } from "./console-control-handlers";
-
-function handlersOver(controls: ReturnType<typeof consoleUnder>["controls"]) {
-  return consoleControlHandlers(() => controls);
-}
-
-async function invoke<T>(
-  handlers: AgentBridgeHandlers,
-  method: string,
-  params: unknown = {},
-): Promise<T> {
-  const handler = handlers[method];
-  if (handler === undefined) throw new Error(`missing handler ${method}`);
-  return (await handler(params)) as T;
-}
 
 describe("consoleControlHandlers", () => {
   it("registers a handler for every console tool the contract defines", () => {
     // Arrange
-    const handlers = consoleControlHandlers(() => undefined);
+    const handlers = handlersOver(undefined);
 
     // Assert
     expect(Object.keys(handlers).sort()).toEqual(
@@ -114,16 +103,12 @@ describe("consoleControlHandlers", () => {
 
   it("names the route that mounts a console when none is mounted", async () => {
     // Arrange
-    const handlers = consoleControlHandlers(() => undefined);
+    const handlers = handlersOver(undefined);
 
     // Act / Assert
     for (const tool of CONSOLE_TOOLS) {
       await expect(
-        invoke(
-          handlers,
-          tool.name,
-          tool.name === SET_CONSOLE_SQL_TOOL.name ? { sql: "select 1" } : {},
-        ),
+        invoke(handlers, tool.name, toolParams(tool)),
       ).rejects.toThrow("/__biac/console/");
     }
   });

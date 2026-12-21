@@ -7,33 +7,18 @@ import {
   RUN_CONSOLE_QUERY_TOOL,
   SET_CONSOLE_SQL_TOOL,
 } from "@contract/page-controls";
-import type { AgentBridgeHandlers } from "../agent/agent-bridge";
+import {
+  handlersOver,
+  invoke,
+  toolParams,
+} from "./console-control-handlers.fixture";
+import { consoleControlHandlers } from "./console-control-handlers";
 import {
   CANNED_RESULT,
   consoleUnder,
   pendingConsole,
+  runAnswer,
 } from "./console-controls.fixture";
-import { consoleControlHandlers } from "./console-control-handlers";
-import type { ConsoleSession } from "./types";
-
-const answer = fc.oneof(
-  fc.constant(CANNED_RESULT),
-  fc.string({ minLength: 1 }).map((message) => new Error(message)),
-);
-
-async function invoke<T>(
-  handlers: AgentBridgeHandlers,
-  method: string,
-  params: unknown = {},
-): Promise<T> {
-  const handler = handlers[method];
-  if (handler === undefined) throw new Error(`missing handler ${method}`);
-  return (await handler(params)) as T;
-}
-
-function handlersOver(controls: ConsoleSession): AgentBridgeHandlers {
-  return consoleControlHandlers(() => controls);
-}
 
 describe("consoleControlHandlers — properties", () => {
   it("reads back the statement set_console_sql was given", async () => {
@@ -62,7 +47,7 @@ describe("consoleControlHandlers — properties", () => {
 
   it("leaves rows or one error after run_console_query, never both", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.string(), answer, async (sql, resolved) => {
+      fc.asyncProperty(fc.string(), runAnswer, async (sql, resolved) => {
         const { controls } = consoleUnder(resolved);
         const handlers = handlersOver(controls);
         await invoke(handlers, SET_CONSOLE_SQL_TOOL.name, { sql });
@@ -137,8 +122,7 @@ describe("consoleControlHandlers — properties", () => {
     await fc.assert(
       fc.asyncProperty(fc.constantFrom(...CONSOLE_TOOLS), async (tool) => {
         const handlers = consoleControlHandlers(() => undefined);
-        const params =
-          tool.name === SET_CONSOLE_SQL_TOOL.name ? { sql: "select 1" } : {};
+        const params = toolParams(tool);
         await expect(invoke(handlers, tool.name, params)).rejects.toThrow(
           "/__biac/console/",
         );

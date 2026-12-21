@@ -285,6 +285,17 @@ describe("ConsolePage", () => {
   });
 });
 
+/** A page mounted with WebMCP present, and the six tools it registers. */
+async function mountWithWebMcp(
+  answer: CannedDuckDb = new CannedDuckDb(REGIONS),
+) {
+  const context = new FakeWebMcpContext();
+  installWebMcpContext(context);
+  const mounted = renderConsole(answer);
+  const tools = await mountedTools(context, 6);
+  return { context, tools, ...mounted };
+}
+
 describe("ConsolePage — agent surface", () => {
   it("registers the mounted console for the dev MCP and clears it on unmount", () => {
     // Arrange / Act
@@ -297,13 +308,8 @@ describe("ConsolePage — agent surface", () => {
   });
 
   it("registers its own three tools beside the result table's three", async () => {
-    // Arrange
-    const context = new FakeWebMcpContext();
-    installWebMcpContext(context);
-
-    // Act
-    renderConsole(new CannedDuckDb(REGIONS));
-    const tools = await mountedTools(context, 6);
+    // Arrange / Act
+    const { tools } = await mountWithWebMcp();
 
     // Assert
     expect(tools.map((tool) => tool.name).sort()).toEqual([
@@ -318,10 +324,7 @@ describe("ConsolePage — agent surface", () => {
 
   it("puts a statement into the editor through set_console_sql", async () => {
     // Arrange
-    const context = new FakeWebMcpContext();
-    installWebMcpContext(context);
-    renderConsole(new CannedDuckDb(REGIONS));
-    const tools = await mountedTools(context, 6);
+    const { tools } = await mountWithWebMcp();
 
     // Act
     await callTool(tools, "set_console_sql", { sql: STATEMENT });
@@ -333,10 +336,7 @@ describe("ConsolePage — agent surface", () => {
 
   it("runs the statement through run_console_query, where read_console finds it", async () => {
     // Arrange
-    const context = new FakeWebMcpContext();
-    installWebMcpContext(context);
-    const { db } = renderConsole(new CannedDuckDb(REGIONS));
-    const tools = await mountedTools(context, 6);
+    const { db, tools } = await mountWithWebMcp();
     await callTool(tools, "set_console_sql", { sql: STATEMENT });
 
     // Act
@@ -361,10 +361,7 @@ describe("ConsolePage — agent surface", () => {
 
   it("refuses a write through the tools, naming the statement", async () => {
     // Arrange
-    const context = new FakeWebMcpContext();
-    installWebMcpContext(context);
-    const { db } = renderConsole(new CannedDuckDb(REGIONS));
-    const tools = await mountedTools(context, 6);
+    const { db, tools } = await mountWithWebMcp();
     await callTool(tools, "set_console_sql", { sql: "delete from orders" });
 
     // Act
@@ -381,10 +378,7 @@ describe("ConsolePage — agent surface", () => {
 
   it("lists its result table for the table tools it provides", async () => {
     // Arrange
-    const context = new FakeWebMcpContext();
-    installWebMcpContext(context);
-    renderConsole(new CannedDuckDb(REGIONS));
-    const tools = await mountedTools(context, 6);
+    const { tools } = await mountWithWebMcp();
     await callTool(tools, "set_console_sql", { sql: STATEMENT });
     await callTool(tools, "run_console_query");
 
@@ -401,10 +395,7 @@ describe("ConsolePage — agent surface", () => {
 
   it("aborts every registration when the console unmounts", async () => {
     // Arrange
-    const context = new FakeWebMcpContext();
-    installWebMcpContext(context);
-    const { view } = renderConsole(new CannedDuckDb(REGIONS));
-    await mountedTools(context, 6);
+    const { context, view } = await mountWithWebMcp();
 
     // Act / Assert
     expectToolsAbortedOnUnmount(context, view.unmount);

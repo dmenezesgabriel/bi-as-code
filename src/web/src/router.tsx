@@ -3,6 +3,7 @@ import { config } from "virtual:biac-config";
 import { getLanguages, subscribeLanguages } from "virtual:biac-languages";
 import { installAgentBridge } from "./features/agent/agent-bridge";
 import { pageControlHandlers } from "./features/agent/page-control-handlers";
+import { consoleControlHandlers } from "./features/console/console-control-handlers";
 import { themeHandlers } from "./features/agent/theme-handlers";
 import {
   registerPageFilters,
@@ -28,6 +29,7 @@ const uninstallAgentBridge = import.meta.hot
   ? installAgentBridge(import.meta.hot, {
       run_query: runQueryHandler(() => sharedDuckDbService(config.sources)),
       ...pageControlHandlers(),
+      ...consoleControlHandlers(),
       ...themeHandlers(),
     })
   : undefined;

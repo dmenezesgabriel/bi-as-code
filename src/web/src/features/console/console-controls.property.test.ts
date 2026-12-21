@@ -4,13 +4,8 @@ import {
   CANNED_RESULT,
   consoleUnder,
   pendingConsole,
+  runAnswer,
 } from "./console-controls.fixture";
-
-/** A run's answer: canned rows, or the message of the error the engine raised. */
-const answer = fc.oneof(
-  fc.constant(CANNED_RESULT),
-  fc.string({ minLength: 1 }).map((message) => new Error(message)),
-);
 
 describe("createConsoleControls — properties", () => {
   it("reads back exactly the statement it was given", () => {
@@ -27,7 +22,7 @@ describe("createConsoleControls — properties", () => {
 
   it("leaves rows or one error after a run, never both", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.string(), answer, async (statement, resolved) => {
+      fc.asyncProperty(fc.string(), runAnswer, async (statement, resolved) => {
         const { controls } = consoleUnder(resolved);
         controls.setStatement(statement);
 
@@ -93,7 +88,7 @@ describe("createConsoleControls — properties", () => {
 
   it("passes from running to exactly one settled state per run", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.string(), answer, async (statement, resolved) => {
+      fc.asyncProperty(fc.string(), runAnswer, async (statement, resolved) => {
         const { controls } = consoleUnder(resolved);
         const statuses: string[] = [];
         controls.subscribe(() => statuses.push(controls.read().status));

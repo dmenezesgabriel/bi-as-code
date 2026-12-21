@@ -7,10 +7,10 @@ import { dryRunPack, type PackResult } from "../lib/npm-pack.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Measured 2026-12-21 at 755,487 B packed by the release method (`pnpm build:cli` then `npm pack --dry-run --json --ignore-scripts`): the query console's sources — its route, page, table list and types, plus the SQL language and the capped read-only runner the tasks before it added — took the tarball 5,175 B past the 2026-12-20 measurement's 750,312 B, which the dimension grid's component and its column had set; the six pinned extension binaries live in `@biac/duckdb-extensions` and are no part of this tarball. What remains is the CLI, SPA source and two self-hosted Geist faces, including the dev MCP and WebMCP tools, with their source maps. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB) or an inlined extension tree. */
-const MAX_PACKED_BYTES = 758_000;
-/** Measured 2026-12-21 at 2,251,931 B unpacked in 621 files by the release method: those same console sources are four of the files and 16,579 B of the growth past the 2026-12-20 measurement's 2,235,352 B in 614 files; the 8,156,271 B of pinned DuckDB extensions are the opt-in package's payload now, and what remains is the CLI, SPA source and included assets. The budget keeps room for a widget, not for `dist/web` (102 MB) or a re-added extension tree. */
-const MAX_UNPACKED_BYTES = 2_260_000;
+/** Measured 2026-12-21 at 761,258 B packed by the release method (`pnpm build:cli` then `npm pack --dry-run --json --ignore-scripts`): the query console's control surface — its state machine, module registry, shared tool action, dev MCP handlers and WebMCP tools — took the tarball 5,771 B past the same day's 755,487 B measurement, which the console's route, page, table list, SQL language and capped read-only runner had set. The six pinned extension binaries live in `@biac/duckdb-extensions` and are no part of this tarball. What remains is the CLI, SPA source and two self-hosted Geist faces, including the dev MCP and WebMCP tools, with their source maps. The budget leaves room for a widget, not for a re-added `dist/web` (102 MB) or an inlined extension tree. */
+const MAX_PACKED_BYTES = 764_000;
+/** Measured 2026-12-21 at 2,269,977 B unpacked in 626 files by the release method: the same five console control-surface files are the growth of five files and 18,046 B past the same day's 2,251,931 B in 621 files; the 8,156,271 B of pinned DuckDB extensions are the opt-in package's payload now, and what remains is the CLI, SPA source and included assets. The budget keeps room for a widget, not for `dist/web` (102 MB) or a re-added extension tree. */
+const MAX_UNPACKED_BYTES = 2_278_000;
 
 /** Packages the CLI, the page pipeline and the SPA's Vite config import at run time. */
 const RUNTIME_PACKAGES = [
