@@ -7,6 +7,7 @@ import {
   urlParam,
   type BiacDev,
 } from "./dev-server.fixture.js";
+import { expectMinTargetSize } from "./target-size.js";
 
 /**
  * The grid demo page: `order_segments` holds nine region × segment rows, so
@@ -27,7 +28,11 @@ async function openGrid(
   await page.goto(`${biacDev.url}dimension-grid/${query}`);
   await expect(page.locator("main [role=status]")).toHaveCount(0);
   const grid = page.locator("main [data-dimension-grid]");
-  await expect(grid.getByRole("group", { name: "Region" })).toBeVisible();
+  const region = grid.getByRole("group", { name: "Region" });
+  await expect(region).toBeVisible();
+  // A column renders skeletons until its own aggregate lands, so the title
+  // being visible is not the values being there: wait for the rows too.
+  await expect(region.getByRole("button")).not.toHaveCount(0);
   return grid;
 }
 
@@ -123,5 +128,27 @@ test("the URL restores the picks, a segment pick drops a region, and each clear 
   expect(urlParam(page, GRID_PARAM)).toBeNull();
   await expect(value(region, "South")).toBeVisible();
   await expect(tableRows(page)).toHaveCount(9);
+  expect(errors).toEqual([]);
+});
+
+test("every value row and each column's Clear is a 24 px pointer target", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  const grid = await openGrid(page, biacDev);
+  const region = column(grid, "Region");
+  const rows = region.getByRole("button");
+
+  // The rows stack with no gap between them, so SC 2.5.8's spacing exception
+  // cannot apply: each row's own box has to reach 24 px.
+  await expectMinTargetSize(rows.first(), 24);
+  await expectMinTargetSize(rows.last(), 24);
+
+  await value(region, "West").click();
+  await expectMinTargetSize(
+    page.getByRole("button", { name: "Clear Region" }),
+    24,
+  );
   expect(errors).toEqual([]);
 });

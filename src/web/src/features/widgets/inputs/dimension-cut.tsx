@@ -57,7 +57,7 @@ export function DimensionCut({
         {picked.length > 0 && (
           <button
             type="button"
-            className="shrink-0 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            className="shrink-0 py-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
             aria-label={`Clear ${title}`}
             onClick={() => onClear(dimension)}
           >
@@ -143,7 +143,7 @@ function DimensionRow({
       title={bar.value}
       onClick={onToggle}
       className={cn(
-        "relative flex w-full items-center justify-between gap-2 px-1 py-0.5 text-left text-xs",
+        "relative flex w-full items-center justify-between gap-2 px-1 py-1 text-left text-xs",
         "hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
         selected && "font-medium text-primary",
       )}
