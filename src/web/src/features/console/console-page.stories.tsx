@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { RUN_QUERY_DEFAULT_LIMIT } from "@contract/agent";
 import { expect, userEvent } from "storybook/test";
 import { withDataRuntime } from "../../../.storybook/decorators";
 import { arrowTableOf } from "../data/table.fixture";
 import { focusEditor } from "../editor/focus-editor";
-import { CannedDuckDb } from "./console-query.fixture";
+import { CannedDuckDb, numberedRows } from "./console-query.fixture";
 import { ConsolePage } from "./console-page";
 
 const REGIONS = arrowTableOf([
@@ -49,7 +50,29 @@ export const Empty: Story = {
   },
 };
 
-/** Run answers with the engine's rows in the app's own table. */
+/** While the engine works: a skeleton where the rows will land, a disabled
+ * Run, and the busy status a screen reader hears. The editor stays editable. */
+export const Running: Story = {
+  decorators: [withDataRuntime(CannedDuckDb.pending())],
+  play: async ({ canvas, canvasElement }) => {
+    await typeStatement(canvas, STATEMENT);
+    await userEvent.click(canvas.getByRole("button", { name: "Run" }));
+
+    const status = await canvas.findByRole("status", {
+      name: "Loading query result",
+    });
+    await expect(status).toHaveAttribute("aria-busy", "true");
+    await expect(canvas.getByRole("button", { name: "Run" })).toBeDisabled();
+    await expect(
+      canvas.getByRole("textbox", { name: "SQL statement" }),
+    ).toHaveAttribute("contenteditable", "true");
+    await expect(
+      canvasElement.querySelectorAll("[data-skeleton-row]"),
+    ).toHaveLength(10);
+  },
+};
+
+/** Run answers with the engine's rows in the app's own table, counted above. */
 export const Rows: Story = {
   play: async ({ canvas }) => {
     await typeStatement(canvas, STATEMENT);
@@ -57,6 +80,27 @@ export const Rows: Story = {
 
     await expect(await canvas.findByText("West")).toBeVisible();
     await expect(canvas.getByText("140")).toBeVisible();
+    await expect(canvas.getByText("3 rows")).toBeVisible();
+    await expect(canvas.getByRole("table")).toBeVisible();
+  },
+};
+
+/** A result the row cap cut short says so above the rows it shows. */
+export const Truncated: Story = {
+  decorators: [
+    withDataRuntime(
+      new CannedDuckDb(arrowTableOf(numberedRows(RUN_QUERY_DEFAULT_LIMIT + 1))),
+    ),
+  ],
+  play: async ({ canvas }) => {
+    await typeStatement(canvas, "select n from numbers");
+    await userEvent.click(canvas.getByRole("button", { name: "Run" }));
+
+    await expect(
+      await canvas.findByText(
+        `First ${RUN_QUERY_DEFAULT_LIMIT} rows of a larger result`,
+      ),
+    ).toBeVisible();
     await expect(canvas.getByRole("table")).toBeVisible();
   },
 };
@@ -87,6 +131,10 @@ export const EngineError: Story = {
     await typeStatement(canvas, "select * from nowhere");
     await userEvent.click(canvas.getByRole("button", { name: "Run" }));
 
-    await expect(await canvas.findByRole("alert")).toHaveTextContent("nowhere");
+    const alert = await canvas.findByRole("alert");
+    await expect(alert).toHaveTextContent(
+      "Catalog Error: Table with name nowhere does not exist",
+    );
+    await expect(alert).not.toHaveTextContent("query failed");
   },
 };

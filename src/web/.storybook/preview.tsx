@@ -1,6 +1,8 @@
 import type { Preview } from "@storybook/react-vite";
 import { configure } from "storybook/test";
 import { cn } from "../src/lib/cn";
+import type { ThemeMode } from "../src/features/chrome/theme";
+import { ThemeModeProvider } from "../src/features/chrome/theme-mode";
 
 // findBy/waitFor inside plays default to a 1s timeout, sized for unit tests.
 // In a dev-server iframe mounting story after story, data can land a beat
@@ -51,16 +53,25 @@ const preview: Preview = {
     theme: "light",
   },
   decorators: [
-    (Story, context) => (
-      <div
-        className={cn(
-          "min-h-screen w-full bg-background px-6 py-6 text-foreground",
-          context.globals.theme === "dark" && "dark",
-        )}
-      >
-        <Story />
-      </div>
-    ),
+    (Story, context) => {
+      const mode: ThemeMode =
+        context.globals.theme === "dark" ? "dark" : "light";
+      // The class covers CSS tokens; the provider covers JS readers of the
+      // mode (CodeMirror's theme, echarts). Without both, a dark story shows
+      // light-token chrome around a dark surface.
+      return (
+        <ThemeModeProvider mode={mode}>
+          <div
+            className={cn(
+              "min-h-screen w-full bg-background px-6 py-6 text-foreground",
+              mode === "dark" && "dark",
+            )}
+          >
+            <Story />
+          </div>
+        </ThemeModeProvider>
+      );
+    },
   ],
 };
 

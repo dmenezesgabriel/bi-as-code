@@ -13,10 +13,44 @@ import type { ArrowTable } from "../data/table.fixture";
  */
 export class CannedDuckDb implements DuckDbService {
   readonly queries: string[] = [];
-  private readonly answer: ArrowTable | Error;
+  private answer: ArrowTable | Error;
 
   constructor(answer: ArrowTable | Error) {
     this.answer = answer;
+  }
+
+  /**
+   * Changes what the next query answers, so one mount can see two runs with
+   * different outcomes — the console recovering from a failure, or losing its
+   * rows to one.
+   *
+   * @example
+   * const db = new CannedDuckDb(arrowTableOf([{ n: 1 }]));
+   * db.answerWith(new Error("Catalog Error"));
+   * await db.query("select 1"); // → rejects
+   */
+  // fallow-ignore-next-line unused-class-member -- called from the console page's unit tests, whose `*.unit.test.tsx` files fallow's reference check does not count
+  answerWith(answer: ArrowTable | Error): void {
+    this.answer = answer;
+  }
+
+  /**
+   * A double that records the SQL it was asked to run and never answers — the
+   * console's running state, where the engine has not settled yet. The
+   * recorded statement is what proves one Run reached the engine and a second
+   * press did not.
+   *
+   * @example
+   * const db = CannedDuckDb.pending();
+   * // db.query("select 1") never settles; db.queries → ["select 1"]
+   */
+  static pending(): CannedDuckDb {
+    const db = new CannedDuckDb(new Error("a pending double never answers"));
+    db.query = async (sql) => {
+      db.queries.push(sql);
+      return new Promise<ArrowTable>(() => {});
+    };
+    return db;
   }
 
   registerTable = async (): Promise<void> => {};

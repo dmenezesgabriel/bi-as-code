@@ -51,13 +51,15 @@ export function TableLoading({ rows = 10 }: { rows?: number }) {
 
 /**
  * Inline failure naming the query that produced it — a bad `data` ref or a
- * query error must not take down the page around it.
+ * query error must not take down the page around it. A failure with no query
+ * to name omits `name`: the console's, where the statement that failed is
+ * already in the editor above the error.
  */
 export function TableError({
   name,
   message,
 }: {
-  name: string;
+  name?: string;
   message: string;
 }) {
   return (
@@ -65,7 +67,13 @@ export function TableError({
       role="alert"
       className="rounded-sm border border-destructive-border bg-destructive-surface px-3 py-2 text-sm text-destructive-foreground"
     >
-      <code className="font-medium">{name}</code>: {message}
+      {name === undefined ? (
+        message
+      ) : (
+        <>
+          <code className="font-medium">{name}</code>: {message}
+        </>
+      )}
     </p>
   );
 }

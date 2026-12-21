@@ -1,25 +1,27 @@
 import { useRef, useState, type ReactElement } from "react";
+import type { RunQueryResult } from "@contract/agent";
 import { Button } from "../../components/button";
 import { useDuckDb } from "../data/runtime";
+import { DataError } from "../data/types";
 import { CodeEditor } from "../editor/code-editor";
 import { sqlLanguage } from "../editor/sql-language";
 import { useDocumentTitle } from "../pages/use-document-title";
 import { DataTable } from "../widgets/table/data-table";
+import { TableError, TableLoading } from "../widgets/table/states";
 import { runConsoleQuery } from "./console-query";
 import type { ConsoleOutcome, ConsolePageProps } from "./types";
 
 const RUN_BUTTON =
   "bg-primary px-3 py-1.5 text-primary-foreground hover:bg-primary hover:text-primary-foreground disabled:opacity-40";
 
-const ERROR_FACE =
-  "rounded-sm border border-destructive-border bg-destructive-surface px-3 py-2 text-sm text-destructive-foreground";
-
 /**
  * The dev-only query console: one read-only statement against the project's
  * tables, run through the same capped read-only function the agent's
  * `run_query` calls, and rendered in the app's own table. `Mod-Enter` runs
  * what the editor holds, as the Run button does; the outcome replaces
- * wholesale, so a failure never leaves the previous rows on screen.
+ * wholesale, so a failure never leaves the previous rows on screen. The
+ * editor stays editable while a query runs, so the next statement can be
+ * typed before the current one answers.
  *
  * @example
  * // mounted by the router at /__biac/console/, dev only
@@ -42,7 +44,7 @@ export function ConsolePage({ tables }: ConsolePageProps): ReactElement {
     try {
       setOutcome({ kind: "rows", result: await runConsoleQuery(sql, db) });
     } catch (error) {
-      setOutcome({ kind: "error", message: messageOf(error) });
+      setOutcome({ kind: "error", message: failureMessage(error) });
     } finally {
       inFlight.current = false;
     }
@@ -89,32 +91,58 @@ export function ConsolePage({ tables }: ConsolePageProps): ReactElement {
           </p>
         </section>
       </div>
-      <section aria-label="Result" aria-live="polite">
-        {resultFace(outcome)}
-      </section>
+      <section aria-label="Result">{resultFace(outcome)}</section>
     </main>
   );
 }
 
-/** The result area's face for one outcome; rows and an error never coexist. */
+/**
+ * The result area's face for one outcome; rows and an error never coexist.
+ * Every face carries its own live semantics — `TableLoading`'s status, the
+ * count line's `<output>`, the error's alert — so the section holds no
+ * `aria-live` of its own, which would announce each face a second time.
+ */
 function resultFace(outcome: ConsoleOutcome): ReactElement {
-  if (outcome.kind === "rows") {
-    return <DataTable rows={outcome.result.rows} downloadName="console" />;
-  }
-  if (outcome.kind === "error") {
-    return (
-      <p role="alert" className={ERROR_FACE}>
-        {outcome.message}
-      </p>
-    );
-  }
-  if (outcome.kind === "running") {
-    return <p className="text-sm text-muted-foreground">Running…</p>;
-  }
+  if (outcome.kind === "rows") return <RowsFace result={outcome.result} />;
+  if (outcome.kind === "error") return <TableError message={outcome.message} />;
+  if (outcome.kind === "running") return <TableLoading />;
   return <p className="text-sm text-muted-foreground">No statement has run.</p>;
 }
 
-/** A thrown value's message, for a failure that is not always an `Error`. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+/**
+ * The count line over the rows it counts. A capped result says so there, and
+ * a zero-row result says it once — `DataTable` would otherwise print its own
+ * "0 rows" beside the line.
+ */
+function RowsFace({ result }: { result: RunQueryResult }): ReactElement {
+  return (
+    <div className="space-y-block-gap">
+      <output
+        aria-live="polite"
+        className="block text-caption text-muted-foreground"
+      >
+        {countLine(result)}
+      </output>
+      {result.rows.length > 0 && (
+        <DataTable rows={result.rows} downloadName="console" />
+      )}
+    </div>
+  );
+}
+
+/** The rows the reader is looking at, and whether the engine held more. */
+function countLine({ rows, truncated }: RunQueryResult): string {
+  const counted = `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
+  return truncated ? `First ${counted} of a larger result` : counted;
+}
+
+/**
+ * The failure a reader sees: the engine's own words, not `DataError`'s
+ * wrapper, which repeats the statement the editor already holds and prefixes
+ * the engine's message with "Error:". A refused statement arrives as a plain
+ * `Error` whose message already names it, so it passes through untouched.
+ */
+function failureMessage(error: unknown): string {
+  const failure = error instanceof DataError ? error.cause : error;
+  return failure instanceof Error ? failure.message : String(failure);
 }
