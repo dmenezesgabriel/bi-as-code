@@ -5,8 +5,17 @@ import type {
   QueryClient,
   SelectionClause,
 } from "../../crossfilter/types";
+import type { Row } from "../../data/types";
 import { identifier } from "../../data/sql-identifier";
 import type { InterpolatedQuery } from "../../pages/interpolate";
+import { filterableColumns } from "../table/table-filter-model";
+import { coerceNumeric } from "../value/format";
+
+/** The alias one column's value arrives under — the query writes it, the bars read it. */
+const DIMENSION_VALUE = "dimension_value";
+
+/** The alias one column's measure arrives under. */
+const METRIC_VALUE = "metric_value";
 
 /**
  * A dimension grid's value: one entry per dimension, each holding the values
@@ -257,8 +266,8 @@ function rankedSql(
 ): string {
   return [
     "with ranked as (",
-    `  select ${column} as dimension_value,`,
-    `         ${metric} as metric_value,`,
+    `  select ${column} as ${DIMENSION_VALUE},`,
+    `         ${metric} as ${METRIC_VALUE},`,
     `         row_number() over (order by ${metric} desc) as rn`,
     `  from (${blockSql}) as grid_source`,
     `  where ${where}`,
@@ -273,9 +282,9 @@ function pinnedSql(selected: readonly string[], limit: number): string {
   const holes = selected.map(() => "?").join(", ");
   return [
     "union all",
-    "select dimension_value, metric_value",
+    `select ${DIMENSION_VALUE}, ${METRIC_VALUE}`,
     "from ranked",
-    `where dimension_value in (${holes})`,
+    `where ${DIMENSION_VALUE} in (${holes})`,
     `  and rn > ${limit}`,
   ].join("\n");
 }
@@ -304,7 +313,7 @@ export function dimensionGridQuery({
   ];
   const sql = [
     rankedSql(block.sql, column, metric, conditions.join(" and ")),
-    "select dimension_value, metric_value",
+    `select ${DIMENSION_VALUE}, ${METRIC_VALUE}`,
     "from ranked",
     `where rn <= ${top}`,
     pinnedSql(selected, top),
@@ -317,4 +326,100 @@ export function dimensionGridQuery({
     params: [...block.params, ...(predicate?.params ?? []), ...selected],
     errors: [],
   };
+}
+
+/** How many dimensions auto-detection offers before the author has to name them. */
+const DETECTED_DIMENSIONS = 5;
+
+/**
+ * The dimensions a grid shows: the authored list as written (an authored
+ * name survives even when the rows lack it — its column then reports the
+ * query's error), else the fence's text columns in result order, five at
+ * most. Detection reads the rows because the browser has no catalog of a
+ * fence, and it follows the same first-non-null-cell rule a table filter's
+ * column list does.
+ *
+ * @example
+ * dimensionGridColumns([{ region: "West", amount: 4 }]); // ["region"]
+ * dimensionGridColumns([{ region: "West" }], ["channel"]); // ["channel"]
+ */
+export function dimensionGridColumns(
+  rows: readonly Row[],
+  authored?: readonly string[],
+): readonly string[] {
+  const named = (authored ?? []).filter(
+    (column) => typeof column === "string" && column.trim() !== "",
+  );
+  if (named.length > 0) return [...new Set(named)];
+  return filterableColumns(rows)
+    .filter((column) => column.kind === "text")
+    .map((column) => column.column)
+    .slice(0, DETECTED_DIMENSIONS);
+}
+
+/** One value as a column draws it: the text a reader picks and its share of the column's top. */
+export interface DimensionGridBar {
+  readonly value: string;
+  readonly metric: number;
+  readonly share: number;
+}
+
+/** A measure the result cannot mean — null, NaN, text — reads as nothing measured. */
+function measureOf(cell: unknown): number {
+  const numeric = coerceNumeric(cell);
+  if (numeric === null) return 0;
+  const value = Number(numeric);
+  return Number.isFinite(value) ? value : 0;
+}
+
+/** The text a cell offers as a pick; blank or absent text offers none. */
+function valueText(cell: unknown): string | undefined {
+  if (typeof cell !== "string" && typeof cell !== "number") return undefined;
+  const text = String(cell);
+  return text.trim() === "" ? undefined : text;
+}
+
+/**
+ * One column's answered rows as bars: each value's measure and its share of
+ * the column's own top value, so bars compare values within their dimension
+ * and never across incomparable units. A column whose top measure is not
+ * positive draws every bar at zero — a share of nothing has no length.
+ *
+ * @example
+ * dimensionGridBars([{ dimension_value: "West", metric_value: 40 }]);
+ * // [{ value: "West", metric: 40, share: 1 }]
+ */
+export function dimensionGridBars(
+  rows: readonly Row[],
+): readonly DimensionGridBar[] {
+  const measured = rows.flatMap((row) => {
+    const value = valueText(row[DIMENSION_VALUE]);
+    return value === undefined
+      ? []
+      : [{ value, metric: measureOf(row[METRIC_VALUE]) }];
+  });
+  const top = Math.max(...measured.map((bar) => bar.metric), 0);
+  return measured.map((bar) => ({
+    ...bar,
+    share: top > 0 ? Math.min(1, Math.max(0, bar.metric / top)) : 0,
+  }));
+}
+
+/**
+ * The page filter's chip text for a grid's value: one `Region is West, North`
+ * per picked dimension, in the value's order — the voice the page bar
+ * already speaks for a `<TableFilter>` condition. Empty when nothing is
+ * picked, which is the state whose chip never renders.
+ *
+ * @example
+ * describeDimensionGrid({ region: ["West"] }, formatTitle); // "Region is West"
+ */
+export function describeDimensionGrid(
+  value: DimensionGridValue | undefined,
+  titleOf: (dimension: string) => string,
+): string {
+  return Object.entries(value ?? {})
+    .filter(([, picks]) => picks.length > 0)
+    .map(([dimension, picks]) => `${titleOf(dimension)} is ${picks.join(", ")}`)
+    .join("; ");
 }

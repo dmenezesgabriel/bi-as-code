@@ -47,6 +47,7 @@ import { ScatterChart } from "../widgets/charts/scatter-chart";
 import { Treemap } from "../widgets/charts/treemap";
 import { ButtonGroup } from "../widgets/inputs/button-group";
 import { DateRange } from "../widgets/inputs/date-range";
+import { DimensionGrid } from "../widgets/inputs/dimension-grid";
 import { Dropdown } from "../widgets/inputs/dropdown";
 import { DOCKED_ROW_HEIGHT, FilterBar } from "../widgets/inputs/filter-bar";
 import { MultiSelect } from "../widgets/inputs/multi-select";
@@ -170,6 +171,7 @@ const mdxComponents: MdxComponentMap = {
   WaterfallChart: withCard(WaterfallChart),
   Dropdown,
   MultiSelect,
+  DimensionGrid,
   Slider,
   ButtonGroup,
   TextInput,

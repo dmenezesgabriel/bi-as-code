@@ -3,8 +3,11 @@ import type { QueryClient } from "../../crossfilter/types";
 import type { InterpolatedQuery } from "../../pages/interpolate";
 import {
   clearDimensionGridValue,
+  describeDimensionGrid,
   deserializeDimensionGrid,
+  dimensionGridBars,
   dimensionGridClauses,
+  dimensionGridColumns,
   dimensionGridQuery,
   dimensionGridValueFor,
   EMPTY_DIMENSION_GRID,
@@ -285,5 +288,142 @@ describe("dimensionGridQuery", () => {
     expect(at(2.7).sql).toContain("where rn <= 2");
     expect(at(Number.NaN).sql).toContain("where rn <= 10");
     expect(at(Number.POSITIVE_INFINITY).sql).toContain("where rn <= 10");
+  });
+});
+
+describe("dimension grid columns", () => {
+  const WIDE = {
+    region: "West",
+    channel: "Direct",
+    segment: "SMB",
+    tier: "Gold",
+    country: "BR",
+    city: "Recife",
+    amount: 12,
+    ordered: new Date("2026-01-05"),
+    active: true,
+  };
+
+  it("takes the authored dimensions as written, in their order", () => {
+    expect(dimensionGridColumns([WIDE], ["channel", "region"])).toEqual([
+      "channel",
+      "region",
+    ]);
+  });
+
+  it("keeps an authored dimension whether or not the rows hold it", () => {
+    expect(dimensionGridColumns([WIDE], ["region", "Missing"])).toEqual([
+      "region",
+      "Missing",
+    ]);
+  });
+
+  it("drops a blank or repeated authored name", () => {
+    expect(dimensionGridColumns([WIDE], ["region", "", "region"])).toEqual([
+      "region",
+    ]);
+  });
+
+  it("detects the text columns in result order, five at most", () => {
+    expect(dimensionGridColumns([WIDE])).toEqual([
+      "region",
+      "channel",
+      "segment",
+      "tier",
+      "country",
+    ]);
+  });
+
+  it("falls back to detection when the authored list is empty", () => {
+    expect(dimensionGridColumns([WIDE], [])).toEqual(
+      dimensionGridColumns([WIDE]),
+    );
+  });
+
+  it("detects nothing from no rows", () => {
+    expect(dimensionGridColumns([])).toEqual([]);
+  });
+
+  it("lets a column's first non-null cell speak for the column", () => {
+    expect(
+      dimensionGridColumns([{ region: null, amount: 1 }, { region: "West" }]),
+    ).toEqual(["region"]);
+  });
+});
+
+describe("dimension grid bars", () => {
+  it("scales each value to its column's top metric", () => {
+    expect(
+      dimensionGridBars([
+        { dimension_value: "West", metric_value: 40 },
+        { dimension_value: "North", metric_value: 10 },
+      ]),
+    ).toEqual([
+      { value: "West", metric: 40, share: 1 },
+      { value: "North", metric: 10, share: 0.25 },
+    ]);
+  });
+
+  it("holds every bar at zero when the top is not a positive number", () => {
+    expect(
+      dimensionGridBars([
+        { dimension_value: "West", metric_value: 0 },
+        { dimension_value: "North", metric_value: -4 },
+        { dimension_value: "South", metric_value: null },
+      ]),
+    ).toEqual([
+      { value: "West", metric: 0, share: 0 },
+      { value: "North", metric: -4, share: 0 },
+      { value: "South", metric: 0, share: 0 },
+    ]);
+  });
+
+  it("reads a non-numeric metric as nothing measured", () => {
+    expect(
+      dimensionGridBars([
+        { dimension_value: "West", metric_value: Number.NaN },
+      ]),
+    ).toEqual([{ value: "West", metric: 0, share: 0 }]);
+  });
+
+  it("writes a numeric value as the text a reader picks", () => {
+    expect(
+      dimensionGridBars([{ dimension_value: 3, metric_value: 1 }]),
+    ).toEqual([{ value: "3", metric: 1, share: 1 }]);
+  });
+
+  it("skips a row the grid cannot offer", () => {
+    expect(
+      dimensionGridBars([
+        { dimension_value: null, metric_value: 3 },
+        { dimension_value: "", metric_value: 3 },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("returns nothing for a column that answered with no rows", () => {
+    expect(dimensionGridBars([])).toEqual([]);
+  });
+});
+
+describe("describeDimensionGrid", () => {
+  const label = (column: string) => column.toUpperCase();
+
+  it("names every picked dimension and its values, in the value's order", () => {
+    expect(
+      describeDimensionGrid(
+        { region: ["West", "North"], channel: ["Direct"] },
+        label,
+      ),
+    ).toBe("REGION is West, North; CHANNEL is Direct");
+  });
+
+  it("reads as nothing when no dimension is picked", () => {
+    expect(describeDimensionGrid(undefined, label)).toBe("");
+    expect(describeDimensionGrid({}, label)).toBe("");
+  });
+
+  it("skips a dimension holding no pick", () => {
+    expect(describeDimensionGrid({ region: [] }, label)).toBe("");
   });
 });

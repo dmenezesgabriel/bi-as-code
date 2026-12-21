@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { identifier } from "../../data/sql-identifier";
 import type { InterpolatedQuery } from "../../pages/interpolate";
 import {
+  describeDimensionGrid,
   deserializeDimensionGrid,
+  dimensionGridBars,
   dimensionGridClauses,
+  dimensionGridColumns,
   dimensionGridQuery,
   dimensionGridValueFor,
   EMPTY_DIMENSION_GRID,
@@ -187,6 +190,147 @@ describe("dimension grid query invariants", () => {
         });
 
         expect(query.sql).toContain(`from (${sql})`);
+      }),
+    );
+  });
+});
+
+describe("dimension grid columns", () => {
+  /** A result row whose columns are a record of text, number and date cells. */
+  const resultRow = fc
+    .array(
+      fc.tuple(
+        fc
+          .string({ minLength: 1 })
+          .filter((name) => !UNSAFE_KEYS.includes(name)),
+        fc.oneof(
+          fc.string({ minLength: 1 }).map((text) => ({ text })),
+          fc.integer().map((number) => ({ number })),
+          fc.date().map((date) => ({ date })),
+        ),
+      ),
+      { maxLength: 8 },
+    )
+    .map((entries) => {
+      const row: Record<string, unknown> = {};
+      for (const [name, cell] of entries) row[name] = cellValue(cell);
+      return row;
+    });
+
+  /** One cell's value, from the tag the generator paired it with. */
+  function cellValue(
+    cell: { text: string } | { number: number } | { date: Date },
+  ): unknown {
+    if ("text" in cell) return cell.text;
+    if ("number" in cell) return cell.number;
+    return cell.date;
+  }
+
+  it("detects only text columns the rows hold, at most five", () => {
+    fc.assert(
+      fc.property(resultRow, (row) => {
+        const columns = dimensionGridColumns([row]);
+
+        expect(columns.length).toBeLessThanOrEqual(5);
+        for (const column of columns) {
+          expect(typeof row[column]).toBe("string");
+        }
+        expect(new Set(columns).size).toBe(columns.length);
+      }),
+    );
+  });
+
+  it("returns the authored list unchanged when it names every dimension once", () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(
+          fc
+            .string({ minLength: 1 })
+            .filter(
+              (name) => name.trim() !== "" && !UNSAFE_KEYS.includes(name),
+            ),
+          { minLength: 1, maxLength: 4 },
+        ),
+        resultRow,
+        (authored, row) => {
+          expect(dimensionGridColumns([row], authored)).toEqual(authored);
+        },
+      ),
+    );
+  });
+});
+
+describe("dimension grid bars", () => {
+  /** One column's answered rows: a value the grid can offer, and a measure. */
+  const measuredRow = fc.record({
+    dimension_value: fc
+      .string({ minLength: 1 })
+      .filter((text) => text.trim() !== ""),
+    metric_value: fc.double({ noNaN: true, noDefaultInfinity: true }),
+  });
+
+  it("keeps every share inside the bar, and the top value's at one", () => {
+    fc.assert(
+      fc.property(fc.array(measuredRow, { minLength: 1 }), (rows) => {
+        const bars = dimensionGridBars(rows);
+        const top = Math.max(...bars.map((bar) => bar.metric));
+
+        expect(bars).toHaveLength(rows.length);
+        for (const bar of bars) expect(bar.share).toBeGreaterThanOrEqual(0);
+        for (const bar of bars) expect(bar.share).toBeLessThanOrEqual(1);
+        if (top > 0) {
+          expect(bars.filter((bar) => bar.metric === top)[0]!.share).toBe(1);
+        } else {
+          for (const bar of bars) expect(bar.share).toBe(0);
+        }
+      }),
+    );
+  });
+
+  it("never lets a bigger measure draw a shorter bar", () => {
+    fc.assert(
+      fc.property(
+        fc.array(measuredRow, { minLength: 2, maxLength: 6 }),
+        (rows) => {
+          const bars = dimensionGridBars(rows);
+          for (const left of bars) {
+            for (const right of bars) {
+              if (left.metric > right.metric) {
+                expect(left.share).toBeGreaterThanOrEqual(right.share);
+              }
+            }
+          }
+        },
+      ),
+    );
+  });
+});
+
+describe("describeDimensionGrid", () => {
+  /** A plain column name: the chip is prose, and a `;` would read as another entry. */
+  const plainName = fc.stringMatching(/^[a-z][a-z0-9_]{0,8}$/);
+
+  /** A pick that reads as a word too, so the `;` between entries is unambiguous. */
+  const plainPick = fc.stringMatching(/^[A-Za-z][A-Za-z0-9]{0,6}$/);
+
+  /** A held value whose names and picks read as words, as a page's columns and values do. */
+  const plainValue = fc
+    .array(fc.tuple(plainName, fc.uniqueArray(plainPick, { minLength: 1 })), {
+      maxLength: 3,
+    })
+    .map((entries) => Object.fromEntries(entries));
+
+  it("names each picked dimension once, with its own order kept", () => {
+    fc.assert(
+      fc.property(plainValue, (value) => {
+        const text = describeDimensionGrid(value, (column) => column);
+
+        for (const [dimension, picks] of Object.entries(value)) {
+          expect(text).toContain(`${dimension} is ${picks.join(", ")}`);
+        }
+        expect(text.split("; ").filter((part) => part !== "")).toHaveLength(
+          Object.keys(value).length,
+        );
       }),
     );
   });
