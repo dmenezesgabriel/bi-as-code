@@ -1,0 +1,93 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as ConsolePageStories from "./console-page.stories";
+
+<Meta of={ConsolePageStories} />
+
+# The query console
+
+`biac dev` has a query console: one SQL statement against the project's own tables, run in the browser, shown in the app's own table. It is a scratchpad for checking what a page's data really holds, without editing a page or adding a widget to one.
+
+The reader-facing guide is `docs/pages/ship/query-console.md` (`/ship/query-console` in `bin/biac dev docs`); each state it describes has a story here. The console exists only while `biac dev` runs: `biac build`, `biac preview` and `biac serve` have no console route and no console code.
+
+## Open the console
+
+`bin/biac dev` prints its port; open `http://localhost:<port>/__biac/console/` in the tab the dev server already runs in. The console renders inside the app's own chrome, but it is not a page: no file sits behind it, the header offers no **Edit** link for it, and the sidebar has no entry of its own.
+
+**Tables** beside the editor lists what the console can read: the `sql:` tables `biac.config.ts` declares, plus every page's `sql:` front-matter, read from the whole project when the console opens. Stories here pass that list in, so they show three tables where a project lists its own.
+
+<Canvas
+  of={ConsolePageStories.Empty}
+  story={{ inline: false, height: "420px" }}
+/>
+
+## Run a statement
+
+Type one statement in the editor and press **Run**, or `Ctrl-Enter` (`Cmd-Enter` on a Mac) without leaving the editor. **Run** is disabled while the editor is empty and while a query runs; the editor stays editable either way.
+
+The rows arrive in the app's own table, the one a page's `<Table>` draws: header-click sorting, ten rows a page, a **Columns** menu that hides and reorders columns, and **Download CSV**. Above the table a count line reads `3 rows`. Each Run replaces the whole result area, and one statement runs at a time.
+
+<Canvas
+  of={ConsolePageStories.Rows}
+  story={{ inline: false, height: "560px" }}
+/>
+
+While a query runs, a skeleton stands where the rows will land, **Run** is disabled, and the busy status is what a screen reader hears:
+
+<Canvas
+  of={ConsolePageStories.Running}
+  story={{ inline: false, height: "560px" }}
+/>
+
+## A long result is capped
+
+The console fetches at most 100 rows, the same cap an agent's `run_query` takes. When the result is longer, the first 100 arrive and the count line says so. Which 100 arrive is the statement's own order, so an `order by` decides it.
+
+<Canvas
+  of={ConsolePageStories.Truncated}
+  story={{ inline: false, height: "560px" }}
+/>
+
+## When a statement fails
+
+The engine's own message lands in the result area and names what it stopped on — a table, a column, or the syntax. The console keeps working: fix the statement and press Run again, and the error goes as the next result lands. A failed statement writes nothing to the project.
+
+<Canvas
+  of={ConsolePageStories.EngineError}
+  story={{ inline: false, height: "480px" }}
+/>
+
+## Writes are refused
+
+The console runs one read-only statement: a `SELECT`, or a `WITH` whose body ends in one. Anything else is refused before DuckDB sees it, and the refusal quotes the statement. A `WITH` body that writes, and two statements separated by a semicolon, are refused the same way.
+
+<Canvas
+  of={ConsolePageStories.RefusedWrite}
+  story={{ inline: false, height: "480px" }}
+/>
+
+## The console forgets
+
+Reload the tab and the editor is empty again, with `No statement has run.` under it. The console keeps no history and no saved statements; a statement worth keeping goes into a page's `sql` fence or a query file.
+
+## Agent surface
+
+An agent reaches the same screen a person sees, through three tools both surfaces register: `set_console_sql { sql }` writes the editor without running, `run_console_query` runs what the editor holds, and `read_console` reports the statement, the tables and one result with `status` of `empty`, `running`, `rows` or `error`. Rows and an error never arrive together.
+
+<Canvas
+  of={ConsolePageStories.AgentDriven}
+  story={{ inline: false, height: "560px" }}
+/>
+
+A write set through the tools is refused before the engine sees it, and `read_console` reports that refusal naming the statement:
+
+<Canvas
+  of={ConsolePageStories.AgentRefusedWrite}
+  story={{ inline: false, height: "480px" }}
+/>
+
+## What the console is not
+
+- **Not in a build.** `biac build`, `biac preview` and `biac serve` have no console route, no console code and no tools.
+- **No schema tree.** Every readable table is one flat list beside the editor; the result's own columns are the only column list the console shows.
+- **No connector picker.** The console reads the project's own DuckDB runtime, the tables a page's widgets read.
+- **No table of its own.** A result is returned to the page; the console never writes it into the project's catalog, so a statement cannot collide with a table a page declares.

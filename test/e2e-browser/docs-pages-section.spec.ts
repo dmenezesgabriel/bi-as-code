@@ -53,6 +53,7 @@ const PAGES = [
   },
   { group: "Ship", route: "/ship/embeds", title: "Embeds" },
   { group: "Ship", route: "/ship/page-editor", title: "The page editor" },
+  { group: "Ship", route: "/ship/query-console", title: "The query console" },
 ];
 
 for (const { group, route, title } of PAGES) {
