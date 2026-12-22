@@ -1,6 +1,7 @@
 import type { ComponentType, ElementType } from "react";
 import type { PageLayout, SqlTableMap } from "@contract/config";
 import type { ManifestPageEntry as ManifestPageRow } from "@contract/manifest";
+import type { PageComponentTag } from "@contract/page-tags";
 import type { TranslationMap } from "@contract/translations";
 import type { Row } from "../data/types";
 
@@ -108,5 +109,9 @@ export interface MdxPageProps {
   language?: string;
 }
 
-/** MDX element overrides — tag name → component or intrinsic element. */
-export type MdxComponentMap = Record<string, ElementType>;
+/**
+ * MDX element overrides — built-in page tag → component or intrinsic element.
+ * Keyed by `@contract/page-tags`, so a built-in cannot be dropped from the map
+ * or misspelled in it without failing the typecheck.
+ */
+export type MdxComponentMap = Record<PageComponentTag, ElementType>;
