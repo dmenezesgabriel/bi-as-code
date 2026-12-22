@@ -21,7 +21,7 @@
 # removed: nothing here runs it (corepack provides pnpm, the runtime runs
 # `node`), and its bundled packages carry advisories the base image's
 # maintainers fix only when npm itself is released.
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS node-base
+FROM node:25-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS node-base
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # The image's Debian packages are only as new as the point release
 # `bookworm-slim` was cut from, while `bookworm-security` carries fixes
