@@ -21,7 +21,7 @@ export interface AgentBridgeHotChannel {
   off(event: string, listener: HotListener): void;
 }
 
-/** Injectable seams for the 2 s deadline and request ids. */
+/** Injectable seams for the per-method deadline and request ids. */
 export interface AgentBridgeOptions {
   readonly timeoutMs?: number;
   readonly createId?: () => string;
@@ -56,6 +56,23 @@ interface PendingRequest {
 
 const DEFAULT_TIMEOUT_MS = 2000;
 
+/**
+ * The deadline for a method that waits on the project's DuckDB. A cold engine
+ * boots its worker before the first statement answers, which a browser
+ * interaction's deadline would cut short; the row cap still bounds the
+ * result. Every other method keeps the interaction deadline.
+ */
+const SQL_METHODS: ReadonlySet<string> = new Set([
+  "run_query",
+  "run_console_query",
+]);
+const SQL_TIMEOUT_MS = 10_000;
+
+function deadlineFor(method: string, overrideMs: number | undefined): number {
+  if (overrideMs !== undefined) return overrideMs;
+  return SQL_METHODS.has(method) ? SQL_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
+}
+
 function defaultScheduleTimeout(run: () => void, ms: number): () => void {
   const handle = setTimeout(run, ms);
   return () => clearTimeout(handle);
@@ -75,7 +92,7 @@ export function createAgentBridge(
   devUrl: AgentBridgeDevUrl,
   options: AgentBridgeOptions = {},
 ): AgentBridge {
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutMs = options.timeoutMs;
   const createId = options.createId ?? randomUUID;
   const scheduleTimeout = options.scheduleTimeout ?? defaultScheduleTimeout;
   const readyClients = new Set<AgentBridgeClient>();
@@ -135,14 +152,15 @@ export function createAgentBridge(
           return;
         }
         const id = createId();
+        const deadlineMs = deadlineFor(method, timeoutMs);
         const cancelTimeout = scheduleTimeout(
           () =>
             rejectPending(
               id,
               "timeout",
-              `The open biac page did not answer within ${timeoutMs} ms; open ${currentUrl()} and retry`,
+              `The open biac page did not answer within ${deadlineMs} ms; open ${currentUrl()} and retry`,
             ),
-          timeoutMs,
+          deadlineMs,
         );
         pending.set(id, {
           client,
