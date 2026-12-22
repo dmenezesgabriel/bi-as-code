@@ -49,6 +49,14 @@ overrides:
   # GHSA-37g9-w4hg-h9qr: ws <8.23.0 unbounded automatic pong responses.
   # Storybook declares ^8.21.1; same locked-transitive reason as cross-spawn.
   "ws@>=8 <9": "^8.23.0"
+  # GHSA-wp8c-jm64-5g84: parse5 >=7.0.0 <8.1.1 throws an uncaught RangeError
+  # on two consecutive low surrogates, crashing the process (CVSS 8.7). jsdom
+  # 31.0.0 declares ^8.1.0 for both parse5 and parse5-parser-stream, so both
+  # ranges already carry the fix — same locked-transitive reason as
+  # cross-spawn and ws.
+  # Dev-only: jsdom arrives through vitest. Bounded below 9 so a future major
+  # is not forced.
+  "parse5@>=7 <9": "^8.1.1"
   # cz-conventional-changelog 3.3.0 declares commitizen ^4.0.3 only to call
   # configLoader.load, which commitizen 5 keeps. cz 4+ requires Node ^24.22.3
   # (this repo's engines floor is 24.12.0) and commitizen 4 pins glob 7.2.3,
