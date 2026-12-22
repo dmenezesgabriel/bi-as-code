@@ -3,6 +3,7 @@ import { expect, fn, userEvent, waitFor } from "storybook/test";
 import { withThemeMode } from "../../../.storybook/decorators";
 import { CodeEditor } from "./code-editor";
 import { focusEditor } from "./focus-editor";
+import { sqlLanguage } from "./sql-language";
 
 const LABEL = "Page source";
 
@@ -86,6 +87,25 @@ export const Default: Story = {
   },
 };
 
+/** The same editor over a bare SQL statement, as the query console uses it:
+ * the whole document is SQL. Under the default page-source language this
+ * text has no fence, so `select` would render as plain text. */
+export const SqlOnly: Story = {
+  args: {
+    label: "Statement",
+    doc: [
+      "select region, count(*) as orders",
+      "from orders",
+      "group by region",
+      "order by orders desc",
+    ].join("\n"),
+    language: sqlLanguage,
+  },
+  play: async ({ canvasElement }) => {
+    await expectSqlKeywordHighlighted(canvasElement);
+  },
+};
+
 /** A blank page: the editor still offers one line to type into. */
 export const Empty: Story = {
   args: { doc: "" },
@@ -127,6 +147,10 @@ const SAVE_CHORD = /Mac/.test(navigator.platform)
   ? "{Meta>}s{/Meta}"
   : "{Control>}s{/Control}";
 
+const RUN_CHORD = /Mac/.test(navigator.platform)
+  ? "{Meta>}{Enter}{/Meta}"
+  : "{Control>}{Enter}{/Control}";
+
 /** A widget typed self-closed stays that way; one left open is closed. */
 export const SelfClosedWidget: Story = {
   args: { doc: "" },
@@ -155,5 +179,16 @@ export const SaveKeybinding: Story = {
     await expect(args.onChange).toHaveBeenLastCalledWith("# Orders Weekly");
     await expect(args.onSave).toHaveBeenCalledTimes(1);
     await expect(args.onSave).toHaveBeenCalledWith("# Orders Weekly");
+  },
+};
+
+/** A surface with a run key — the query console — hands its statement to
+ * onRun on `Mod-Enter`, which wins over `basicSetup`'s blank-line binding. */
+export const RunKeybinding: Story = {
+  args: { doc: "select 1", onRun: fn() },
+  play: async ({ args, canvas }) => {
+    await focusEditor(canvas.getByRole("textbox", { name: LABEL }));
+    await userEvent.keyboard(RUN_CHORD);
+    await expect(args.onRun).toHaveBeenCalledWith("select 1");
   },
 };

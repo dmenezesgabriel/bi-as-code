@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { TableLoading } from "./states";
+import { TableError, TableLoading } from "./states";
 
 /** The table face reserves a header slot, `rows` row slots and a footer. */
 describe("<TableLoading>", () => {
@@ -30,5 +30,23 @@ describe("<TableLoading>", () => {
     expect(
       screen.getByRole("status").querySelectorAll("[data-skeleton-row]"),
     ).toHaveLength(3);
+  });
+});
+
+describe("<TableError>", () => {
+  it("names the query the failure belongs to", () => {
+    render(<TableError name="weekly_trend" message="Catalog Error" />);
+
+    const alert = screen.getByRole("alert");
+    expect(alert.querySelector("code")).toHaveTextContent("weekly_trend");
+    expect(alert).toHaveTextContent("weekly_trend: Catalog Error");
+  });
+
+  it("shows a failure with no query to name without an empty label", () => {
+    render(<TableError message="Refusing to run SQL: got 'delete'" />);
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Refusing to run SQL: got 'delete'");
+    expect(alert.querySelector("code")).toBeNull();
   });
 });

@@ -46,7 +46,10 @@ export type PageControlToolName =
   | "read_chrome"
   | "set_theme"
   | "set_language"
-  | "search_pages";
+  | "search_pages"
+  | "set_console_sql"
+  | "run_console_query"
+  | "read_console";
 
 /** One page-control tool's shared definition. */
 export interface PageControlToolDefinition {
@@ -296,6 +299,55 @@ export const PAGE_CONTROL_TOOLS: readonly PageControlToolDefinition[] = [
   SET_FILTER_TOOL,
   CLEAR_FILTER_TOOL,
   RESET_FILTERS_TOOL,
+];
+
+export const SET_CONSOLE_SQL_TOOL = {
+  name: "set_console_sql",
+  description:
+    'Put a statement in the open query console\'s editor, as typing or pasting it does; it does not run. The console exists only at "/__biac/console/" under biac dev.',
+  inputSchema: {
+    type: "object",
+    properties: {
+      sql: {
+        type: "string",
+        description: "The whole statement the console's editor should hold",
+      },
+    },
+    required: ["sql"],
+    additionalProperties: false,
+  },
+} as const satisfies PageControlToolDefinition;
+
+export const RUN_CONSOLE_QUERY_TOOL = {
+  name: "run_console_query",
+  description:
+    "Run the statement the open query console's editor holds, as its Run button does, and return the console's state once the result settles — its rows, one engine or refused-statement error, or the run still in flight.",
+  inputSchema: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+} as const satisfies PageControlToolDefinition;
+
+export const READ_CONSOLE_TOOL = {
+  name: "read_console",
+  description:
+    'Read the open query console: the statement in its editor, the tables it offers, and its result with status "empty", "running", "rows" or "error"; the rows and an error never arrive together.',
+  inputSchema: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+} as const satisfies PageControlToolDefinition;
+
+/** Every tool the query console answers, on either agent surface. A dev-only
+ * surface, so they answer only while its route is open. */
+export const CONSOLE_TOOLS: readonly PageControlToolDefinition[] = [
+  SET_CONSOLE_SQL_TOOL,
+  RUN_CONSOLE_QUERY_TOOL,
+  READ_CONSOLE_TOOL,
 ];
 
 /**

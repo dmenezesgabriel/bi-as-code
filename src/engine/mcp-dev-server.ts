@@ -15,6 +15,7 @@ import {
   type RunQueryResult,
 } from "../contract/agent.js";
 import {
+  CONSOLE_TOOLS,
   PAGE_CONTROL_TOOLS,
   type PageControlInputSchema,
 } from "../contract/page-controls.js";
@@ -337,7 +338,10 @@ function registerPageControlTools(
   server: McpServer,
   bridge: AgentBridge,
 ): void {
-  for (const tool of PAGE_CONTROL_TOOLS) {
+  // The console's tools are advertised with the page's: the server cannot
+  // know which route a tab has open, so they answer with an error naming the
+  // route while no console is mounted.
+  for (const tool of [...PAGE_CONTROL_TOOLS, ...CONSOLE_TOOLS]) {
     server.registerTool(
       tool.name,
       {

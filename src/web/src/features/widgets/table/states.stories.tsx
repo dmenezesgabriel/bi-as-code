@@ -76,6 +76,23 @@ export const QueryError: Story = {
   play: expectErrorAlert("weekly_trend", "does not exist"),
 };
 
+/** A failure with no query to name: the console's, where the statement that
+ * failed is already in the editor above the error. */
+export const UnnamedError: Story = {
+  render: () => (
+    <TableError
+      message={
+        'Refusing to run SQL: expected a single read-only SELECT or WITH statement, got "delete from orders"'
+      }
+    />
+  ),
+  play: async ({ canvas }) => {
+    const alert = await canvas.findByRole("alert");
+    await expect(alert).toHaveTextContent("Refusing to run SQL");
+    await expect(alert.querySelector("code")).toBeNull();
+  },
+};
+
 /** A successful query that returned no rows. */
 export const Empty: Story = {
   render: () => <TableEmpty />,

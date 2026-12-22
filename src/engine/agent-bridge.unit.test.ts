@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import fc from "fast-check";
 import {
   AGENT_BRIDGE_READY_EVENT,
   AGENT_BRIDGE_REQUEST_EVENT,
@@ -112,12 +113,63 @@ describe("createAgentBridge", () => {
       method: "run_query",
       params: { sql: "select 1" },
     });
-    expect(time.timeouts[0]?.ms).toBe(2000);
+    expect(time.timeouts[0]?.ms).toBe(10_000);
 
     answer(hot, client, { id: request!.id, ok: true, result: 42 });
 
     await expect(pending).resolves.toBe(42);
     expect(time.timeouts[0]?.cancelled).toBe(true);
+  });
+
+  it("gives a method that runs SQL a longer deadline than an interaction", () => {
+    // Arrange
+    const { hot, time, bridge } = bridgeFixture();
+    registerReady(hot, new FakeClient());
+
+    // Act
+    void bridge.request("set_filter", {});
+    void bridge.request("run_query", {});
+    void bridge.request("run_console_query", {});
+
+    // Assert — a cold DuckDB boots its worker before the first rows answer.
+    expect(time.timeouts.map((timeout) => timeout.ms)).toEqual([
+      2000, 10_000, 10_000,
+    ]);
+  });
+
+  it("honours an explicit deadline over every method's own", () => {
+    // Arrange
+    const hot = new FakeHotChannel();
+    const time = manualTimeouts();
+    const bridge = createAgentBridge(hot, "http://localhost:5175/", {
+      createId: sequentialIds(),
+      scheduleTimeout: time.scheduleTimeout,
+      timeoutMs: 50,
+    });
+    registerReady(hot, new FakeClient());
+
+    // Act
+    void bridge.request("run_query", {});
+
+    // Assert
+    expect(time.timeouts[0]?.ms).toBe(50);
+  });
+
+  it("keeps the interaction floor for any method it does not know", () => {
+    fc.assert(
+      fc.property(fc.string(), (method) => {
+        // Arrange
+        const { hot, time, bridge } = bridgeFixture();
+        registerReady(hot, new FakeClient());
+
+        // Act
+        void bridge.request(method, {});
+
+        // Assert
+        return time.timeouts[0]?.ms === 2000;
+      }),
+      { numRuns: 30 },
+    );
   });
 
   it("uses the most recently ready tab and ignores replies from another tab", async () => {
@@ -174,12 +226,12 @@ describe("createAgentBridge", () => {
     expect(time.timeouts[0]?.cancelled).toBe(true);
   });
 
-  it("times out after 2 s with a structured timeout error naming the dev URL", async () => {
+  it("times out after the interaction deadline with a structured timeout error naming the dev URL", async () => {
     const { hot, time, bridge } = bridgeFixture();
     const client = new FakeClient();
     registerReady(hot, client);
 
-    const pending = bridge.request("run_query", {});
+    const pending = bridge.request("set_filter", {});
     expect(time.timeouts[0]?.ms).toBe(2000);
     time.timeouts[0]!.run();
 

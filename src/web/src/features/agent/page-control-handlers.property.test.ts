@@ -10,6 +10,7 @@ import {
 import { FakeFilterUrlPort } from "../filters/fake-url-port";
 import { Filters } from "../filters/filters";
 import type { AgentBridgeHandlers } from "./agent-bridge";
+import { invokeBridge as invoke } from "./agent-bridge.fixture";
 import { pageControlHandlers } from "./page-control-handlers";
 import type { PageRouterControls } from "./page-controls";
 
@@ -38,16 +39,6 @@ function setup() {
     filters,
   }));
   return { router, port, filters, handlers };
-}
-
-async function invoke<T>(
-  handlers: AgentBridgeHandlers,
-  method: string,
-  params: unknown = {},
-): Promise<T> {
-  const handler = handlers[method];
-  if (handler === undefined) throw new Error(`missing handler ${method}`);
-  return (await handler(params)) as T;
 }
 
 describe("pageControlHandlers — properties", () => {

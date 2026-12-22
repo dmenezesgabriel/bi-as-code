@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, type ComponentType } from "react";
 import {
   createRootRoute,
   createRoute,
   createRouter,
   useRouter,
+  useRouterState,
   type AnyRoute,
   type AnyRootRoute,
   type RouterHistory,
@@ -11,6 +12,8 @@ import {
 import { AppShell } from "../../App";
 import { browserSession } from "../../lib/safe-storage";
 import type { DeclaredLanguages } from "../chrome/types";
+import { CONSOLE_ROUTE, type ConsolePageProps } from "../console/types";
+import { consoleTables } from "../console/console-tables";
 import type { Filters } from "../filters/filters";
 import type { LoadPageSearchDocuments } from "../search/types";
 import type { PageSourcePort } from "../editor/types";
@@ -58,6 +61,10 @@ import { WebMcpNavigationTools } from "../webmcp/webmcp-navigation-tools";
  * table registration before the page module loads; a test omits it and the
  * loader simply imports the page. `reloadPage` defaults to a real page
  * reload and is injectable so tests can observe the chunk-recovery reload.
+ * `loadConsole` — passed only by `biac dev` — adds the dev-only query
+ * console's route beside the pages, with every table the project declares
+ * registered before its module resolves; a build passes none and the route
+ * does not exist.
  *
  * @example
  * // src/web/src/router.tsx
@@ -77,6 +84,7 @@ export function buildPageRouter(
   warmTables?: (tables: SqlTableMap) => void,
   reloadPage?: () => void,
   registerPageFilters?: (filters: Filters) => () => void,
+  loadConsole?: () => Promise<ComponentType<ConsolePageProps>>,
 ) {
   const reload = reloadPage ?? reloadWindow;
   const rootRoute = createRootRoute({
@@ -93,8 +101,8 @@ export function buildPageRouter(
     ),
     notFoundComponent: NotFoundPage,
   });
-  const routeTree = rootRoute.addChildren(
-    pages.map((entry) =>
+  const routeTree = rootRoute.addChildren([
+    ...pages.map((entry) =>
       pageRoute(
         rootRoute,
         entry,
@@ -106,7 +114,17 @@ export function buildPageRouter(
         registerPageFilters,
       ),
     ),
-  );
+    ...(loadConsole === undefined
+      ? []
+      : [
+          consoleRoute(
+            rootRoute,
+            loadConsole,
+            consoleTables(site.sqlTables, pages),
+            warmTables,
+          ),
+        ]),
+  ]);
   // Filter inputs persist through `history.replaceState`, which the router's
   // history wrapper reports as a REPLACE navigation — and every committed
   // navigation scroll-restores to the top by default, throwing a reader who
@@ -190,6 +208,36 @@ function pageRoute(
   return route;
 }
 
+/**
+ * The dev-only query console's route, outside the page manifest: a route no
+ * page serves has no file behind it, so the header offers no Edit link and
+ * the sidebar no entry. Its loader registers every table the project's pages
+ * declare — the console is opened cold from its own URL, so no page's
+ * registration has run — and resolves the console's module, which the
+ * composition root passes as a dynamic import gated on `import.meta.hot`, so
+ * a build has no route and no console bytes.
+ */
+function consoleRoute(
+  rootRoute: AnyRootRoute,
+  loadConsole: () => Promise<ComponentType<ConsolePageProps>>,
+  tables: SqlTableMap,
+  warmTables: ((tables: SqlTableMap) => void) | undefined,
+): AnyRoute {
+  const route = createRoute({
+    getParentRoute: () => rootRoute,
+    path: CONSOLE_ROUTE,
+    loader: async () => {
+      warmTables?.(tables);
+      return loadConsole();
+    },
+    component: function ConsoleRoute() {
+      const Console = route.useLoaderData();
+      return <Console tables={Object.keys(tables).sort()} />;
+    },
+  });
+  return route;
+}
+
 function reloadWindow(): void {
   window.location.reload();
 }
@@ -209,6 +257,9 @@ type PageRootProps = {
  * navigation tools, so a tab can list and open pages as its sidebar links
  * do. The port is memoized because the effect publishing the tools keys on
  * its identity; a fresh one per navigation would re-register duplicates.
+ * The header's Edit link edits a page's source, and only a route the manifest
+ * serves has one: the dev console is a route with no file behind it, so
+ * `editable` is off there.
  */
 function PageRoot({
   tree,
@@ -220,6 +271,14 @@ function PageRoot({
   reload,
 }: PageRootProps) {
   const router = useRouter();
+  const onPage = useRouterState({
+    select: (state) =>
+      pages.some(
+        (entry) =>
+          entry.route ===
+          routeOfPathname((state.resolvedLocation ?? state.location).pathname),
+      ),
+  });
   const port = useMemo<PageNavigationPort>(
     () => ({
       pages: navigationPages(tree),
@@ -238,7 +297,7 @@ function PageRoot({
         pages={pages}
         languages={languages}
         loadSearchDocuments={loadSearchDocuments}
-        editable={editable}
+        editable={editable && onPage}
       />
     </>
   );

@@ -3,6 +3,7 @@ import { config } from "virtual:biac-config";
 import { getLanguages, subscribeLanguages } from "virtual:biac-languages";
 import { installAgentBridge } from "./features/agent/agent-bridge";
 import { pageControlHandlers } from "./features/agent/page-control-handlers";
+import { consoleControlHandlers } from "./features/console/console-control-handlers";
 import { themeHandlers } from "./features/agent/theme-handlers";
 import {
   registerPageFilters,
@@ -28,10 +29,22 @@ const uninstallAgentBridge = import.meta.hot
   ? installAgentBridge(import.meta.hot, {
       run_query: runQueryHandler(() => sharedDuckDbService(config.sources)),
       ...pageControlHandlers(),
+      ...consoleControlHandlers(),
       ...themeHandlers(),
     })
   : undefined;
 import.meta.hot?.dispose(() => uninstallAgentBridge?.());
+
+// The query console is a dev-only route, and this fold is what keeps it out
+// of every build: with `import.meta.hot` gone, no loader reaches the router
+// and the page's module — with the editor and the table it renders — never
+// enters a bundle.
+const loadConsole = import.meta.hot
+  ? () =>
+      import("./features/console/console-page").then(
+        (module) => module.ConsolePage,
+      )
+  : undefined;
 
 // A dynamic import, so the search documents are their own chunk, fetched
 // when a reader first focuses the sidebar's search box.
@@ -53,6 +66,7 @@ export const router = buildPageRouter(
   warmDuckDb,
   undefined,
   import.meta.hot ? registerPageFilters : undefined,
+  loadConsole,
 );
 
 const uninstallPageRouter = import.meta.hot

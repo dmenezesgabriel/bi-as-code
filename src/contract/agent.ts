@@ -19,6 +19,31 @@ export interface RunQueryResult {
   readonly truncated: boolean;
 }
 
+/**
+ * What the query console's result area shows. The four states are exclusive,
+ * so rows and an error never arrive together: one run replaces the last.
+ */
+export type ConsoleResultState =
+  | { readonly status: "empty" }
+  | { readonly status: "running" }
+  | {
+      readonly status: "rows";
+      readonly columns: readonly string[];
+      readonly rows: readonly RunQueryRow[];
+      readonly truncated: boolean;
+    }
+  | { readonly status: "error"; readonly error: string };
+
+/**
+ * The query console as it stands: the statement in its editor, the tables it
+ * offers, and its result. Result of `set_console_sql`, `run_console_query` and
+ * `read_console` alike, so a caller compares one shape across all three.
+ */
+export type ConsoleState = {
+  readonly sql: string;
+  readonly tables: readonly string[];
+} & ConsoleResultState;
+
 /** HMR event `biac dev` sends to a browser tab with an agent request. */
 export const AGENT_BRIDGE_REQUEST_EVENT = "biac:agent-request";
 /** HMR event a browser tab sends back with the outcome of one request. */

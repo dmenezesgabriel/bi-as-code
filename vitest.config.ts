@@ -17,8 +17,8 @@ const webAlias = {
 // Testing Library, CodeMirror's `EditorView` or a chart's canvas. One list
 // feeds both web projects — the jsdom project includes it, the node project
 // excludes it — so a DOM test added without a line here fails loudly in node
-// instead of passing with its DOM reads unobserved. `.unit.test.tsx` needs no
-// line: its extension keeps it in the jsdom project.
+// instead of passing with its DOM reads unobserved. A `.tsx` test, `.unit` or
+// `.property`, needs no line: its extension keeps it in the jsdom project.
 const WEB_UNIT_DOM_TESTS = [
   "src/web/src/features/chrome/language.unit.test.ts",
   "src/web/src/features/chrome/sidebar-storage.unit.test.ts",
@@ -30,7 +30,7 @@ const WEB_UNIT_DOM_TESTS = [
   "src/web/src/features/data/duckdb-live.unit.test.ts",
   "src/web/src/features/data/register-source.unit.test.ts",
   "src/web/src/features/editor/page-source-language.unit.test.ts",
-  "src/web/src/features/editor/save-keymap.unit.test.ts",
+  "src/web/src/features/editor/editor-keymap.unit.test.ts",
   "src/web/src/features/filters/filter-url-port.unit.test.ts",
   "src/web/src/features/filters/settled-result.unit.test.ts",
   "src/web/src/features/widgets/charts/css-token-reader.unit.test.ts",
@@ -90,7 +90,11 @@ export default defineConfig({
           // layout APIs.
           name: "web-unit",
           environment: "jsdom",
-          include: ["src/web/src/**/*.unit.test.tsx", ...WEB_UNIT_DOM_TESTS],
+          include: [
+            "src/web/src/**/*.unit.test.tsx",
+            "src/web/src/**/*.property.test.tsx",
+            ...WEB_UNIT_DOM_TESTS,
+          ],
           setupFiles: ["src/web/vitest.setup.ts"],
           // Vitest loads node_modules through node, not vite, so the chart
           // libraries are inlined for the fixes below to reach them.

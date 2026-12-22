@@ -8,7 +8,7 @@ keywords:
 
 # Drive biac dev from an agent (MCP)
 
-`biac dev` serves an MCP endpoint at `http://localhost:<port>/mcp` so a coding agent on the same machine can read a project, query the open page and drive its route, filters, inputs and theme preview. The port is the one the command prints, `5173` by default.
+`biac dev` serves an MCP endpoint at `http://localhost:<port>/mcp` so a coding agent on the same machine can read a project, query the open page, drive its route, filters, inputs and theme preview, and run statements in the dev-only query console. The port is the one the command prints, `5173` by default.
 
 The endpoint exists only while `biac dev` runs. `biac build`, `biac preview` and `biac serve` have no `/mcp` route and answer `404`.
 
@@ -46,6 +46,9 @@ The endpoint accepts `POST` only; another method answers `405` with an `Allow: P
 | `set_filter`            | `{ id, value }` — a filter id from `list_filters` and its URL-param value                          | JSON `{ route, filters }` after the filter applies to tables, charts and the URL                          |
 | `clear_filter`          | `{ id }` — a filter id from `list_filters`                                                         | JSON `{ route, filters }` after that filter clears                                                        |
 | `reset_filters`         | none                                                                                               | JSON `{ route, filters }` after every filter, input and chart selection clears                            |
+| `set_console_sql`       | `{ sql }` — the whole statement the console's editor should hold                                   | JSON `{ sql, tables, status }` after the editor holds it; it does not run                                 |
+| `run_console_query`     | none                                                                                               | JSON `{ sql, tables, status, columns?, rows?, truncated?, error? }` after the console's Run settles       |
+| `read_console`          | none                                                                                               | JSON `{ sql, tables, status, columns?, rows?, truncated?, error? }` for the console as it stands          |
 | `get_theme`             | none                                                                                               | JSON `{ configMode, resolvedMode, configBrand, effectiveBrand, previewActive, tokens }` for the open page |
 | `set_theme`             | `{ mode?, brand? }` — `"light"` or `"dark"`, and a partial `brand` merged over the current preview | The same JSON shape as `get_theme` after the validated preview applies to the open page                   |
 | `write_theme_to_config` | `{ mode?, brand? }` — a non-empty patch; `brand` merges over the disk config                       | JSON `{ configMode, configBrand, reloaded: true }` after the atomic write, and open pages reload          |
@@ -68,6 +71,12 @@ No open biac page is connected; open http://localhost:5173/ in a browser and ret
 
 `limit` is an integer from `1` to `1000`; omit it for `100`. The tool fetches one row more than the limit and sets `truncated` to `true` when the result had more rows, so a full page of rows with `truncated: true` means the real result is longer.
 
+The console's three run against `/__biac/console/`, the dev-only query surface: `set_console_sql` writes the console's editor without running, `run_console_query` runs what that editor holds, and `read_console` reports the statement, the tables on offer and one result with `status` of `"empty"`, `"running"`, `"rows"` or `"error"`. They drive the same screen a person sees, so an agent and a reader never disagree about the last run. With no console open on the tab they return an error naming the route:
+
+```text
+No query console is mounted; open /__biac/console/ under biac dev and retry
+```
+
 ## Preview a theme
 
 `set_theme` previews a runtime mode and/or a partial `brand` patch on the open page without touching `biac.config.ts` or the reader's stored theme preference. The server merges the patch over the current preview brand, validates it with the same rules as `biac.config.ts` and computes the CSS before sending it to the tab. Objects merge recursively while arrays and scalars replace; a colour still needs both `light` and `dark` once merged. An invalid colour returns the config error naming the key path, colour, token, ratio and floor, and leaves the page unchanged.
@@ -81,4 +90,4 @@ The preview is transient: reload restores the disk config, `get_theme` reports t
 - **Loopback only.** The socket's remote address and the `Host` hostname must both be loopback (`localhost`, `127.0.0.0/8` or `::1`). Binding the dev server beyond loopback never exposes the endpoint, because requests from other interfaces are refused with `403`.
 - **No browser callers.** Any request carrying an `Origin` header is refused with `403`, even the dev server's own origin. MCP clients are not browsers, so the header only signals an unwanted browser caller.
 - **Source URLs are redacted.** `list_sources` and `read_source` drop credentials and replace a source URL's query string with `?<redacted>`, so a signed URL's secret never appears in a tool result. Project-relative paths such as `data/warehouse.duckdb` are unchanged.
-- **Project access is read-only except `write_theme_to_config`.** That tool rewrites only the `theme` and `brand` initializer spans in `biac.config.ts` after validation and leaves every other byte untouched; no tool writes a page or data file. `run_query` refuses anything except a single read-only statement, the page-control tools change only the open tab's route, reload or filters, and `set_theme` changes only a transient in-memory preview cleared on reload.
+- **Project access is read-only except `write_theme_to_config`.** That tool rewrites only the `theme` and `brand` initializer spans in `biac.config.ts` after validation and leaves every other byte untouched; no tool writes a page or data file. `run_query` refuses anything except a single read-only statement, the page-control tools change only the open tab's route, reload or filters, the console's three change only its editor and its last run, and `set_theme` changes only a transient in-memory preview cleared on reload.

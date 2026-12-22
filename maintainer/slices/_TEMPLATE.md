@@ -85,6 +85,14 @@ Anything the slice must settle that the references disagree on or none of them a
 | ui     |       |
 | tests  |       |
 
+## Agent surface
+
+Every action and readable state above, and the tool that reaches it on each surface ([ADR-0054](../adr/0054-a-capability-ships-its-agent-surface-in-the-same-slice.md)). An existing tool that already reaches the action is the tool; a new tool's definition goes in `src/contract/` beside the others and calls the same function the visible control calls. Where a surface cannot reach an action, write `Not applicable — <reason>` and name the exclusion the ADR accepts (node-side project access, a redacted read, build- and command-time behaviour, a dev-only surface).
+
+| Action or readable state | dev MCP tool | WebMCP tool | Reaches |
+| ------------------------ | ------------ | ----------- | ------- |
+|                          |              |             |         |
+
 ## Tasks
 
 One TDD unit each, one conventional commit each. Small enough that a unit takes well under an hour; if it does not, decompose further. A task that changes a screen names what to navigate and measure — the executing session closes it with a `playwright-cli` pass (`prompt-execution.md` §5).

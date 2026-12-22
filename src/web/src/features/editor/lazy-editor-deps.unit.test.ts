@@ -71,7 +71,7 @@ describe("lazyModuleImports", () => {
 
     // Assert
     expect(files).toContain("code-editor.tsx");
-    expect(files).toContain("save-keymap.ts");
+    expect(files).toContain("editor-keymap.ts");
     expect(files).not.toContain("editor-test-view.ts");
   });
 });
