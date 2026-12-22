@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.21.0...v0.22.0) (2026-12-22)
+
+
+### Features
+
+* **web:** add a dev-only query console with MCP and WebMCP tools ([#95](https://github.com/dmenezesgabriel/bi-as-code/issues/95)) ([29134e9](https://github.com/dmenezesgabriel/bi-as-code/commit/29134e9065bd6696c47dabea8f45e0f29937faef))
+
 ## [0.21.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.20.0...v0.21.0) (2026-12-21)
 
 
