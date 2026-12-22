@@ -77,6 +77,17 @@ export interface PartialFiles {
   list(): Promise<string[]>;
 }
 
+/**
+ * The project's `components/` directory, read by path under it
+ * (`KpiCard.md`). `read` resolves `undefined` for a file that does not exist
+ * or lies outside the directory; `list` names every markdown file, which is
+ * what a component's tag name and its errors are derived from.
+ */
+export interface ComponentFiles {
+  read(name: string): Promise<string | undefined>;
+  list(): Promise<string[]>;
+}
+
 /** Parsed YAML front-matter of a page — arbitrary author keys, title included. */
 export interface PageFrontmatter {
   [key: string]: unknown;

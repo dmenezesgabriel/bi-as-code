@@ -10,6 +10,7 @@ export interface ProjectPaths {
   readonly pagesDir: string;
   readonly dataDir: string;
   readonly partialsDir: string;
+  readonly componentsDir: string;
   readonly configFile: string;
   readonly translationsFile: string;
 }
@@ -28,6 +29,7 @@ export function projectPaths(projectRoot: string): ProjectPaths {
     pagesDir: join(root, "pages"),
     dataDir: join(root, "data"),
     partialsDir: join(root, "partials"),
+    componentsDir: join(root, "components"),
     configFile: join(root, CONFIG_FILE),
     translationsFile: join(root, TRANSLATIONS_FILE),
   };
@@ -88,6 +90,20 @@ export function isPartialFile(file: string, paths: ProjectPaths): boolean {
   const name = toPosix(file);
   if (!name.endsWith(".md") && !name.endsWith(".mdx")) return false;
   return isInside(toPosix(paths.partialsDir), name);
+}
+
+/**
+ * True for a file under `components/` — a project component, never a page
+ * module. A nested file answers true as well: nesting is a discovery error
+ * that fails the project, so the watcher must still see the file change.
+ *
+ * @example
+ * isComponentFile("/site/components/KpiCard.md", projectPaths("/site")); // → true
+ */
+export function isComponentFile(file: string, paths: ProjectPaths): boolean {
+  const name = toPosix(file);
+  if (!name.endsWith(".md") && !name.endsWith(".mdx")) return false;
+  return isInside(toPosix(paths.componentsDir), name);
 }
 
 /**

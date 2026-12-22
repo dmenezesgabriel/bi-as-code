@@ -18,10 +18,22 @@ export function readPageFrontmatter(
   absolutePath: string,
   displayPath: string,
 ): PageFrontmatter {
-  const file = new VFile({
-    path: displayPath,
-    value: readFileSync(absolutePath, "utf-8"),
-  });
+  return parsePageFrontmatter(readFileSync(absolutePath, "utf-8"), displayPath);
+}
+
+/**
+ * Reads front-matter from markdown text in hand rather than from a page file —
+ * the component registry's view of a component that is never a route.
+ *
+ * @example
+ * parsePageFrontmatter("---\ndescription: A KPI\n---\n", "components/KpiCard.md");
+ * // → { description: "A KPI" }
+ */
+export function parsePageFrontmatter(
+  text: string,
+  displayPath: string,
+): PageFrontmatter {
+  const file = new VFile({ path: displayPath, value: text });
   try {
     parseFrontmatterBlock(file);
   } catch (error) {
