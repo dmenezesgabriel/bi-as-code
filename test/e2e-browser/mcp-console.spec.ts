@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { ConsoleState } from "../../src/contract/agent.js";
 import {
   callJson,
@@ -6,25 +6,14 @@ import {
   type McpClient,
 } from "../lib/mcp-client.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
-
-const CONSOLE_ROUTE = "/__biac/console/";
-
-const STATEMENT =
-  "select region, count(*) as orders from orders group by region order by orders desc";
-
-const THREE_ROWS = [
-  { region: "West", orders: 140 },
-  { region: "North", orders: 120 },
-  { region: "South", orders: 95 },
-];
-
-function consoleEditor(page: Page): Locator {
-  return page.getByRole("textbox", { name: "SQL statement" });
-}
-
-function resultPane(page: Page): Locator {
-  return page.getByRole("region", { name: "Result" });
-}
+import {
+  CONSOLE_ROUTE,
+  STATEMENT,
+  THREE_ROWS,
+  consoleEditor,
+  resultPane,
+  typeStatement,
+} from "./query-console-page.js";
 
 /** Opens the console the way an agent does, and returns once it is mounted. */
 async function openConsole(
@@ -50,14 +39,6 @@ async function consoleRouteError(client: McpClient): Promise<string> {
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
-}
-
-/** Types `statement` over the editor, as a reader selecting all would. */
-async function retypeStatement(page: Page, statement: string): Promise<void> {
-  await consoleEditor(page).click();
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.type(statement);
-  await page.keyboard.press("Escape");
 }
 
 test("set_console_sql and run_console_query drive the console a reader sees", async ({
@@ -97,7 +78,7 @@ test("set_console_sql and run_console_query drive the console a reader sees", as
   await expect(rows.first()).toHaveText(/West\s*140/);
   await expect(rows.last()).toHaveText(/South\s*95/);
 
-  await retypeStatement(page, STATEMENT);
+  await typeStatement(page, STATEMENT);
   await page.getByRole("button", { name: "Run" }).click();
   await expect
     .poll(

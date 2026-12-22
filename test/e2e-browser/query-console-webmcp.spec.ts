@@ -1,18 +1,14 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { ConsoleState } from "../../src/contract/agent.js";
 import { collectConsoleErrors, expect, test } from "./dev-server.fixture.js";
+import {
+  CONSOLE_ROUTE,
+  STATEMENT,
+  THREE_ROWS,
+  consoleEditor,
+  resultPane,
+} from "./query-console-page.js";
 import { POLYFILL_PATH, callTool, webMcpToolNames } from "./webmcp-page.js";
-
-const CONSOLE_ROUTE = "__biac/console/";
-
-const STATEMENT =
-  "select region, count(*) as orders from orders group by region order by orders desc";
-
-const THREE_ROWS = [
-  { region: "West", orders: 140 },
-  { region: "North", orders: 120 },
-  { region: "South", orders: 95 },
-];
 
 /** The tools the console route lights up: the app's chrome and sidebar, the
  * result grid's three, and the console's own three. A manifest page's filter
@@ -32,14 +28,6 @@ const CONSOLE_TOOL_NAMES = [
   "set_theme",
   "sort_table",
 ].sort();
-
-function consoleEditor(page: Page): Locator {
-  return page.getByRole("textbox", { name: "SQL statement" });
-}
-
-function resultPane(page: Page): Locator {
-  return page.getByRole("region", { name: "Result" });
-}
 
 /** Opens the console with the polyfill standing in for a browser's WebMCP. */
 async function openConsole(page: Page, url: string): Promise<string[]> {
