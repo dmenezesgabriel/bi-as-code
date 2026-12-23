@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.23.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.22.0...v0.23.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **engine:** fail the compile on an unknown PascalCase page tag
+* **engine:** reserve "@" and ":" in a page's own sql fence names
+
+### Features
+
+* **engine:** check a component call site against its declaration ([1400ac1](https://github.com/dmenezesgabriel/bi-as-code/commit/1400ac1229749c5a957c74b00715e6401747ffb0))
+* **engine:** discover project components in components/ ([1400ac1](https://github.com/dmenezesgabriel/bi-as-code/commit/1400ac1229749c5a957c74b00715e6401747ffb0))
+* **engine:** expand a project component at its call site ([1400ac1](https://github.com/dmenezesgabriel/bi-as-code/commit/1400ac1229749c5a957c74b00715e6401747ffb0))
+* **engine:** fail the compile on an unknown PascalCase page tag ([1400ac1](https://github.com/dmenezesgabriel/bi-as-code/commit/1400ac1229749c5a957c74b00715e6401747ffb0))
+* **engine:** hot-update and build a page that calls a component ([1400ac1](https://github.com/dmenezesgabriel/bi-as-code/commit/1400ac1229749c5a957c74b00715e6401747ffb0))
+* **engine:** list and read a project's components from the dev MCP ([1400ac1](https://github.com/dmenezesgabriel/bi-as-code/commit/1400ac1229749c5a957c74b00715e6401747ffb0))
+* **engine:** reserve "@" and ":" in a page's own sql fence names ([1400ac1](https://github.com/dmenezesgabriel/bi-as-code/commit/1400ac1229749c5a957c74b00715e6401747ffb0))
+
+
+### Bug Fixes
+
+* **engine:** keep substituted values exact inside SQL literals ([1400ac1](https://github.com/dmenezesgabriel/bi-as-code/commit/1400ac1229749c5a957c74b00715e6401747ffb0))
+
 ## [0.22.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.21.0...v0.22.0) (2026-12-22)
 
 
