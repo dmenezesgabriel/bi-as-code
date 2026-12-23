@@ -1,11 +1,13 @@
 /**
  * Which lexical region of a SQL statement a `{{$name}}` token stands in, and
  * what a value put there must look like. DuckDB's dialect decides: a value in
- * a single-quoted string is text and doubles its own quotes, a value in a
- * double-quoted identifier doubles its own, a value outside any of them is
- * the SQL the author wrote (a column, a table, a number) and stays verbatim,
- * and what a comment or a dollar-quoted string cannot escape fails the
- * compile rather than closing the region early.
+ * a single-quoted string is text and doubles its own quotes, a value in an
+ * `E'…'` escape string also doubles its own backslashes (DuckDB 1.4.3 reads
+ * `\n`, `\b` and `\\` there, and keeps a backslash literal in a plain
+ * string), a value in a double-quoted identifier doubles its own quotes, a
+ * value outside any of them is the SQL the author wrote (a column, a table, a
+ * number) and stays verbatim, and what a comment or a dollar-quoted string
+ * cannot escape fails the compile rather than closing the region early.
  *
  * The scanner is its own: `src/web/src/features/agent/read-only-sql.ts` asks
  * a different question (which statements a page may run) and the engine may
@@ -14,7 +16,12 @@
 
 /** A lexical region a value must respect when a token stands inside it. */
 type SqlRegion =
-  "string" | "identifier" | "dollar" | "line-comment" | "block-comment";
+  | "string"
+  | "escape-string"
+  | "identifier"
+  | "dollar"
+  | "line-comment"
+  | "block-comment";
 
 /** One region of a statement, as offsets into the SQL it was scanned from. */
 interface SqlRegionSpan {
@@ -41,6 +48,7 @@ const DOLLAR_TAG = /^\$([A-Za-z_]\w*)?\$/;
  *
  * @example
  * sqlValueAt("select '{{$v}}'", 8, "O'Brien"); // → { ok: true, text: "O''Brien" }
+ * sqlValueAt("select E'{{$v}}'", 9, "a\\b"); // → { ok: true, text: "a\\\\b" }
  * sqlValueAt("select {{$v}}", 7, "O'Brien"); // → { ok: true, text: "O'Brien" }
  * sqlValueAt("select $${{$v}}$$", 10, "a$$b"); // → { ok: false, reason: "…$$…" }
  */
@@ -54,6 +62,8 @@ export function sqlValueAt(
   if (span === undefined) return { ok: true, text: value };
   if (span.region === "string")
     return { ok: true, text: value.replaceAll("'", "''") };
+  if (span.region === "escape-string")
+    return { ok: true, text: escapeStringValue(value) };
   if (span.region === "identifier") return identifierValue(value);
   if (span.close === undefined || !value.includes(span.close))
     return { ok: true, text: value };
@@ -76,6 +86,16 @@ function identifierValue(value: string): SqlSubstitution {
         "inside a double-quoted identifier, which an empty value leaves unnamed",
     };
   return { ok: true, text: value.replaceAll('"', '""') };
+}
+
+/**
+ * Inside `E'…'` a backslash starts an escape, so the value doubles its own
+ * backslashes and its quotes: without it `a\` and `a\'; drop` would escape the
+ * string's closing quote. DuckDB 1.4.3 reads `\\` as one backslash and `''` as
+ * one quote there.
+ */
+function escapeStringValue(value: string): string {
+  return value.replace(/[\\']/g, (char) => (char === "\\" ? "\\\\" : "''"));
 }
 
 /** Why a region's closing text in the value would end it early. */
@@ -115,7 +135,13 @@ function spansOf(sql: string): SqlRegionSpan[] {
 /** The region opening at `start`, or undefined when code starts there. */
 function spanFrom(sql: string, start: number): SqlRegionSpan | undefined {
   const char = sql[start];
-  if (char === "'") return quoted(sql, start, "'", "string");
+  if (char === "'")
+    return quoted(
+      sql,
+      start,
+      "'",
+      opensEscapeString(sql, start) ? "escape-string" : "string",
+    );
   if (char === '"') return quoted(sql, start, '"', "identifier");
   if (char === "-" && sql[start + 1] === "-")
     return {
@@ -135,19 +161,40 @@ function spanFrom(sql: string, start: number): SqlRegionSpan | undefined {
   return undefined;
 }
 
+/** A character that can continue an identifier or a type name. */
+const WORD_CHARACTER = /[\p{L}\p{N}_$]/u;
+
 /**
- * A quoted region, doubling `quote` inside it as SQL does. An unterminated
- * quote runs to the end of the statement: DuckDB refuses it, and the token
- * inside it is still the literal the author opened.
+ * Whether the quote at `start` opens DuckDB's `E'…'` escape string. The `E`
+ * must be a token of its own and adjacent to the quote: `name'…'` and
+ * `aE'…'` are typed literals, `EE'…'` a type name, and `E '…'` two tokens —
+ * all measured against DuckDB 1.4.3.
+ */
+function opensEscapeString(sql: string, start: number): boolean {
+  const prefix = sql[start - 1];
+  if (prefix !== "e" && prefix !== "E") return false;
+  return !WORD_CHARACTER.test(sql[start - 2] ?? "");
+}
+
+/**
+ * A quoted region, doubling `quote` inside it as SQL does. An escape string
+ * also takes the character after a backslash as its own, so an escaped quote
+ * never closes it. An unterminated quote runs to the end of the statement:
+ * DuckDB refuses it, and the token inside it is still the literal the author
+ * opened.
  */
 function quoted(
   sql: string,
   start: number,
   quote: "'" | '"',
-  region: "string" | "identifier",
+  region: "string" | "escape-string" | "identifier",
 ): SqlRegionSpan {
   let index = start + 1;
   while (index < sql.length) {
+    if (region === "escape-string" && sql[index] === "\\") {
+      index += 2;
+      continue;
+    }
     if (sql[index] !== quote) {
       index += 1;
       continue;

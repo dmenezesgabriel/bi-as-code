@@ -177,7 +177,9 @@ function stringValue(value: unknown): string | undefined {
  *
  * A token in a sql fence is written for the region it stands in: inside a
  * single-quoted literal the value's quotes are doubled, so
- * `where name = '{{$name}}'` keeps an apostrophe; outside any literal it is
+ * `where name = '{{$name}}'` keeps an apostrophe; inside an `E'…'` escape
+ * string its backslashes double too, so a value never escapes the quote;
+ * outside any literal it is
  * the author's SQL text and stays verbatim, which is how a component takes a
  * column name. A position that cannot hold the value exactly — a line
  * comment, a dollar-quoted string — fails the compile at the component file.

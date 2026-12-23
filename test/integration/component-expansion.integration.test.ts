@@ -15,9 +15,10 @@ import {
  * Expansion's SQL positions, proved by the engine that runs them: a value a
  * component puts into a single-quoted literal comes back as exactly the text
  * the call site passed — whatever it holds — and one put into a
- * double-quoted identifier names exactly that. A position that cannot hold a
- * value refuses the compile instead, so the invariant over arbitrary strings
- * is "exact or refused, never wrong SQL".
+ * double-quoted identifier names exactly that. An `E'…'` escape string is the
+ * same promise with one more escape: its backslashes double too. A position
+ * that cannot hold a value refuses the compile instead, so the invariant over
+ * arbitrary strings is "exact or refused, never wrong SQL".
  */
 
 const processor = createProcessor({ format: "mdx" });
@@ -50,7 +51,7 @@ async function openEngine(): Promise<RowEngine> {
   const dist = dirname(
     require.resolve("@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs"),
   );
-   
+
   const duckdb = require(join(dist, "duckdb-node-blocking.cjs"));
   const engine = await duckdb.createDuckDB(
     {
@@ -121,20 +122,29 @@ function columnName(sql: string): string {
   return Object.keys(row ?? {})[0] ?? "";
 }
 
+/**
+ * The property one fence template owes: every value it writes comes back
+ * exactly from real DuckDB, or the compile refuses the value instead.
+ */
+function holdsExactly(
+  template: string,
+  expected: (value: string) => string,
+  numRuns: number,
+): void {
+  fc.assert(
+    fc.property(text, (value) => {
+      const expanded = expansionOf(template, value);
+      if (!expanded.ok) return;
+
+      expect(db.rows(expanded.sql)).toEqual([{ v: expected(value) }]);
+    }),
+    { numRuns },
+  );
+}
+
 describe("a value a component writes into sql", () => {
   it("comes back exactly as written inside a single-quoted literal", () => {
-    fc.assert(
-      fc.property(text, (value) => {
-        const expanded = expansionOf(
-          "```sql rows\nselect '{{$v}}' as v\n```\n",
-          value,
-        );
-        if (!expanded.ok) return;
-
-        expect(db.rows(expanded.sql)).toEqual([{ v: value }]);
-      }),
-      { numRuns: 40 },
-    );
+    holdsExactly("```sql rows\nselect '{{$v}}' as v\n```\n", (v) => v, 40);
   });
 
   it("names exactly itself inside a double-quoted identifier", () => {
@@ -153,18 +163,25 @@ describe("a value a component writes into sql", () => {
   });
 
   it("comes back exactly inside a dollar-quoted string", () => {
-    fc.assert(
-      fc.property(text, (value) => {
-        const expanded = expansionOf(
-          "```sql rows\nselect $$ {{$v}} $$ as v\n```\n",
-          value,
-        );
-        if (!expanded.ok) return;
-
-        expect(db.rows(expanded.sql)).toEqual([{ v: ` ${value} ` }]);
-      }),
-      { numRuns: 20 },
+    holdsExactly(
+      "```sql rows\nselect $$ {{$v}} $$ as v\n```\n",
+      (value) => ` ${value} `,
+      20,
     );
+  });
+
+  it("comes back exactly inside an escape string", () => {
+    holdsExactly("```sql rows\nselect E'{{$v}}' as v\n```\n", (v) => v, 40);
+  });
+
+  it("keeps a backslash and a quote from ending an escape string", () => {
+    const value = "a\\'; drop";
+    const expanded = expansionOf(
+      "```sql rows\nselect E'{{$v}}' as v\n```\n",
+      value,
+    );
+
+    expect(expanded.ok && db.rows(expanded.sql)).toEqual([{ v: value }]);
   });
 
   it("stays the SQL it was written as outside any literal", () => {

@@ -55,6 +55,29 @@ describe("a value substituted into sql", () => {
     expect(textOf(valueAt("select 1 /* {{ }} */ as v", "note"))).toBe("note");
   });
 
+  it("doubles its backslashes and its quotes inside an escape string", () => {
+    expect(textOf(valueAt("select E'{{ }}' as v", "a\\'; drop"))).toBe(
+      "a\\\\''; drop",
+    );
+    expect(textOf(valueAt("select e'{{ }}' as v", "a\\'; drop"))).toBe(
+      "a\\\\''; drop",
+    );
+  });
+
+  it("keeps a trailing backslash from escaping an escape string's closing quote", () => {
+    expect(textOf(valueAt("select E'{{ }}' as v", "a\\"))).toBe("a\\\\");
+  });
+
+  it("leaves a raw newline inside an escape string alone", () => {
+    expect(textOf(valueAt("select E'{{ }}' as v", "a\nb"))).toBe("a\nb");
+  });
+
+  it("holds an E that continues a word as an ordinary literal", () => {
+    expect(textOf(valueAt("select name'{{ }}'", "a\\b"))).toBe("a\\b");
+    expect(textOf(valueAt("select aE'{{ }}'", "a'b"))).toBe("a''b");
+    expect(textOf(valueAt("select E '{{ }}'", "a\\b"))).toBe("a\\b");
+  });
+
   it("leaves a value inside a dollar-quoted string alone", () => {
     expect(textOf(valueAt("select $${{ }}$$ as v", "O'Brien"))).toBe("O'Brien");
   });
@@ -119,6 +142,16 @@ describe("finding where a token stands", () => {
     const offset = sql.lastIndexOf("{{");
 
     expect(textOf(sqlValueAt(sql, offset, "a'b"))).toBe("a''b");
+  });
+
+  it("finds a token after an escaped quote inside an escape string", () => {
+    expect(textOf(valueAt("select E'a\\'{{ }}' as v", "a\\b"))).toBe("a\\\\b");
+  });
+
+  it("reads the literal after an escape string's escaped quote", () => {
+    expect(textOf(valueAt("select E'a\\'', '{{ }}' as v", "O'Brien"))).toBe(
+      "O''Brien",
+    );
   });
 
   it("treats a lone $ as code rather than a dollar-quoted string", () => {
