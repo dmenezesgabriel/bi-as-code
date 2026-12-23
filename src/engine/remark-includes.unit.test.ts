@@ -618,6 +618,123 @@ describe("a tag no page tag list holds", () => {
   });
 });
 
+describe("a tag the page binds in its own ESM", () => {
+  it("leaves a name the page declares with export const alone", async () => {
+    const { code } = await compileBody(
+      "export const Badge = () => <b>new</b>\n\n# Hi\n\n<Badge />\n",
+      {},
+    );
+
+    expect(code).toContain("export const Badge");
+  });
+
+  it("leaves a name the page imports alone", async () => {
+    const { code } = await compileBody(
+      "import Chart from './Chart.jsx'\n\n<Chart />\n",
+      {},
+    );
+
+    expect(code).toContain("from './Chart.jsx'");
+  });
+
+  it("leaves a name the page declares after the tag alone", async () => {
+    // MDX hoists an ESM block, so position on the page is not what binds it.
+    const { code } = await compileBody(
+      "# Hi\n\n<Badge />\n\nexport const Badge = () => <b>new</b>\n",
+      {},
+    );
+
+    expect(code).toContain("export const Badge");
+  });
+
+  it("leaves every binding form alone", async () => {
+    const { code } = await compileBody(
+      [
+        "import Chart from './Chart.jsx'",
+        "import * as kit from './kit.js'",
+        "import { Spark as Flame } from './Spark.jsx'",
+        "export function Panel() { return <b>p</b> }",
+        "export class Gauge {}",
+        "export const { Dial } = kit",
+        "export default function NotFound() {}",
+        "",
+        "<Chart />",
+        "<Flame />",
+        "<Panel />",
+        "<Gauge />",
+        "<Dial />",
+        "<NotFound />",
+        "",
+      ].join("\n"),
+      {},
+    );
+
+    expect(code).toContain("export class Gauge");
+    // MDX owns the default export for the page itself, so the name is read
+    // from the declaration, not asserted in the emitted module.
+    expect(code).toContain("NotFound");
+  });
+
+  it("suggests the page's own name for a typo of it", async () => {
+    const failure = await failureOf(
+      "export const Badge = () => <b>new</b>\n\n<Badgee />\n",
+      {},
+    );
+
+    expect(message(failure)).toContain("<Badgee>: unknown page tag");
+    expect(message(failure)).toContain("(did you mean Badge?)");
+  });
+
+  it("leaves a page that binds a built-in's name alone", async () => {
+    // MDX resolves a module-scope name before the components map, so the page
+    // shadows the built-in here; the compile has nothing to refuse.
+    const { code } = await compileBody(
+      "export const Table = () => <b>mine</b>\n\n<Table />\n",
+      {},
+    );
+
+    expect(code).toContain("export const Table");
+  });
+
+  it("expands the project's component when a page binds its name too", async () => {
+    const { code } = await compileBody(
+      'export const KpiCard = () => <b>mine</b>\n\n<KpiCard label="Q4" data="totals" />\n\n```sql totals\nselect 1\n```\n',
+      {},
+      { "KpiCard.md": SCORE_CARD },
+    );
+
+    expect(code).toContain("Q4");
+    expect(code).toContain("total");
+    // The page's own function stays a dead module-scope binding: registration
+    // is the tag, so the component's body is what the tag renders.
+    expect(code).not.toMatch(/_jsx\(KpiCard/);
+  });
+
+  it("leaves a name a partial declares alone", async () => {
+    const { code } = await compileBody(
+      '<Partial file="/partials/badge.md" />\n\n<Badge />\n',
+      { "badge.md": "export const Badge = () => <b>from a fragment</b>\n" },
+    );
+
+    expect(code).toContain("from a fragment");
+  });
+
+  it("leaves a name a component's body declares alone", async () => {
+    const { code } = await compileBody(
+      '<KpiCard label="Q4" data="totals" />\n\n```sql totals\nselect 1\n```\n',
+      {},
+      {
+        "KpiCard.md": SCORE_CARD.replace(
+          "## {{$label}}",
+          "export const Spark = () => <b>spark</b>\n\n<Spark />\n\n## {{$label}}",
+        ),
+      },
+    );
+
+    expect(code).toContain("spark");
+  });
+});
+
 describe("a query attribute a call site passes", () => {
   it("accepts a fence the page declares after the tag", async () => {
     const { code } = await compileBody(

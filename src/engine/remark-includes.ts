@@ -21,9 +21,11 @@ import {
   type ComponentSource,
 } from "./component-contributions.js";
 import { expandComponent } from "./component-expansion.js";
+import { boundNames } from "./mdx-esm-bindings.js";
 import { pageQueryNames } from "./page-query-names.js";
 import { positionedPageFile } from "./page-frontmatter.js";
 import {
+  isPageTagName,
   PARTIAL_TAG,
   pageTagFault,
   pageTagVocabulary,
@@ -55,10 +57,20 @@ interface SpliceContext {
   readonly components: ReadonlyMap<string, ComponentSource>;
   /** Every tag this page may write: the built-ins, `Partial` and its components. */
   readonly pageTags: readonly string[];
+  /** The names the page's own ESM blocks bind — a tag the page supplies itself. */
+  readonly boundTags: Set<string>;
+  /** Every page-tag-shaped JSX name the walk has reached, in page order. */
+  readonly writtenTags: WrittenPageTag[];
   /** How many call sites of each tag the walk has already expanded. */
   readonly ordinals: Map<string, number>;
   /** The `query` values whose block or file is known only once the page is whole. */
   readonly queries: PendingQuery[];
+}
+
+/** A tag-shaped JSX name the page wrote, held until the whole page is spliced. */
+interface WrittenPageTag {
+  readonly node: Nodes;
+  readonly name: string;
 }
 
 /** One `query` value a call site passed, waiting for the whole page. */
@@ -113,10 +125,15 @@ export const remarkIncludes: Plugin<[Includes, string[], QueryFiles], Root> =
         chain: [],
         components,
         pageTags: pageTagVocabulary([...components.keys()]),
+        boundTags: new Set(),
+        writtenTags: [],
         ordinals: new Map(),
         queries: [],
       };
       await spliceIncludes(tree, includes, context);
+      // Judged once every include is spliced: a name a fragment or a component
+      // body declares is a tag the page may write, wherever on the page it is.
+      assertKnownPageTags(context);
       // A component attribute of type `query` may name a fence any include
       // contributes, so it is judged once every include has been spliced.
       await assertQueryValues(tree, queryFiles, context);
@@ -162,19 +179,42 @@ async function spliceIncludes(
       index += included.length;
       continue;
     }
-    assertKnownPageTag(node, context);
+    noteBoundNames(node, context);
+    notePageTag(node, context);
     if ("children" in node) await spliceIncludes(node, includes, context);
     index += 1;
   }
 }
 
-/** Fails a PascalCase tag that is neither a built-in nor a component. */
-function assertKnownPageTag(node: Nodes, context: SpliceContext): void {
+/** Adds the names one ESM block binds to the tags this page may write. */
+function noteBoundNames(node: Nodes, context: SpliceContext): void {
+  if (node.type !== "mdxjsEsm") return;
+  for (const name of boundNames(node)) context.boundTags.add(name);
+}
+
+/**
+ * Records a tag-shaped name the page wrote, to be judged once the whole page
+ * — every fragment and every component body — has been spliced in.
+ */
+function notePageTag(node: Nodes, context: SpliceContext): void {
   if (node.type !== "mdxJsxFlowElement" && node.type !== "mdxJsxTextElement")
     return;
-  if (node.name === null) return;
-  const fault = pageTagFault(node.name, context.pageTags);
-  if (fault !== undefined) failAt(node, context, fault);
+  if (node.name === null || !isPageTagName(node.name)) return;
+  context.writtenTags.push({ node, name: node.name });
+}
+
+/**
+ * Fails the first tag-shaped name no list holds: not a built-in, not
+ * `Partial`, not a component's tag, and not a name the page's own ESM binds.
+ * The page's own names are in the suggestion list too, so a typo of one
+ * points at it.
+ */
+function assertKnownPageTags(context: SpliceContext): void {
+  const vocabulary = [...context.pageTags, ...context.boundTags];
+  for (const written of context.writtenTags) {
+    const fault = pageTagFault(written.name, vocabulary);
+    if (fault !== undefined) failAt(written.node, context, fault);
+  }
 }
 
 function isPartialTag(node: Nodes): node is PartialTag {

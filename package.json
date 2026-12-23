@@ -154,6 +154,7 @@
     "i18next": "26.7.2",
     "lucide-react": "1.70.0",
     "mdast-util-mdx-jsx": "3.2.1",
+    "mdast-util-mdxjs-esm": "2.0.1",
     "mdast-util-to-string": "4.0.0",
     "minisearch": "7.2.0",
     "react": "19.3.1",

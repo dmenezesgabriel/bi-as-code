@@ -131,6 +131,24 @@ describe("page transform", () => {
     expect(result?.code).not.toContain("KpiCard");
   });
 
+  it("compiles a page that defines its own tag, so the tag renders from the page", async () => {
+    const root = makeProject();
+    writeFile(
+      "pages/index.md",
+      "export const Badge = () => <b>new</b>\n\n# Hi\n\n<Badge />\n",
+    );
+    const dev = await makeServer(root);
+
+    const result = await dev.transformRequest(
+      `/@fs${join(root, "pages/index.md")}`,
+    );
+
+    expect(result?.code).not.toContain("compileError");
+    expect(result?.code).toContain("export const Badge");
+    // The tag is the page's own binding, not a lookup in the components map.
+    expect(result?.code).toContain("_jsx(Badge");
+  });
+
   it("serves a page whose call site breaks a component's contract as a compile error at the attribute", async () => {
     const root = makeProject();
     writeFile(
