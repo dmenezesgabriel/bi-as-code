@@ -49,6 +49,24 @@ function assertNameIsNotAttribute(name: string, location: string): void {
   );
 }
 
+/**
+ * A page's own fence name may not carry the two characters a component names
+ * its blocks with — `<Tag>@<ordinal>:<name>` — so no page can declare a name
+ * a call site's expansion also produces, and two blocks can never collide
+ * under one name. Only a name the author wrote is checked; an expanded name
+ * is generated, and carries both characters by construction.
+ *
+ * @example
+ * assertPageBlockName("orders", "pages/a.md:3"); // returns
+ * assertPageBlockName("KpiCard@1:total", "pages/a.md:3"); // throws
+ */
+export function assertPageBlockName(name: string, location: string): void {
+  if (!name.includes("@") && !name.includes(":")) return;
+  throw new Error(
+    `sql block name "${name}" at ${location} uses a reserved character ("@" or ":") — a component's blocks are named <Tag>@<ordinal>:<name>, so expected a page's own name with neither, e.g. \`sql orders\``,
+  );
+}
+
 function parseFlag(token: string, location: string): [SqlFenceFlag, boolean] {
   const match = FLAG_TOKEN.exec(token);
   if (!match) {
@@ -57,4 +75,21 @@ function parseFlag(token: string, location: string): [SqlFenceFlag, boolean] {
     );
   }
   return [match[1] as SqlFenceFlag, match[2] !== "false"];
+}
+
+/**
+ * The block name a fence's info string contributes: its first token. A fence
+ * with no info string contributes none, and the flags after the name are not
+ * part of it. Reading the name without parsing the flags keeps a page's
+ * earlier stage from reporting a typo the later one reports at its own line.
+ *
+ * @example
+ * blockNameOf("orders echo"); // → "orders"
+ * blockNameOf(undefined); // → undefined
+ */
+export function blockNameOf(
+  meta: string | null | undefined,
+): string | undefined {
+  const name = meta?.trim().split(/\s+/)[0];
+  return name === undefined || name === "" ? undefined : name;
 }

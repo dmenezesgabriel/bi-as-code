@@ -64,6 +64,7 @@ Verify every path on disk in the session that writes the PRD. Symbol greps only 
 
 - Run the full gate (`pnpm gate`) and put the results in the **commit body**, never in a doc: typecheck, lint, lint:style, format:check, knip, dep:cruise, jscpd, unit, web-unit, integration, e2e, cucumber, e2e-browser, plus the `playwright-cli` pass from §5.
 - A **UI-visible slice** asks for visual approval before its `chore(slice): ship` commit: regenerate 1440×900 and 375×812 screenshots in light and dark of every state the slice adds or changes, post their paths in the question, keep the files until the answer, and fix any defect the answer names in a follow-up commit. No ship commit without an approved answer from the same slice.
+- The automatic "The plan below is approved" follow-up is **not** an orchestrator decision. When a measurement contradicts an order's condition, or a plan departs from an order's text, ask a question and wait for the answer; attribute a decision to the orchestrator only when a recorded answer or an order says it.
 - Commit each step or subtask with a conventional commit.
 - Update the PRD's checkbox and the backlog ledger by **editing** them: one line per slice, no appended corrections, no dated blocks. When marking a slice `shipped`, move `**open ← next**` to the next `open` slice in the same commit so the loop never stops with no marked row.
 - When a `GAP-NNN` is closed and re-measured, mark it closed in the research ledger that holds it (`grep -rln "GAP-NNN" maintainer/research/`).

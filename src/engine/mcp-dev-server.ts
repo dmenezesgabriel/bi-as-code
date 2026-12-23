@@ -145,6 +145,7 @@ function createMcpServer(
   registerPageTools(server, catalog);
   registerQueryTools(server, catalog);
   registerSourceTools(server, catalog);
+  registerComponentTools(server, catalog);
   registerErrorTools(server, context);
   registerAgentTools(server, bridge);
   registerThemeTools(server, context, bridge);
@@ -230,6 +231,31 @@ function registerSourceTools(server: McpServer, catalog: ProjectCatalog): void {
     },
     async ({ name, kind, page }) =>
       runTextTool(() => catalog.readSource(name, kind, page)),
+  );
+}
+
+function registerComponentTools(
+  server: McpServer,
+  catalog: ProjectCatalog,
+): void {
+  server.registerTool(
+    "list_components",
+    {
+      description:
+        "List every project component with tag name, file, description and the attributes its front matter declares.",
+    },
+    async () => runJsonTool(() => catalog.listComponents()),
+  );
+  server.registerTool(
+    "read_component",
+    {
+      description:
+        "Read one project component's markdown source by its tag name from list_components.",
+      inputSchema: {
+        name: z.string().describe('Component tag name, for example "KpiCard"'),
+      },
+    },
+    async ({ name }) => runTextTool(() => catalog.readComponent(name)),
   );
 }
 

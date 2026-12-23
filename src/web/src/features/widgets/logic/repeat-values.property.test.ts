@@ -55,13 +55,13 @@ describe("repeat value invariants", () => {
     fc.assert(
       fc.property(cellsArb, cellsArb, (cells, extra) => {
         const written = [...cells, ...extra];
+        // One iteration key is one iteration whatever representative wrote it
+        // (`-0` and `0` print and bind alike), so the promise is the key order.
+        const keys = (list: readonly unknown[]): string[] =>
+          iterationValues(list).map(iterationKey);
 
-        expect(iterationValues([...written].reverse())).toEqual(
-          iterationValues(written),
-        );
-        expect(iterationValues([...written, ...written])).toEqual(
-          iterationValues(written),
-        );
+        expect(keys([...written].reverse())).toEqual(keys(written));
+        expect(keys([...written, ...written])).toEqual(keys(written));
       }),
     );
   });
@@ -187,10 +187,11 @@ describe("filter iteration invariants", () => {
   it("reads a list the same way however the picks are ordered or repeated", () => {
     fc.assert(
       fc.property(fc.array(cellArb, { maxLength: 8 }), (picks) => {
-        const values = filterIterations(picks);
+        const keys = (list: readonly unknown[]): string[] =>
+          filterIterations(list).map(iterationKey);
 
-        expect(filterIterations([...picks].reverse())).toEqual(values);
-        expect(filterIterations([...picks, ...picks])).toEqual(values);
+        expect(keys([...picks].reverse())).toEqual(keys(picks));
+        expect(keys([...picks, ...picks])).toEqual(keys(picks));
       }),
     );
   });

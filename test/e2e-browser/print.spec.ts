@@ -47,8 +47,22 @@ function contrastOnWhite(colour: string): number {
   return 1.05 / (luminance + 0.05);
 }
 
-/** The rows the report's first result table holds before printing. */
+/**
+ * The result tables `pages/printable-report.md` declares: the every-order
+ * table and the raw feed.
+ */
+const REPORT_RESULT_TABLES = 2;
+
+/**
+ * The rows the report's own table holds before printing. `main [role=status]`
+ * is 0 before anything mounts, so it alone proves nothing; a positional read
+ * before every result table is mounted names whichever table finished its
+ * query first instead of the report's. Measured 2026-12-23: with the raw
+ * feed's query finishing first, this read returned its 20 rows while the
+ * first table in the page held 355.
+ */
 async function tableTotal(page: Page): Promise<number> {
+  await expect(resultTables(page)).toHaveCount(REPORT_RESULT_TABLES);
   const footer = await resultTables(page)
     .first()
     .locator("..")

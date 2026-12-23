@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isComponentFile,
   isDataFile,
   isInsidePages,
   isPageFile,
@@ -16,6 +17,7 @@ describe("projectPaths", () => {
     expect(paths.pagesDir).toBe("/site/pages");
     expect(paths.dataDir).toBe("/site/data");
     expect(paths.partialsDir).toBe("/site/partials");
+    expect(paths.componentsDir).toBe("/site/components");
     expect(paths.configFile).toBe("/site/biac.config.ts");
     expect(paths.translationsFile).toBe("/site/translations.yaml");
   });
@@ -47,6 +49,20 @@ describe("isPartialFile", () => {
     ["/site/partials", false],
   ])("answers %s with %s", (file, expected) => {
     expect(isPartialFile(file, paths)).toBe(expected);
+  });
+});
+
+describe("isComponentFile", () => {
+  it.each([
+    ["/site/components/KpiCard.md", true],
+    ["/site/components/KpiCard.mdx", true],
+    ["/site/components/deep/KpiCard.md", true],
+    ["/site/components/KpiCard.txt", false],
+    ["/site/components-extra/KpiCard.md", false],
+    ["/site/partials/KpiCard.md", false],
+    ["/site/components", false],
+  ])("answers %s with %s", (file, expected) => {
+    expect(isComponentFile(file, paths)).toBe(expected);
   });
 });
 

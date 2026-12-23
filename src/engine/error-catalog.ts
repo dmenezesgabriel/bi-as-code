@@ -2,6 +2,7 @@ import { basename, isAbsolute, relative, sep } from "node:path";
 import { reservedRouteErrors } from "./build-route-pages.js";
 import { compilePage } from "./compile-page.js";
 import { isRecord } from "./config-shape.js";
+import { diskComponentFiles } from "./disk-component-files.js";
 import { readFileUnder } from "./disk-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
@@ -13,7 +14,7 @@ import type { ProjectContext } from "./project-context.js";
 import { TRANSLATIONS_FILE } from "./translations-file.js";
 import type {
   DiscoveredPageEntry,
-  PartialFiles,
+  Includes,
   ProjectConfig,
   QueryFiles,
 } from "./types.js";
@@ -40,7 +41,7 @@ interface CompileInputs {
   context: ProjectContext;
   config: ProjectConfig;
   queryFiles: QueryFiles;
-  partialFiles: PartialFiles;
+  includes: Includes;
 }
 
 /**
@@ -93,7 +94,10 @@ async function collectPageErrors(
     context,
     config,
     queryFiles: diskQueryFiles(context.paths.root),
-    partialFiles: diskPartialFiles(context.paths.root),
+    includes: {
+      partials: diskPartialFiles(context.paths.root),
+      components: diskComponentFiles(context.paths.root),
+    },
   };
   const compiled = await capture(
     () => compiledPageErrors(pages, inputs),
@@ -127,7 +131,7 @@ async function compiledPageError(
       inputs.config.brand,
       inputs.queryFiles,
       inputs.context.getTranslations,
-      inputs.partialFiles,
+      inputs.includes,
     );
     return [];
   } catch (error) {

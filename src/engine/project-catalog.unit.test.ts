@@ -308,3 +308,134 @@ describe("project catalog sources", () => {
     expect(outcome.message).toContain("list_sources");
   });
 });
+
+const KPI_CARD = `---
+description: One figure with its caption
+attributes:
+  title:
+    type: string
+    required: true
+  data:
+    type: query
+---
+
+## {{$title}}
+
+<BigValue data="{{$data}}" column="total" />
+`;
+
+const REVENUE_SPARK = `---
+attributes:
+  region:
+    type: string
+    required: true
+    options: [North, South]
+---
+
+**{{$region}}** revenue <Sparkline data="weekly" x="week" y="revenue" />
+`;
+
+function componentProject(): Record<string, string> {
+  return {
+    "biac.config.ts": "export default {};\n",
+    "pages/index.md": "# Home\n",
+    "components/KpiCard.md": KPI_CARD,
+    "components/RevenueSpark.md": REVENUE_SPARK,
+  };
+}
+
+describe("project catalog components", () => {
+  it("lists every component with tag name, file, description and attributes", async () => {
+    const catalog = makeCatalog(componentProject());
+
+    await expect(catalog.listComponents()).resolves.toEqual([
+      {
+        name: "KpiCard",
+        file: "components/KpiCard.md",
+        description: "One figure with its caption",
+        attributes: {
+          title: { type: "string", required: true },
+          data: { type: "query", required: false },
+        },
+      },
+      {
+        name: "RevenueSpark",
+        file: "components/RevenueSpark.md",
+        attributes: {
+          region: {
+            type: "string",
+            required: true,
+            options: ["North", "South"],
+          },
+        },
+      },
+    ]);
+  });
+
+  it("lists no components when the project has no components/ directory", async () => {
+    const catalog = makeCatalog({ "pages/index.md": "# Home\n" });
+
+    await expect(catalog.listComponents()).resolves.toEqual([]);
+  });
+
+  it("reads a component's markdown source by its tag name", async () => {
+    const catalog = makeCatalog(componentProject());
+
+    await expect(catalog.readComponent("KpiCard")).resolves.toBe(KPI_CARD);
+  });
+
+  it("suggests the closest component and names list_components", async () => {
+    const catalog = makeCatalog(componentProject());
+
+    const outcome = await settle(() => catalog.readComponent("KpiKard"));
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain('Unknown component "KpiKard"');
+    expect(outcome.message).toContain("list_components");
+    expect(outcome.message).toContain("did you mean KpiCard?");
+  });
+
+  it("says so when the project declares no components at all", async () => {
+    const catalog = makeCatalog({ "pages/index.md": "# Home\n" });
+
+    const outcome = await settle(() => catalog.readComponent("KpiCard"));
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain('Unknown component "KpiCard"');
+    expect(outcome.message).toContain("declares no components");
+  });
+
+  it("refuses a name that climbs out of components/", async () => {
+    const catalog = makeCatalog(componentProject());
+
+    const outcome = await settle(() =>
+      catalog.readComponent("../pages/index.md"),
+    );
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain("Unknown component");
+    expect(outcome.message).toContain('"../pages/index.md"');
+  });
+
+  it("refuses an absolute path", async () => {
+    const catalog = makeCatalog(componentProject());
+
+    const outcome = await settle(() => catalog.readComponent("/etc/passwd"));
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain('Unknown component "/etc/passwd"');
+  });
+
+  it("reports a broken component file at its file, as the compile does", async () => {
+    const catalog = makeCatalog({
+      ...componentProject(),
+      "components/Broken.md": "---\ntype: component\n---\n\n# Broken\n",
+    });
+
+    const outcome = await settle(() => catalog.listComponents());
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain("components/Broken.md");
+    expect(outcome.message).toContain('unknown front-matter key "type"');
+  });
+});

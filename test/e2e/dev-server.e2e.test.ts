@@ -18,6 +18,10 @@ import {
 let projectRoot: string | undefined;
 let server: DevServer | undefined;
 
+/** A component the page calls: one declared attribute, its value in the body. */
+const KPI_CARD =
+  "---\nattributes:\n  title:\n    type: string\n---\n\n## {{$title}}\n";
+
 beforeAll(() => {
   // The e2e exercises the shipped artifact: bin/biac runs dist/cli, never src.
   buildCli();
@@ -33,6 +37,24 @@ afterAll(async () => {
   server?.kill();
   if (projectRoot) rmSync(projectRoot, { recursive: true, force: true });
 });
+
+/**
+ * Writes `markdown` to `page`, starts the dev server on the project, and loads
+ * the page the way the SPA does — the manifest first, then the page as a
+ * module import, since only modules a client loaded join vite's graph.
+ */
+async function servingPage(page: string, markdown: string): Promise<DevServer> {
+  writeFileSync(page, markdown);
+  const dev = await startDevServer(projectRoot!);
+  await fetch(`${dev.url}@id/__x00__virtual:biac-pages`);
+  await fetch(`${dev.url}@fs${page}?import`);
+  return dev;
+}
+
+/** A page module as the server serves it, requested again the SPA's way. */
+async function pageModule(dev: DevServer, page: string): Promise<string> {
+  return (await fetch(`${dev.url}@fs${page}?import`)).text();
+}
 
 /**
  * Runs `rewrite` until the server logs the page swap, then asserts the swap
@@ -71,6 +93,24 @@ describe("biac dev", () => {
     expect(page.status).toBe(200);
     expect(await page.text()).toContain("export const sqlBlocks");
 
+    expect(await server.stop()).toBe(0);
+  }, 60_000);
+
+  it("serves a page naming an unknown tag as a module carrying the error and its suggestion", async () => {
+    mkdirSync(join(projectRoot!, "components"), { recursive: true });
+    writeFileSync(
+      join(projectRoot!, "components/KpiCard.md"),
+      "---\nattributes:\n  title:\n    type: string\n---\n\n## {{$title}}\n",
+    );
+    const page = join(projectRoot!, "pages/unknown-tag.md");
+    writeFileSync(page, '# Unknown\n\n<KpiKard title="Revenue" />\n');
+    server = await startDevServer(projectRoot!);
+
+    const served = await (await fetch(`${server.url}@fs${page}?import`)).text();
+
+    expect(served).toContain("compileError");
+    expect(served).toContain("unknown page tag");
+    expect(served).toContain("did you mean KpiCard?");
     expect(await server.stop()).toBe(0);
   }, 60_000);
 
@@ -171,12 +211,10 @@ describe("biac dev", () => {
     const partial = join(projectRoot!, "partials/note.md");
     writeFileSync(partial, "Before.\n");
     const page = join(projectRoot!, "pages/includes.md");
-    writeFileSync(page, '# Includes\n\n<Partial file="/partials/note.md" />\n');
-    server = await startDevServer(projectRoot!);
-    // As above: the manifest and the page join vite's graph only once a
-    // client loads them, and the page inlines the fragment it names.
-    await fetch(`${server.url}@id/__x00__virtual:biac-pages`);
-    await fetch(`${server.url}@fs${page}?import`);
+    server = await servingPage(
+      page,
+      '# Includes\n\n<Partial file="/partials/note.md" />\n',
+    );
 
     await expectHotUpdate(server, () => writeFileSync(partial, "After.\n"));
   }, 60_000);
@@ -184,11 +222,11 @@ describe("biac dev", () => {
   it("recovers a page that failed on a missing partial when the fragment is created", async () => {
     mkdirSync(join(projectRoot!, "partials"), { recursive: true });
     const page = join(projectRoot!, "pages/needs-partial.md");
-    writeFileSync(page, '# Needs\n\n<Partial file="/partials/later.md" />\n');
-    server = await startDevServer(projectRoot!);
-    await fetch(`${server.url}@id/__x00__virtual:biac-pages`);
-    const failed = await (await fetch(`${server.url}@fs${page}?import`)).text();
-    expect(failed).toContain("compileError");
+    server = await servingPage(
+      page,
+      '# Needs\n\n<Partial file="/partials/later.md" />\n',
+    );
+    expect(await pageModule(server, page)).toContain("compileError");
 
     const line = await rewriteUntilServerLogs({
       rewrite: () =>
@@ -200,11 +238,52 @@ describe("biac dev", () => {
     });
 
     expect(line).toMatch(/ page reload \S*\/partials\/later\.md/);
-    const recovered = await (
-      await fetch(`${server.url}@fs${page}?import`)
-    ).text();
+    const recovered = await pageModule(server, page);
     expect(recovered).not.toContain("compileError");
     expect(recovered).toContain("Here now.");
+    expect(await server.stop()).toBe(0);
+  }, 60_000);
+
+  it("hot-updates a page, without a reload, when the component it calls is saved", async () => {
+    mkdirSync(join(projectRoot!, "components"), { recursive: true });
+    const component = join(projectRoot!, "components/KpiCard.md");
+    writeFileSync(component, KPI_CARD.replace("{{$title}}", "Before"));
+    const page = join(projectRoot!, "pages/calls-component.md");
+    server = await servingPage(
+      page,
+      '# Calls\n\n<KpiCard title="Revenue" />\n',
+    );
+
+    await expectHotUpdate(server, () =>
+      writeFileSync(component, KPI_CARD.replace("{{$title}}", "After")),
+    );
+  }, 60_000);
+
+  it("recovers a page that failed on a missing component when the component is created", async () => {
+    mkdirSync(join(projectRoot!, "components"), { recursive: true });
+    // A component no earlier case wrote: this project is shared across them.
+    const page = join(projectRoot!, "pages/needs-component.md");
+    server = await servingPage(page, '# Needs\n\n<Spark title="Revenue" />\n');
+    expect(await pageModule(server, page)).toContain("compileError");
+
+    // A page that failed on a file cannot watch it, so the components/
+    // directory is what reports the file being created.
+    const line = await rewriteUntilServerLogs({
+      rewrite: () =>
+        writeFileSync(
+          join(projectRoot!, "components/Spark.md"),
+          KPI_CARD.replace("{{$title}}", "Revenue"),
+        ),
+      log: server.log,
+      loggedPath: "components/Spark.md",
+      attemptMs: 3_000,
+      timeoutMs: 20_000,
+    });
+
+    expect(line).toMatch(/ page reload \S*\/components\/Spark\.md/);
+    const recovered = await pageModule(server, page);
+    expect(recovered).not.toContain("compileError");
+    expect(recovered).toContain("Revenue");
     expect(await server.stop()).toBe(0);
   }, 60_000);
 

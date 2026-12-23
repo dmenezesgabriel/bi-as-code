@@ -21,8 +21,9 @@ import { viteLoaderLog } from "./vite-loader-log.js";
 /**
  * Mounts the dev server's routes in order: the framing policy over every
  * response, `/data`'s CORS policy, the data directory itself, and the
- * editor's write path into `pages/`. Also watches the four project files the
- * pipeline reacts to.
+ * editor's write path into `pages/`. Also watches the project directories and
+ * files the pipeline reacts to — `pages/`, `data/`, `partials/`,
+ * `components/`, `translations.yaml` and the config.
  *
  * @example
  * // in pagesPlugin: devServerPlugin(context)
@@ -93,7 +94,16 @@ export function devServerPlugin(context: ProjectContext): Plugin {
       server.watcher.add(paths.dataDir);
       // A created fragment repairs a page that failed on it, and no page can
       // watch a file that did not exist: the directory is what reports it.
+      // The same holds for a project component, whose file is its
+      // registration. A directory that does not exist when the server starts
+      // is not reported when it appears, for either kind (measured on vite
+      // 8.3.7): the page that failed on the first file in it stays failed
+      // until that page is saved again or the server restarts — a browser
+      // reload serves the cached page and changes nothing. Once that compile
+      // has read the file, the page's module graph watches it, so later edits
+      // hot-update as usual.
       server.watcher.add(paths.partialsDir);
+      server.watcher.add(paths.componentsDir);
     },
   };
 }

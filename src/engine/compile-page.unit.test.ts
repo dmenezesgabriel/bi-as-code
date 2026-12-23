@@ -6,6 +6,9 @@ import { NO_BRAND } from "./brand-config.js";
 import { compilePage } from "./compile-page.js";
 import { NO_QUERY_FILES } from "./query-files.js";
 import type {
+  CompiledPage,
+  ComponentFiles,
+  Includes,
   PartialFiles,
   QueryFiles,
   ResolvedTranslations,
@@ -352,6 +355,10 @@ describe("partials", () => {
     read: async (name) => files[name],
     list: async () => Object.keys(files),
   });
+  const includes = (files: Record<string, string>): Includes => ({
+    partials: partialFiles(files),
+    components: { read: async () => undefined, list: async () => [] },
+  });
   const compileWithPartials = (
     markdown: string,
     files: Record<string, string>,
@@ -363,7 +370,7 @@ describe("partials", () => {
       NO_BRAND,
       queryFiles,
       undefined,
-      partialFiles(files),
+      includes(files),
     );
 
   it("renders the fragment's markup where the tag stood", async () => {
@@ -381,7 +388,7 @@ describe("partials", () => {
       { "note.md": "Note.", "sections/footer.mdx": "Footer." },
     );
 
-    expect(page.partialFiles).toEqual([
+    expect(page.includedFiles).toEqual([
       "partials/note.md",
       "partials/sections/footer.mdx",
     ]);
@@ -447,7 +454,7 @@ describe("partials", () => {
       NO_BRAND,
       NO_QUERY_FILES,
       async () => translations,
-      partialFiles({ "note.md": "Total: {$translations.revenu}\n" }),
+      includes({ "note.md": "Total: {$translations.revenu}\n" }),
     ).catch((error: unknown) => error);
 
     expect((failure as Error).message).toContain(
@@ -455,6 +462,127 @@ describe("partials", () => {
     );
   });
 });
+
+describe("components", () => {
+  const componentFiles = (files: Record<string, string>): ComponentFiles => ({
+    read: async (name) => files[name],
+    list: async () => Object.keys(files),
+  });
+  const compileWithComponents = (
+    markdown: string,
+    files: Record<string, string>,
+  ) =>
+    compilePage(
+      markdown,
+      "pages/a.md",
+      {},
+      NO_BRAND,
+      NO_QUERY_FILES,
+      undefined,
+      {
+        partials: { read: async () => undefined, list: async () => [] },
+        components: componentFiles(files),
+      },
+    );
+  const KPI_CARD = [
+    "---",
+    "attributes:",
+    "  title:",
+    "    type: string",
+    "    required: true",
+    "---",
+    "",
+    "## {{$title}}",
+    "",
+    "```sql total",
+    "select 1",
+    "```",
+    "",
+  ].join("\n");
+
+  it("registers one block per call site, so a twice-called component cannot collide", async () => {
+    const page = await compileWithComponents(
+      '<KpiCard title="West" />\n\n<KpiCard title="East" />\n',
+      { "KpiCard.md": KPI_CARD },
+    );
+
+    expect(page.sqlBlocks).toEqual([
+      { name: "KpiCard@1:total", sql: "select 1" },
+      { name: "KpiCard@2:total", sql: "select 1" },
+    ]);
+  });
+
+  it("reports a call site's fault at its attribute, naming the component file", async () => {
+    const failure = await compileWithComponents('<KpiCard titel="West" />\n', {
+      "KpiCard.md": KPI_CARD,
+    }).catch((error: unknown) => error);
+
+    expect((failure as Error).message).toContain(
+      '<KpiCard> has no attribute "titel" — it declares title (did you mean title?)',
+    );
+    expect((failure as Error).message).toContain("components/KpiCard.md");
+    expect(failure).toMatchObject({ line: 1, column: 10 });
+  });
+
+  it("fails a required attribute its call site leaves out", async () => {
+    const failure = await compileWithComponents("<KpiCard />\n", {
+      "KpiCard.md": KPI_CARD,
+    }).catch((error: unknown) => error);
+
+    expect((failure as Error).message).toContain(
+      '<KpiCard> needs "title" — it is required',
+    );
+    expect(failure).toMatchObject({ line: 1, column: 1 });
+  });
+
+  it("expands a query attribute naming a fence the page declares", async () => {
+    const page = await compileWithComponents(
+      '<KpiCard title="West" data="totals" />\n\n```sql totals\nselect 1\n```\n',
+      {
+        "KpiCard.md":
+          '---\nattributes:\n  title:\n    type: string\n    required: true\n  data:\n    type: query\n---\n\n<BigValue data="{{$data}}" />\n',
+      },
+    );
+
+    expect(page.sqlBlocks).toEqual([{ name: "totals", sql: "select 1" }]);
+    expect(page.code).toContain('"totals"');
+  });
+
+  it("reports the component file among the files the page read", async () => {
+    const page = await compileWithComponents('<KpiCard title="West" />\n', {
+      "KpiCard.md": KPI_CARD,
+    });
+
+    expect(page.includedFiles).toEqual(["components/KpiCard.md"]);
+  });
+
+  it("rejects a page's own fence name carrying the component separators", async () => {
+    const failure = await compileWithPagesFence("KpiCard@1:total").catch(
+      (error: unknown) => error,
+    );
+
+    expect((failure as Error).message).toContain(
+      'sql block name "KpiCard@1:total" at pages/a.md:1',
+    );
+    expect((failure as Error).message).toContain("reserved");
+  });
+
+  it("rejects a page's own fence name carrying a colon", async () => {
+    const failure = await compileWithPagesFence("westsales:total").catch(
+      (error: unknown) => error,
+    );
+
+    expect((failure as Error).message).toContain("reserved");
+  });
+});
+
+/** Compiles a page whose only block is the fence named `name`. */
+function compileWithPagesFence(name: string): Promise<CompiledPage> {
+  return compilePage(
+    ["```sql " + name, "select 1", "```", ""].join("\n"),
+    "pages/a.md",
+  );
+}
 
 describe("translations", () => {
   const translations: ResolvedTranslations = {

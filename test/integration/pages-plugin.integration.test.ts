@@ -113,6 +113,78 @@ describe("page transform", () => {
     expect(result?.code).toContain("export const sqlBlocks");
   });
 
+  it("inlines a project component's body into the page module", async () => {
+    const root = makeProject();
+    writeFile(
+      "components/KpiCard.md",
+      "---\nattributes:\n  title:\n    type: string\n---\n\n## {{$title}}\n",
+    );
+    writeFile("pages/index.md", '# Hi\n\n<KpiCard title="Revenue" />\n');
+    const dev = await makeServer(root);
+
+    const result = await dev.transformRequest(
+      `/@fs${join(root, "pages/index.md")}`,
+    );
+
+    expect(result?.code).toContain("Revenue");
+    // The expansion is what the page carries: no tag is left to resolve.
+    expect(result?.code).not.toContain("KpiCard");
+  });
+
+  it("compiles a page that defines its own tag, so the tag renders from the page", async () => {
+    const root = makeProject();
+    writeFile(
+      "pages/index.md",
+      "export const Badge = () => <b>new</b>\n\n# Hi\n\n<Badge />\n",
+    );
+    const dev = await makeServer(root);
+
+    const result = await dev.transformRequest(
+      `/@fs${join(root, "pages/index.md")}`,
+    );
+
+    expect(result?.code).not.toContain("compileError");
+    expect(result?.code).toContain("export const Badge");
+    // The tag is the page's own binding, not a lookup in the components map.
+    expect(result?.code).toContain("_jsx(Badge");
+  });
+
+  it("serves a page whose call site breaks a component's contract as a compile error at the attribute", async () => {
+    const root = makeProject();
+    writeFile(
+      "components/KpiCard.md",
+      "---\nattributes:\n  title:\n    type: string\n    required: true\n---\n\n## {{$title}}\n",
+    );
+    writeFile("pages/index.md", '# Hi\n\n<KpiCard titel="Revenue" />\n');
+    const dev = await makeServer(root);
+
+    const result = await dev.transformRequest(
+      `/@fs${join(root, "pages/index.md")}`,
+    );
+
+    expect(result?.code).toMatch(
+      /^export const compileError = \{"file":"pages\/index\.md","message":"<KpiCard> has no attribute \\"titel\\"[^\n]*components\/KpiCard\.md","line":3,"column":10\};\n$/,
+    );
+  });
+
+  it("serves a page naming an unknown tag as a compile error at the tag", async () => {
+    const root = makeProject();
+    writeFile(
+      "components/KpiCard.md",
+      "---\nattributes:\n  title:\n    type: string\n---\n\n## {{$title}}\n",
+    );
+    writeFile("pages/index.md", '# Hi\n\n<KpiKard title="Revenue" />\n');
+    const dev = await makeServer(root);
+
+    const result = await dev.transformRequest(
+      `/@fs${join(root, "pages/index.md")}`,
+    );
+
+    expect(result?.code).toMatch(
+      /^export const compileError = \{"file":"pages\/index\.md","message":"<KpiKard>: unknown page tag[^\n]*did you mean KpiCard\?\)","line":3,"column":1\};\n$/,
+    );
+  });
+
   it("leaves markdown outside pages/ untransformed", async () => {
     const root = makeProject();
     writeFile("notes.md", "# Not a page\n");
@@ -599,6 +671,23 @@ describe("file watching", () => {
 
     await expectInvalidated(pageModule(dev, pagePath), () =>
       writeFile("partials/note.md", "After.\n"),
+    );
+
+    const result = await dev.transformRequest(`/@fs${pagePath}`);
+    expect(result?.code).toContain("After.");
+  });
+
+  it("invalidates the page module that calls a component when the component is edited", async () => {
+    const root = makeProject();
+    const pagePath = join(root, "pages/index.md");
+    writeFile("components/KpiCard.md", "---\n---\nBefore.\n");
+    writeFile("pages/index.md", "# Hi\n\n<KpiCard />\n");
+    const dev = await makeServer(root);
+    await dev.transformRequest(`/@fs${pagePath}`);
+    await waitForWatch(dev, join(root, "components"), "KpiCard.md");
+
+    await expectInvalidated(pageModule(dev, pagePath), () =>
+      writeFile("components/KpiCard.md", "---\n---\nAfter.\n"),
     );
 
     const result = await dev.transformRequest(`/@fs${pagePath}`);

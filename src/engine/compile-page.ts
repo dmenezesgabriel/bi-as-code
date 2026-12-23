@@ -21,23 +21,22 @@ import {
   translationsForExport,
 } from "./page-translations.js";
 import { remarkSpliceMdxEcho } from "./mdx-echo-fence.js";
-import { NO_PARTIAL_FILES } from "./partial-files.js";
-import { partialFilePath } from "./partial-reference.js";
-import { remarkPartial } from "./remark-partial.js";
+import { NO_INCLUDES } from "./includes.js";
+import { remarkIncludes } from "./remark-includes.js";
 import { sourceOf } from "./source-tag.js";
 import { NO_QUERY_FILES, remarkQueryFiles } from "./query-files.js";
 import { remarkRejectReservedFilterIds } from "./reserved-filter-id.js";
 import { remarkRejectUnknownSearchMethod } from "./search-method.js";
-import { parseSqlFenceMeta } from "./sql-fence-meta.js";
+import { assertPageBlockName, parseSqlFenceMeta } from "./sql-fence-meta.js";
 import { assertNoSqlTableCollision, sqlTableMap } from "./sql-frontmatter.js";
 import { NO_TRANSLATIONS } from "./resolve-translations.js";
 import type {
   BrandTheme,
   CompiledPage,
   ExportedWidgetTag,
+  Includes,
   PageFrontmatter,
   PageTranslationUse,
-  PartialFiles,
   QueryFiles,
   ResolvedTranslations,
   SqlBlock,
@@ -70,10 +69,12 @@ interface PageMetadata {
  * directory: each file a widget's `data="/queries/<path>"` names is read
  * and appended to `sqlBlocks` under that reference. `loadTranslations`
  * gives the project's resolved `translations.yaml`, asked for only when the
- * page names `$translations`; each literal key must exist in it. `partialFiles`
- * is the project's `partials/` directory: every `<Partial file="/partials/…" />`
+ * page names `$translations`; each literal key must exist in it. `includes`
+ * is the project's include sources — every `<Partial file="/partials/…" />`
  * is replaced by that fragment's nodes before any later stage runs, and the
- * fragments read ride on `partialFiles` so the page module can watch them.
+ * files read ride on `includedFiles` so the page module can watch them. A
+ * project component's tag is expanded in the same stage, its `query`
+ * attributes checked against the page's blocks and `queryFiles`.
  *
  * @example
  * const page = await compilePage("---\ntitle: T\n---\n```sql q\nselect 1\n```\n", "pages/a.md");
@@ -87,7 +88,7 @@ export async function compilePage(
   queryFiles: QueryFiles = NO_QUERY_FILES,
   loadTranslations: () => Promise<ResolvedTranslations> = async () =>
     NO_TRANSLATIONS,
-  partialFiles: PartialFiles = NO_PARTIAL_FILES,
+  includes: Includes = NO_INCLUDES,
 ): Promise<CompiledPage> {
   const file = positionedPageFile(markdown, filePath);
   const frontmatter = pageFrontmatter(file);
@@ -99,13 +100,13 @@ export async function compilePage(
     firstHeading: null,
   };
   const translationUse: PageTranslationUse = { reads: false };
-  const readPartials: string[] = [];
+  const readIncludes: string[] = [];
   const compiled = await compile(file, {
     format: "mdx",
     remarkPlugins: [
       remarkGfm,
       remarkSpliceMdxEcho,
-      [remarkPartial, partialFiles, readPartials],
+      [remarkIncludes, includes, readIncludes, queryFiles],
       [remarkPageMetadata, metadata],
       [remarkQueryFiles, queryFiles, metadata.sqlBlocks],
       [remarkWidgetExports, metadata],
@@ -129,7 +130,7 @@ export async function compilePage(
     sqlBlocks: metadata.sqlBlocks,
     sqlTables,
     exportedWidgets: metadata.exportedWidgets,
-    partialFiles: readPartials.map(partialFilePath),
+    includedFiles: readIncludes,
     layout: pageLayout(frontmatter, location),
     brandCss: brandCss(pageBrand(frontmatter, location, projectBrand)),
   };
@@ -170,6 +171,9 @@ function registerSqlBlock(node: Code, metadata: PageMetadata): void {
   // included it: the node carries the file it was spliced from.
   const location = `${sourceOf(node) ?? metadata.filePath}:${node.position?.start.line ?? "?"}`;
   const { name, echo, display } = parseSqlFenceMeta(node.meta, location);
+  // A fence a fragment or a component contributed was named by its expansion;
+  // only the page's own names are the author's to choose.
+  if (sourceOf(node) === undefined) assertPageBlockName(name, location);
   if (metadata.sqlBlocks.some((block) => block.name === name)) {
     throw new Error(`Duplicate sql block name "${name}" at ${location}`);
   }

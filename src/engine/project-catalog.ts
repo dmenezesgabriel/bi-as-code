@@ -1,4 +1,10 @@
 import { compilePage } from "./compile-page.js";
+import {
+  componentContributions,
+  type ComponentContribution,
+} from "./component-contributions.js";
+import { didYouMean } from "./closest-key.js";
+import { diskComponentFiles } from "./disk-component-files.js";
 import { readFileUnder } from "./disk-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
@@ -10,6 +16,7 @@ import {
   tableCatalog,
 } from "./project-catalog-sources.js";
 import type {
+  ComponentCatalogEntry,
   PageCatalogEntry,
   ProjectCatalog,
   QueryBlockCatalogEntry,
@@ -20,7 +27,7 @@ import type { ProjectContext } from "./project-context.js";
 import type {
   CompiledPage,
   DiscoveredPageEntry,
-  PartialFiles,
+  Includes,
   ProjectConfig,
   QueryFiles,
 } from "./types.js";
@@ -55,6 +62,8 @@ export function projectCatalog(context: ProjectContext): ProjectCatalog {
     listSources: () => listProjectSources(context),
     readSource: (name, kind, page) =>
       readProjectSource(context, name, kind, page),
+    listComponents: () => listComponents(context),
+    readComponent: (name) => readComponent(context, name),
   };
 }
 
@@ -82,7 +91,7 @@ async function listQueries(context: ProjectContext): Promise<QueryCatalog> {
   const { config, pages } = await compileProject(
     context,
     queryFiles,
-    diskPartialFiles(context.paths.root),
+    projectIncludes(context),
   );
   const blocks = pages
     .flatMap(({ entry, compiled }) => inlineQueries(entry, compiled))
@@ -104,7 +113,7 @@ async function readQuery(
   const { pages } = await compileProject(
     context,
     queryFiles,
-    diskPartialFiles(context.paths.root),
+    projectIncludes(context),
   );
   const candidates = pages
     .flatMap(({ entry, compiled }) => inlineQueries(entry, compiled))
@@ -121,10 +130,19 @@ async function pageSource(
   return source;
 }
 
+/** The project's include sources: `partials/` and `components/` under its root. */
+function projectIncludes(context: ProjectContext): Includes {
+  const root = context.paths.root;
+  return {
+    partials: diskPartialFiles(root),
+    components: diskComponentFiles(root),
+  };
+}
+
 async function compileProject(
   context: ProjectContext,
   queryFiles: QueryFiles,
-  partialFiles: PartialFiles,
+  includes: Includes,
 ): Promise<CompiledProject> {
   const config = await context.getConfig();
   const pages = await Promise.all(
@@ -137,7 +155,7 @@ async function compileProject(
         config.brand,
         queryFiles,
         context.getTranslations,
-        partialFiles,
+        includes,
       ),
     })),
   );
@@ -194,6 +212,69 @@ function selectQueryOnPage(
   const matching = candidates.filter((candidate) => candidate.page === page);
   if (matching.length === 0) throw unknownQueryOnPage(name, page);
   return matching[0]!.sql;
+}
+
+async function listComponents(
+  context: ProjectContext,
+): Promise<ComponentCatalogEntry[]> {
+  return (await projectComponents(context)).map(componentEntry);
+}
+
+async function readComponent(
+  context: ProjectContext,
+  name: string,
+): Promise<string> {
+  const components = await projectComponents(context);
+  const match = components.find((component) => component.name === name);
+  if (match === undefined) throw unknownComponent(name, components);
+  const source = await readFileUnder(context.paths.root, match.file);
+  if (source === undefined) throw unreadableComponent(name, match.file);
+  return source;
+}
+
+/**
+ * The components the compile would publish, from the same reader every page
+ * call site is checked against — a component file is its registration.
+ */
+function projectComponents(
+  context: ProjectContext,
+): Promise<ComponentContribution[]> {
+  return componentContributions(diskComponentFiles(context.paths.root));
+}
+
+function componentEntry({
+  name,
+  file,
+  description,
+  attributes,
+}: ComponentContribution): ComponentCatalogEntry {
+  return {
+    name,
+    file,
+    ...(description === undefined ? {} : { description }),
+    attributes,
+  };
+}
+
+function unknownComponent(
+  name: string,
+  components: readonly ComponentContribution[],
+): Error {
+  const names = components.map((component) => component.name);
+  if (names.length === 0) {
+    return new Error(
+      `Unknown component ${JSON.stringify(name)} — this project declares no components. Expected a markdown file directly in components/ (for example components/${name}.md); list_components reports the ones it finds.`,
+    );
+  }
+  return new Error(
+    `Unknown component ${JSON.stringify(name)}. Expected a tag name from list_components${didYouMean(name, names)}.`,
+  );
+}
+
+function unreadableComponent(name: string, file: string): Error {
+  return new Error(
+    `Component ${JSON.stringify(name)} names ${file}, but that file could not be read. Expected an existing component file under components/.`,
+  );
 }
 
 function unknownPage(route: string): Error {
