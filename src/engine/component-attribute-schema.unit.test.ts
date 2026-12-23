@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   COMPONENT_ATTRIBUTE_TYPES,
   componentAttributes,
+  declaredAttribute,
 } from "./component-attribute-schema.js";
 
 const FILE = "components/KpiCard.md";
@@ -181,5 +182,29 @@ describe("a declaration that breaks the rules", () => {
     const failure = failureOf({ value: { type: "column" } });
 
     expect(failure.loc).toEqual({ file: FILE });
+  });
+});
+
+describe("reading a declaration by an author-written name", () => {
+  it("finds a declared name that Object.prototype also answers to", () => {
+    const attributes = componentAttributes(
+      { constructor: { type: "string" } },
+      FILE,
+    );
+
+    expect(declaredAttribute(attributes, "constructor")).toEqual({
+      type: "string",
+      required: false,
+      default: undefined,
+      description: undefined,
+      options: undefined,
+    });
+  });
+
+  it("finds nothing for an inherited name nobody declared", () => {
+    const attributes = componentAttributes({ title: { type: "string" } }, FILE);
+
+    expect(declaredAttribute(attributes, "toString")).toBeUndefined();
+    expect(declaredAttribute(attributes, "__proto__")).toBeUndefined();
   });
 });

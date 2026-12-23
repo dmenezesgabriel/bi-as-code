@@ -35,6 +35,23 @@ export type ComponentAttributes = Readonly<
   Record<string, ComponentAttributeDeclaration>
 >;
 
+/**
+ * One declaration, read by the name an author wrote. Own keys only: every
+ * object inherits `constructor` and `toString`, so a plain read would find a
+ * function where the component declared nothing — and report a missing value
+ * for an attribute that does not exist.
+ *
+ * @example
+ * declaredAttribute({ title: { type: "string", required: true } }, "title");
+ * // → { type: "string", required: true }
+ */
+export function declaredAttribute(
+  attributes: ComponentAttributes,
+  name: string,
+): ComponentAttributeDeclaration | undefined {
+  return Object.hasOwn(attributes, name) ? attributes[name] : undefined;
+}
+
 /** Every key a declaration may carry, in the order an error names them. */
 const DECLARATION_KEYS = [
   "type",
@@ -70,7 +87,12 @@ export function componentAttributes(
       `attributes: expected a mapping of attribute names to declarations, got ${shapeOf(raw)}`,
     );
   }
-  const attributes: Record<string, ComponentAttributeDeclaration> = {};
+  // A name an author writes is looked up as an own key everywhere it travels
+  // (`declaredAttribute`), so the record holds nothing it did not declare:
+  // `__proto__` would otherwise reassign the prototype instead of a key.
+  const attributes: Record<string, ComponentAttributeDeclaration> =
+    Object.create(null);
+
   for (const [name, declaration] of Object.entries(raw)) {
     if (!ATTRIBUTE_NAME.test(name)) throw nameError(file, name);
     attributes[name] = attributeDeclaration(name, declaration, file);

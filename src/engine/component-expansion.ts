@@ -2,12 +2,14 @@ import type { Code, Nodes, Parents, Root, RootContent, Text } from "mdast";
 import type { MdxJsxFlowElement, MdxJsxTextElement } from "mdast-util-mdx-jsx";
 import { visit } from "unist-util-visit";
 import { didYouMean } from "./closest-key.js";
-import type {
-  ComponentAttributeValue,
-  ComponentAttributes,
+import {
+  declaredAttribute,
+  type ComponentAttributeValue,
+  type ComponentAttributes,
 } from "./component-attribute-schema.js";
 import { projectFileError } from "./project-file-error.js";
 import { TEMPLATE_TOKEN } from "./query-files.js";
+import { sqlValueAt } from "./sql-literal-position.js";
 
 /** A JSX element written in a component's body, in flow or in prose. */
 type BodyElement = MdxJsxFlowElement | MdxJsxTextElement;
@@ -172,6 +174,13 @@ function stringValue(value: unknown): string | undefined {
  * the string attributes of the widgets it writes, and a `{{$name}}` alone in
  * text or prose. An expression that is no attribute variable — `{count}` — is
  * the page's own JavaScript and stays.
+ *
+ * A token in a sql fence is written for the region it stands in: inside a
+ * single-quoted literal the value's quotes are doubled, so
+ * `where name = '{{$name}}'` keeps an apostrophe; outside any literal it is
+ * the author's SQL text and stays verbatim, which is how a component takes a
+ * column name. A position that cannot hold the value exactly — a line
+ * comment, a dollar-quoted string — fails the compile at the component file.
  */
 function substituteAttributes(
   body: Root,
@@ -182,7 +191,12 @@ function substituteAttributes(
   const read = (name: string, node: Nodes): string =>
     attributeText(name, values, attributes, callSite, node);
   visit(body, "code", (node) => {
-    node.value = replaceAttributeTokens(node.value, (name) => read(name, node));
+    node.value =
+      node.lang === "sql"
+        ? replaceSqlTokens(node, (name, offset) =>
+            sqlAttributeText(name, offset, node, read, callSite),
+          )
+        : replaceAttributeTokens(node.value, (name) => read(name, node));
   });
   visit(body, (node, index, parent) => {
     if (isBodyElement(node)) substituteInElement(node, read);
@@ -190,6 +204,38 @@ function substituteAttributes(
       return;
     substituteExpression(node, index, parent, (name) => read(name, node));
   });
+}
+
+/** A value written where its token stands in a sql fence, or the file's own defect. */
+function sqlAttributeText(
+  name: string,
+  offset: number,
+  node: Code,
+  read: (name: string, node: Nodes) => string,
+  callSite: ComponentCallSite,
+): string {
+  const value = read(name, node);
+  const substituted = sqlValueAt(node.value, offset, value);
+  if (substituted.ok) return substituted.text;
+  throw projectFileError(
+    callSite.file,
+    `{{$${name}}} ${substituted.reason}`,
+    node.position?.start,
+  );
+}
+
+/** Every attribute variable in a sql fence, its value written for its position. */
+function replaceSqlTokens(
+  node: Code,
+  valueOf: (name: string, offset: number) => string,
+): string {
+  return node.value.replace(
+    TEMPLATE_TOKEN,
+    (whole: string, inner: string, offset: number) => {
+      const name = attributeNameOf(inner);
+      return name === undefined ? whole : valueOf(name, offset);
+    },
+  );
 }
 
 /** Substitutes in every string attribute the element writes. */
@@ -273,7 +319,9 @@ function providedValues(
 ): ReadonlyMap<string, string> {
   const values = new Map<string, string>();
   for (const [name, declaration] of Object.entries(attributes)) {
-    const passed = callSite.values[name] ?? declaration.default;
+    const passed = Object.hasOwn(callSite.values, name)
+      ? callSite.values[name]
+      : declaration.default;
     if (passed === undefined) continue;
     values.set(name, String(passed));
   }
@@ -290,7 +338,7 @@ function attributeText(
 ): string {
   const value = values.get(name);
   if (value !== undefined) return value;
-  if (attributes[name] !== undefined)
+  if (declaredAttribute(attributes, name) !== undefined)
     return callSite.fail(unprovidedAttribute(name, callSite));
   throw undeclaredAttribute(name, attributes, callSite.file, node);
 }

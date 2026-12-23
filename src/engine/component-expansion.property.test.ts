@@ -1,6 +1,7 @@
 import { createProcessor } from "@mdx-js/mdx";
 import fc from "fast-check";
 import type { Nodes, Root } from "mdast";
+import { toString } from "mdast-util-to-string";
 import { describe, expect, it } from "vitest";
 import { walkNodes } from "../../test/lib/mdast-nodes.js";
 import type { ComponentAttributes } from "./component-attribute-schema.js";
@@ -183,6 +184,78 @@ describe("what a component's expansion guarantees", () => {
         expect(scopedBlockName(tag, 1, local)).not.toBe(
           scopedBlockName(tag, 2, local),
         );
+      }),
+    );
+  });
+});
+
+/**
+ * Every name Object.prototype answers to, plus the names an author writes.
+ * A declaration map and a call site's values are keyed by a name the author
+ * chose, and JavaScript objects answer for `constructor` before anyone
+ * declares it — so the property below states that a prototype's name reads
+ * back only what was declared or passed, never the inherited property.
+ */
+const prototypeName = fc.constantFrom(
+  ...Object.getOwnPropertyNames(Object.prototype),
+);
+
+const authoredName = fc.oneof(
+  attributeName,
+  prototypeName,
+  fc.stringMatching(/^[A-Za-z_]\w{0,8}$/),
+);
+
+describe("an attribute name Object.prototype also has", () => {
+  it("substitutes the value the call site passed, and nothing inherited", () => {
+    fc.assert(
+      fc.property(
+        authoredName,
+        fc.oneof(
+          fc.stringMatching(/^[A-Za-z0-9 '-]{0,12}$/),
+          fc.integer(),
+          fc.boolean(),
+        ),
+        (name, value) => {
+          const tree = parse(`## {{$${name}}}\n`);
+
+          expandComponent(
+            tree,
+            declarationsOf(name),
+            callSite("KpiCard", 1, { [name]: value }),
+          );
+
+          expect(toString(tree)).toBe(String(value));
+        },
+      ),
+    );
+  });
+
+  it("is an undeclared name in the component file when nothing declares it", () => {
+    fc.assert(
+      fc.property(authoredName, (name) => {
+        fc.pre(name !== "title");
+        const tree = parse(`## {{$${name}}}\n`);
+
+        expect(() =>
+          expandComponent(
+            tree,
+            declarationsOf("title"),
+            callSite("KpiCard", 1, { title: "Q4" }),
+          ),
+        ).toThrow(/names no attribute/);
+      }),
+    );
+  });
+
+  it("owes a value when declared and not passed, whatever the name", () => {
+    fc.assert(
+      fc.property(authoredName, (name) => {
+        const tree = parse(`## {{$${name}}}\n`);
+
+        expect(() =>
+          expandComponent(tree, declarationsOf(name), callSite("KpiCard", 1)),
+        ).toThrow(/has no value at this call site/);
       }),
     );
   });

@@ -191,6 +191,112 @@ describe("an attribute variable nothing provides", () => {
   });
 });
 
+describe("an attribute substituted into the body's sql", () => {
+  const NAME = { name: { type: "string", required: true } } as const;
+
+  it("doubles the value's quotes inside a single-quoted literal", () => {
+    const tree = expanded(
+      "```sql rows\nselect * from c where name = '{{$name}}'\n```\n",
+      { values: { name: "O'Brien" } },
+      NAME,
+    );
+
+    expect(fences(tree)[0]?.value).toBe(
+      "select * from c where name = 'O''Brien'",
+    );
+  });
+
+  it("keeps the value verbatim where the token is a column name", () => {
+    const tree = expanded(
+      "```sql rows\nselect {{$name}} from sales\n```\n",
+      { values: { name: "region" } },
+      NAME,
+    );
+
+    expect(fences(tree)[0]?.value).toBe("select region from sales");
+  });
+
+  it("holds the value exactly inside a dollar-quoted string", () => {
+    const tree = expanded(
+      "```sql rows\nselect $$it's {{$name}}$$ as v\n```\n",
+      { values: { name: "O'Brien" } },
+      NAME,
+    );
+
+    expect(fences(tree)[0]?.value).toBe("select $$it's O'Brien$$ as v");
+  });
+
+  it("fails at the component file when the position cannot hold the value", () => {
+    const failure = capture(() =>
+      expanded(
+        "```sql rows\nselect $$a{{$name}}$$ as v\n```\n",
+        { values: { name: "x$$y" } },
+        NAME,
+      ),
+    );
+
+    expect(message(failure)).toContain("components/KpiCard.md:1");
+    expect(message(failure)).toContain("{{$name}}");
+    expect(message(failure)).toContain("$$");
+  });
+
+  it("substitutes a fence that is not sql verbatim", () => {
+    const tree = expanded(
+      "```text\nname = '{{$name}}'\n```\n",
+      { values: { name: "O'Brien" } },
+      NAME,
+    );
+
+    expect(textFenceValue(tree)).toBe("name = 'O'Brien'");
+  });
+});
+
+/** The value of the one non-sql fence in a tree. */
+function textFenceValue(tree: Root): string | undefined {
+  let value: string | undefined;
+  walkNodes(tree, (node) => {
+    if (node.type === "code" && node.lang === "text") value = node.value;
+  });
+  return value;
+}
+
+describe("an attribute name that Object.prototype also has", () => {
+  // `constructor` is a name an author may declare and write; every object has
+  // it without declaring it, so a plain `attributes[name]` read finds the
+  // inherited function and reports success where there is no declaration.
+  it("is a missing required value when declared and not passed", () => {
+    const failure = capture(() =>
+      expanded("## {{$constructor}}\n", { values: {} }, {
+        constructor: { type: "string", required: true },
+      } as const),
+    );
+
+    expect(message(failure)).toContain("{{$constructor}}");
+    expect(message(failure)).toContain("<KpiCard>");
+    expect(message(failure)).toContain('expected constructor="…"');
+    expect(message(failure)).not.toContain("function Object()");
+  });
+
+  it("is an undeclared name when the body reads it and nothing declares it", () => {
+    const failure = capture(() =>
+      expanded("## {{$toString}}\n", { values: {} }),
+    );
+
+    expect(message(failure)).toContain("components/KpiCard.md");
+    expect(message(failure)).toContain("{{$toString}} names no attribute");
+  });
+
+  it("takes the value the call site passes", () => {
+    const tree = expanded(
+      "## {{$constructor}}\n",
+      { values: { constructor: "Q4" } },
+      { constructor: { type: "string", required: true } } as const,
+    );
+
+    expect(toString(tree)).toContain("Q4");
+  });
+});
+
 describe("a component's own sql blocks", () => {
   it("are named for the call site, so two calls cannot collide", () => {
     const tree = expanded("```sql total\nselect 1\n```\n", { ordinal: 2 });
