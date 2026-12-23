@@ -50,6 +50,22 @@ select sum(revenue) as total from orders
 <KpiCard title="Revenue, this year" data="monthly_revenue" />
 ````
 
+## A live example
+
+This site registers its own card, `docs/components/KpiCard.md`, so the two figures below come from a component file rather than from a page — the same tag, twice, over one fence that sums this project's quarterly revenue:
+
+```sql quarter_revenue
+select sum(revenue) as revenue, avg(margin) as margin
+from quarters
+```
+
+<Row>
+  <KpiCard title="Revenue, four quarters" data="quarter_revenue" format="usd0m" />
+  <KpiCard title="Average margin" data="quarter_revenue" column="margin" format="pct1" />
+</Row>
+
+Neither figure is hand-written in this page: the title, the column and the format are the attributes the two call sites pass, and the file's body draws the widget.
+
 ## Where a component lives
 
 | Rule              | Value                                                                       |

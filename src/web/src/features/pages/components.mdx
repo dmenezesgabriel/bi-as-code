@@ -9,26 +9,58 @@ A project registers its own page tag by dropping a markdown file into `component
 
 The reader-facing reference is `docs/pages/pages/components.md` (`/pages/components` in `bin/biac dev docs`).
 
-## Expanded at the call site
+## A live example
 
-The tag is expanded while the page compiles: the page module carries the component's own nodes with the call site's values filled in, and the browser needs no new code to render a tag the project owns. The story below shows the page a reader gets — the card's heading and its widget in the place the `<KpiCard />` tag stood.
+The tag is expanded while the page compiles: the page module carries the component's own nodes with the call site's values filled in, and the browser needs no new code to render a tag the project owns. The story below shows the page a reader gets — one card per call site, each over the query its call site named.
 
 <Canvas
   of={ComponentsStories.ExpandedAtCallSite}
-  story={{ inline: false, height: "300px" }}
+  story={{ inline: false, height: "380px" }}
 />
 
-## Attributes
+## Where a component lives
+
+| Rule              | Value                                                                       |
+| ----------------- | --------------------------------------------------------------------------- |
+| Directory         | the project's top-level `components/`, never a nested folder                |
+| File              | markdown, `.md` or `.mdx`                                                   |
+| Tag name          | the file's stem, PascalCase: `components/KpiCard.md` is `<KpiCard />`       |
+| Registration      | none — the file is the registration, so it is checked before a page uses it |
+| A built-in name   | refused: a project component may not shadow a built-in tag                  |
+| Front-matter keys | `description` and `attributes` only                                         |
+
+## Declaring attributes
 
 A declaration states its `type` — `string`, `number`, `boolean` or `query` — and may add `required`, `default`, `description` and, for a string, `options`. Every one is enforced at the call site, so a misspelled attribute, a value of the wrong type or one outside `options` fails the page at the attribute that wrote it, naming the component file.
+
+## Calling a component
+
+The tag takes literal attributes and no children; a component is a whole fragment.
+
+| Written                       | Result                                                    |
+| ----------------------------- | --------------------------------------------------------- |
+| `<KpiCard title="Revenue" />` | the value is the text `Revenue`                           |
+| `<KpiCard live />`            | `true`, for a `boolean` attribute                         |
+| `<KpiCard title={region} />`  | no — a value computed on the page is not known at compile |
+| `<KpiCard {...props} />`      | no — a spread is computed when the page runs              |
+| `<KpiCard>extra</KpiCard>`    | no — a component is a whole fragment, with no slot        |
 
 ## Substitution
 
 `{{$name}}` in the body — prose, a widget's string attribute, or SQL — becomes the value the call site passed or the declaration's default. In a sql fence the token is written for where it stands: quote-doubled inside a `'…'` literal, verbatim as a column or table name, and a compile error where a comment or a dollar-quoted string could not hold the value exactly.
 
-## Blocks per call site
+## Attributes of type `query`
 
-A component's own named sql fences are renamed `<Tag>@<ordinal>:<name>` for each call site, and the body's `data=` and `{{ name }}` references follow, so two calls of one component never share a query.
+A `query` attribute names a result the component hands to a widget, usually `data="{{$data}}"`. The value may name a named ` ```sql ` fence on the page — including one a partial or another component contributes — or a `/queries/<path>` file the project ships. The check runs after every include is spliced, so the fence may appear anywhere on the page.
+
+## The blocks a component contributes
+
+A component's own named sql fences are renamed `<Tag>@<ordinal>:<name>` for each call site, and the body's `data=` and `{{ name }}` references follow, so two calls of one component never share a query. A page's own fence name may not contain `@` or `:`, which is what keeps the two apart.
+
+<Canvas
+  of={ComponentsStories.OwnFencePerCallSite}
+  story={{ inline: false, height: "300px" }}
+/>
 
 ## Errors
 
