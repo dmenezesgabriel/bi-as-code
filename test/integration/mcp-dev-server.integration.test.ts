@@ -51,6 +51,17 @@ const CATALOG_FILES: Record<string, string> = {
   "data/orders.csv": "region,n\nwest,2\n",
 };
 
+const COMPONENT_SOURCE = `---
+description: One figure with its caption
+attributes:
+  title:
+    type: string
+    required: true
+---
+
+## {{$title}}
+`;
+
 async function startSite(
   files: Record<string, string> = { "pages/index.md": "# Home\n" },
 ): Promise<McpSite> {
@@ -116,11 +127,13 @@ describe("biac dev MCP endpoint", () => {
       "clear_filter",
       "get_errors",
       "get_theme",
+      "list_components",
       "list_filters",
       "list_pages",
       "list_queries",
       "list_sources",
       "open_page",
+      "read_component",
       "read_console",
       "read_page",
       "read_query",
@@ -315,6 +328,76 @@ describe("biac dev MCP endpoint", () => {
       url: "data/warehouse.duckdb",
     });
     expect(toolText(data)).toBe("id\n1\n");
+  });
+
+  it("lists and reads project components over Streamable HTTP", async () => {
+    const site = await startSite({
+      "pages/index.md": "# Home\n",
+      "components/KpiCard.md": COMPONENT_SOURCE,
+    });
+    const client = await connectMcpClient(site.url);
+
+    const list = await client.callTool({
+      name: "list_components",
+      arguments: {},
+    });
+    const source = await client.callTool({
+      name: "read_component",
+      arguments: { name: "KpiCard" },
+    });
+    const unknown = await client.callTool({
+      name: "read_component",
+      arguments: { name: "KpiKard" },
+    });
+    const escape = await client.callTool({
+      name: "read_component",
+      arguments: { name: "../pages/index.md" },
+    });
+    await client.close();
+
+    expect(JSON.parse(toolText(list))).toEqual([
+      {
+        name: "KpiCard",
+        file: "components/KpiCard.md",
+        description: "One figure with its caption",
+        attributes: { title: { type: "string", required: true } },
+      },
+    ]);
+    expect(toolText(source)).toBe(COMPONENT_SOURCE);
+    expect(unknown.isError).toBe(true);
+    expect(toolText(unknown)).toContain("did you mean KpiCard?");
+    expect(escape.isError).toBe(true);
+    expect(toolText(escape)).toContain('"../pages/index.md"');
+  });
+
+  it("lists no components and reports the file when one breaks", async () => {
+    const site = await startSite();
+    const client = await connectMcpClient(site.url);
+
+    const empty = await client.callTool({
+      name: "list_components",
+      arguments: {},
+    });
+    const missing = await client.callTool({
+      name: "read_component",
+      arguments: { name: "KpiCard" },
+    });
+
+    writeProjectFile(
+      site.root,
+      "components/Broken.md",
+      "---\ntype: component\n---\n",
+    );
+    const broken = await client.callTool({
+      name: "list_components",
+      arguments: {},
+    });
+    await client.close();
+
+    expect(JSON.parse(toolText(empty))).toEqual([]);
+    expect(toolText(missing)).toContain("declares no components");
+    expect(broken.isError).toBe(true);
+    expect(toolText(broken)).toContain("components/Broken.md");
   });
 
   it("writes a validated theme into biac.config.ts and reloads through the watcher", async () => {

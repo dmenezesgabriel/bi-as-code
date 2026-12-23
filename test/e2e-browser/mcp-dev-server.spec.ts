@@ -64,6 +64,50 @@ test("run_query returns rows from the open page's DuckDB runtime", async ({
   expect(errors).toEqual([]);
 });
 
+test("list_components and read_component describe the project's own tags", async ({
+  biacDev,
+}) => {
+  const client = await connectMcpClient(biacDev.url);
+
+  const list = await client.callTool({
+    name: "list_components",
+    arguments: {},
+  });
+  const card = await client.callTool({
+    name: "read_component",
+    arguments: { name: "KpiCard" },
+  });
+  const unknown = await client.callTool({
+    name: "read_component",
+    arguments: { name: "KpiKard" },
+  });
+  await client.close();
+
+  const components = JSON.parse(toolText(list)) as {
+    name: string;
+    file: string;
+    attributes: Record<string, { type: string; required: boolean }>;
+  }[];
+  expect(components.map((component) => component.name)).toEqual([
+    "KpiCard",
+    "RevenueSpark",
+  ]);
+  expect(components[0]!.file).toBe("components/KpiCard.md");
+  expect(components[0]!.attributes.title).toEqual({
+    type: "string",
+    required: true,
+  });
+  expect(components[1]!.attributes.region).toMatchObject({
+    type: "string",
+    required: true,
+    options: ["North", "South", "West"],
+  });
+  expect(toolText(card)).toContain("description: One figure with its caption");
+  expect(toolText(card)).toContain("<BigValue");
+  expect(unknown.isError).toBe(true);
+  expect(toolText(unknown)).toContain("did you mean KpiCard?");
+});
+
 test("run_query refuses non-SELECT and multiple statements naming the SQL", async ({
   page,
   biacDev,

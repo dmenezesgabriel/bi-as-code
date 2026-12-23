@@ -1,7 +1,16 @@
+import type { ComponentAttributes } from "./component-attribute-schema.js";
+
 export interface PageCatalogEntry {
   route: string;
   file: string;
   title: string;
+}
+
+export interface ComponentCatalogEntry {
+  name: string;
+  file: string;
+  description?: string;
+  attributes: ComponentAttributes;
 }
 
 export interface QueryBlockCatalogEntry {
@@ -43,4 +52,6 @@ export interface ProjectCatalog {
   readQuery(name: string, page?: string): Promise<string>;
   listSources(): Promise<SourceCatalog>;
   readSource(name: string, kind?: SourceKind, page?: string): Promise<string>;
+  listComponents(): Promise<ComponentCatalogEntry[]>;
+  readComponent(name: string): Promise<string>;
 }
