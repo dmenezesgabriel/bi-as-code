@@ -139,6 +139,30 @@ A component may declare its own named sql fences. Each call site gets its own co
 
 A page's own fence name may not contain `@` or `:`, which is what keeps the two apart.
 
+## Limits
+
+Two behaviours to know before an author's first component, each with what it looks like and what to do.
+
+### A `components/` directory created while the server runs
+
+`bin/biac dev` watches `components/` so a new file reaches the pages that call it. A directory that did not exist when the server started is not watched, so creating `components/` — and the first component in it — is not reported. A page that failed on `<KpiCard />` keeps failing, and reloading the browser does not help: the compiled page is already cached.
+
+Save the page that calls the component (any edit to it, even one that changes nothing), or restart `bin/biac dev`. From the first compile that reads the file, later edits to that component hot-update like every other file. Creating `components/` before starting the server avoids the state entirely.
+
+### A body with its own `import` or `export`
+
+A component body is spliced at every call site, so an ESM block in it appears once per call. Called once, it compiles and the body reads its own binding; called twice on one page, the page fails to render because the module declares the name twice:
+
+```text
+This page failed to render
+
+Identifier 'answer' has already been declared
+```
+
+That is the message for `export const answer = 42` in the body. An `import` fails the same way, naming the imported binding — `Identifier 'useState' has already been declared` — and the browser console carries the same `SyntaxError`. Neither names the component file.
+
+Declare the binding once on the page instead: the body is spliced into the page's module, so a page-level `export const answer = 42` is read by every call and the component can be called any number of times.
+
 ## Errors
 
 Every rule below fails the page at the call site — the attribute's own line and column — and names the component file:

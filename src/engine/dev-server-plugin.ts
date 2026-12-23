@@ -97,8 +97,11 @@ export function devServerPlugin(context: ProjectContext): Plugin {
       // The same holds for a project component, whose file is its
       // registration. A directory that does not exist when the server starts
       // is not reported when it appears, for either kind (measured on vite
-      // 8.3.7): the project needs it, or a reload, before the first file in
-      // it is noticed.
+      // 8.3.7): the page that failed on the first file in it stays failed
+      // until that page is saved again or the server restarts — a browser
+      // reload serves the cached page and changes nothing. Once that compile
+      // has read the file, the page's module graph watches it, so later edits
+      // hot-update as usual.
       server.watcher.add(paths.partialsDir);
       server.watcher.add(paths.componentsDir);
     },
