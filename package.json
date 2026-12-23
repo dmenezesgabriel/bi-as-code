@@ -55,7 +55,7 @@
     "dev": "vite --config src/web/vite.config.ts",
     "build": "tsc --noEmit && vite build --config src/web/vite.config.ts",
     "preview": "vite preview --config src/web/vite.config.ts",
-    "build:cli": "[ -f dist/cli/main.js ] || rm -f node_modules/.cache/tsc/build.tsbuildinfo; tsc -p tsconfig.build.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/build.tsbuildinfo",
+    "build:cli": "[ -f dist/cli/main.js ] || rm -f node_modules/.cache/tsc/build.tsbuildinfo; tsc -p tsconfig.build.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/build.tsbuildinfo && node scripts/prune-dist.mjs",
     "commit": "git-cz",
     "test": "vitest",
     "test:unit": "vitest --project unit",

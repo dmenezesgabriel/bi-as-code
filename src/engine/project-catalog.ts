@@ -1,4 +1,5 @@
 import { compilePage } from "./compile-page.js";
+import { diskComponentFiles } from "./disk-component-files.js";
 import { readFileUnder } from "./disk-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
@@ -20,7 +21,7 @@ import type { ProjectContext } from "./project-context.js";
 import type {
   CompiledPage,
   DiscoveredPageEntry,
-  PartialFiles,
+  Includes,
   ProjectConfig,
   QueryFiles,
 } from "./types.js";
@@ -82,7 +83,7 @@ async function listQueries(context: ProjectContext): Promise<QueryCatalog> {
   const { config, pages } = await compileProject(
     context,
     queryFiles,
-    diskPartialFiles(context.paths.root),
+    projectIncludes(context),
   );
   const blocks = pages
     .flatMap(({ entry, compiled }) => inlineQueries(entry, compiled))
@@ -104,7 +105,7 @@ async function readQuery(
   const { pages } = await compileProject(
     context,
     queryFiles,
-    diskPartialFiles(context.paths.root),
+    projectIncludes(context),
   );
   const candidates = pages
     .flatMap(({ entry, compiled }) => inlineQueries(entry, compiled))
@@ -121,10 +122,19 @@ async function pageSource(
   return source;
 }
 
+/** The project's include sources: `partials/` and `components/` under its root. */
+function projectIncludes(context: ProjectContext): Includes {
+  const root = context.paths.root;
+  return {
+    partials: diskPartialFiles(root),
+    components: diskComponentFiles(root),
+  };
+}
+
 async function compileProject(
   context: ProjectContext,
   queryFiles: QueryFiles,
-  partialFiles: PartialFiles,
+  includes: Includes,
 ): Promise<CompiledProject> {
   const config = await context.getConfig();
   const pages = await Promise.all(
@@ -137,7 +147,7 @@ async function compileProject(
         config.brand,
         queryFiles,
         context.getTranslations,
-        partialFiles,
+        includes,
       ),
     })),
   );

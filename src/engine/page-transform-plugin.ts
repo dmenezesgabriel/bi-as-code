@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { compilePage } from "./compile-page.js";
+import { diskComponentFiles } from "./disk-component-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
 import {
@@ -11,7 +12,7 @@ import {
 import { isPageFile, pageFileOf } from "./project-paths.js";
 import type { ProjectContext } from "./project-context.js";
 import { queryFilesRead } from "./query-files.js";
-import type { CompiledPage } from "./types.js";
+import type { CompiledPage, Includes } from "./types.js";
 
 /**
  * Compiles every `pages/` module through {@link compilePage}. A page that
@@ -26,7 +27,10 @@ import type { CompiledPage } from "./types.js";
 export function pageTransformPlugin(context: ProjectContext): Plugin {
   const { paths, getConfig, getTranslations } = context;
   const queryFiles = diskQueryFiles(paths.root);
-  const partialFiles = diskPartialFiles(paths.root);
+  const includes: Includes = {
+    partials: diskPartialFiles(paths.root),
+    components: diskComponentFiles(paths.root),
+  };
   return {
     name: "biac:pages:transform",
     async transform(code, id) {
@@ -41,7 +45,7 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
           brand,
           queryFiles,
           getTranslations,
-          partialFiles,
+          includes,
         );
       const compiled = context.isDevServer()
         ? await compiledOrErrorModule(compile, file)
@@ -54,8 +58,8 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
       }
       // A fragment is inlined the same way, so an edit re-transforms every
       // page that included it and swaps them in place like a page edit.
-      for (const partial of compiled.partialFiles) {
-        this.addWatchFile(join(paths.root, partial));
+      for (const included of compiled.includedFiles) {
+        this.addWatchFile(join(paths.root, included));
       }
       // Vite resolves a watched file as an import, so a missing one would
       // fail the page; its creation reloads every page instead.
@@ -78,7 +82,7 @@ async function compiledOrErrorModule(
 ): Promise<
   Pick<
     CompiledPage,
-    "code" | "sqlBlocks" | "readsTranslations" | "partialFiles"
+    "code" | "sqlBlocks" | "readsTranslations" | "includedFiles"
   >
 > {
   try {
@@ -91,7 +95,7 @@ async function compiledOrErrorModule(
       code: compileErrorModuleSource(pageCompileError(error, file)),
       sqlBlocks: [],
       readsTranslations: true,
-      partialFiles: [],
+      includedFiles: [],
     };
   }
 }

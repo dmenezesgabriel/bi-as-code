@@ -88,6 +88,16 @@ export interface ComponentFiles {
   list(): Promise<string[]>;
 }
 
+/**
+ * The project's include sources, read in one compile-time stage: `partials/`
+ * for `<Partial file="…" />` and `components/` for a component tag. Each is
+ * read by path under its own directory.
+ */
+export interface Includes {
+  readonly partials: PartialFiles;
+  readonly components: ComponentFiles;
+}
+
 /** Parsed YAML front-matter of a page — arbitrary author keys, title included. */
 export interface PageFrontmatter {
   [key: string]: unknown;
@@ -247,8 +257,11 @@ export interface CompiledPage {
   sqlTables: SqlTableMap;
   /** Widget tags marked `export="name"`, the attribute stripped from the tag. */
   exportedWidgets: ExportedWidgetTag[];
-  /** Every fragment the page inlined, as project-root paths (`partials/note.md`). */
-  partialFiles: string[];
+  /**
+   * Every file the page inlined, as project-root paths in page order, each
+   * once (`partials/note.md`).
+   */
+  includedFiles: string[];
   /** Validated layout front-matter — `page_width` and `cards` when the page sets them. */
   layout: PageLayout;
   /** The page's front-matter `brand:` as a stylesheet of only the keys it sets; empty when it sets none. */

@@ -15,7 +15,7 @@ import {
 } from "./partial-reference.js";
 import { unravelJsxParagraphs } from "./mdx-jsx-flow.js";
 import { sourceOf, tagSource } from "./source-tag.js";
-import type { PartialFiles } from "./types.js";
+import type { Includes, PartialFiles } from "./types.js";
 
 /** A JSX element named `Partial`, in flow or in prose. */
 type PartialTag = MdxJsxFlowElement | MdxJsxTextElement;
@@ -24,38 +24,40 @@ type PartialTag = MdxJsxFlowElement | MdxJsxTextElement;
 interface SpliceContext {
   readonly page: VFile;
   readonly processor: Processor;
-  /** Fragment names read so far, in page order, each once. */
+  /** Project-root paths read so far, in page order, each once. */
   readonly read: string[];
   /** The includes being expanded, as written, from the page inward. */
   readonly chain: readonly string[];
 }
 
 /**
- * Remark plugin that replaces each `<Partial file="/partials/…" />` with the
- * nodes of the fragment it names, read from the project's `partials/`
- * directory. The fragment is parsed with the page's own processor and its
- * trees spliced in before any later stage runs, so a fragment's fences,
- * widgets, `data="/queries/…"` references, translation keys and exports
- * register on the including page exactly as if they had been written there.
- * A fragment may include another; a cycle fails the page naming every hop.
+ * Remark plugin for `<Partial file="/partials/…" />`: it replaces the tag
+ * with the nodes of the fragment it names, read from the project's
+ * `partials/` directory. The fragment is parsed with the page's own
+ * processor and its trees spliced in before any later stage runs, so a
+ * fragment's fences, widgets, `data="/queries/…"` references, translation
+ * keys and exports register on the including page exactly as if they had
+ * been written there. A fragment may include another; a cycle fails the page
+ * naming every hop.
  *
- * Every fragment read is appended to `read`, which is what the page module
- * watches (`page-transform-plugin.ts`) so an edit re-transforms the pages
- * that include it. A reference that names no file fails the page at the
- * tag's position, suggesting the closest fragment that exists.
+ * Every fragment read is appended to `read` as its project-root path, which
+ * is what the page module watches (`page-transform-plugin.ts`) so an edit
+ * re-transforms the pages that include it. A reference that names no file
+ * fails the page at the tag's position, suggesting the closest fragment that
+ * exists.
  *
  * @example
  * await compile('<Partial file="/partials/note.md" />', {
- *   remarkPlugins: [[remarkPartial, diskPartialFiles(root), read]],
+ *   remarkPlugins: [[remarkIncludes, { partials: diskPartialFiles(root), … }, read]],
  * }); // → the nodes of partials/note.md
  */
-export const remarkPartial: Plugin<[PartialFiles, string[]], Root> = function (
+export const remarkIncludes: Plugin<[Includes, string[]], Root> = function (
   this: Processor,
-  partialFiles,
+  includes,
   read,
 ) {
   return async (tree, file) => {
-    await splicePartials(tree, partialFiles, {
+    await spliceIncludes(tree, includes, {
       page: file,
       processor: this,
       read,
@@ -65,25 +67,25 @@ export const remarkPartial: Plugin<[PartialFiles, string[]], Root> = function (
 };
 
 /**
- * Replaces the `Partial` tags of `parent` with the fragments they name,
- * then descends into everything else — and into each spliced fragment —
- * until no tag is left.
+ * Replaces the include tags of `parent` with the nodes they name, then
+ * descends into everything else — and into each spliced fragment — until no
+ * tag is left.
  */
-async function splicePartials(
+async function spliceIncludes(
   parent: Parents,
-  partialFiles: PartialFiles,
+  includes: Includes,
   context: SpliceContext,
 ): Promise<void> {
   let index = 0;
   while (index < parent.children.length) {
     const node = parent.children[index]!;
     if (isPartialTag(node)) {
-      const included = await includedNodes(node, partialFiles, context);
+      const included = await includedNodes(node, includes, context);
       replaceChildren(parent, index, included);
       index += included.length;
       continue;
     }
-    if ("children" in node) await splicePartials(node, partialFiles, context);
+    if ("children" in node) await spliceIncludes(node, includes, context);
     index += 1;
   }
 }
@@ -98,16 +100,16 @@ function isPartialTag(node: Nodes): node is PartialTag {
 /** The nodes one `<Partial>` contributes: the fragment's tree, expanded and tagged. */
 async function includedNodes(
   tag: PartialTag,
-  partialFiles: PartialFiles,
+  includes: Includes,
   context: SpliceContext,
 ): Promise<RootContent[]> {
   const reference = referenceOf(tag, context);
   assertNoChildren(tag, context);
   assertNoCycle(reference, tag, context);
-  const body = await readFragment(reference, tag, partialFiles, context);
+  const body = await readFragment(reference, tag, includes.partials, context);
   const fragment = fragmentTree(context.processor, body, reference);
   recordRead(context.read, reference);
-  await splicePartials(fragment, partialFiles, {
+  await spliceIncludes(fragment, includes, {
     ...context,
     chain: [...context.chain, written(reference)],
   });
@@ -257,8 +259,9 @@ function failAt(
 }
 
 function recordRead(read: string[], reference: PartialReference): void {
-  if (read.includes(reference.name)) return;
-  read.push(reference.name);
+  const path = partialFilePath(reference.name);
+  if (read.includes(path)) return;
+  read.push(path);
 }
 
 function written(reference: PartialReference): string {

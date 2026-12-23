@@ -3,23 +3,29 @@ import type { Root } from "mdast";
 import { describe, expect, it } from "vitest";
 import type { Processor } from "unified";
 import { VFile } from "vfile";
-import { remarkPartial } from "./remark-partial.js";
-import type { PartialFiles } from "./types.js";
+import { remarkIncludes } from "./remark-includes.js";
+import type { Includes } from "./types.js";
+
+/** A project with no `components/` directory. */
+const NO_COMPONENTS = { read: async () => undefined, list: async () => [] };
 
 /** Fragments held in memory, keyed by their path under `partials/`. */
-function fakePartialFiles(files: Record<string, string>): {
-  partialFiles: PartialFiles;
+function fakeIncludes(files: Record<string, string>): {
+  includes: Includes;
   reads: string[];
 } {
   const reads: string[] = [];
-  const partialFiles: PartialFiles = {
-    read: async (name) => {
-      reads.push(name);
-      return files[name];
+  const includes: Includes = {
+    partials: {
+      read: async (name) => {
+        reads.push(name);
+        return files[name];
+      },
+      list: async () => Object.keys(files),
     },
-    list: async () => Object.keys(files),
+    components: NO_COMPONENTS,
   };
-  return { partialFiles, reads };
+  return { includes, reads };
 }
 
 /** The compiled module of a page body, and the fragment names it read. */
@@ -27,12 +33,12 @@ async function compileBody(
   markdown: string,
   files: Record<string, string>,
 ): Promise<{ code: string; read: string[] }> {
-  const { partialFiles, reads } = fakePartialFiles(files);
+  const { includes, reads } = fakeIncludes(files);
   const read: string[] = [];
   const code = String(
     await compile(markdown, {
       format: "mdx",
-      remarkPlugins: [[remarkPartial, partialFiles, read]],
+      remarkPlugins: [[remarkIncludes, includes, read]],
     }),
   );
   return { code, read: reads.concat(read) };
@@ -47,15 +53,15 @@ async function spliceTree(
   files: Record<string, string>,
 ): Promise<Root> {
   const processor = createProcessor({ format: "mdx" });
-  const splice = remarkPartial as unknown as (
+  const splice = remarkIncludes as unknown as (
     this: Processor,
-    partialFiles: PartialFiles,
+    includes: Includes,
     read: string[],
   ) => (tree: Root, file: VFile) => Promise<void>;
   const tree = processor.parse(markdown);
   await splice.call(
     processor as unknown as Processor,
-    fakePartialFiles(files).partialFiles,
+    fakeIncludes(files).includes,
     [],
   )(tree, new VFile({ path: "pages/a.md", value: markdown }));
   return tree;
@@ -129,15 +135,15 @@ describe("a page including a partial", () => {
   });
 
   it("reads a fragment once however many times it is included", async () => {
-    const { partialFiles } = fakePartialFiles({ "note.md": "Note." });
+    const { includes } = fakeIncludes({ "note.md": "Note." });
     const read: string[] = [];
 
     await compile(
       '<Partial file="/partials/note.md" />\n\n<Partial file="/partials/note.md" />\n',
-      { format: "mdx", remarkPlugins: [[remarkPartial, partialFiles, read]] },
+      { format: "mdx", remarkPlugins: [[remarkIncludes, includes, read]] },
     );
 
-    expect(read).toEqual(["note.md"]);
+    expect(read).toEqual(["partials/note.md"]);
   });
 
   it("includes a fragment written inside markdown markup", async () => {

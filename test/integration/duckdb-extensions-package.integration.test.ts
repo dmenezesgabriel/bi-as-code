@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { dryRunPack } from "../lib/npm-pack.js";
+import { beforeAll, describe, expect, it } from "vitest";
+import { dryRunPack, type PackResult } from "../lib/npm-pack.js";
 import {
   DUCKDB_EXTENSION_FILES,
   DUCKDB_EXTENSION_REVISION,
@@ -38,6 +38,14 @@ function readManifest() {
 }
 
 describe("the DuckDB extensions package", () => {
+  // One `npm pack` hashes all eight megabytes of pinned binaries; the package
+  // is fixed for the run, so every file and size case reads one listing
+  // instead of spawning four npm processes that compete for the same cores.
+  let packed: PackResult;
+  beforeAll(() => {
+    packed = dryRunPack(PACKAGE_DIR);
+  });
+
   it("commits the manifest its files are fetched from, equal to the contract", async () => {
     // Arrange
     const manifest = {
@@ -59,7 +67,6 @@ describe("the DuckDB extensions package", () => {
 
   it("packs exactly the bytes its manifest pins", () => {
     // Arrange
-    const packed = dryRunPack(PACKAGE_DIR);
     const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf-8")) as {
       files: { path: string; bytes: number; sha256: string }[];
     };
@@ -92,7 +99,6 @@ describe("the DuckDB extensions package", () => {
 
   it("ships every pinned extension file, its notice and nothing from the repository", () => {
     // Arrange
-    const packed = dryRunPack(PACKAGE_DIR);
     const paths = packed.files.map((file) => file.path);
 
     // Assert
@@ -106,7 +112,6 @@ describe("the DuckDB extensions package", () => {
 
   it("keeps its whole unpacked size to the pinned binaries and the notice", () => {
     // Arrange
-    const packed = dryRunPack(PACKAGE_DIR);
     const pinnedBytes = DUCKDB_EXTENSION_FILES.reduce(
       (total, file) => total + file.bytes,
       0,
@@ -120,7 +125,6 @@ describe("the DuckDB extensions package", () => {
 
   it("stays inside its own size budget", () => {
     // Arrange
-    const packed = dryRunPack(PACKAGE_DIR);
 
     // Assert
     expect(packed.size).toBeLessThanOrEqual(MAX_PACKED_BYTES);

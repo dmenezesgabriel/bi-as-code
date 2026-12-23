@@ -6,6 +6,7 @@ import { NO_BRAND } from "./brand-config.js";
 import { compilePage } from "./compile-page.js";
 import { NO_QUERY_FILES } from "./query-files.js";
 import type {
+  Includes,
   PartialFiles,
   QueryFiles,
   ResolvedTranslations,
@@ -352,6 +353,10 @@ describe("partials", () => {
     read: async (name) => files[name],
     list: async () => Object.keys(files),
   });
+  const includes = (files: Record<string, string>): Includes => ({
+    partials: partialFiles(files),
+    components: { read: async () => undefined, list: async () => [] },
+  });
   const compileWithPartials = (
     markdown: string,
     files: Record<string, string>,
@@ -363,7 +368,7 @@ describe("partials", () => {
       NO_BRAND,
       queryFiles,
       undefined,
-      partialFiles(files),
+      includes(files),
     );
 
   it("renders the fragment's markup where the tag stood", async () => {
@@ -381,7 +386,7 @@ describe("partials", () => {
       { "note.md": "Note.", "sections/footer.mdx": "Footer." },
     );
 
-    expect(page.partialFiles).toEqual([
+    expect(page.includedFiles).toEqual([
       "partials/note.md",
       "partials/sections/footer.mdx",
     ]);
@@ -447,7 +452,7 @@ describe("partials", () => {
       NO_BRAND,
       NO_QUERY_FILES,
       async () => translations,
-      partialFiles({ "note.md": "Total: {$translations.revenu}\n" }),
+      includes({ "note.md": "Total: {$translations.revenu}\n" }),
     ).catch((error: unknown) => error);
 
     expect((failure as Error).message).toContain(
