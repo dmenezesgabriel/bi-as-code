@@ -15,9 +15,10 @@ export interface ShippedProjectOptions {
 
 /**
  * Copies the shipped example project into a temp project dir — `pages/`,
- * `queries/`, `partials/`, `data/` (the `sql:` fixtures), `biac.config.ts`
- * and `translations.yaml` — so test servers run the same tree a user gets,
- * plus the extension package a user who takes the same-origin path installs.
+ * `queries/`, `partials/`, `components/`, `data/` (the `sql:` fixtures),
+ * `biac.config.ts` and `translations.yaml` — so test servers run the same
+ * tree a user gets, plus the extension package a user who takes the
+ * same-origin path installs.
  *
  * @example
  * const root = mkdtempSync(join(tmpdir(), "biac-"));
@@ -28,7 +29,7 @@ export function copyShippedProject(
   projectRoot: string,
   options: ShippedProjectOptions = {},
 ): void {
-  for (const entry of ["pages", "queries", "partials", "data"]) {
+  for (const entry of ["pages", "queries", "partials", "components", "data"]) {
     cpSync(join(repoRoot, entry), join(projectRoot, entry), {
       recursive: true,
     });
