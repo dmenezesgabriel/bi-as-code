@@ -42,6 +42,7 @@ const text = fc.string({ unit: "grapheme", maxLength: 24 });
  */
 interface RowEngine {
   rows(sql: string): Record<string, unknown>[];
+  firstColumn(sql: string): string;
   close(): void;
 }
 
@@ -70,6 +71,10 @@ async function openEngine(): Promise<RowEngine> {
         .query(sql)
         .toArray()
         .map((row: { toJSON(): Record<string, unknown> }) => row.toJSON()),
+    // A column called `__proto__` sets a prototype rather than a key in the
+    // row's JSON, so the name is read from the statement's schema instead.
+    firstColumn: (sql: string) =>
+      connection.query(sql).schema.fields[0]?.name ?? "",
     close: () => connection.close(),
   };
 }
@@ -118,8 +123,7 @@ function fenceValue(tree: Nodes): string {
 
 /** The one column name of the single row `sql` answers. */
 function columnName(sql: string): string {
-  const [row] = db.rows(sql);
-  return Object.keys(row ?? {})[0] ?? "";
+  return db.firstColumn(sql);
 }
 
 /**
@@ -160,6 +164,15 @@ describe("a value a component writes into sql", () => {
       }),
       { numRuns: 40 },
     );
+  });
+
+  it("names a column that shadows an object prototype key", () => {
+    const expanded = expansionOf(
+      '```sql rows\nselect 1 as "{{$v}}"\n```\n',
+      "__proto__",
+    );
+
+    expect(expanded.ok && columnName(expanded.sql)).toBe("__proto__");
   });
 
   it("comes back exactly inside a dollar-quoted string", () => {
