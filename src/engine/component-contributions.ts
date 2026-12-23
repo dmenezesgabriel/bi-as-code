@@ -4,7 +4,7 @@ import {
   componentAttributes,
   type ComponentAttributes,
 } from "./component-attribute-schema.js";
-import { parsePageFrontmatter } from "./page-frontmatter.js";
+import { splitFrontmatter } from "./page-frontmatter.js";
 import { projectFileError } from "./project-file-error.js";
 import type { ComponentFiles } from "./types.js";
 
@@ -17,6 +17,12 @@ export interface ComponentContribution {
   readonly file: string;
   readonly description?: string;
   readonly attributes: ComponentAttributes;
+}
+
+/** A contribution with the body its call sites are expanded from. */
+export interface ComponentSource extends ComponentContribution {
+  /** The file's text after its front matter, still on the lines the author sees. */
+  readonly body: string;
 }
 
 /** Every front-matter key a component may declare. */
@@ -38,17 +44,41 @@ const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 export async function componentContributions(
   files: ComponentFiles,
 ): Promise<ComponentContribution[]> {
+  return (await componentSources(files)).map(published);
+}
+
+/**
+ * Every component a project contributes, each with the body its call sites
+ * are expanded from — one read and one front-matter parse per file, whether a
+ * page is asking what a tag declares or splicing what it contains.
+ *
+ * @example
+ * const [card] = await componentSources(diskComponentFiles("/site"));
+ * card.body; // "## {{$title}}\n…"
+ */
+export async function componentSources(
+  files: ComponentFiles,
+): Promise<ComponentSource[]> {
   const components = (await files.list()).map(componentName);
   assertDistinctNames(components);
-  const contributions = await Promise.all(
-    components.map((component) => readContribution(component, files)),
+  const sources = await Promise.all(
+    components.map((component) => readSource(component, files)),
   );
-  return contributions
-    .filter(
-      (contribution): contribution is ComponentContribution =>
-        contribution !== undefined,
-    )
+  return sources
+    .filter((source): source is ComponentSource => source !== undefined)
     .sort(compareNames);
+}
+
+/** What the registry publishes: a component's declaration without its body. */
+function published(source: ComponentSource): ComponentContribution {
+  const { kind, name, file, description, attributes } = source;
+  return {
+    kind,
+    name,
+    file,
+    ...(description === undefined ? {} : { description }),
+    attributes,
+  };
 }
 
 /** A component file's tag name, after the name rules pass. */
@@ -97,24 +127,21 @@ function assertDistinctNames(components: readonly ComponentName[]): void {
   }
 }
 
-/** The contribution one listed file makes, or undefined when it was deleted mid-read. */
-async function readContribution(
+/** The source one listed file gives, or undefined when it was deleted mid-read. */
+async function readSource(
   component: ComponentName,
   files: ComponentFiles,
-): Promise<ComponentContribution | undefined> {
+): Promise<ComponentSource | undefined> {
   const body = await files.read(component.path);
   // A component deleted between the list and the read (common mid-edit) is
   // skipped — the file watcher re-discovers on the next load.
   if (body === undefined) return undefined;
-  return contributionOf(component, body);
+  return sourceFrom(component, body);
 }
 
-function contributionOf(
-  component: ComponentName,
-  body: string,
-): ComponentContribution {
+function sourceFrom(component: ComponentName, text: string): ComponentSource {
   const file = displayPath(component.path);
-  const frontmatter = parsePageFrontmatter(body, file);
+  const { frontmatter, body } = splitFrontmatter(text, file);
   assertFrontmatterKeys(frontmatter, file);
   const description = descriptionOf(frontmatter, file);
   return {
@@ -123,6 +150,7 @@ function contributionOf(
     file,
     ...(description === undefined ? {} : { description }),
     attributes: componentAttributes(frontmatter.attributes, file),
+    body,
   };
 }
 

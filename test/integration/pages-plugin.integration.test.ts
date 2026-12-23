@@ -113,6 +113,24 @@ describe("page transform", () => {
     expect(result?.code).toContain("export const sqlBlocks");
   });
 
+  it("inlines a project component's body into the page module", async () => {
+    const root = makeProject();
+    writeFile(
+      "components/KpiCard.md",
+      "---\nattributes:\n  title:\n    type: string\n---\n\n## {{$title}}\n",
+    );
+    writeFile("pages/index.md", '# Hi\n\n<KpiCard title="Revenue" />\n');
+    const dev = await makeServer(root);
+
+    const result = await dev.transformRequest(
+      `/@fs${join(root, "pages/index.md")}`,
+    );
+
+    expect(result?.code).toContain("Revenue");
+    // The expansion is what the page carries: no tag is left to resolve.
+    expect(result?.code).not.toContain("KpiCard");
+  });
+
   it("leaves markdown outside pages/ untransformed", async () => {
     const root = makeProject();
     writeFile("notes.md", "# Not a page\n");
@@ -599,6 +617,23 @@ describe("file watching", () => {
 
     await expectInvalidated(pageModule(dev, pagePath), () =>
       writeFile("partials/note.md", "After.\n"),
+    );
+
+    const result = await dev.transformRequest(`/@fs${pagePath}`);
+    expect(result?.code).toContain("After.");
+  });
+
+  it("invalidates the page module that calls a component when the component is edited", async () => {
+    const root = makeProject();
+    const pagePath = join(root, "pages/index.md");
+    writeFile("components/KpiCard.md", "---\n---\nBefore.\n");
+    writeFile("pages/index.md", "# Hi\n\n<KpiCard />\n");
+    const dev = await makeServer(root);
+    await dev.transformRequest(`/@fs${pagePath}`);
+    await waitForWatch(dev, join(root, "components"), "KpiCard.md");
+
+    await expectInvalidated(pageModule(dev, pagePath), () =>
+      writeFile("components/KpiCard.md", "---\n---\nAfter.\n"),
     );
 
     const result = await dev.transformRequest(`/@fs${pagePath}`);

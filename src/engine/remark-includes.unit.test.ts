@@ -1,16 +1,18 @@
 import { compile, createProcessor } from "@mdx-js/mdx";
 import type { Root } from "mdast";
+import { toString } from "mdast-util-to-string";
 import { describe, expect, it } from "vitest";
 import type { Processor } from "unified";
 import { VFile } from "vfile";
 import { remarkIncludes } from "./remark-includes.js";
+import { sourceOf } from "./source-tag.js";
 import type { Includes } from "./types.js";
 
-/** A project with no `components/` directory. */
-const NO_COMPONENTS = { read: async () => undefined, list: async () => [] };
-
 /** Fragments held in memory, keyed by their path under `partials/`. */
-function fakeIncludes(files: Record<string, string>): {
+function fakeIncludes(
+  files: Record<string, string>,
+  components: Record<string, string> = {},
+): {
   includes: Includes;
   reads: string[];
 } {
@@ -23,7 +25,10 @@ function fakeIncludes(files: Record<string, string>): {
       },
       list: async () => Object.keys(files),
     },
-    components: NO_COMPONENTS,
+    components: {
+      read: async (name) => components[name],
+      list: async () => Object.keys(components),
+    },
   };
   return { includes, reads };
 }
@@ -32,8 +37,9 @@ function fakeIncludes(files: Record<string, string>): {
 async function compileBody(
   markdown: string,
   files: Record<string, string>,
+  components: Record<string, string> = {},
 ): Promise<{ code: string; read: string[] }> {
-  const { includes, reads } = fakeIncludes(files);
+  const { includes, reads } = fakeIncludes(files, components);
   const read: string[] = [];
   const code = String(
     await compile(markdown, {
@@ -51,6 +57,7 @@ async function compileBody(
 async function spliceTree(
   markdown: string,
   files: Record<string, string>,
+  components: Record<string, string> = {},
 ): Promise<Root> {
   const processor = createProcessor({ format: "mdx" });
   const splice = remarkIncludes as unknown as (
@@ -61,7 +68,7 @@ async function spliceTree(
   const tree = processor.parse(markdown);
   await splice.call(
     processor as unknown as Processor,
-    fakeIncludes(files).includes,
+    fakeIncludes(files, components).includes,
     [],
   )(tree, new VFile({ path: "pages/a.md", value: markdown }));
   return tree;
@@ -230,7 +237,7 @@ describe("partials that include each other", () => {
       "a.md": 'A.\n\n<Partial file="/partials/a.md" />\n',
     }).catch((error: unknown) => error);
 
-    expect(message(failure)).toContain("Circular partial include");
+    expect(message(failure)).toContain("Circular include");
     expect(message(failure)).toContain("/partials/a.md → /partials/a.md");
   });
 
@@ -246,6 +253,184 @@ describe("partials that include each other", () => {
     );
   });
 });
+
+/** A KPI card: two declared attributes and a block of its own. */
+const KPI_CARD = [
+  "---",
+  "attributes:",
+  "  title:",
+  "    type: string",
+  "    required: true",
+  "  value:",
+  "    type: string",
+  "---",
+  "",
+  "## {{$title}}",
+  "",
+  '<BigValue data="{{$value}}" />',
+  "",
+  "```sql total",
+  "select sum(revenue) from sales",
+  "```",
+  "",
+  '<BigValue data="total" value="revenue" />',
+  "",
+].join("\n");
+
+describe("a page calling a project component", () => {
+  it("renders the body where the tag stood, attributes filled in", async () => {
+    const { code } = await compileBody(
+      '<KpiCard title="Revenue" value="monthly_revenue" />\n',
+      {},
+      { "KpiCard.md": KPI_CARD },
+    );
+
+    expect(code).toContain("Revenue");
+    expect(code).toContain("monthly_revenue");
+  });
+
+  it("registers the component's own block under this call site's name", async () => {
+    const { code } = await compileBody(
+      '<KpiCard title="Revenue" value="monthly_revenue" />\n',
+      {},
+      { "KpiCard.md": KPI_CARD },
+    );
+
+    expect(code).toContain("KpiCard@1:total");
+  });
+
+  it("gives two calls of one component two sets of blocks", async () => {
+    const { code } = await compileBody(
+      '<KpiCard title="West" value="west_total" />\n\n<KpiCard title="East" value="east_total" />\n',
+      {},
+      { "KpiCard.md": KPI_CARD },
+    );
+
+    expect(code).toContain("KpiCard@1:total");
+    expect(code).toContain("KpiCard@2:total");
+  });
+
+  it("reports the component file among the files the page read", async () => {
+    const { read } = await compileBody(
+      '<KpiCard title="Revenue" value="monthly_revenue" />\n',
+      {},
+      { "KpiCard.md": KPI_CARD },
+    );
+
+    expect(read).toEqual(["components/KpiCard.md"]);
+  });
+
+  it("tags what it splices with the component's file", async () => {
+    const tree = await spliceTree(
+      '<KpiCard title="Revenue" value="monthly_revenue" />\n',
+      {},
+      { "KpiCard.md": KPI_CARD },
+    );
+
+    expect(tree.children.length).toBeGreaterThan(1);
+    expect(tree.children.map((child) => sourceOf(child))).toEqual(
+      tree.children.map(() => "components/KpiCard.md"),
+    );
+  });
+
+  it("expands a component another component calls", async () => {
+    const tree = await spliceTree(
+      '<KpiCard title="Revenue" value="monthly_revenue" />\n',
+      {},
+      {
+        "KpiCard.md": KPI_CARD.replace(
+          "```sql total",
+          '<Spark title="{{$title}}" />\n\n```sql total',
+        ),
+        "Spark.md": "```sql spark\nselect 1\n```\n\nSpark body.\n",
+      },
+    );
+
+    expect(fenceNames(tree)).toEqual(["Spark@1:spark", "KpiCard@1:total"]);
+    expect(toString(tree)).toContain("Spark body.");
+  });
+
+  it("substitutes an attribute the component passes on to its own child", async () => {
+    const tree = await spliceTree(
+      '<KpiCard title="Revenue" value="monthly_revenue" />\n',
+      {},
+      {
+        "KpiCard.md": KPI_CARD.replace(
+          "```sql total",
+          '<Spark label="{{$title}}" />\n\n```sql total',
+        ),
+        "Spark.md":
+          "---\nattributes:\n  label:\n    type: string\n---\n\nLabel: {{$label}}\n",
+      },
+    );
+
+    expect(toString(tree)).toContain("Label: Revenue");
+  });
+
+  it("shows the compile error a broken body raises, naming the component", async () => {
+    const failure = await compileBody(
+      '<KpiCard title="Revenue" value="monthly_revenue" />\n',
+      {},
+      { "KpiCard.md": KPI_CARD.replace("{{$title}}", "{{$titel}}") },
+    ).catch((error: unknown) => error);
+
+    expect(message(failure)).toContain("components/KpiCard.md");
+    expect(message(failure)).toContain("{{$titel}}");
+  });
+
+  it("fails a page in a project whose component file is broken", async () => {
+    const failure = await compileBody(
+      "Plain page.\n",
+      {},
+      {
+        "kpi_card.md": "---\n",
+      },
+    ).catch((error: unknown) => error);
+
+    expect(message(failure)).toContain("components/kpi_card.md");
+  });
+
+  it("fails a component tag carrying children", async () => {
+    const failure = await compileBody(
+      '<KpiCard title="Revenue" value="monthly_revenue">extra</KpiCard>\n',
+      {},
+      { "KpiCard.md": KPI_CARD },
+    ).catch((error: unknown) => error);
+
+    expect(message(failure)).toContain("takes no children");
+  });
+});
+
+describe("a component and a partial that include each other", () => {
+  it("fails the page, naming every hop across the two kinds", async () => {
+    const failure = await compileBody(
+      '<KpiCard title="Revenue" value="monthly_revenue" />\n',
+      { "note.md": 'Note.\n\n<KpiCard title="Revenue" value="x" />\n' },
+      { "KpiCard.md": 'Card.\n\n<Partial file="/partials/note.md" />\n' },
+    ).catch((error: unknown) => error);
+
+    expect(message(failure)).toContain(
+      "Circular include: /components/KpiCard.md → /partials/note.md → /components/KpiCard.md",
+    );
+  });
+});
+
+/** The name of every named sql fence in a spliced tree, in document order. */
+function fenceNames(tree: Root): string[] {
+  const names: string[] = [];
+  const walk = (node: {
+    [key: string]: unknown;
+    children?: unknown[];
+  }): void => {
+    if (node.type === "code" && node.lang === "sql") {
+      const meta = String(node.meta ?? "").trim();
+      if (meta) names.push(meta.split(/\s+/)[0]!);
+    }
+    for (const child of (node.children ?? []) as (typeof node)[]) walk(child);
+  };
+  walk(tree as unknown as { [key: string]: unknown });
+  return names;
+}
 
 function message(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);

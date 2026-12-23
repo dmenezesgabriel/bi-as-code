@@ -27,7 +27,7 @@ import { sourceOf } from "./source-tag.js";
 import { NO_QUERY_FILES, remarkQueryFiles } from "./query-files.js";
 import { remarkRejectReservedFilterIds } from "./reserved-filter-id.js";
 import { remarkRejectUnknownSearchMethod } from "./search-method.js";
-import { parseSqlFenceMeta } from "./sql-fence-meta.js";
+import { assertPageBlockName, parseSqlFenceMeta } from "./sql-fence-meta.js";
 import { assertNoSqlTableCollision, sqlTableMap } from "./sql-frontmatter.js";
 import { NO_TRANSLATIONS } from "./resolve-translations.js";
 import type {
@@ -169,6 +169,9 @@ function registerSqlBlock(node: Code, metadata: PageMetadata): void {
   // included it: the node carries the file it was spliced from.
   const location = `${sourceOf(node) ?? metadata.filePath}:${node.position?.start.line ?? "?"}`;
   const { name, echo, display } = parseSqlFenceMeta(node.meta, location);
+  // A fence a fragment or a component contributed was named by its expansion;
+  // only the page's own names are the author's to choose.
+  if (sourceOf(node) === undefined) assertPageBlockName(name, location);
   if (metadata.sqlBlocks.some((block) => block.name === name)) {
     throw new Error(`Duplicate sql block name "${name}" at ${location}`);
   }

@@ -49,6 +49,24 @@ function assertNameIsNotAttribute(name: string, location: string): void {
   );
 }
 
+/**
+ * A page's own fence name may not carry the two characters a component names
+ * its blocks with — `<Tag>@<ordinal>:<name>` — so no page can declare a name
+ * a call site's expansion also produces, and two blocks can never collide
+ * under one name. Only a name the author wrote is checked; an expanded name
+ * is generated, and carries both characters by construction.
+ *
+ * @example
+ * assertPageBlockName("orders", "pages/a.md:3"); // returns
+ * assertPageBlockName("KpiCard@1:total", "pages/a.md:3"); // throws
+ */
+export function assertPageBlockName(name: string, location: string): void {
+  if (!name.includes("@") && !name.includes(":")) return;
+  throw new Error(
+    `sql block name "${name}" at ${location} uses a reserved character ("@" or ":") — a component's blocks are named <Tag>@<ordinal>:<name>, so expected a page's own name with neither, e.g. \`sql orders\``,
+  );
+}
+
 function parseFlag(token: string, location: string): [SqlFenceFlag, boolean] {
   const match = FLAG_TOKEN.exec(token);
   if (!match) {

@@ -6,6 +6,8 @@ import { NO_BRAND } from "./brand-config.js";
 import { compilePage } from "./compile-page.js";
 import { NO_QUERY_FILES } from "./query-files.js";
 import type {
+  CompiledPage,
+  ComponentFiles,
   Includes,
   PartialFiles,
   QueryFiles,
@@ -460,6 +462,91 @@ describe("partials", () => {
     );
   });
 });
+
+describe("components", () => {
+  const componentFiles = (files: Record<string, string>): ComponentFiles => ({
+    read: async (name) => files[name],
+    list: async () => Object.keys(files),
+  });
+  const compileWithComponents = (
+    markdown: string,
+    files: Record<string, string>,
+  ) =>
+    compilePage(
+      markdown,
+      "pages/a.md",
+      {},
+      NO_BRAND,
+      NO_QUERY_FILES,
+      undefined,
+      {
+        partials: { read: async () => undefined, list: async () => [] },
+        components: componentFiles(files),
+      },
+    );
+  const KPI_CARD = [
+    "---",
+    "attributes:",
+    "  title:",
+    "    type: string",
+    "    required: true",
+    "---",
+    "",
+    "## {{$title}}",
+    "",
+    "```sql total",
+    "select 1",
+    "```",
+    "",
+  ].join("\n");
+
+  it("registers one block per call site, so a twice-called component cannot collide", async () => {
+    const page = await compileWithComponents(
+      '<KpiCard title="West" />\n\n<KpiCard title="East" />\n',
+      { "KpiCard.md": KPI_CARD },
+    );
+
+    expect(page.sqlBlocks).toEqual([
+      { name: "KpiCard@1:total", sql: "select 1" },
+      { name: "KpiCard@2:total", sql: "select 1" },
+    ]);
+  });
+
+  it("reports the component file among the files the page read", async () => {
+    const page = await compileWithComponents('<KpiCard title="West" />\n', {
+      "KpiCard.md": KPI_CARD,
+    });
+
+    expect(page.includedFiles).toEqual(["components/KpiCard.md"]);
+  });
+
+  it("rejects a page's own fence name carrying the component separators", async () => {
+    const failure = await compileWithPagesFence("KpiCard@1:total").catch(
+      (error: unknown) => error,
+    );
+
+    expect((failure as Error).message).toContain(
+      'sql block name "KpiCard@1:total" at pages/a.md:1',
+    );
+    expect((failure as Error).message).toContain("reserved");
+  });
+
+  it("rejects a page's own fence name carrying a colon", async () => {
+    const failure = await compileWithPagesFence("westsales:total").catch(
+      (error: unknown) => error,
+    );
+
+    expect((failure as Error).message).toContain("reserved");
+  });
+});
+
+/** Compiles a page whose only block is the fence named `name`. */
+function compileWithPagesFence(name: string): Promise<CompiledPage> {
+  return compilePage(
+    ["```sql " + name, "select 1", "```", ""].join("\n"),
+    "pages/a.md",
+  );
+}
 
 describe("translations", () => {
   const translations: ResolvedTranslations = {

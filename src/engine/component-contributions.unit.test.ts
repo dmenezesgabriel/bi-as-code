@@ -4,11 +4,15 @@ import {
   makeTempProject,
   writeProjectFiles,
 } from "../../test/lib/temp-project.js";
-import { componentContributions } from "./component-contributions.js";
+import {
+  componentContributions,
+  componentSources,
+} from "./component-contributions.js";
 import { diskComponentFiles } from "./disk-component-files.js";
+import type { ComponentFiles } from "./types.js";
 
-/** Discovers the components of a project holding `files`, keyed by path under `components/`. */
-function contributionsOf(files: Record<string, string>) {
+/** A project holding `files`, keyed by path under `components/`. */
+function projectOf(files: Record<string, string>): ComponentFiles {
   const root = makeTempProject("biac-components-");
   writeProjectFiles(
     root,
@@ -16,7 +20,12 @@ function contributionsOf(files: Record<string, string>) {
       Object.entries(files).map(([path, body]) => [`components/${path}`, body]),
     ),
   );
-  return componentContributions(diskComponentFiles(root));
+  return diskComponentFiles(root);
+}
+
+/** Discovers the components of a project holding `files`, keyed by path under `components/`. */
+function contributionsOf(files: Record<string, string>) {
+  return componentContributions(projectOf(files));
 }
 
 /** The error a project's components fail discovery with. */
@@ -108,6 +117,53 @@ describe("the page tags a project's components/ directory contributes", () => {
       name: "KpiCard",
       file: "components/KpiCard.md",
       attributes: {},
+    });
+  });
+});
+
+describe("the body a component contributes to the include stage", () => {
+  /** The sources of a project holding `files`, keyed by path under `components/`. */
+  function sourcesOf(files: Record<string, string>) {
+    const root = makeTempProject("biac-components-");
+    writeProjectFiles(
+      root,
+      Object.fromEntries(
+        Object.entries(files).map(([path, body]) => [
+          `components/${path}`,
+          body,
+        ]),
+      ),
+    );
+    return componentSources(diskComponentFiles(root));
+  }
+
+  it("splices the body with its front matter gone", async () => {
+    const [source] = await sourcesOf({
+      "KpiCard.md": "---\ndescription: A KPI\n---\n\n## {{$title}}\n",
+    });
+
+    expect(source?.body.trim()).toBe("## {{$title}}");
+  });
+
+  it("keeps the body on the lines the author sees, so an error can name its line", async () => {
+    const [source] = await sourcesOf({
+      "KpiCard.md": "---\ndescription: A KPI\n---\n## {{$titel}}\n",
+    });
+
+    expect(source?.body).toBe("\n\n\n## {{$titel}}\n");
+  });
+
+  it("carries the same declaration the registry publishes", async () => {
+    const [source] = await sourcesOf({
+      "KpiCard.md":
+        "---\nattributes:\n  title:\n    type: string\n---\nBody.\n",
+    });
+
+    expect(source).toMatchObject({
+      kind: "page-tag",
+      name: "KpiCard",
+      file: "components/KpiCard.md",
+      attributes: { title: { type: "string", required: false } },
     });
   });
 });

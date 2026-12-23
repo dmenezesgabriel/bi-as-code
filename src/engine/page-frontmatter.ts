@@ -18,28 +18,34 @@ export function readPageFrontmatter(
   absolutePath: string,
   displayPath: string,
 ): PageFrontmatter {
-  return parsePageFrontmatter(readFileSync(absolutePath, "utf-8"), displayPath);
+  return splitFrontmatter(readFileSync(absolutePath, "utf-8"), displayPath)
+    .frontmatter;
 }
 
 /**
- * Reads front-matter from markdown text in hand rather than from a page file —
- * the component registry's view of a component that is never a route.
+ * A markdown file's parsed front matter and its body, front matter stripped
+ * with the body still on the lines its author sees — what a component's
+ * include stage splices, and what its front matter already declared.
  *
  * @example
- * parsePageFrontmatter("---\ndescription: A KPI\n---\n", "components/KpiCard.md");
- * // → { description: "A KPI" }
+ * splitFrontmatter("---\ndescription: A KPI\n---\nBody.\n", "components/KpiCard.md");
+ * // → { frontmatter: { description: "A KPI" }, body: "\n\n\nBody.\n" }
  */
-export function parsePageFrontmatter(
+export function splitFrontmatter(
   text: string,
   displayPath: string,
-): PageFrontmatter {
-  const file = new VFile({ path: displayPath, value: text });
+): { frontmatter: PageFrontmatter; body: string } {
+  const file = locatedPageFile(text, displayPath);
+  return { frontmatter: pageFrontmatter(file), body: String(file.value) };
+}
+
+/** The positioned file, a YAML syntax error reported in the file rather than the block. */
+function locatedPageFile(text: string, displayPath: string): VFile {
   try {
-    parseFrontmatterBlock(file);
+    return positionedPageFile(text, displayPath);
   } catch (error) {
     throw locatedFrontmatterError(error, displayPath);
   }
-  return pageFrontmatter(file);
 }
 
 /** The syntax error carries `id`/`loc` so an error catalog can report its file and position. */

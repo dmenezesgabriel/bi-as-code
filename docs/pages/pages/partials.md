@@ -104,10 +104,10 @@ file="/partials/../pages/index.md" climbs out of /partials/ — expected a path 
 
 A `file` has to be a string written on the page: a value computed when the page runs is not known at compile time, and the tag says so.
 
-Two fragments that include each other fail the page with the chain:
+Two fragments that include each other fail the page with the chain, and the same chain carries a component that reaches back to a fragment that calls it:
 
 ```text
-Circular partial include: /partials/a.md → /partials/b.md → /partials/a.md
+Circular include: /partials/a.md → /partials/b.md → /partials/a.md
 ```
 
 A fragment that declares front matter fails the page naming the keys, because a partial carries body content only:
