@@ -555,6 +555,69 @@ describe("a call site the component cannot accept", () => {
   });
 });
 
+describe("a tag no page tag list holds", () => {
+  it("fails it at the tag, suggesting the component the page may have meant", async () => {
+    const failure = await failureOf('# Hi\n\n<KpiKard label="Q4" />\n');
+
+    expect(message(failure)).toContain(
+      "<KpiKard>: unknown page tag, expected a built-in tag or a component file in components/ (did you mean KpiCard?)",
+    );
+    expect(failure).toMatchObject({ line: 3, column: 1 });
+  });
+
+  it("suggests a built-in tag as readily as a component", async () => {
+    const failure = await failureOf(
+      '<BigValu data="totals" column="total" />\n',
+    );
+
+    expect(message(failure)).toContain("<BigValu>: unknown page tag");
+    expect(message(failure)).toContain("(did you mean BigValue?)");
+  });
+
+  it("fails a tag written inside prose", async () => {
+    const failure = await failureOf("A <KpiKard /> in a sentence.\n");
+
+    expect(message(failure)).toContain("<KpiKard>: unknown page tag");
+  });
+
+  it("fails a tag a component's body writes, naming that file", async () => {
+    const failure = await failureOf(
+      '<KpiCard label="Q4" data="totals" />\n\n```sql totals\nselect 1\n```\n',
+      {
+        "KpiCard.md": SCORE_CARD.replace(
+          "## {{$label}}",
+          "<KpiKard />\n\n## {{$label}}",
+        ),
+      },
+    );
+
+    expect(message(failure)).toContain("<KpiKard>: unknown page tag");
+    expect(message(failure)).toContain("in components/KpiCard.md");
+  });
+
+  it("fails a tag a partial writes, naming the fragment", async () => {
+    const failure = await failureOf(
+      '<Partial file="/partials/note.md" />\n',
+      {},
+      {},
+      { "note.md": "Note.\n\n<KpiKard />\n" },
+    );
+
+    expect(message(failure)).toContain("<KpiKard>: unknown page tag");
+    expect(message(failure)).toContain("in partials/note.md");
+  });
+
+  it("leaves every built-in tag, Partial and a registered component alone", async () => {
+    const { code } = await compileBody(
+      '<BigValue data="totals" column="total" />\n\n<Partial file="/partials/note.md" />\n\n<KpiCard label="Q4" data="totals" />\n\n```sql totals\nselect 1\n```\n',
+      { "note.md": "<Note>Fine.</Note>\n" },
+      { "KpiCard.md": SCORE_CARD },
+    );
+
+    expect(code).toContain("Q4");
+  });
+});
+
 describe("a query attribute a call site passes", () => {
   it("accepts a fence the page declares after the tag", async () => {
     const { code } = await compileBody(

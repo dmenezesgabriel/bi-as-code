@@ -143,4 +143,10 @@ A defect in the body is the component's own and is reported at the component fil
 | `{{$titel}}`, which nothing declares | `{{$titel}} names no attribute … (did you mean title?)`                    |
 | a value no position can hold         | `{{$name}} inside a $$-quoted string, whose closing $$ the value contains` |
 
+A tag that is neither a built-in nor a component fails the page at the tag, suggesting the closest tag either list holds:
+
+| The page wrote                              | What it says                                                                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `<KpiKard />`, with `components/KpiCard.md` | `<KpiKard>: unknown page tag, expected a built-in tag or a component file in components/ (did you mean KpiCard?)` |
+
 A component file that breaks a rule of its own — a lowercase or nested file name, two files with one stem, an unknown front-matter key, a malformed declaration — fails the project at that file, before a page calls it.

@@ -74,6 +74,24 @@ describe("biac dev", () => {
     expect(await server.stop()).toBe(0);
   }, 60_000);
 
+  it("serves a page naming an unknown tag as a module carrying the error and its suggestion", async () => {
+    mkdirSync(join(projectRoot!, "components"), { recursive: true });
+    writeFileSync(
+      join(projectRoot!, "components/KpiCard.md"),
+      "---\nattributes:\n  title:\n    type: string\n---\n\n## {{$title}}\n",
+    );
+    const page = join(projectRoot!, "pages/unknown-tag.md");
+    writeFileSync(page, '# Unknown\n\n<KpiKard title="Revenue" />\n');
+    server = await startDevServer(projectRoot!);
+
+    const served = await (await fetch(`${server.url}@fs${page}?import`)).text();
+
+    expect(served).toContain("compileError");
+    expect(served).toContain("unknown page tag");
+    expect(served).toContain("did you mean KpiCard?");
+    expect(await server.stop()).toBe(0);
+  }, 60_000);
+
   it("reads and writes page source through /__biac/page-source/", async () => {
     server = await startDevServer(projectRoot!);
     const url = `${server.url}__biac/page-source/index.md`;

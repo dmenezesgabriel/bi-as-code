@@ -24,6 +24,11 @@ import { expandComponent } from "./component-expansion.js";
 import { pageQueryNames } from "./page-query-names.js";
 import { positionedPageFile } from "./page-frontmatter.js";
 import {
+  PARTIAL_TAG,
+  pageTagFault,
+  pageTagVocabulary,
+} from "./page-tag-vocabulary.js";
+import {
   partialFilePath,
   partialReference,
   type PartialReference,
@@ -48,6 +53,8 @@ interface SpliceContext {
   readonly chain: readonly string[];
   /** The components this page may call, by tag name. */
   readonly components: ReadonlyMap<string, ComponentSource>;
+  /** Every tag this page may write: the built-ins, `Partial` and its components. */
+  readonly pageTags: readonly string[];
   /** How many call sites of each tag the walk has already expanded. */
   readonly ordinals: Map<string, number>;
   /** The `query` values whose block or file is known only once the page is whole. */
@@ -87,6 +94,8 @@ interface PendingQuery {
  * what the page module watches (`page-transform-plugin.ts`) so an edit
  * re-transforms the pages that include it. A reference that names no file
  * fails the page at the tag's position, suggesting the closest one that exists.
+ * A PascalCase tag that is neither built-in, `Partial` nor a project component
+ * fails there too, suggesting the closest tag either list holds.
  *
  * @example
  * await compile('<Partial file="/partials/note.md" />', {
@@ -96,12 +105,14 @@ interface PendingQuery {
 export const remarkIncludes: Plugin<[Includes, string[], QueryFiles], Root> =
   function (this: Processor, includes, read, queryFiles) {
     return async (tree, file) => {
+      const components = await componentIndex(includes);
       const context: SpliceContext = {
         page: file,
         processor: this,
         read,
         chain: [],
-        components: await componentIndex(includes),
+        components,
+        pageTags: pageTagVocabulary([...components.keys()]),
         ordinals: new Map(),
         queries: [],
       };
@@ -123,7 +134,7 @@ async function componentIndex(
 /**
  * Replaces the include tags of `parent` with the nodes they name, then
  * descends into everything else — and into each spliced fragment — until no
- * tag is left.
+ * tag is left. A page tag neither list holds fails the page here, at the tag.
  */
 async function spliceIncludes(
   parent: Parents,
@@ -151,15 +162,25 @@ async function spliceIncludes(
       index += included.length;
       continue;
     }
+    assertKnownPageTag(node, context);
     if ("children" in node) await spliceIncludes(node, includes, context);
     index += 1;
   }
 }
 
+/** Fails a PascalCase tag that is neither a built-in nor a component. */
+function assertKnownPageTag(node: Nodes, context: SpliceContext): void {
+  if (node.type !== "mdxJsxFlowElement" && node.type !== "mdxJsxTextElement")
+    return;
+  if (node.name === null) return;
+  const fault = pageTagFault(node.name, context.pageTags);
+  if (fault !== undefined) failAt(node, context, fault);
+}
+
 function isPartialTag(node: Nodes): node is PartialTag {
   return (
     (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
-    node.name === "Partial"
+    node.name === PARTIAL_TAG
   );
 }
 

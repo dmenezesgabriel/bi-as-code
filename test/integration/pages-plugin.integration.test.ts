@@ -149,6 +149,24 @@ describe("page transform", () => {
     );
   });
 
+  it("serves a page naming an unknown tag as a compile error at the tag", async () => {
+    const root = makeProject();
+    writeFile(
+      "components/KpiCard.md",
+      "---\nattributes:\n  title:\n    type: string\n---\n\n## {{$title}}\n",
+    );
+    writeFile("pages/index.md", '# Hi\n\n<KpiKard title="Revenue" />\n');
+    const dev = await makeServer(root);
+
+    const result = await dev.transformRequest(
+      `/@fs${join(root, "pages/index.md")}`,
+    );
+
+    expect(result?.code).toMatch(
+      /^export const compileError = \{"file":"pages\/index\.md","message":"<KpiKard>: unknown page tag[^\n]*did you mean KpiCard\?\)","line":3,"column":1\};\n$/,
+    );
+  });
+
   it("leaves markdown outside pages/ untransformed", async () => {
     const root = makeProject();
     writeFile("notes.md", "# Not a page\n");

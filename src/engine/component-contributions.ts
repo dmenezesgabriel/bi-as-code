@@ -5,6 +5,7 @@ import {
   type ComponentAttributes,
 } from "./component-attribute-schema.js";
 import { splitFrontmatter } from "./page-frontmatter.js";
+import { isPageTagName } from "./page-tag-vocabulary.js";
 import { projectFileError } from "./project-file-error.js";
 import type { ComponentFiles } from "./types.js";
 
@@ -27,10 +28,6 @@ export interface ComponentSource extends ComponentContribution {
 
 /** Every front-matter key a component may declare. */
 const FRONTMATTER_KEYS = ["description", "attributes"] as const;
-
-// PascalCase separates a project tag from an HTML element at one glance, and
-// the unknown-tag check leans on that one case test.
-const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 
 /**
  * Every component a project contributes as a page tag, in name order. A
@@ -97,7 +94,7 @@ function componentName(path: string): ComponentName {
     );
   }
   const name = path.replace(/\.(md|mdx)$/, "");
-  if (!COMPONENT_NAME.test(name)) {
+  if (!isPageTagName(name)) {
     throw projectFileError(
       file,
       `tag name "${name}" — expected a capital letter followed by letters or digits, e.g. components/KpiCard.md`,
