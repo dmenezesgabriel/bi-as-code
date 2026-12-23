@@ -45,6 +45,21 @@ describe("classifyHotUpdate", () => {
     ["/site/partials/note.md", "delete", "client", "ignore"],
     ["/site/partials/note.txt", "create", "client", "ignore"],
     ["/site/partials-extra/note.md", "create", "client", "ignore"],
+    // A component is the other include kind and answers the same way: a
+    // created one repairs a page that failed on it, and an edit or a delete
+    // reaches the page that called it through vite's own graph.
+    ["/site/components/KpiCard.md", "create", "client", "project-file-reload"],
+    ["/site/components/KpiCard.md", "create", "server", "project-file-reload"],
+    [
+      "/site/components/deep/Spark.mdx",
+      "create",
+      "client",
+      "project-file-reload",
+    ],
+    ["/site/components/KpiCard.md", "update", "client", "ignore"],
+    ["/site/components/KpiCard.md", "delete", "client", "ignore"],
+    ["/site/components/KpiCard.txt", "create", "client", "ignore"],
+    ["/site/components-extra/KpiCard.md", "create", "client", "ignore"],
     // A page change invalidates the search module and maybe the manifest.
     ["/site/pages/index.md", "update", "client", "page-file"],
     ["/site/pages/deep/notes.mdx", "create", "client", "page-file"],

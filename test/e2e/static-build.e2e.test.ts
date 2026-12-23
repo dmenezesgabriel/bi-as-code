@@ -423,6 +423,35 @@ describe("biac build", () => {
     expect(existsSync(join(build, "partials"))).toBe(false);
   }, 120_000);
 
+  it("ships a component's expanded body inside the chunk of the page that calls it, and no copy of components/", () => {
+    const root = makeTempProject("biac-e2e-build-components-");
+    writeProjectFile(root, "pages/index.md", "# Home\n");
+    writeProjectFile(
+      root,
+      "pages/report.md",
+      '# Report\n\n<KpiCard title="Revenue" />\n',
+    );
+    writeProjectFile(
+      root,
+      "components/KpiCard.md",
+      "---\nattributes:\n  title:\n    type: string\n---\n\n## {{$title}}\n",
+    );
+    writeProjectFile(
+      root,
+      "components/Unused.md",
+      "---\ndescription: Never called\n---\n\nNever called body.\n",
+    );
+
+    execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
+
+    const build = join(root, "build");
+    expect(carriersOf(build, "Revenue")).toEqual([
+      expect.stringMatching(/^assets\/report-.*\.js$/),
+    ]);
+    expect(carriersOf(build, "Never called body.")).toEqual([]);
+    expect(existsSync(join(build, "components"))).toBe(false);
+  }, 120_000);
+
   it("exits 1 naming a page brand colour under its floor on the project brand", () => {
     const root = makeTempProject("biac-e2e-build-page-brand-contrast-");
     writeProjectFile(

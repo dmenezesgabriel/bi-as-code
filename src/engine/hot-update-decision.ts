@@ -1,4 +1,5 @@
 import {
+  isComponentFile,
   isDataFile,
   isPageFile,
   isPartialFile,
@@ -36,7 +37,8 @@ export function classifyHotUpdate(change: HotUpdateChange): HotUpdateOutcome {
   const { file, changeType, environmentName, paths } = change;
   if (file === paths.configFile) return "project-file-reload";
   if (file === paths.translationsFile) return translationsOutcome(changeType);
-  if (isPartialFile(file, paths)) return partialOutcome(changeType);
+  if (isPartialFile(file, paths) || isComponentFile(file, paths))
+    return includeOutcome(changeType);
   if (environmentName === "client" && isDataFile(file, paths))
     return "data-file";
   if (isPageFile(file, paths)) return "page-file";
@@ -44,12 +46,12 @@ export function classifyHotUpdate(change: HotUpdateChange): HotUpdateOutcome {
 }
 
 /**
- * A created fragment reloads: the pages it repairs failed to compile, so
- * they never watched it and vite has no edge to follow. An edit or a delete
- * reaches the pages that inlined the fragment through that edge already, so
- * this plugin stays out of the way.
+ * A created include — a fragment or a component — reloads: the pages it
+ * repairs failed to compile, so they never read it and vite has no edge to
+ * follow. An edit or a delete reaches the pages that inlined the file through
+ * that edge already, so this plugin stays out of the way.
  */
-function partialOutcome(
+function includeOutcome(
   changeType: HotUpdateChange["changeType"],
 ): HotUpdateOutcome {
   return changeType === "create" ? "project-file-reload" : "ignore";
