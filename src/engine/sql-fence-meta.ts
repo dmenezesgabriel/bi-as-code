@@ -76,3 +76,20 @@ function parseFlag(token: string, location: string): [SqlFenceFlag, boolean] {
   }
   return [match[1] as SqlFenceFlag, match[2] !== "false"];
 }
+
+/**
+ * The block name a fence's info string contributes: its first token. A fence
+ * with no info string contributes none, and the flags after the name are not
+ * part of it. Reading the name without parsing the flags keeps a page's
+ * earlier stage from reporting a typo the later one reports at its own line.
+ *
+ * @example
+ * blockNameOf("orders echo"); // → "orders"
+ * blockNameOf(undefined); // → undefined
+ */
+export function blockNameOf(
+  meta: string | null | undefined,
+): string | undefined {
+  const name = meta?.trim().split(/\s+/)[0];
+  return name === undefined || name === "" ? undefined : name;
+}

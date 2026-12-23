@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSqlFenceMeta } from "./sql-fence-meta.js";
+import { blockNameOf, parseSqlFenceMeta } from "./sql-fence-meta.js";
 
 const parse = (meta: string) => parseSqlFenceMeta(meta, "pages/a.md:3");
 
@@ -78,4 +78,17 @@ describe("invalid attributes", () => {
       );
     },
   );
+});
+
+describe("the name a fence contributes", () => {
+  it("is its first token, flags and all stripped", () => {
+    expect(blockNameOf("orders echo display")).toBe("orders");
+    expect(blockNameOf("  orders\t")).toBe("orders");
+  });
+
+  it("is nothing for a fence with no info string", () => {
+    expect(blockNameOf(undefined)).toBeUndefined();
+    expect(blockNameOf(null)).toBeUndefined();
+    expect(blockNameOf("   ")).toBeUndefined();
+  });
 });

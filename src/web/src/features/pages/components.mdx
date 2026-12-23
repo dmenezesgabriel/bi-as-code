@@ -1,0 +1,35 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as ComponentsStories from "./components.stories";
+
+<Meta of={ComponentsStories} />
+
+# Components
+
+A project registers its own page tag by dropping a markdown file into `components/`: the file's stem is the tag (`components/KpiCard.md` is `<KpiCard />`), its front matter declares the attributes a page passes, and its body appears wherever a page calls it.
+
+The reader-facing reference is `docs/pages/pages/components.md` (`/pages/components` in `bin/biac dev docs`).
+
+## Expanded at the call site
+
+The tag is expanded while the page compiles: the page module carries the component's own nodes with the call site's values filled in, and the browser needs no new code to render a tag the project owns. The story below shows the page a reader gets — the card's heading and its widget in the place the `<KpiCard />` tag stood.
+
+<Canvas
+  of={ComponentsStories.ExpandedAtCallSite}
+  story={{ inline: false, height: "300px" }}
+/>
+
+## Attributes
+
+A declaration states its `type` — `string`, `number`, `boolean` or `query` — and may add `required`, `default`, `description` and, for a string, `options`. Every one is enforced at the call site, so a misspelled attribute, a value of the wrong type or one outside `options` fails the page at the attribute that wrote it, naming the component file.
+
+## Substitution
+
+`{{$name}}` in the body — prose, a widget's string attribute, or SQL — becomes the value the call site passed or the declaration's default. In a sql fence the token is written for where it stands: quote-doubled inside a `'…'` literal, verbatim as a column or table name, and a compile error where a comment or a dollar-quoted string could not hold the value exactly.
+
+## Blocks per call site
+
+A component's own named sql fences are renamed `<Tag>@<ordinal>:<name>` for each call site, and the body's `data=` and `{{ name }}` references follow, so two calls of one component never share a query.
+
+## Errors
+
+A call site's fault is reported at its attribute's line and column; a defect in the body is reported at the component file. The reader-facing page lists every message.

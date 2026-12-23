@@ -72,7 +72,9 @@ interface PageMetadata {
  * page names `$translations`; each literal key must exist in it. `includes`
  * is the project's include sources — every `<Partial file="/partials/…" />`
  * is replaced by that fragment's nodes before any later stage runs, and the
- * files read ride on `includedFiles` so the page module can watch them.
+ * files read ride on `includedFiles` so the page module can watch them. A
+ * project component's tag is expanded in the same stage, its `query`
+ * attributes checked against the page's blocks and `queryFiles`.
  *
  * @example
  * const page = await compilePage("---\ntitle: T\n---\n```sql q\nselect 1\n```\n", "pages/a.md");
@@ -104,7 +106,7 @@ export async function compilePage(
     remarkPlugins: [
       remarkGfm,
       remarkSpliceMdxEcho,
-      [remarkIncludes, includes, readIncludes],
+      [remarkIncludes, includes, readIncludes, queryFiles],
       [remarkPageMetadata, metadata],
       [remarkQueryFiles, queryFiles, metadata.sqlBlocks],
       [remarkWidgetExports, metadata],

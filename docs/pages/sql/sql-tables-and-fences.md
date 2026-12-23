@@ -88,10 +88,14 @@ order by species
 <Table data="species_count" />
 ````
 
-A name is the first word after ` ```sql `. It may not start with `/`, because `data="/queries/…"` names a [query file](/sql/query-files). Two fences on one page may not share a name:
+A name is the first word after ` ```sql `. It may not start with `/`, because `data="/queries/…"` names a [query file](/sql/query-files). It may not contain `@` or `:` either: a project component's own blocks are named `<Tag>@<ordinal>:<name>` (see [Components](/pages/components)), and the two characters keep a page's names apart from theirs. Two fences on one page may not share a name:
 
 ```text
 Duplicate sql block name "species_count" at pages/sales.md:30
+```
+
+```text
+sql block name "species:count" at pages/sales.md:3 uses a reserved character ("@" or ":") — a component's blocks are named <Tag>@<ordinal>:<name>, so expected a page's own name with neither, e.g. `sql orders`
 ```
 
 ## Echo and display

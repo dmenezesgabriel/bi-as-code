@@ -512,6 +512,42 @@ describe("components", () => {
     ]);
   });
 
+  it("reports a call site's fault at its attribute, naming the component file", async () => {
+    const failure = await compileWithComponents('<KpiCard titel="West" />\n', {
+      "KpiCard.md": KPI_CARD,
+    }).catch((error: unknown) => error);
+
+    expect((failure as Error).message).toContain(
+      '<KpiCard> has no attribute "titel" — it declares title (did you mean title?)',
+    );
+    expect((failure as Error).message).toContain("components/KpiCard.md");
+    expect(failure).toMatchObject({ line: 1, column: 10 });
+  });
+
+  it("fails a required attribute its call site leaves out", async () => {
+    const failure = await compileWithComponents("<KpiCard />\n", {
+      "KpiCard.md": KPI_CARD,
+    }).catch((error: unknown) => error);
+
+    expect((failure as Error).message).toContain(
+      '<KpiCard> needs "title" — it is required',
+    );
+    expect(failure).toMatchObject({ line: 1, column: 1 });
+  });
+
+  it("expands a query attribute naming a fence the page declares", async () => {
+    const page = await compileWithComponents(
+      '<KpiCard title="West" data="totals" />\n\n```sql totals\nselect 1\n```\n',
+      {
+        "KpiCard.md":
+          '---\nattributes:\n  title:\n    type: string\n    required: true\n  data:\n    type: query\n---\n\n<BigValue data="{{$data}}" />\n',
+      },
+    );
+
+    expect(page.sqlBlocks).toEqual([{ name: "totals", sql: "select 1" }]);
+    expect(page.code).toContain('"totals"');
+  });
+
   it("reports the component file among the files the page read", async () => {
     const page = await compileWithComponents('<KpiCard title="West" />\n', {
       "KpiCard.md": KPI_CARD,

@@ -4,9 +4,10 @@ import { toString } from "mdast-util-to-string";
 import { describe, expect, it } from "vitest";
 import type { Processor } from "unified";
 import { VFile } from "vfile";
+import { NO_QUERY_FILES } from "./query-files.js";
 import { remarkIncludes } from "./remark-includes.js";
 import { sourceOf } from "./source-tag.js";
-import type { Includes } from "./types.js";
+import type { Includes, QueryFiles } from "./types.js";
 
 /** Fragments held in memory, keyed by their path under `partials/`. */
 function fakeIncludes(
@@ -33,18 +34,30 @@ function fakeIncludes(
   return { includes, reads };
 }
 
+/** The project's `queries/` directory, held in memory. */
+function fakeQueryFiles(files: Record<string, string>): QueryFiles {
+  if (Object.keys(files).length === 0) return NO_QUERY_FILES;
+  return {
+    read: async (name) => files[name],
+    list: async () => Object.keys(files),
+  };
+}
+
 /** The compiled module of a page body, and the fragment names it read. */
 async function compileBody(
   markdown: string,
   files: Record<string, string>,
   components: Record<string, string> = {},
+  queries: Record<string, string> = {},
 ): Promise<{ code: string; read: string[] }> {
   const { includes, reads } = fakeIncludes(files, components);
   const read: string[] = [];
   const code = String(
     await compile(markdown, {
       format: "mdx",
-      remarkPlugins: [[remarkIncludes, includes, read]],
+      remarkPlugins: [
+        [remarkIncludes, includes, read, fakeQueryFiles(queries)],
+      ],
     }),
   );
   return { code, read: reads.concat(read) };
@@ -58,18 +71,21 @@ async function spliceTree(
   markdown: string,
   files: Record<string, string>,
   components: Record<string, string> = {},
+  queries: Record<string, string> = {},
 ): Promise<Root> {
   const processor = createProcessor({ format: "mdx" });
   const splice = remarkIncludes as unknown as (
     this: Processor,
     includes: Includes,
     read: string[],
+    queryFiles: QueryFiles,
   ) => (tree: Root, file: VFile) => Promise<void>;
   const tree = processor.parse(markdown);
   await splice.call(
     processor as unknown as Processor,
     fakeIncludes(files, components).includes,
     [],
+    fakeQueryFiles(queries),
   )(tree, new VFile({ path: "pages/a.md", value: markdown }));
   return tree;
 }
@@ -340,7 +356,7 @@ describe("a page calling a project component", () => {
       {
         "KpiCard.md": KPI_CARD.replace(
           "```sql total",
-          '<Spark title="{{$title}}" />\n\n```sql total',
+          "<Spark />\n\n```sql total",
         ),
         "Spark.md": "```sql spark\nselect 1\n```\n\nSpark body.\n",
       },
@@ -404,8 +420,8 @@ describe("a page calling a project component", () => {
 describe("a component and a partial that include each other", () => {
   it("fails the page, naming every hop across the two kinds", async () => {
     const failure = await compileBody(
-      '<KpiCard title="Revenue" value="monthly_revenue" />\n',
-      { "note.md": 'Note.\n\n<KpiCard title="Revenue" value="x" />\n' },
+      "<KpiCard />\n",
+      { "note.md": "Note.\n\n<KpiCard />\n" },
       { "KpiCard.md": 'Card.\n\n<Partial file="/partials/note.md" />\n' },
     ).catch((error: unknown) => error);
 
@@ -435,3 +451,175 @@ function fenceNames(tree: Root): string[] {
 function message(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
+
+/** A component declaring one attribute of each enforced type, plus options. */
+const SCORE_CARD = [
+  "---",
+  "attributes:",
+  "  label:",
+  "    type: string",
+  "    required: true",
+  "  score:",
+  "    type: number",
+  "  live:",
+  "    type: boolean",
+  "  trend:",
+  "    type: string",
+  "    options: [up, down]",
+  "  data:",
+  "    type: query",
+  "---",
+  "",
+  "## {{$label}}",
+  "",
+  '<BigValue data="{{$data}}" column="total" />',
+  "",
+].join("\n");
+
+/** The failure a page compiles to, so a test can read its message and place. */
+async function failureOf(
+  markdown: string,
+  components: Record<string, string> = { "KpiCard.md": SCORE_CARD },
+  queries: Record<string, string> = {},
+  files: Record<string, string> = {},
+): Promise<Error & { line?: number; column?: number }> {
+  return compileBody(markdown, files, components, queries).then(
+    () => {
+      throw new Error(`expected ${markdown} to fail the compile`);
+    },
+    (error: unknown) => error as Error & { line?: number; column?: number },
+  );
+}
+
+describe("a call site the component cannot accept", () => {
+  it("names an unknown attribute and its closest declared one, at the attribute", async () => {
+    const failure = await failureOf('<KpiCard label="Q4" scor="3" />\n');
+
+    expect(message(failure)).toContain(
+      '<KpiCard> has no attribute "scor" — it declares label, score, live, trend, data (did you mean score?)',
+    );
+    expect(message(failure)).toContain("components/KpiCard.md");
+    expect(failure).toMatchObject({ line: 1, column: 21 });
+  });
+
+  it("asks for a required attribute at the tag", async () => {
+    const failure = await failureOf("<KpiCard />\n");
+
+    expect(message(failure)).toContain(
+      '<KpiCard> needs "label" — it is required',
+    );
+    expect(failure).toMatchObject({ line: 1, column: 1 });
+  });
+
+  it("rejects a value the declared type does not hold", async () => {
+    const failure = await failureOf('<KpiCard label="Q4" score="many" />\n');
+
+    expect(message(failure)).toContain(
+      'score="many" on <KpiCard> — expected a number',
+    );
+  });
+
+  it("rejects a value outside the declared options", async () => {
+    const failure = await failureOf('<KpiCard label="Q4" trend="flat" />\n');
+
+    expect(message(failure)).toContain(
+      'trend="flat" on <KpiCard> — expected one of up, down',
+    );
+  });
+
+  it("rejects a value computed on the page", async () => {
+    const failure = await failureOf("<KpiCard label={region} />\n");
+
+    expect(message(failure)).toContain(
+      "label on <KpiCard> — expected a literal",
+    );
+  });
+
+  it("names the component file a nested call site broke", async () => {
+    const failure = await failureOf(
+      '<KpiCard label="Q4" data="totals" />\n\n```sql totals\nselect 1\n```\n',
+      {
+        "KpiCard.md": SCORE_CARD.replace(
+          "## {{$label}}",
+          '<Spark tone="loud" />\n\n## {{$label}}',
+        ),
+        "Spark.md": "Spark body.\n",
+      },
+    );
+
+    expect(message(failure)).toContain(
+      '<Spark> has no attribute "tone" — it declares ',
+    );
+    expect(message(failure)).toContain("components/Spark.md");
+    expect(message(failure)).toContain("in components/KpiCard.md");
+  });
+});
+
+describe("a query attribute a call site passes", () => {
+  it("accepts a fence the page declares after the tag", async () => {
+    const { code } = await compileBody(
+      '<KpiCard label="Q4" data="totals" />\n\n```sql totals\nselect 1\n```\n',
+      {},
+      { "KpiCard.md": SCORE_CARD },
+    );
+
+    expect(code).toContain("totals");
+  });
+
+  it("accepts a fence a partial contributes", async () => {
+    const { code } = await compileBody(
+      '<KpiCard label="Q4" data="totals" />\n\n<Partial file="/partials/q.md" />\n',
+      { "q.md": "```sql totals\nselect 1\n```\n" },
+      { "KpiCard.md": SCORE_CARD },
+    );
+
+    expect(code).toContain("totals");
+  });
+
+  it("accepts a query file the project ships", async () => {
+    const { code } = await compileBody(
+      '<KpiCard label="Q4" data="/queries/sales/totals" />\n',
+      {},
+      { "KpiCard.md": SCORE_CARD },
+      { "sales/totals.sql": "select 1\n" },
+    );
+
+    expect(code).toContain("/queries/sales/totals");
+  });
+
+  it("names no block and no file, with the closest of either", async () => {
+    const failure = await failureOf(
+      '<KpiCard label="Q4" data="total" />\n\n```sql totals\nselect 1\n```\n',
+      { "KpiCard.md": SCORE_CARD },
+      { "sales/totals.sql": "select 1\n" },
+    );
+
+    expect(message(failure)).toContain(
+      'data="total" on <KpiCard> — names no sql block on this page and no /queries/ file (did you mean totals?)',
+    );
+    expect(failure).toMatchObject({ line: 1, column: 21 });
+  });
+
+  it("names a query file the project does not ship, with the closest one", async () => {
+    const failure = await failureOf(
+      '<KpiCard label="Q4" data="/queries/sales/total" />\n',
+      { "KpiCard.md": SCORE_CARD },
+      { "sales/totals.sql": "select 1\n" },
+    );
+
+    expect(message(failure)).toContain('data="/queries/sales/total"');
+    expect(message(failure)).toContain("did you mean /queries/sales/totals?");
+  });
+
+  it("says when the value is the component's own default", async () => {
+    const failure = await failureOf('<KpiCard label="Q4" />\n', {
+      "KpiCard.md": SCORE_CARD.replace(
+        "  data:\n    type: query\n",
+        "  data:\n    type: query\n    default: gone\n",
+      ),
+    });
+
+    expect(message(failure)).toContain("the value is the default");
+    expect(message(failure)).toContain('data="gone"');
+  });
+});

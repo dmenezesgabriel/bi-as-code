@@ -363,7 +363,7 @@ function unprovidedAttribute(
   name: string,
   callSite: ComponentCallSite,
 ): string {
-  return `{{$${name}}} has no value at this call site — <${callSite.tag}> passes no "${name}" and ${callSite.file} declares no default; expected ${name}="…"`;
+  return `{{$${name}}} has no value at this call site — <${callSite.tag}> passes no "${name}" and the component declares no default; expected ${name}="…"`;
 }
 
 function isBodyElement(node: Nodes): node is BodyElement {

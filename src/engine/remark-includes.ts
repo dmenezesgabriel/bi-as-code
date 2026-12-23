@@ -1,18 +1,27 @@
 import type { Nodes, Parents, Root, RootContent } from "mdast";
 import type {
   MdxJsxAttribute,
+  MdxJsxExpressionAttribute,
   MdxJsxFlowElement,
   MdxJsxTextElement,
 } from "mdast-util-mdx-jsx";
 import type { Plugin, Processor } from "unified";
 import type { VFile } from "vfile";
 import { didYouMean } from "./closest-key.js";
-import type { ComponentAttributeValue } from "./component-attribute-schema.js";
+import {
+  planCallSite,
+  queryFaults,
+  type CallSiteFault,
+  type QueryValue,
+  type WrittenAttribute,
+  type WrittenValue,
+} from "./component-call-site.js";
 import {
   componentSources,
   type ComponentSource,
 } from "./component-contributions.js";
 import { expandComponent } from "./component-expansion.js";
+import { pageQueryNames } from "./page-query-names.js";
 import { positionedPageFile } from "./page-frontmatter.js";
 import {
   partialFilePath,
@@ -21,7 +30,7 @@ import {
 } from "./partial-reference.js";
 import { unravelJsxParagraphs } from "./mdx-jsx-flow.js";
 import { sourceOf, tagSource } from "./source-tag.js";
-import type { Includes, PartialFiles } from "./types.js";
+import type { Includes, PartialFiles, QueryFiles } from "./types.js";
 
 /** A JSX element named `Partial`, in flow or in prose. */
 type PartialTag = MdxJsxFlowElement | MdxJsxTextElement;
@@ -41,6 +50,19 @@ interface SpliceContext {
   readonly components: ReadonlyMap<string, ComponentSource>;
   /** How many call sites of each tag the walk has already expanded. */
   readonly ordinals: Map<string, number>;
+  /** The `query` values whose block or file is known only once the page is whole. */
+  readonly queries: PendingQuery[];
+}
+
+/** One `query` value a call site passed, waiting for the whole page. */
+interface PendingQuery {
+  /** The tag the page wrote, as the error names it. */
+  readonly tag: string;
+  /** The same tag's node: where the value was written, and what to blame. */
+  readonly written: ComponentTag;
+  readonly query: QueryValue;
+  /** The component file, named in the message. */
+  readonly file: string;
 }
 
 /**
@@ -71,22 +93,24 @@ interface SpliceContext {
  *   remarkPlugins: [[remarkIncludes, { partials: diskPartialFiles(root), … }, read]],
  * }); // → the nodes of partials/note.md
  */
-export const remarkIncludes: Plugin<[Includes, string[]], Root> = function (
-  this: Processor,
-  includes,
-  read,
-) {
-  return async (tree, file) => {
-    await spliceIncludes(tree, includes, {
-      page: file,
-      processor: this,
-      read,
-      chain: [],
-      components: await componentIndex(includes),
-      ordinals: new Map(),
-    });
+export const remarkIncludes: Plugin<[Includes, string[], QueryFiles], Root> =
+  function (this: Processor, includes, read, queryFiles) {
+    return async (tree, file) => {
+      const context: SpliceContext = {
+        page: file,
+        processor: this,
+        read,
+        chain: [],
+        components: await componentIndex(includes),
+        ordinals: new Map(),
+        queries: [],
+      };
+      await spliceIncludes(tree, includes, context);
+      // A component attribute of type `query` may name a fence any include
+      // contributes, so it is judged once every include has been spliced.
+      await assertQueryValues(tree, queryFiles, context);
+    };
   };
-};
 
 /** The components a page may call, keyed by the tag its file contributes. */
 async function componentIndex(
@@ -207,15 +231,93 @@ function expandedBody(
   component: ComponentSource,
   context: SpliceContext,
 ): Root {
+  const plan = planCallSite(
+    component.name,
+    component.attributes,
+    writtenAttributes(tag),
+  );
+  const fault = plan.faults[0];
+  if (fault !== undefined) failCallSite(tag, fault, component, context);
+  context.queries.push(...pendingQueries(tag, component, plan.queries));
   const body = parseComponent(component, context);
   expandComponent(body, component.attributes, {
     tag: component.name,
     ordinal: nextOrdinal(component.name, context),
-    values: callSiteValues(tag),
+    values: plan.values,
     file: component.file,
     fail: (message) => failAt(tag, context, `${message} — ${component.file}`),
   });
   return body;
+}
+
+/** What the page wrote on the tag, as the three forms a compile tells apart. */
+function writtenAttributes(tag: ComponentTag): WrittenAttribute[] {
+  return tag.attributes.map((attribute) => {
+    if (attribute.type === "mdxJsxExpressionAttribute")
+      return { value: { kind: "spread" } };
+    return { name: attribute.name, value: writtenValue(attribute.value) };
+  });
+}
+
+/** The attribute the fault is located at, or the tag when no attribute wrote it. */
+function writtenNode(tag: ComponentTag, at: number | undefined): FaultLocation {
+  if (at === undefined) return tag;
+  return tag.attributes[at] ?? tag;
+}
+
+function writtenValue(value: MdxJsxAttribute["value"]): WrittenValue {
+  if (value === null || value === undefined) return { kind: "bare" };
+  if (typeof value === "string") return { kind: "literal", text: value };
+  return { kind: "computed" };
+}
+
+/** The query values this call site owes the page, located at their attribute. */
+function pendingQueries(
+  tag: ComponentTag,
+  component: ComponentSource,
+  queries: readonly QueryValue[],
+): PendingQuery[] {
+  return queries.map((query) => ({
+    tag: component.name,
+    written: tag,
+    query,
+    file: component.file,
+  }));
+}
+
+/** Fails the page where the page wrote it, naming the component file. */
+function failCallSite(
+  tag: ComponentTag,
+  fault: CallSiteFault,
+  component: ComponentSource,
+  context: SpliceContext,
+): never {
+  return failAt(
+    writtenNode(tag, fault.at),
+    context,
+    `${fault.message} — ${component.file}`,
+    tag,
+  );
+}
+
+/** Every `query` value that names no block on the page and no query file. */
+async function assertQueryValues(
+  tree: Root,
+  queryFiles: QueryFiles,
+  context: SpliceContext,
+): Promise<void> {
+  if (context.queries.length === 0) return;
+  const names = await pageQueryNames(tree, queryFiles);
+  for (const pending of context.queries) {
+    const fault = queryFaults(pending.tag, [pending.query], names)[0];
+    if (fault !== undefined)
+      failAt(
+        writtenNode(pending.written, pending.query.at),
+        context,
+        `${fault.message} — ${pending.file}`,
+        pending.written,
+      );
+  }
 }
 
 function parseComponent(
@@ -227,22 +329,6 @@ function parseComponent(
   } catch (error) {
     throw withFile(error, component.file);
   }
-}
-
-/** What the call site passed, read as the literals a body can be expanded with. */
-function callSiteValues(
-  tag: ComponentTag,
-): Record<string, ComponentAttributeValue> {
-  const values: Record<string, ComponentAttributeValue> = {};
-  for (const attribute of tag.attributes) {
-    if (attribute.type !== "mdxJsxAttribute") continue;
-    if (typeof attribute.value === "string") {
-      values[attribute.name] = attribute.value;
-      continue;
-    }
-    if (attribute.value === null) values[attribute.name] = true;
-  }
-  return values;
 }
 
 /** The call site's place among this tag's call sites on the page, from one. */
@@ -397,14 +483,25 @@ function withFile(error: unknown, file: string): Error {
   return wrapped;
 }
 
-/** Fails the page at the tag's position, naming the fragment a nested tag was written in. */
+/** Where a fault is located: a page node, or one of a tag's attributes. */
+type FaultLocation = Nodes | MdxJsxAttribute | MdxJsxExpressionAttribute;
+
+/**
+ * Fails the page at the node's own position, naming the fragment it was
+ * written in. An attribute is located at itself but inherits its tag's
+ * origin, since the tag is what the include stage tagged.
+ */
 function failAt(
-  tag: PartialTag,
+  node: FaultLocation,
   context: SpliceContext,
   message: string,
+  origin?: Nodes,
 ): never {
-  const origin = sourceOf(tag);
-  context.page.fail(origin ? `${message} in ${origin}` : message, tag);
+  const writtenIn = sourceOf(origin ?? (node as Nodes));
+  context.page.fail(
+    writtenIn ? `${message} in ${writtenIn}` : message,
+    node as Nodes,
+  );
 }
 
 function recordRead(read: string[], path: string): void {
