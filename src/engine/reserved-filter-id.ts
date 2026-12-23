@@ -3,6 +3,7 @@ import type { MdxJsxAttribute } from "mdast-util-mdx-jsx";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import type { VFile } from "vfile";
+import { literalStrings } from "./attribute-names.js";
 
 /**
  * The URL search keys the app itself owns, each with what it does. A page
@@ -95,23 +96,4 @@ function namesFilterIds(
   if (FILTER_ATTRIBUTES.has(attribute.name)) return true;
   if (attribute.name !== "id" || tagName === null) return false;
   return FILTER_ID_TAGS.has(tagName);
-}
-
-/**
- * The strings an attribute value spells out in the source: the string
- * itself, a string literal expression, or the string literals of an array
- * expression. Anything else yields nothing.
- */
-export function literalStrings(value: MdxJsxAttribute["value"]): string[] {
-  if (typeof value === "string") return [value];
-  const statement = value?.data?.estree?.body[0];
-  if (statement?.type !== "ExpressionStatement") return [];
-  const { expression } = statement;
-  const candidates =
-    expression.type === "ArrayExpression" ? expression.elements : [expression];
-  return candidates.flatMap((candidate) =>
-    candidate?.type === "Literal" && typeof candidate.value === "string"
-      ? [candidate.value]
-      : [],
-  );
 }

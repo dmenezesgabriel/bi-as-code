@@ -6,8 +6,8 @@ import type {
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import type { VFile } from "vfile";
+import { literalStrings } from "./attribute-names.js";
 import { didYouMean } from "./closest-key.js";
-import { literalStrings } from "./reserved-filter-id.js";
 import type { QueryFiles, SqlBlock } from "./types.js";
 
 const QUERIES_PREFIX = "/queries/";
