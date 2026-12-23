@@ -19,35 +19,35 @@ A numbered cold-start script run against the real app (or the exact executable e
 
 ## Who else implements this
 
-_(Include when the repository maintains reference repos under `research_repo/` or `research_repos/`; omit otherwise.)_
+*(Include when the repository maintains reference repos under `research_repo/` or `research_repos/`; omit otherwise.)*
 
-| Repo     | Has it                  | Entry points       | Approach in one line |
-| -------- | ----------------------- | ------------------ | -------------------- |
+| Repo | Has it | Entry points | Approach in one line |
+| --- | --- | --- | --- |
 | `<repo>` | FULL / PARTIAL / ABSENT | `<verified paths>` | `<one-line summary>` |
 
 ## Implementation inventory
 
-_(Include when reference repos implement the capability: exact disk-verified file paths grouped by concern, not prose summaries.)_
+*(Include when reference repos implement the capability: exact disk-verified file paths grouped by concern, not prose summaries.)*
 
-| Concern                    | Files |
-| -------------------------- | ----- |
-| Data model / schema        |       |
-| API / ports                |       |
-| Client / state             |       |
-| UI / CLI entry point       |       |
-| Error / empty / edge cases |       |
+| Concern | Files |
+| --- | --- |
+| Data model / schema | |
+| API / ports | |
+| Client / state | |
+| UI / CLI entry point | |
+| Error / empty / edge cases | |
 
 ## Trade-offs and what we adopt
 
 | Axis | Options seen | Trade-off | Our choice, and why |
-| ---- | ------------ | --------- | ------------------- |
+| --- | --- | --- | --- |
 
 ## Gap analysis
 
 Compare our current code against the target behavior or references, file against file. State plainly: absent · unreachable · partial · complete.
 
 | Concern | Ours today (file) | Target / reference (file) | Gap |
-| ------- | ----------------- | ------------------------- | --- |
+| --- | --- | --- | --- |
 
 ## Deviations
 
@@ -59,13 +59,13 @@ Unresolved questions requiring evidence before implementation.
 
 ## Surface
 
-| Layer            | Files |
-| ---------------- | ----- |
-| domain           |       |
-| api / ports      |       |
-| adapter / client |       |
-| ui / cli         |       |
-| tests            |       |
+| Layer | Files |
+| --- | --- |
+| domain | |
+| api / ports | |
+| adapter / client | |
+| ui / cli | |
+| tests | |
 
 ## Tasks
 
