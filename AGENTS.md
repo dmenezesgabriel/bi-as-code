@@ -30,7 +30,7 @@ A slice is one user-visible capability crossing engine → client → UI, closed
 - **Grep first, then read only the lines you need.** Never read a whole doc or source file to find one fact; `maintainer/backlog.md` lists the greps for ids, files and open work.
 - **Search yourself; don't delegate lookups.** Spawn agents or workflows only when the user asks. A handful of greps is cheaper, and returns paths you can verify.
 - **Measure instead of speculating.** One command that prints the number beats a paragraph reasoning about it. Keep output small: `-l`, `head`, `--include`, and exclude `node_modules`/`dist`/`research_repos`.
-- **Let the gates be quiet.** They print their summary on a pass and everything on a failure; don't pipe them through `head`, which truncates failures too. `pnpm jscpd:report` locates the clones a failed `pnpm jscpd` only counted, and `--coverage.reporter=text` names the file behind a coverage total. `pnpm -s <script>` drops pnpm's two-line banner; `pnpm gate` runs the whole gate fail-fast, cheapest step first.
+- **Let the gates be quiet.** They print their summary on a pass and everything on a failure; don't pipe them through `head`, which truncates failures too. `pnpm jscpd:report` locates the clones a failed `pnpm jscpd` only counted, and a coverage total the gate prints as four numbers is named by file only in the full report: `pnpm exec vitest run --coverage --coverage.reporter=text`, or in the `coverage/` HTML that same run writes. `pnpm -s <script>` drops pnpm's two-line banner; `pnpm gate` runs the whole gate fail-fast, cheapest step first.
 - **Write docs to be grepped.** Don't hard-wrap paragraphs; one fact per table row; stable ids (`ADR-NNNN`, `SL-NNN`, `GAP-NNN`); file names in full.
 
 ## Host resources
