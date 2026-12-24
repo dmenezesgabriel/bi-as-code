@@ -346,6 +346,75 @@ describe("query files", () => {
   });
 });
 
+describe("a data expression naming a query", () => {
+  const islandFiles: QueryFiles = {
+    read: async (name) => (name === "island.sql" ? "select 3" : undefined),
+    list: async () => ["island.sql"],
+  };
+
+  it("emits a fence name as the string the string form emits", async () => {
+    const markdown =
+      "```sql orders\nselect 1\n```\n\n<Table data={orders} />\n";
+
+    const page = await compile(markdown);
+
+    expect(page.code).toContain('data: "orders"');
+    expect(page.sqlBlocks).toEqual([{ name: "orders", sql: "select 1" }]);
+  });
+
+  it("emits a query file's root path and ships the file", async () => {
+    const markdown = "export const x = 1\n\n<Table data={island} />\n";
+
+    const page = await compilePage(
+      markdown,
+      "pages/a.md",
+      {},
+      NO_BRAND,
+      islandFiles,
+    );
+
+    expect(page.code).toContain('data: "/queries/island"');
+    expect(page.sqlBlocks).toEqual([
+      { name: "/queries/island", sql: "select 3" },
+    ]);
+  });
+
+  it("leaves an identifier the page binds as the page's own value", async () => {
+    const markdown =
+      'export const island = "/queries/island"\n\n<Table data={island} />\n';
+
+    const page = await compilePage(
+      markdown,
+      "pages/a.md",
+      {},
+      NO_BRAND,
+      islandFiles,
+    );
+
+    expect(page.code).toContain("data: island");
+    expect(page.sqlBlocks).toEqual([]);
+  });
+
+  it("fails an identifier nothing declares, naming the closest declared name", async () => {
+    const markdown = "```sql orders\nselect 1\n```\n\n<Table data={ordrs} />\n";
+
+    const failure = await compilePage(
+      markdown,
+      "pages/a.md",
+      {},
+      NO_BRAND,
+      islandFiles,
+    ).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({
+      message: expect.stringContaining("(did you mean orders?)"),
+      file: "pages/a.md",
+      line: 5,
+      column: 8,
+    });
+  });
+});
+
 describe("partials", () => {
   const queryFiles: QueryFiles = {
     read: async (name) => (name === "totals.sql" ? "select 2" : undefined),

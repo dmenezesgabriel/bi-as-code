@@ -3,8 +3,8 @@ import type { MdxJsxAttribute } from "mdast-util-mdx-jsx";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import type { VFile } from "vfile";
+import { literalStrings } from "./attribute-names.js";
 import { didYouMean } from "./closest-key.js";
-import { literalStrings } from "./reserved-filter-id.js";
 
 /**
  * The match methods `<Search>` accepts — DuckDB's `contains`, `prefix` and

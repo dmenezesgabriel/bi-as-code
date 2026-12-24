@@ -22,13 +22,23 @@ class FakeQueryFiles implements QueryFiles {
 async function resolveBlocks(
   markdown: string,
   queryFiles: QueryFiles,
+  blocks: SqlBlock[] = [],
 ): Promise<SqlBlock[]> {
-  const sqlBlocks: SqlBlock[] = [];
-  await compile(markdown, {
+  const compiled = await compiledWith(markdown, queryFiles, blocks);
+  return compiled.blocks;
+}
+
+/** The compiled module and the blocks it registered, for a page and a project. */
+async function compiledWith(
+  markdown: string,
+  queryFiles: QueryFiles,
+  blocks: SqlBlock[] = [],
+): Promise<{ code: string; blocks: SqlBlock[] }> {
+  const code = await compile(markdown, {
     format: "mdx",
-    remarkPlugins: [[remarkQueryFiles, queryFiles, sqlBlocks]],
+    remarkPlugins: [[remarkQueryFiles, queryFiles, blocks]],
   });
-  return sqlBlocks;
+  return { code: String(code), blocks };
 }
 
 describe("a widget's data naming a query file", () => {
@@ -231,6 +241,83 @@ describe("a query file reference that does not resolve", () => {
     ).rejects.toThrow(
       "{{/orders}} names no query file — expected {{/queries/<path>}} for queries/<path>.sql",
     );
+  });
+});
+
+describe("a data expression naming a query", () => {
+  it("reads the file the identifier names and writes it as a root path", async () => {
+    const files = new FakeQueryFiles({ "island.sql": "select 3" });
+
+    const { code, blocks } = await compiledWith(
+      "<Table data={island} />\n",
+      files,
+    );
+
+    expect(blocks).toEqual([{ name: "/queries/island", sql: "select 3" }]);
+    expect(code).toContain('data: "/queries/island"');
+  });
+
+  it("writes a fence the page declares as the plain string the string form writes", async () => {
+    const files = new FakeQueryFiles({});
+
+    const { code, blocks } = await compiledWith(
+      "<Table data={orders} />\n",
+      files,
+      [{ name: "orders", sql: "select 1" }],
+    );
+
+    expect(code).toContain('data: "orders"');
+    expect(blocks).toEqual([{ name: "orders", sql: "select 1" }]);
+    expect(files.reads).toEqual([]);
+  });
+
+  it("leaves an identifier the page binds as the value the page computes", async () => {
+    const files = new FakeQueryFiles({ "island.sql": "select 3" });
+
+    const { code } = await compiledWith(
+      'export const island = "/queries/island"\n\n<Table data={island} />\n',
+      files,
+    );
+
+    expect(code).toContain("data: island");
+    expect(files.reads).toEqual([]);
+  });
+
+  it("reads the files its query file names in turn", async () => {
+    const files = new FakeQueryFiles({
+      "a.sql": "select * from {{/queries/b}}",
+      "b.sql": "select 2",
+    });
+
+    const { blocks } = await compiledWith("<Table data={a} />\n", files);
+
+    expect(blocks.map((block) => block.name)).toEqual([
+      "/queries/a",
+      "/queries/b",
+    ]);
+  });
+
+  it("names the closest declared name for an identifier nothing declares", async () => {
+    const files = new FakeQueryFiles({});
+
+    const failure = await compiledWith("\n<Table data={ordrs} />\n", files, [
+      { name: "orders", sql: "select 1" },
+    ]).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({
+      message:
+        "data={ordrs} names no sql fence on this page and no queries/ordrs.sql (did you mean orders?)",
+      line: 2,
+      column: 8,
+    });
+  });
+
+  it("names a query file the identifier nearly spells", async () => {
+    const files = new FakeQueryFiles({ "island.sql": "select 3" });
+
+    await expect(
+      resolveBlocks("<Table data={islands} />\n", files),
+    ).rejects.toThrow("(did you mean island?)");
   });
 });
 
