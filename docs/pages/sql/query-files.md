@@ -95,11 +95,17 @@ The file reads the same parameter on every page that uses it, so each page needs
 
 ## Which files a page reads
 
-The build reads a file for each `data="/queries/…"` and each `{{/queries/…}}` it finds in a named fence, in the files it reads in turn. The page then carries only those files, and `biac build` ships no other `.sql` file of `queries/`. A file nothing reads costs nothing.
+The build reads a file for each `data` that names one — `data="/queries/…"` as a string, `data={island_counts}` as an expression — and each `{{/queries/…}}` it finds in a named fence, in the files it reads in turn. The page then carries only those files, and `biac build` ships no other `.sql` file of `queries/`. A file nothing reads costs nothing.
 
 Under `biac dev`, saving a file updates every open page that reads it, without a reload.
 
-A `data` value has to be written out as a string, `data="/queries/island_counts"` or `data={"/queries/island_counts"}`. A value computed on the page is not known until the page runs, so the build cannot read its file, and the widget shows the same message as for a fence that does not exist:
+A `data` value is written as a string — `data="/queries/island_counts"`, `data={"/queries/island_counts"}` — or as an expression naming the query, `data={island_counts}`. The expression is read when the page compiles: an identifier the page's own MDX does not bind is the name of a fence or a `queries/` file, read exactly as the string form reads it, and the page module carries the string, so the browser never evaluates the name. A name nothing declares fails the page at the attribute that wrote it, and the message suggests the closest name the page does declare:
+
+```text
+data={island_count} names no sql fence on this page and no queries/island_count.sql (did you mean island_counts?)
+```
+
+A value the page computes itself keeps its run-time meaning — `data={chosen}` with `export const chosen = "/queries/island_counts"` — because the page owns what the identifier holds. The build cannot read a file through it, so the widget shows the message for a fence that does not exist:
 
 ```text
 /queries/island_counts: no sql fence on this page declares this name
