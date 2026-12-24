@@ -72,8 +72,14 @@ wait_for_host() {
 }
 
 wait_for_host
-# One vitest process over every project shares a single capped worker pool.
-step "vitest (unit, web-unit, integration, e2e)" pnpm -s exec vitest run
+# One vitest process over every project shares a single capped worker pool, and
+# it carries the coverage floor: a second run with --coverage would pay the whole
+# suite again for numbers this one already has. The floor is
+# `vitest.config.ts`'s `coverage.thresholds`, compared by vitest itself, so a
+# drop exits non-zero here and the gate stops before the browser tier.
+# `text-summary` prints the four numbers on a pass; `test:coverage` is the
+# manual full-`text` run that names the file behind one.
+step "vitest (unit, web-unit, integration, e2e)" pnpm -s exec vitest run --coverage
 step cucumber pnpm -s test:cucumber
 if [[ ${BIAC_GATE_SKIP_BROWSER:-} == 1 ]]; then
   exit 0
