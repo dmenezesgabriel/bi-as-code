@@ -4,3 +4,4 @@ test-results/
 .stryker-tmp/
 storybook-static/
 CHANGELOG.md
+.agents
