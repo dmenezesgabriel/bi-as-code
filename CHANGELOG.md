@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.24.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.23.0...v0.24.0) (2026-12-24)
+
+
+### Features
+
+* **engine:** fail the compile on a data={name} that names no query ([045cb57](https://github.com/dmenezesgabriel/bi-as-code/commit/045cb57ee54a3bd5df7d4214b8b4b5db28251d99))
+* **engine:** resolve data={name} like the string form of a data ref ([045cb57](https://github.com/dmenezesgabriel/bi-as-code/commit/045cb57ee54a3bd5df7d4214b8b4b5db28251d99))
+* **pages:** add an example page naming one query three ways ([045cb57](https://github.com/dmenezesgabriel/bi-as-code/commit/045cb57ee54a3bd5df7d4214b8b4b5db28251d99))
+
 ## [0.23.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.22.0...v0.23.0) (2026-12-23)
 
 
