@@ -87,18 +87,33 @@ The worker count is the tier's own (`playwright.config.ts:34`, `workers: 2`); no
 
 State of our implementation: **present but unreachable** for flake detection; **partial** for the readiness helpers, which exist but are not applied by every spec that needs them.
 
+## Measurement — task 1 (2026-12-24)
+
+Host: 8 logical cores, 1-minute load 1.9 at the first run and 6.9 when the batch closed, with two other repos' `devjob` jobs in slots 1 and 2 throughout; `MemAvailable` 8.9–9.9 GB; swap exhausted (`SwapFree` 0–124 kB) while memory pressure `some avg60` stayed at 0.00. Every run went through `devjob`, one spec per run, nothing else of this repo's beside it.
+
+| Spec                        | Executions | Failures | Wall   | Rate    |
+| --------------------------- | ---------- | -------- | ------ | ------- |
+| `print.spec.ts`             | 140        | 0        | 540 s  | 0 of 20 |
+| `live-data-refresh.spec.ts` | 20         | 0        | 159 s  | 0 of 20 |
+| `sql-queries.spec.ts`       | 200        | 0        | 996 s  | 0 of 20 |
+| `crossfilter-scale.spec.ts` | 100        | 0        | 702 s  | 0 of 20 |
+| `mcp-page-control.spec.ts`  | 40         | 0        | 310 s  | 0 of 20 |
+| **total**                   | **500**    | **0**    | 45 min |         |
+
+**What it says.** None of the five flakes on an idle host, so no idle-host flake rate exists to improve, and the protocol the backlog row names cannot validate a fix for them. Their recorded failures all happened under load — the gate at load 5.5–8 on 2026-12-23, CI's 2-core runner on 2026-12-24 — which is the condition `AGENTS.md` tells a session to re-run alone before calling it a regression. A fix therefore needs a **deterministic reproduction of the busy state that load creates**, not another 20 quiet runs: a page whose bridge cannot answer inside its deadline, a data write the watcher has not acknowledged, a table the page has not mounted. `print.spec.ts` is the exception: its one recorded idle-host flake was the positional read `5500636f` already fixed, and 140 first-attempt runs confirm it.
+
 ## Root-cause ledger
 
 One row per spec, filled by measurement: the symptom from the baseline run, the first place the run goes wrong, and the fix. A raised timeout, an added retry, a skip or an excluded file is not a fix.
 
-| Spec                        | Symptom (baseline)                                                                                                                                                                            | First wrong place                                  | Fix                                        |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------ |
-| `print.spec.ts`             | pending                                                                                                                                                                                       | pending                                            | pending (positional read fixed `5500636f`) |
-| `live-data-refresh.spec.ts` | pending                                                                                                                                                                                       | pending                                            | pending                                    |
-| `sql-queries.spec.ts`       | pending                                                                                                                                                                                       | pending                                            | pending                                    |
-| `crossfilter-scale.spec.ts` | pending                                                                                                                                                                                       | pending                                            | pending                                    |
-| `mcp-page-control.spec.ts`  | pending                                                                                                                                                                                       | pending                                            | pending                                    |
-| `storybook-stories.spec.ts` | known: `504 (Outdated Optimize Dep)` ×5 then `TypeError: Failed to fetch dynamically imported module: …/src/App.stories.tsx` (CI 2026-12-24 02:22, shards 1/10 and 2/10, both green on retry) | pending: Vite's dep optimizer re-running mid-sweep | pending                                    |
+| Spec                        | Symptom (baseline)                                                                                                                                                                                                    | First wrong place                                                                                                                                                                                                     | Fix                                                                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `print.spec.ts`             | 0 of 20                                                                                                                                                                                                               | none — the positional read that flaked 1 in 6 idle was fixed in `5500636f`                                                                                                                                            | none; T8 records the rate                                                             |
+| `live-data-refresh.spec.ts` | 0 of 20                                                                                                                                                                                                               | not yet reproduced. The spec copies the file once (`copyFileSync`, line 45) and never waits for the server to acknowledge it, though `test/lib/write-until-logged.ts` exists for exactly that                         | reproduce the unacknowledged write deterministically, then wait on the acknowledgment |
+| `sql-queries.spec.ts`       | 0 of 20                                                                                                                                                                                                               | not yet reproduced                                                                                                                                                                                                    | reproduce the busy state its assertions race with, then gate on it                    |
+| `crossfilter-scale.spec.ts` | 0 of 20                                                                                                                                                                                                               | not yet reproduced; `waitForSettled`'s 750 ms quiet window is the candidate — a re-query that starts after it reads as settled                                                                                        | reproduce the late re-query deterministically, then wait on the activity it hides     |
+| `mcp-page-control.spec.ts`  | 0 of 20                                                                                                                                                                                                               | not yet reproduced. `src/engine/agent-bridge.ts:57` gives every page-control method 2000 ms (`SQL_TIMEOUT_MS` 10 s covers only `run_query`/`run_console_query`) while the page may be mid-query when the call arrives | reproduce a page-control call against a busy page, then fix the first wrong place     |
+| `storybook-stories.spec.ts` | known, and not from this host: `504 (Outdated Optimize Dep)` ×5 then `TypeError: Failed to fetch dynamically imported module: …/src/App.stories.tsx` (CI 2026-12-24 02:22, shards 1/10 and 2/10, both green on retry) | pending: Vite's dep optimizer re-running mid-sweep — CI's job starts on a cold cache where a local cache is warm                                                                                                      | pending; T2 measures it on a cold cache                                               |
 
 ## Surface
 
@@ -115,13 +130,13 @@ Not applicable — this is test and build configuration; no dev MCP or WebMCP to
 
 ## Tasks
 
-- [ ] T1 — Baseline: the five non-storybook specs, 20 first-attempt repeats each, one `devjob` run per spec; record exit, wall time and every failure with its assertion.
+- [x] T1 — Baseline: the five non-storybook specs, 20 first-attempt repeats each, one `devjob` run per spec; record exit, wall time and every failure with its assertion.
 - [ ] T2 — Baseline: `test/e2e-browser/storybook-stories.spec.ts`, 20 repeats in 4 batches of 5, on a cold `node_modules/.cache/storybook-vite`.
 - [ ] T3 — Fix the storybook sweep's root cause; prove it with 20 clean repeats on a cold cache.
-- [ ] T4 — Fix `test/e2e-browser/live-data-refresh.spec.ts`'s root cause, RED first.
-- [ ] T5 — Fix `test/e2e-browser/crossfilter-scale.spec.ts`'s root cause, RED first.
-- [ ] T6 — Fix `test/e2e-browser/sql-queries.spec.ts`'s root cause, RED first.
-- [ ] T7 — Fix `test/e2e-browser/mcp-page-control.spec.ts`'s root cause, RED first.
+- [ ] T4 — `test/e2e-browser/live-data-refresh.spec.ts`: reproduce the unacknowledged data write as a failing test, then make it pass by waiting on the server's acknowledgment (`test/lib/write-until-logged.ts`).
+- [ ] T5 — `test/e2e-browser/crossfilter-scale.spec.ts`: reproduce a re-query that begins after `waitForSettled`'s quiet window as a failing test, then make the settle wait see it.
+- [ ] T6 — `test/e2e-browser/sql-queries.spec.ts`: reproduce the busy state one of its assertions reads through, as a failing test, then remove the race.
+- [ ] T7 — `test/e2e-browser/mcp-page-control.spec.ts`: reproduce a page-control call made against a busy page (the 2000 ms deadline at `src/engine/agent-bridge.ts:57`) as a failing test, then fix it where it first goes wrong — not by raising the deadline.
 - [ ] T8 — `test/e2e-browser/print.spec.ts`: 0 of 20 closes this task with the recorded rate and no edit; a failure names its fix first.
 - [ ] T9 — After-measurement with T1/T2's commands, `failOnFlakyTests: true` in `playwright.config.ts`, the exit-1 flake proof, the Known-debt row, and a full `pnpm gate` on the final tree.
 
