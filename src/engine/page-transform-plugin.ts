@@ -9,6 +9,7 @@ import {
 import { diskComponentFiles } from "./disk-component-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
+import { createPageCompileCache } from "./page-compile-cache.js";
 import {
   compileErrorModuleSource,
   pageCompileError,
@@ -36,33 +37,42 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
     partials: diskPartialFiles(paths.root),
     components: componentFiles,
   };
-  // One component index per build; the dev server reads fresh on every
-  // transform so an edited component is picked up.
+  // One component index per build. The dev server reads components through
+  // the compile memo's tracked sources so an edited component is picked up.
   let componentSourcesPromise: Promise<ComponentSource[]> | undefined;
   const loadComponentSources = () => {
-    if (context.isDevServer()) {
-      journal.counts.componentSourcePasses += 1;
-      return componentSources(componentFiles);
-    }
     if (componentSourcesPromise === undefined) {
       journal.counts.componentSourcePasses += 1;
       componentSourcesPromise = componentSources(componentFiles);
     }
     return componentSourcesPromise;
   };
+  // Dev only: a page re-requested with unchanged content and dependencies is
+  // served from the memo; a build compiles each page once.
+  const compileCache = createPageCompileCache();
   return {
     name: "biac:pages:transform",
     async transform(code, id) {
       if (!isPageFile(id, paths)) return;
       const file = pageFileOf(id, paths);
-      const { sqlTables, brand } = await getConfig();
+      const config = await getConfig();
       const compile = () => {
-        if (!context.isDevServer()) journal.counts.pageCompiles += 1;
+        if (context.isDevServer()) {
+          return compileCache.compile({
+            markdown: code,
+            file,
+            config,
+            queryFiles,
+            includes,
+            loadTranslations: getTranslations,
+          });
+        }
+        journal.counts.pageCompiles += 1;
         return compilePage(
           code,
           file,
-          sqlTables,
-          brand,
+          config.sqlTables,
+          config.brand,
           queryFiles,
           getTranslations,
           includes,
