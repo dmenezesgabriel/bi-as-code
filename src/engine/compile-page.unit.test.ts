@@ -983,6 +983,30 @@ describe("module source", () => {
   });
 });
 
+describe("aggregate-only sql blocks", () => {
+  it("marks a block consumed only by a Histogram and no visible fence", async () => {
+    const page = await compile(
+      '```sql delays\nselect delay from flights\n```\n\n<Histogram data="delays" value="delay" />\n',
+    );
+
+    expect(page.sqlBlocks).toEqual([
+      { name: "delays", sql: "select delay from flights", aggregateOnly: true },
+    ]);
+  });
+
+  it("keeps a block raw when another widget or a displayed fence reads it", async () => {
+    const widget = await compile(
+      '```sql delays\nselect delay from flights\n```\n\n<Histogram data="delays" value="delay" />\n<Table data="delays" />\n',
+    );
+    const displayed = await compile(
+      '```sql delays display\nselect delay from flights\n```\n\n<Histogram data="delays" value="delay" />\n',
+    );
+
+    expect(widget.sqlBlocks[0]?.aggregateOnly).toBeUndefined();
+    expect(displayed.sqlBlocks[0]?.aggregateOnly).toBeUndefined();
+  });
+});
+
 describe("widget exports", () => {
   it("records an export attribute into exportedWidgets and strips it from the tag", async () => {
     const page = await compile(

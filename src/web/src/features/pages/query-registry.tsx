@@ -5,7 +5,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 import type { DuckDbService } from "../data/data-service";
 import { useDuckDb } from "../data/runtime";
@@ -50,11 +52,16 @@ export function useQueryResults(): Readonly<Record<string, QueryResult>> {
 export interface QuerySource {
   readonly interpolated: Readonly<Record<string, InterpolatedQuery>>;
   readonly registered: Promise<RegistrationOutcome> | null;
+  /** Blocks the registry skips because only an aggregate chart reads them. */
+  readonly aggregateOnly: ReadonlySet<string>;
 }
+
+const NO_AGGREGATE_ONLY: ReadonlySet<string> = new Set();
 
 const QuerySourceContext = createContext<QuerySource>({
   interpolated: {},
   registered: null,
+  aggregateOnly: NO_AGGREGATE_ONLY,
 });
 
 /** The page's interpolated blocks + registration gate; the default outside a provider has neither. */
@@ -113,32 +120,42 @@ export function QueryRegistryProvider({
     params,
     translations,
   });
+  const aggregateOnly = useMemo(
+    () =>
+      new Set(
+        sqlBlocks
+          .filter((block) => block.aggregateOnly === true)
+          .map((block) => block.name),
+      ),
+    [sqlBlocks],
+  );
   const blockRuns = useRef<BlockRuns | null>(null);
 
   useEffect(() => {
     if (!registered) return;
     const runs = runsFor(blockRuns, registered);
-    const stale = staleBlocks(runs, interpolated);
+    const stale = new Set(
+      [...staleBlocks(runs, interpolated)].filter(
+        (name) => !aggregateOnly.has(name),
+      ),
+    );
     if (stale.size === 0) return;
     setResults((prev) => withLoading(prev, interpolated, stale));
-    for (const name of stale) {
-      const query = interpolated[name];
-      if (!query) continue;
-      const control = startRun(runs, name, query);
-      void runBlock(db, registered, name, query, control.signal).then(
-        (result) => {
-          if (!control.signal.aborted) {
-            setResults((prev) => ({ ...prev, [name]: result }));
-          }
-        },
-      );
-    }
-  }, [db, registered, interpolated]);
+    runStaleBlocks({
+      runs,
+      stale,
+      interpolated,
+      db,
+      registered,
+      setResults,
+      aggregateOnly,
+    });
+  }, [db, registered, interpolated, aggregateOnly]);
   useEffect(() => () => abortRuns(blockRuns), []);
 
   const source = useMemo(
-    () => ({ interpolated, registered }),
-    [interpolated, registered],
+    () => ({ interpolated, registered, aggregateOnly }),
+    [interpolated, registered, aggregateOnly],
   );
   return (
     <QueryResultsContext.Provider value={results}>
@@ -243,12 +260,20 @@ function reuseUnchanged(
   );
 }
 
-/** The query each block last started, keyed by block name, per registration. */
+/** The query each block last started and its shared run key, per registration. */
 interface BlockRuns {
   readonly registration: Promise<RegistrationOutcome>;
   readonly byName: Map<
     string,
-    { readonly query: InterpolatedQuery; readonly control: AbortController }
+    { readonly query: InterpolatedQuery; readonly key: string }
+  >;
+  /** One query per identical `(sql, params)` key; blocks with the same key share it. */
+  readonly byKey: Map<
+    string,
+    {
+      readonly control: AbortController;
+      readonly promise: Promise<QueryResult>;
+    }
   >;
 }
 
@@ -259,48 +284,135 @@ function runsFor(
 ): BlockRuns {
   if (blockRuns.current?.registration !== registration) {
     abortRuns(blockRuns);
-    blockRuns.current = { registration, byName: new Map() };
+    blockRuns.current = { registration, byName: new Map(), byKey: new Map() };
   }
   return blockRuns.current;
 }
 
 /**
  * Names whose current query differs from the one last started; runs of
- * blocks no longer on the page are aborted and forgotten.
+ * blocks no longer on the page (or replaced) are aborted once nothing uses
+ * their shared key.
  */
 function staleBlocks(
   runs: BlockRuns,
   interpolated: Readonly<Record<string, InterpolatedQuery>>,
 ): ReadonlySet<string> {
-  for (const [name, run] of runs.byName) {
-    if (name in interpolated) continue;
-    run.control.abort();
-    runs.byName.delete(name);
+  for (const [name] of runs.byName) {
+    if (!(name in interpolated)) runs.byName.delete(name);
   }
-  return new Set(
-    Object.keys(interpolated).filter(
-      (name) => runs.byName.get(name)?.query !== interpolated[name],
-    ),
-  );
+  const stale = new Set<string>();
+  for (const [name, query] of Object.entries(interpolated)) {
+    const run = runs.byName.get(name);
+    if (run?.query === query) continue;
+    runs.byName.delete(name);
+    stale.add(name);
+  }
+  abortOrphanKeys(runs);
+  return stale;
 }
 
-/** Aborts the block's previous run and records `query` as its current one. */
-function startRun(
-  runs: BlockRuns,
-  name: string,
-  query: InterpolatedQuery,
-): AbortController {
-  runs.byName.get(name)?.control.abort();
-  const control = new AbortController();
-  runs.byName.set(name, { query, control });
-  return control;
+function abortOrphanKeys(runs: BlockRuns): void {
+  const used = new Set([...runs.byName.values()].map((run) => run.key));
+  for (const [key, run] of runs.byKey) {
+    if (used.has(key)) continue;
+    run.control.abort();
+    runs.byKey.delete(key);
+  }
 }
 
 function abortRuns(blockRuns: { current: BlockRuns | null }): void {
-  for (const run of blockRuns.current?.byName.values() ?? []) {
-    run.control.abort();
-  }
+  const runs = blockRuns.current;
+  if (!runs) return;
+  for (const run of runs.byKey.values()) run.control.abort();
   blockRuns.current = null;
+}
+
+function queryKey(query: InterpolatedQuery): string {
+  return JSON.stringify([query.sql, query.params], (_key, value: unknown) =>
+    typeof value === "bigint" ? `${value}n` : value,
+  );
+}
+
+interface RunContext {
+  readonly runs: BlockRuns;
+  readonly interpolated: Readonly<Record<string, InterpolatedQuery>>;
+  readonly db: DuckDbService;
+  readonly registered: Promise<RegistrationOutcome>;
+  readonly setResults: Dispatch<SetStateAction<Record<string, QueryResult>>>;
+}
+
+/** Starts (or shares) one query per distinct `(sql, params)` key. */
+function runStaleBlocks(
+  context: RunContext & {
+    readonly stale: ReadonlySet<string>;
+    readonly aggregateOnly: ReadonlySet<string>;
+  },
+): void {
+  const groups = new Map<string, string[]>();
+  for (const name of context.stale) {
+    if (context.aggregateOnly.has(name)) continue;
+    const query = context.interpolated[name];
+    if (!query) continue;
+    const key = queryKey(query);
+    const names = groups.get(key);
+    if (names) names.push(name);
+    else groups.set(key, [name]);
+  }
+  for (const [key, names] of groups) {
+    runGroup(context, key, names);
+  }
+}
+
+function runGroup(
+  context: RunContext,
+  key: string,
+  names: readonly string[],
+): void {
+  const { runs, interpolated } = context;
+  const query = interpolated[names[0]!]!;
+  for (const name of names) runs.byName.set(name, { query, key });
+  const existing = runs.byKey.get(key);
+  if (existing && !existing.control.signal.aborted) {
+    void existing.promise.then((result) =>
+      publish(context, key, names, result),
+    );
+    return;
+  }
+  const control = new AbortController();
+  const promise = runBlock(
+    context.db,
+    context.registered,
+    names[0]!,
+    query,
+    control.signal,
+  );
+  runs.byKey.set(key, { control, promise });
+  void promise.then((result) => {
+    if (!control.signal.aborted) publish(context, key, names, result);
+  });
+}
+
+function publish(
+  context: RunContext,
+  key: string,
+  names: readonly string[],
+  result: QueryResult,
+): void {
+  const live = names.filter(
+    (name) => context.runs.byName.get(name)?.key === key,
+  );
+  if (live.length === 0) return;
+  context.setResults((prev) => {
+    const next = { ...prev };
+    let changed = false;
+    for (const name of live) {
+      if (!(name in prev)) continue;
+      next[name] = result;
+      changed = true;
+    }
+    return changed ? next : prev;
+  });
 }
 
 /** The page's blocks, `stale` ones reset to loading, the rest kept. */

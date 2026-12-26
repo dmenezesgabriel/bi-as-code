@@ -63,6 +63,42 @@ describe("<Histogram>", () => {
     expect(option.series.map((s) => s.name)).toEqual(["North", "South"]);
   });
 
+  it("bins in SQL on initial load for an aggregate-only block", async () => {
+    const db = new FakeDuckDb();
+    const binRows = [
+      {
+        lo: 0,
+        bin_width: 10,
+        bin_count: 2,
+        bin_index: 0,
+        frequency: 3n,
+      },
+      {
+        lo: 0,
+        bin_width: 10,
+        bin_count: 2,
+        bin_index: 1,
+        frequency: 2n,
+      },
+    ];
+    db.rowsWhen = (sql) => (sql.startsWith("with base as") ? binRows : null);
+    renderWithRegistry(
+      <Histogram data="order_amounts" value="amount" renderer="svg" />,
+      {
+        db,
+        blocks: [{ ...ORDER_AMOUNTS, aggregateOnly: true }],
+      },
+    );
+
+    const option = await appliedOption<AppliedOption>(document, 15000);
+    expect(option.series[0]?.data).toEqual([
+      [5, 3],
+      [15, 2],
+    ]);
+    expect(db.queries).toHaveLength(1);
+    expect(db.queries[0]?.sql).toMatch(/^with base as/);
+  });
+
   it("re-queries bin counts over the fence's full extent under a filter", async () => {
     const db = new FakeDuckDb();
     // One bin row per non-empty (bin, series) pair — never the raw rows.

@@ -98,6 +98,45 @@ describe("QueryRegistryProvider", () => {
     ]);
   });
 
+  it("runs identical (sql, params) blocks once and publishes the result to both", async () => {
+    const { db, resultsRef } = renderRegistry({
+      blocks: [
+        { name: "delays", sql: "select delay from flights" },
+        { name: "distance", sql: "select delay from flights" },
+      ],
+    });
+
+    await waitFor(() => {
+      expect(resultsRef.current.delays?.status).toBe("success");
+      expect(resultsRef.current.distance?.status).toBe("success");
+    });
+    expect(db.queries).toEqual([
+      { sql: "select delay from flights", params: [] },
+    ]);
+    expect(resultsRef.current.distance).toBe(resultsRef.current.delays);
+  });
+
+  it("skips raw-row queries the compiler marked aggregate-only", async () => {
+    const { db, resultsRef } = renderRegistry({
+      blocks: [
+        {
+          name: "delays",
+          sql: "select delay from flights",
+          aggregateOnly: true,
+        },
+        { name: "bounds", sql: "select distinct distance from flights" },
+      ],
+    });
+
+    await waitFor(() =>
+      expect(resultsRef.current.bounds?.status).toBe("success"),
+    );
+    expect(db.queries).toEqual([
+      { sql: "select distinct distance from flights", params: [] },
+    ]);
+    expect(resultsRef.current.delays).toEqual({ status: "loading" });
+  });
+
   it("registers the source-set only once across a StrictMode remount", async () => {
     const { db, resultsRef } = renderRegistry({
       strict: true,
