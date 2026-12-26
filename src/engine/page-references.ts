@@ -1,11 +1,19 @@
-import { compile, type CompileOptions } from "@mdx-js/mdx";
+import { createProcessor } from "@mdx-js/mdx";
 import type { Nodes, Root } from "mdast";
 import type { MdxJsxFlowElement, MdxJsxTextElement } from "mdast-util-mdx-jsx";
 import remarkGfm from "remark-gfm";
-import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import { remarkSpliceMdxEcho } from "./mdx-echo-fence.js";
 import { positionedPageFile } from "./page-frontmatter.js";
+
+// Parse-only: the reference collector reads the mdast tree; running MDX's
+// rehype, recma and JS emit stages only to throw the JS away is wasted work.
+// The echo-fence splice still runs, as in the page compiler, so references an
+// echo fence renders are collected at their page lines.
+const referenceProcessor = createProcessor({
+  format: "mdx",
+  remarkPlugins: [remarkGfm, remarkSpliceMdxEcho],
+});
 
 /** A link's `href` as written, and the page-file line it is written on. */
 export interface PageLink {
@@ -60,10 +68,13 @@ export async function pageReferences(
 ): Promise<PageReferences> {
   const collection = emptyCollection();
   try {
-    await compile(
-      positionedPageFile(markdown, filePath),
-      collectingOptions(collection),
-    );
+    const file = positionedPageFile(markdown, filePath);
+    const tree = referenceProcessor.parse(file) as Root;
+    // The MDX processor's types declare the run tree as estree's Program,
+    // while runtime passes the mdast Root through the remark phases.
+    type RunTree = Parameters<typeof referenceProcessor.run>[0];
+    await referenceProcessor.run(tree as unknown as RunTree, file);
+    visit(tree, (node: Nodes) => collectNode(node, collection));
   } catch (error) {
     // The MDX compiler throws a page's own errors as `VFileMessage`s, which
     // carry a `ruleId`; the page transform reports those at the page file,
@@ -83,24 +94,6 @@ function emptyCollection(): Collection {
     imageIdentifiers: new Set(),
   };
 }
-
-// The splice runs first, as in the page compiler, so references an echo
-// fence renders are collected at their page lines.
-function collectingOptions(collection: Collection): CompileOptions {
-  return {
-    format: "mdx",
-    remarkPlugins: [
-      remarkGfm,
-      remarkSpliceMdxEcho,
-      [remarkCollectReferences, collection],
-    ],
-  };
-}
-
-const remarkCollectReferences: Plugin<[Collection], Root> =
-  (collection) => (tree) => {
-    visit(tree, (node: Nodes) => collectNode(node, collection));
-  };
 
 function collectNode(node: Nodes, collection: Collection): void {
   const line = node.position?.start.line;

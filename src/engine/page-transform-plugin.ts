@@ -2,6 +2,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { compilePage } from "./compile-page.js";
+import {
+  componentSources,
+  type ComponentSource,
+} from "./component-contributions.js";
 import { diskComponentFiles } from "./disk-component-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
@@ -25,11 +29,26 @@ import type { CompiledPage, Includes } from "./types.js";
  * // in pagesPlugin: pageTransformPlugin(context)
  */
 export function pageTransformPlugin(context: ProjectContext): Plugin {
-  const { paths, getConfig, getTranslations } = context;
+  const { paths, getConfig, getTranslations, journal } = context;
   const queryFiles = diskQueryFiles(paths.root);
+  const componentFiles = diskComponentFiles(paths.root);
   const includes: Includes = {
     partials: diskPartialFiles(paths.root),
-    components: diskComponentFiles(paths.root),
+    components: componentFiles,
+  };
+  // One component index per build; the dev server reads fresh on every
+  // transform so an edited component is picked up.
+  let componentSourcesPromise: Promise<ComponentSource[]> | undefined;
+  const loadComponentSources = () => {
+    if (context.isDevServer()) {
+      journal.counts.componentSourcePasses += 1;
+      return componentSources(componentFiles);
+    }
+    if (componentSourcesPromise === undefined) {
+      journal.counts.componentSourcePasses += 1;
+      componentSourcesPromise = componentSources(componentFiles);
+    }
+    return componentSourcesPromise;
   };
   return {
     name: "biac:pages:transform",
@@ -37,8 +56,9 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
       if (!isPageFile(id, paths)) return;
       const file = pageFileOf(id, paths);
       const { sqlTables, brand } = await getConfig();
-      const compile = () =>
-        compilePage(
+      const compile = () => {
+        if (!context.isDevServer()) journal.counts.pageCompiles += 1;
+        return compilePage(
           code,
           file,
           sqlTables,
@@ -46,10 +66,12 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
           queryFiles,
           getTranslations,
           includes,
+          loadComponentSources,
         );
+      };
       const compiled = context.isDevServer()
         ? await compiledOrErrorModule(compile, file)
-        : await compile();
+        : await compileAndRecord(compile, file, context);
       // The page module inlines each query file's SQL rather than importing
       // it, so vite learns of the file here: an edit to it re-transforms
       // every page that read it and swaps them in place like a page edit.
@@ -68,6 +90,17 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
       return { code: compiled.code, map: null };
     },
   };
+}
+
+/** Compiles a page in a build and records its widget metadata for the export sweep. */
+async function compileAndRecord(
+  compile: () => Promise<CompiledPage>,
+  file: string,
+  context: ProjectContext,
+): Promise<CompiledPage> {
+  const compiled = await compile();
+  context.journal.recordCompiledPage(file, compiled);
+  return compiled;
 }
 
 /**

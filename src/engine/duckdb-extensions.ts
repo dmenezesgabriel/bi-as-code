@@ -111,6 +111,28 @@ export async function copyDuckDBExtensions(
   sourceDir: string = duckdbExtensionSourceDir(),
 ): Promise<void> {
   verifyDuckDBExtensionFiles(sourceDir);
+  await copyDuckDBExtensionFiles(outDir, sourceDir);
+}
+
+/**
+ * Copies an extension tree already verified in this build, skipping a second
+ * SHA-256 pass over the same bytes.
+ *
+ * @example
+ * verifyDuckDBExtensionFiles(source);
+ * await copyVerifiedDuckDBExtensions("/site/build", source);
+ */
+export async function copyVerifiedDuckDBExtensions(
+  outDir: string,
+  sourceDir: string,
+): Promise<void> {
+  await copyDuckDBExtensionFiles(outDir, sourceDir);
+}
+
+async function copyDuckDBExtensionFiles(
+  outDir: string,
+  sourceDir: string,
+): Promise<void> {
   const repositoryDir = join(outDir, duckdbExtensionRepositoryPath());
   for (const file of DUCKDB_EXTENSION_FILES) {
     const destination = join(repositoryDir, file.path);

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { discoverPages } from "./discover-pages.js";
-import { pageReferences } from "./page-references.js";
+import { pageReferences, type PageReferences } from "./page-references.js";
 import type { DiscoveredPageEntry } from "./types.js";
 
 // A scheme (`https:`, `mailto:`), a protocol-relative `//host`, or a
@@ -80,12 +80,37 @@ export async function brokenLinks(
  */
 export async function assertInternalLinksResolve(
   projectRoot: string,
+  pages: readonly DiscoveredPageEntry[] = discoverPages(projectRoot),
 ): Promise<void> {
-  const broken = await brokenLinks(projectRoot, discoverPages(projectRoot));
+  const broken = await brokenLinks(projectRoot, pages);
+  assertNoBrokenLinks(broken);
+}
+
+/** Throws the build's broken-link error for `broken`, doing nothing when empty. */
+export function assertNoBrokenLinks(
+  broken: readonly BrokenInternalLink[],
+): void {
   if (broken.length === 0) return;
   throw new Error(
     `${broken.length} broken internal link${broken.length === 1 ? "" : "s"} — each must name a page route:\n${broken.map(formatBrokenLink).join("\n")}`,
   );
+}
+
+/**
+ * The broken links among one page's already-parsed references.
+ *
+ * @example
+ * brokenLinksOfReferences("pages/a.md", { links: [], images: [] }, routes);
+ */
+export function brokenLinksOfReferences(
+  file: string,
+  references: Pick<PageReferences, "links">,
+  routes: ReadonlySet<string>,
+): BrokenInternalLink[] {
+  return references.links.flatMap(({ href, line }) => {
+    const reason = brokenLinkReason(href, routes);
+    return reason === undefined ? [] : [{ file, line, href, reason }];
+  });
 }
 
 function formatBrokenLink(link: BrokenInternalLink): string {
@@ -98,9 +123,6 @@ async function brokenLinksOfPage(
   routes: ReadonlySet<string>,
 ): Promise<BrokenInternalLink[]> {
   const markdown = await readFile(join(projectRoot, file), "utf8");
-  const { links } = await pageReferences(markdown, file);
-  return links.flatMap(({ href, line }) => {
-    const reason = brokenLinkReason(href, routes);
-    return reason === undefined ? [] : [{ file, line, href, reason }];
-  });
+  const references = await pageReferences(markdown, file);
+  return brokenLinksOfReferences(file, references, routes);
 }

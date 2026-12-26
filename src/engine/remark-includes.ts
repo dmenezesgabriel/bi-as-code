@@ -60,37 +60,43 @@ import type { Includes, QueryFiles } from "./types.js";
  *   remarkPlugins: [[remarkIncludes, { partials: diskPartialFiles(root), … }, read]],
  * }); // → the nodes of partials/note.md
  */
-export const remarkIncludes: Plugin<[Includes, string[], QueryFiles], Root> =
-  function (this: Processor, includes, read, queryFiles) {
-    return async (tree, file) => {
-      const components = await componentIndex(includes);
-      const context: SpliceContext = {
-        page: file,
-        processor: this,
-        read,
-        chain: [],
-        components,
-        pageTags: pageTagVocabulary([...components.keys()]),
-        boundTags: new Set(),
-        writtenTags: [],
-        ordinals: new Map(),
-        queries: [],
-      };
-      await spliceIncludes(tree, includes, context);
-      // Judged once every include is spliced: a name a fragment or a component
-      // body declares is a tag the page may write, wherever on the page it is.
-      assertKnownPageTags(context);
-      // A component attribute of type `query` may name a fence any include
-      // contributes, so it is judged once every include has been spliced.
-      await assertQueryAttributes(tree, queryFiles, context);
+export type ComponentSourceLoader = () => Promise<ComponentSource[]>;
+
+export const remarkIncludes: Plugin<
+  [Includes, string[], QueryFiles, ComponentSourceLoader?],
+  Root
+> = function (this: Processor, includes, read, queryFiles, loadComponents) {
+  return async (tree, file) => {
+    const components = await componentIndex(includes, loadComponents);
+    const context: SpliceContext = {
+      page: file,
+      processor: this,
+      read,
+      chain: [],
+      components,
+      pageTags: pageTagVocabulary([...components.keys()]),
+      boundTags: new Set(),
+      writtenTags: [],
+      ordinals: new Map(),
+      queries: [],
     };
+    await spliceIncludes(tree, includes, context);
+    // Judged once every include is spliced: a name a fragment or a component
+    // body declares is a tag the page may write, wherever on the page it is.
+    assertKnownPageTags(context);
+    // A component attribute of type `query` may name a fence any include
+    // contributes, so it is judged once every include has been spliced.
+    await assertQueryAttributes(tree, queryFiles, context);
   };
+};
 
 /** The components a page may call, keyed by the tag its file contributes. */
 async function componentIndex(
   includes: Includes,
+  loadComponents?: ComponentSourceLoader,
 ): Promise<ReadonlyMap<string, ComponentSource>> {
-  const sources = await componentSources(includes.components);
+  const sources = await (loadComponents?.() ??
+    componentSources(includes.components));
   return new Map(sources.map((source) => [source.name, source]));
 }
 

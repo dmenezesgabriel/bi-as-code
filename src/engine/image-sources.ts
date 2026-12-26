@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { isDataLoaderSource, listDataLoaderTargets } from "./data-loader.js";
 import { discoverPages } from "./discover-pages.js";
-import { pageReferences } from "./page-references.js";
+import { pageReferences, type PageReferences } from "./page-references.js";
 import { statFile } from "./stat-file.js";
-import type { DataLoaderInterpreters } from "./types.js";
+import type { DataLoaderInterpreters, DiscoveredPageEntry } from "./types.js";
 
 // A scheme (`https:`, `data:`), a protocol-relative `//host`, a `#anchor` /
 // `?query` alone, or an empty `src` names no file this project ships.
@@ -91,12 +91,11 @@ export interface BrokenImage {
 export async function brokenImages(
   projectRoot: string,
   interpreters: DataLoaderInterpreters,
+  pages: readonly DiscoveredPageEntry[] = discoverPages(projectRoot),
 ): Promise<BrokenImage[]> {
   const served = servedDataPaths(join(projectRoot, "data"), interpreters);
   const perPage = await Promise.all(
-    discoverPages(projectRoot).map(({ file }) =>
-      brokenImagesOfPage(projectRoot, file, served),
-    ),
+    pages.map(({ file }) => brokenImagesOfPage(projectRoot, file, served)),
   );
   return perPage.flat();
 }
@@ -113,12 +112,35 @@ export async function brokenImages(
 export async function assertImagesResolve(
   projectRoot: string,
   interpreters: DataLoaderInterpreters,
+  pages: readonly DiscoveredPageEntry[] = discoverPages(projectRoot),
 ): Promise<void> {
-  const broken = await brokenImages(projectRoot, interpreters);
+  const broken = await brokenImages(projectRoot, interpreters, pages);
+  assertNoBrokenImages(broken);
+}
+
+/** Throws the build's broken-image error for `broken`, doing nothing when empty. */
+export function assertNoBrokenImages(broken: readonly BrokenImage[]): void {
   if (broken.length === 0) return;
   throw new Error(
     `${broken.length} broken image${broken.length === 1 ? "" : "s"} — each must name a file biac serves:\n${broken.map(formatBrokenImage).join("\n")}`,
   );
+}
+
+/**
+ * The broken images among one page's already-parsed references.
+ *
+ * @example
+ * brokenImagesOfReferences("pages/a.md", { links: [], images: [] }, served);
+ */
+export function brokenImagesOfReferences(
+  file: string,
+  references: Pick<PageReferences, "images">,
+  served: ReadonlySet<string>,
+): BrokenImage[] {
+  return references.images.flatMap(({ src, line }) => {
+    const reason = brokenImageReason(src, served);
+    return reason === undefined ? [] : [{ file, line, src, reason }];
+  });
 }
 
 function formatBrokenImage(image: BrokenImage): string {
@@ -131,9 +153,6 @@ async function brokenImagesOfPage(
   served: ReadonlySet<string>,
 ): Promise<BrokenImage[]> {
   const markdown = await readFile(join(projectRoot, file), "utf8");
-  const { images } = await pageReferences(markdown, file);
-  return images.flatMap(({ src, line }) => {
-    const reason = brokenImageReason(src, served);
-    return reason === undefined ? [] : [{ file, line, src, reason }];
-  });
+  const references = await pageReferences(markdown, file);
+  return brokenImagesOfReferences(file, references, served);
 }

@@ -68,8 +68,9 @@ export function searchModuleSource(sets: SearchDocumentSets): string {
 export function projectSearchDocuments(
   projectRoot: string,
   resolved: ResolvedTranslations | undefined,
+  entries: readonly DiscoveredPageEntry[] = discoverPages(projectRoot),
 ): SearchDocumentSets {
-  const pages = discoverPages(projectRoot).flatMap((entry) => {
+  const pages = entries.flatMap((entry) => {
     const markdown = readPageSource(join(projectRoot, entry.file));
     if (markdown === undefined) return [];
     return searchablePage(entry, markdown) ?? [];

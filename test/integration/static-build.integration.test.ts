@@ -1,14 +1,18 @@
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   statSync,
+  symlinkSync,
   utimesSync,
 } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { build } from "@/cli/commands/build.js";
+import { createPagePipelineCounts } from "@/engine/page-pipeline-journal.js";
 import {
   cleanupProjects,
   makeTempProject,
@@ -43,6 +47,7 @@ const ENTRY_GZIP_BUDGET = 120_000;
 const INITIAL_JS_BUDGET = 1_950_000;
 const VENDOR_CHUNKS = ["echarts", "duckdb", "react-vendor", "ui-vendor"];
 const PARQUET_STUB = Buffer.from([0x50, 0x41, 0x52, 0x31, 0xde, 0xad]);
+const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 
 // The loader imports a helper beside it, and every run appends one line to
 // runs.log under the project root (its cwd) so a test can count runs.
@@ -366,6 +371,37 @@ describe("biac build", () => {
 
     expect(existsSync(join(outDir, "index.html"))).toBe(true);
     expect(existsSync(join(outDir, "data"))).toBe(false);
+  }, 120_000);
+
+  it("compiles each page once, shares one reference pass and one component read, and verifies extensions once", async () => {
+    const root = makeTempProject("biac-counts-");
+    writeProjectFile(root, "pages/index.md", "# Home\n");
+    writeProjectFile(root, "pages/two.md", "# Two\n");
+    writeProjectFile(
+      root,
+      "components/Note.md",
+      "---\ndescription: note\n---\n\nA note.\n",
+    );
+    writeProjectFile(root, "pages/three.md", "# Three\n\n<Note />\n");
+    const extensions = join(root, "node_modules/@biac");
+    mkdirSync(extensions, { recursive: true });
+    symlinkSync(
+      join(repoRoot, "node_modules/@biac/duckdb-extensions"),
+      join(extensions, "duckdb-extensions"),
+      "dir",
+    );
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const counts = createPagePipelineCounts();
+
+    await build([root], { counts });
+
+    expect(counts).toEqual({
+      pageCompiles: 3,
+      referencePasses: 3,
+      pageDiscoveries: 1,
+      componentSourcePasses: 1,
+      extensionVerifications: 1,
+    });
   }, 120_000);
 });
 

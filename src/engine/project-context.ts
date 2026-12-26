@@ -1,12 +1,21 @@
 import type { ResolvedConfig, DevEnvironment } from "vite";
 import { loadBiacConfig } from "./biac-config.js";
+import { discoverPages } from "./discover-pages.js";
 import {
   fileText,
   recheckAfterWatcherThrottle,
 } from "./missed-write-recheck.js";
+import {
+  createPagePipelineJournal,
+  type PagePipelineJournal,
+} from "./page-pipeline-journal.js";
 import { isPageFile, type ProjectPaths } from "./project-paths.js";
 import { loadProjectTranslations } from "./resolve-translations.js";
-import type { ProjectConfig, ResolvedTranslations } from "./types.js";
+import type {
+  DiscoveredPageEntry,
+  ProjectConfig,
+  ResolvedTranslations,
+} from "./types.js";
 import {
   RESOLVED_CONFIG_ID,
   RESOLVED_LANGUAGES_ID,
@@ -22,8 +31,11 @@ import {
  */
 export interface ProjectContext {
   readonly paths: ProjectPaths;
+  readonly journal: PagePipelineJournal;
   getConfig(): Promise<ProjectConfig>;
   getTranslations(): Promise<ResolvedTranslations>;
+  /** Pages under `pages/`, discovered once per build and fresh on each dev read. */
+  pages(): DiscoveredPageEntry[];
   isDevServer(): boolean;
   recordCommand(command: ResolvedConfig["command"]): void;
   servedManifest(): string | undefined;
@@ -40,13 +52,17 @@ export interface ProjectContext {
  * const context = projectContext(projectPaths("/site"));
  * await context.getConfig(); // parsed once, then served from the memo
  */
-export function projectContext(paths: ProjectPaths): ProjectContext {
+export function projectContext(
+  paths: ProjectPaths,
+  journal: PagePipelineJournal = createPagePipelineJournal(),
+): ProjectContext {
   // Resolving runs i18next over every language, so — like the config — the
   // result is memoized and dropped when the watcher reports an edit.
   let translationsPromise: Promise<ResolvedTranslations> | undefined;
   // `loadBiacConfig` re-evaluates the file through vite's module runner on
   // every call, so the resolved config is memoized for the same reason.
   let configPromise: Promise<ProjectConfig> | undefined;
+  let pagesMemo: DiscoveredPageEntry[] | undefined;
   let devServer = false;
   // The manifest last handed to vite — a page change that regenerates the
   // same source is content-only and must not invalidate it.
@@ -55,9 +71,21 @@ export function projectContext(paths: ProjectPaths): ProjectContext {
   const getConfig = () => (configPromise ??= loadBiacConfig(paths.root));
   const getTranslations = () =>
     (translationsPromise ??= loadProjectTranslations(paths.root));
+  const discoverCounted = () => {
+    journal.counts.pageDiscoveries += 1;
+    return discoverPages(paths.root);
+  };
+  // A build discovers once and every plugin shares that list; the dev server
+  // never memoizes it so a page created or removed mid-edit appears at once.
+  const pages = (): DiscoveredPageEntry[] => {
+    if (devServer) return discoverCounted();
+    if (pagesMemo === undefined) pagesMemo = discoverCounted();
+    return pagesMemo;
+  };
   const dropMemos = () => {
     configPromise = undefined;
     translationsPromise = undefined;
+    pagesMemo = undefined;
   };
 
   // A config edit changes index.html and every route, so the page reloads in
@@ -84,8 +112,10 @@ export function projectContext(paths: ProjectPaths): ProjectContext {
 
   return {
     paths,
+    journal,
     getConfig,
     getTranslations,
+    pages,
     isDevServer: () => devServer,
     recordCommand: (command) => {
       devServer = command === "serve";

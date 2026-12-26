@@ -4,6 +4,7 @@ import {
   specForWidget,
   tablesForBlocks,
   widgetEntrySource,
+  widgetExportsFromPages,
 } from "./widget-exports.js";
 import type { ExportedWidgetTag, SqlBlock, SqlTableMap } from "./types.js";
 
@@ -152,6 +153,63 @@ describe("specForWidget", () => {
     expect(
       specForWidget(tag, page, config.sqlTables, config.layout).cards,
     ).toBe(false);
+  });
+});
+
+describe("widgetExportsFromPages", () => {
+  const config = {
+    sqlTables: { orders: "data/orders.csv" },
+    layout: {
+      page_width: "article" as const,
+      cards: false,
+      table_of_contents: true,
+      table_of_contents_label: "On this page",
+    },
+  };
+
+  it("bakes one module per exported tag from already-compiled page metadata", () => {
+    const pages = [
+      {
+        file: "pages/a.md",
+        exportedWidgets: [
+          {
+            name: "chart",
+            widget: "BarChart",
+            props: { data: "q", x: "a", y: "b" },
+          },
+        ],
+        sqlBlocks: [block("q", "select * from orders")],
+        sqlTables: {},
+        layout: { cards: true },
+      },
+    ];
+
+    const modules = widgetExportsFromPages(pages, config);
+
+    expect(modules).toHaveLength(1);
+    expect(modules[0]!.name).toBe("chart");
+    expect(modules[0]!.spec.sqlBlocks).toEqual([
+      block("q", "select * from orders"),
+    ]);
+  });
+
+  it("rejects a name declared by two pages", () => {
+    const tag = {
+      name: "chart",
+      widget: "BarChart",
+      props: { data: "q", x: "a", y: "b" },
+    };
+    const pages = ["pages/a.md", "pages/b.md"].map((file) => ({
+      file,
+      exportedWidgets: [tag],
+      sqlBlocks: [block("q", "select 1")],
+      sqlTables: {},
+      layout: {},
+    }));
+
+    expect(() => widgetExportsFromPages(pages, config)).toThrow(
+      /declared in pages\/a\.md and pages\/b\.md/,
+    );
   });
 });
 

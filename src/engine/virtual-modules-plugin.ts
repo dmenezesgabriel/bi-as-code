@@ -72,7 +72,7 @@ export function virtualModulesPlugin(context: ProjectContext): Plugin {
         // as the language menu then offers nothing.
         const translations = await getTranslations().catch(() => undefined);
         return searchModuleSource(
-          projectSearchDocuments(paths.root, translations),
+          projectSearchDocuments(paths.root, translations, context.pages()),
         );
       }
       if (id !== RESOLVED_MANIFEST_ID) return;
@@ -82,6 +82,7 @@ export function virtualModulesPlugin(context: ProjectContext): Plugin {
         directories,
         paths.configFile,
         sqlTables,
+        context.pages(),
       );
       context.rememberManifest(source);
       return source;

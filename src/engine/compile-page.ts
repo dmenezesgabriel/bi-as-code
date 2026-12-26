@@ -22,7 +22,10 @@ import {
 } from "./page-translations.js";
 import { remarkSpliceMdxEcho } from "./mdx-echo-fence.js";
 import { NO_INCLUDES } from "./includes.js";
-import { remarkIncludes } from "./remark-includes.js";
+import {
+  remarkIncludes,
+  type ComponentSourceLoader,
+} from "./remark-includes.js";
 import { sourceOf } from "./source-tag.js";
 import { NO_QUERY_FILES, remarkQueryFiles } from "./query-files.js";
 import { remarkRejectReservedFilterIds } from "./reserved-filter-id.js";
@@ -89,6 +92,7 @@ export async function compilePage(
   loadTranslations: () => Promise<ResolvedTranslations> = async () =>
     NO_TRANSLATIONS,
   includes: Includes = NO_INCLUDES,
+  loadComponentSources?: ComponentSourceLoader,
 ): Promise<CompiledPage> {
   const file = positionedPageFile(markdown, filePath);
   const frontmatter = pageFrontmatter(file);
@@ -106,7 +110,13 @@ export async function compilePage(
     remarkPlugins: [
       remarkGfm,
       remarkSpliceMdxEcho,
-      [remarkIncludes, includes, readIncludes, queryFiles],
+      [
+        remarkIncludes,
+        includes,
+        readIncludes,
+        queryFiles,
+        loadComponentSources,
+      ],
       [remarkPageMetadata, metadata],
       [remarkQueryFiles, queryFiles, metadata.sqlBlocks],
       [remarkWidgetExports, metadata],

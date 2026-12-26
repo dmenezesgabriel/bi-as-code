@@ -4,10 +4,14 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { build as viteBuild } from "vite";
 import { loadBiacConfig } from "../../engine/biac-config.js";
+import {
+  createPagePipelineJournal,
+  type PagePipelineCounts,
+} from "../../engine/page-pipeline-journal.js";
 import { pagesPlugin } from "../../engine/pages-plugin.js";
 import {
   widgetEntrySource,
-  widgetExports,
+  widgetExportsFromPages,
   type ExportedWidgetModule,
 } from "../../engine/widget-exports.js";
 import { resolveProjectRoot, WEB_CONFIG } from "./web-project.js";
@@ -15,6 +19,14 @@ import { resolveProjectRoot, WEB_CONFIG } from "./web-project.js";
 export interface BuildOptions {
   /** Directory containing `pages/`; defaults to the current directory. */
   projectRoot: string;
+}
+
+export interface BuildRunOptions {
+  /**
+   * Counters for one build's page pipeline passes. Tests pass a fresh block
+   * to assert each page compiles once and references are parsed once.
+   */
+  readonly counts?: PagePipelineCounts;
 }
 
 /**
@@ -69,7 +81,10 @@ export function parseBuildArgs(args: string[]): BuildOptions {
  * @example
  * // in main.ts: case "build": await build(["site"]);
  */
-export async function build(args: string[]): Promise<void> {
+export async function build(
+  args: string[],
+  runOptions: BuildRunOptions = {},
+): Promise<void> {
   const { projectRoot } = parseBuildArgs(args);
   const outDir = join(projectRoot, "build");
   // The SPA build compiles every page first: a page that fails — an invalid
@@ -81,12 +96,13 @@ export async function build(args: string[]): Promise<void> {
   // prepends it to every asset URL in index.html and bakes it as
   // import.meta.env.BASE_URL. `biac dev` stays at "/" — the prefix only
   // exists on a static host.
-  const { base } = await loadBiacConfig(projectRoot);
+  const config = await loadBiacConfig(projectRoot);
+  const journal = createPagePipelineJournal(runOptions.counts);
   await productionBuild(async () => {
     await viteBuild({
       configFile: WEB_CONFIG,
-      base,
-      plugins: [...pagesPlugin(projectRoot)],
+      base: config.base,
+      plugins: [...pagesPlugin(projectRoot, journal)],
       build: {
         outDir,
         emptyOutDir: true,
@@ -95,7 +111,10 @@ export async function build(args: string[]): Promise<void> {
         },
       },
     });
-    const modules = await widgetExports(projectRoot);
+    const modules = widgetExportsFromPages(
+      journal.compiledPages.values(),
+      config,
+    );
     if (modules.length > 0) await buildWidgetModules(modules, outDir);
     console.log(`biac build — wrote ${outDir}`);
     for (const module of modules) {
@@ -131,8 +150,9 @@ async function productionBuild(run: () => Promise<void>): Promise<void> {
 /**
  * The library-mode build emitting one module per export beside the SPA.
  * `emptyOutDir: false` keeps the SPA's output; the duckdb wasm and worker
- * assets re-emit into `build/assets/` under their content hash — the SPA's
- * own copies, byte-identical, not a second 33 MB. `base: ""` is vite's
+ * imports resolve to the SPA's already-emitted files, so the 74 MB is not
+ * read, hashed and written a second time (ADR-0039). The chart registration
+ * is swapped for the exportable families' slim one. `base: ""` is vite's
  * relative-base build: every asset URL in the module becomes
  * `new URL("<relative-to-the-module>", import.meta.url).href`, so it resolves
  * against the publishing origin (wherever the module is served from), never

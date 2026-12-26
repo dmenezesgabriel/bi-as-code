@@ -59,8 +59,11 @@ export function reservedRouteErrors(
  * // in pagesPlugin's buildStart, build only
  * assertRoutesBuildable(root);
  */
-export function assertRoutesBuildable(projectRoot: string): void {
-  const [error] = reservedRouteErrors(discoverPages(projectRoot));
+export function assertRoutesBuildable(
+  projectRoot: string,
+  pages: readonly DiscoveredPageEntry[] = discoverPages(projectRoot),
+): void {
+  const [error] = reservedRouteErrors(pages);
   if (error !== undefined) throw new Error(error.message);
 }
 
@@ -88,10 +91,11 @@ export function assertRoutesBuildable(projectRoot: string): void {
 export async function copyShellToRoutes(
   outDir: string,
   projectRoot: string,
+  pages: readonly DiscoveredPageEntry[] = discoverPages(projectRoot),
 ): Promise<void> {
   const shell = await readShell(outDir);
   await writeFile(join(outDir, "404.html"), shell);
-  for (const entry of discoverPages(projectRoot)) {
+  for (const entry of pages) {
     if (entry.route === "/") continue;
     const target = join(
       outDir,

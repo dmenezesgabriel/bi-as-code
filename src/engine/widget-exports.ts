@@ -6,13 +6,14 @@ import { diskComponentFiles } from "./disk-component-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
 import { discoverPages } from "./discover-pages.js";
+import type { CompiledWidgetPage } from "./page-pipeline-journal.js";
 import { loadProjectTranslations } from "./resolve-translations.js";
 import { TEMPLATE_TOKEN } from "./query-files.js";
 import type {
-  CompiledPage,
   ExportedWidgetTag,
   Includes,
   PageLayout,
+  ProjectConfig,
   SqlBlock,
   SqlTableMap,
 } from "./types.js";
@@ -101,10 +102,27 @@ export async function widgetExports(
       ),
     })),
   );
-  const modules = compiled.flatMap(({ file, page }) =>
+  return widgetExportsFromPages(
+    compiled.map(({ file, page }) => ({ file, ...page })),
+    config,
+  );
+}
+
+/**
+ * Every exported widget module from page metadata already compiled by the
+ * SPA build, without recompiling a page.
+ *
+ * @example
+ * widgetExportsFromPages(journal.compiledPages.values(), config);
+ */
+export function widgetExportsFromPages(
+  pages: Iterable<CompiledWidgetPage>,
+  config: Pick<ProjectConfig, "sqlTables" | "layout">,
+): ExportedWidgetModule[] {
+  const modules = [...pages].flatMap((page) =>
     page.exportedWidgets.map((tag) => ({
       name: tag.name,
-      file,
+      file: page.file,
       spec: specForWidget(tag, page, config.sqlTables, config.layout),
     })),
   );
@@ -181,7 +199,11 @@ function escapeRegExp(name: string): string {
  */
 export function specForWidget(
   tag: ExportedWidgetTag,
-  page: Pick<CompiledPage, "sqlBlocks" | "sqlTables" | "layout">,
+  page: {
+    readonly sqlBlocks: readonly SqlBlock[];
+    readonly sqlTables: SqlTableMap;
+    readonly layout: PageLayout;
+  },
   configTables: SqlTableMap,
   configLayout: Required<PageLayout>,
 ): BakedWidgetSpec {

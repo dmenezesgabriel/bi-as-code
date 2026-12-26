@@ -109,8 +109,8 @@ export function checkedManifestSource(
   directories: DirectoryTitles,
   configFile: string,
   projectTables: SqlTableMap = {},
+  entries: DiscoveredPageEntry[] = discoverPages(root),
 ): string {
-  const entries = discoverPages(root);
   try {
     checkDirectoryTitles(directories, entries);
   } catch (error) {
