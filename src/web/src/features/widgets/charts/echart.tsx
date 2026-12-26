@@ -196,6 +196,13 @@ export function EChart({
         return;
       }
       if (chart.isDisposed()) return;
+      // ResizeObserver reports the initial box right after mount; the chart
+      // was just sized to it, so a same-size report needs no second layout.
+      if (
+        chart.getWidth() === el.clientWidth &&
+        chart.getHeight() === el.clientHeight
+      )
+        return;
       refitChart(chart);
     });
     observer.observe(el);

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
+import { BrandCssProvider } from "../widgets/charts/brand-css";
 
 type PageBrandStyleProps = {
   /** The page's front-matter `brand:` stylesheet; empty when it sets none. */
@@ -28,7 +29,7 @@ export function PageBrandStyle({ css, children }: PageBrandStyleProps) {
   return (
     <>
       {css !== "" && <style>{css}</style>}
-      {committed && children}
+      {committed && <BrandCssProvider css={css}>{children}</BrandCssProvider>}
     </>
   );
 }

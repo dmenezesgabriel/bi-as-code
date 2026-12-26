@@ -455,6 +455,26 @@ describe("<EChart>", () => {
     expect(el.querySelector("svg")).not.toBeNull();
   });
 
+  it("skips a same-size ResizeObserver report after mount and refits a real resize", async () => {
+    const roCallbacks = stubResizeObserver();
+    let width = 640;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
+      () => width,
+    );
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(260);
+    const { container } = render(<EChart option={OPTION} renderer="svg" />);
+    const el = host(container);
+    const chart = await waitFor(() => instanceOf(el));
+    const resize = vi.spyOn(chart, "resize");
+
+    roCallbacks.forEach((cb) => cb([], {} as ResizeObserver));
+    expect(resize).not.toHaveBeenCalled();
+
+    width = 800;
+    roCallbacks.forEach((cb) => cb([], {} as ResizeObserver));
+    expect(resize).toHaveBeenCalledTimes(1);
+  });
+
   it("fits pinned time-axis labels to the host's width on init and resize", async () => {
     const roCallbacks = hideLayoutUntilRevealed();
     const { container } = render(

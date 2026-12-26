@@ -12,6 +12,7 @@ import { PrintModeProvider, usePrintMode } from "../../chrome/print-mode";
 import { ThemeModeProvider } from "../../chrome/theme-mode";
 import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { tailwindFontStacks } from "../../../../tailwind-font-stacks";
+import { BrandCssProvider } from "./brand-css";
 import { useChartTokens } from "./use-chart-tokens";
 
 // Tailwind's `--font-sans`, which `--body-font` resolves to by default. jsdom
@@ -79,6 +80,51 @@ function PaperProbe() {
     </>
   );
 }
+
+/** A brand wrapper whose CSS a test can change between renders. */
+function brandWrapper(brand: { css: string }) {
+  return function Wrapper({ children }: { children: ReactNode }): ReactNode {
+    return (
+      <BrandCssProvider css={brand.css}>
+        <ThemeModeProvider mode="light">{children}</ThemeModeProvider>
+      </BrandCssProvider>
+    );
+  };
+}
+
+describe("useChartTokens cache", () => {
+  it("probes the stylesheet once for every chart on the same mode and brand", () => {
+    const brand = { css: ":root { --cache-probe: #000; } /* chart-cache-1 */" };
+    const probe = vi.spyOn(window, "getComputedStyle");
+
+    const first = renderHook(() => useChartTokens(), {
+      wrapper: brandWrapper(brand),
+    });
+    const second = renderHook(() => useChartTokens(), {
+      wrapper: brandWrapper(brand),
+    });
+
+    expect(second.result.current).toBe(first.result.current);
+    expect(probe).toHaveBeenCalledTimes(1);
+    probe.mockRestore();
+  });
+
+  it("probes again when the page brand changes", () => {
+    const brand = { css: ":root { --cache-probe: #111; } /* chart-cache-2 */" };
+    const probe = vi.spyOn(window, "getComputedStyle");
+    const { result, rerender } = renderHook(() => useChartTokens(), {
+      wrapper: brandWrapper(brand),
+    });
+    const first = result.current;
+
+    brand.css = ":root { --cache-probe: #222; } /* chart-cache-3 */";
+    rerender();
+
+    expect(result.current).not.toBe(first);
+    expect(probe).toHaveBeenCalledTimes(2);
+    probe.mockRestore();
+  });
+});
 
 describe("useChartTokens on paper", () => {
   it("reads the light set for the paper copy whatever the reader's mode", async () => {
