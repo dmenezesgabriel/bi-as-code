@@ -47,7 +47,21 @@ export function writeProjectFiles(
 
 /** Removes every root made by {@link makeTempProject} since the last cleanup. */
 export function cleanupProjects(): void {
-  while (created.length > 0) {
-    rmSync(created.pop()!, { recursive: true, force: true });
+  cleanupProjectsExcept(new Set());
+}
+
+/**
+ * Removes every root made by {@link makeTempProject} since the last cleanup,
+ * keeping the roots listed in `keep` for the rest of the suite.
+ *
+ * @example
+ * cleanupProjectsExcept(new Set([sharedRoot]));
+ */
+export function cleanupProjectsExcept(keep: ReadonlySet<string>): void {
+  for (let index = created.length - 1; index >= 0; index -= 1) {
+    const root = created[index]!;
+    if (keep.has(root)) continue;
+    created.splice(index, 1);
+    rmSync(root, { recursive: true, force: true });
   }
 }

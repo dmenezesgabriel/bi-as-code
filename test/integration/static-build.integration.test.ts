@@ -10,11 +10,12 @@ import {
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { build } from "@/cli/commands/build.js";
 import { createPagePipelineCounts } from "@/engine/page-pipeline-journal.js";
 import {
   cleanupProjects,
+  cleanupProjectsExcept,
   makeTempProject,
   writeProjectFile,
 } from "../lib/temp-project.js";
@@ -47,7 +48,6 @@ const ENTRY_GZIP_BUDGET = 120_000;
 const INITIAL_JS_BUDGET = 1_950_000;
 const VENDOR_CHUNKS = ["echarts", "duckdb", "react-vendor", "ui-vendor"];
 const PARQUET_STUB = Buffer.from([0x50, 0x41, 0x52, 0x31, 0xde, 0xad]);
-const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 
 // The loader imports a helper beside it, and every run appends one line to
 // runs.log under the project root (its cwd) so a test can count runs.
@@ -60,8 +60,15 @@ appendFileSync("runs.log", "run\\n");
 process.stdout.write(rows);
 `;
 
+const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+const sharedRoots = new Set<string>();
+
 afterEach(() => {
   vi.restoreAllMocks();
+  cleanupProjectsExcept(sharedRoots);
+});
+
+afterAll(() => {
   cleanupProjects();
 });
 
@@ -109,6 +116,17 @@ async function buildFailure(root: string): Promise<unknown> {
   throw new Error(`build(${root}) resolved; expected it to reject`);
 }
 
+// Read-only assertions over the default marker project share one build.
+let sharedMarkerRoot: string | undefined;
+async function sharedMarkerBuild(): Promise<string> {
+  if (sharedMarkerRoot === undefined) {
+    const root = markerProject();
+    sharedRoots.add(root);
+    sharedMarkerRoot = await buildInto(root);
+  }
+  return sharedMarkerRoot;
+}
+
 describe("biac build", () => {
   it("writes the SPA shell and compiled page chunks to <project>/build", async () => {
     // Out of site search, whose chunk would carry the marker too: this
@@ -128,8 +146,7 @@ describe("biac build", () => {
   }, 120_000);
 
   it("keeps the entry chunk within its budget and the heavy libraries in their own chunks", async () => {
-    const root = markerProject();
-    const outDir = await buildInto(root);
+    const outDir = await sharedMarkerBuild();
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     const entry = /src="\/assets\/(index-[^"]+\.js)"/.exec(html)?.[1];
     expect(entry).toBeDefined();
@@ -169,8 +186,7 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships no effect runtime — the browser's data port is promises", async () => {
-    const root = markerProject();
-    const outDir = await buildInto(root);
+    const outDir = await sharedMarkerBuild();
     // Effect's dist carries its module ids as strings; one in an emitted
     // chunk means the runtime the SPA dropped is back in the browser.
     expect(assetsContaining(outDir, "effect/Effect")).toEqual([]);
@@ -220,19 +236,18 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships no page editor and no page-source client", async () => {
-    const root = markerProject();
     // The editor and its write path exist only under `biac dev`: a static
     // host has no endpoint to save to, so neither CodeMirror's bytes nor
     // the endpoint's URL may reach the output. vitest runs with
     // NODE_ENV=test, so this build has `import.meta.env.DEV` true — the
     // exclusion must not depend on it.
-    const outDir = await buildInto(root);
+    const outDir = await sharedMarkerBuild();
     expect(buildFilesContaining(outDir, "codemirror")).toEqual([]);
     expect(buildFilesContaining(outDir, "/__biac/page-source/")).toEqual([]);
   }, 120_000);
 
   it("ships no agent bridge or run_query handler", async () => {
-    const outDir = await buildInto(markerProject());
+    const outDir = await sharedMarkerBuild();
     for (const needle of [
       "Unknown agent bridge method",
       "biac:agent-request",

@@ -47,6 +47,17 @@ function expectBuildSucceeds(root: string): void {
   expect(existsSync(join(root, "build", "index.html"))).toBe(true);
 }
 
+// The two-fonts/paper/font-stack assertions read one plain project's output.
+let sharedPlainRoot: string | undefined;
+function sharedPlainBuild(): string {
+  if (sharedPlainRoot === undefined) {
+    sharedPlainRoot = makeTempProject("biac-e2e-build-plain-");
+    writeProjectFile(sharedPlainRoot, "pages/index.md", "# Plain\n");
+    expectBuildSucceeds(sharedPlainRoot);
+  }
+  return sharedPlainRoot;
+}
+
 /** Every file under `build/` whose text contains `text`, as paths from it. */
 function carriersOf(build: string, text: string): string[] {
   return readdirSync(build, { recursive: true, encoding: "utf8" }).filter(
@@ -112,15 +123,11 @@ describe("biac build", () => {
 
   it("exits 1 naming a broken internal link's page line and target, then builds once it is removed", () => {
     const root = makeTempProject("biac-e2e-build-broken-link-");
-    copyShippedProject(root);
+    writeProjectFile(root, "pages/index.md", "# Home\n");
     const indexFile = join(root, "pages", "index.md");
-    const shipped = readFileSync(indexFile, "utf8");
-    const brokenLine = shipped.split("\n").length;
-    writeProjectFile(
-      root,
-      "pages/index.md",
-      `${shipped}[gone](/no-such-page)\n`,
-    );
+    const page = readFileSync(indexFile, "utf8");
+    const brokenLine = page.split("\n").length;
+    writeProjectFile(root, "pages/index.md", `${page}[gone](/no-such-page)\n`);
 
     const run = spawnSync(process.execPath, [biac, "build", root], {
       encoding: "utf8",
@@ -131,20 +138,20 @@ describe("biac build", () => {
       `pages/index.md:${brokenLine} → /no-such-page (no page serves this route)`,
     );
     expect(existsSync(join(root, "build"))).toBe(false);
-    writeProjectFile(root, "pages/index.md", shipped);
+    writeProjectFile(root, "pages/index.md", page);
     expectBuildSucceeds(root);
   }, 240_000);
 
   it("exits 1 naming a broken image's page line and path, then builds once its file exists", () => {
     const root = makeTempProject("biac-e2e-build-broken-image-");
-    copyShippedProject(root);
+    writeProjectFile(root, "pages/index.md", "# Home\n");
     const indexFile = join(root, "pages", "index.md");
-    const shipped = readFileSync(indexFile, "utf8");
-    const brokenLine = shipped.split("\n").length;
+    const page = readFileSync(indexFile, "utf8");
+    const brokenLine = page.split("\n").length;
     writeProjectFile(
       root,
       "pages/index.md",
-      `${shipped}![gone](/data/gone.png)\n`,
+      `${page}![gone](/data/gone.png)\n`,
     );
 
     const run = spawnSync(process.execPath, [biac, "build", root], {
@@ -183,10 +190,7 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships every font stack a brand can name in the built stylesheet", () => {
-    const root = makeTempProject("biac-e2e-build-font-stacks-");
-    writeProjectFile(root, "pages/index.md", "# Plain\n");
-
-    execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
+    const root = sharedPlainBuild();
 
     const assets = join(root, "build", "assets");
     const css = builtCss(assets);
@@ -196,10 +200,7 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships the paper rules the print tests rely on in the built stylesheet", () => {
-    const root = makeTempProject("biac-e2e-build-paper-");
-    writeProjectFile(root, "pages/index.md", "# Plain\n");
-
-    expectBuildSucceeds(root);
+    const root = sharedPlainBuild();
 
     const assets = join(root, "build", "assets");
     const css = builtCss(assets);
@@ -214,10 +215,7 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships the two self-hosted Geist faces as files the stylesheet names", () => {
-    const root = makeTempProject("biac-e2e-build-fonts-");
-    writeProjectFile(root, "pages/index.md", "# Plain\n");
-
-    execFileSync(process.execPath, [biac, "build", root], { encoding: "utf8" });
+    const root = sharedPlainBuild();
 
     const assets = join(root, "build", "assets");
     const names = readdirSync(assets);
