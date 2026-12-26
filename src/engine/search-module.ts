@@ -68,14 +68,87 @@ export function searchModuleSource(sets: SearchDocumentSets): string {
 export function projectSearchDocuments(
   projectRoot: string,
   resolved: ResolvedTranslations | undefined,
-  entries: readonly DiscoveredPageEntry[] = discoverPages(projectRoot),
+  cache: SearchDocumentsCache = createSearchDocumentsCache(),
+  entries?: readonly DiscoveredPageEntry[],
 ): SearchDocumentSets {
-  const pages = entries.flatMap((entry) => {
-    const markdown = readPageSource(join(projectRoot, entry.file));
-    if (markdown === undefined) return [];
-    return searchablePage(entry, markdown) ?? [];
-  });
-  return searchDocumentSets(pages, resolved);
+  return cache.search(projectRoot, resolved, entries);
+}
+
+interface CachedPage {
+  readonly markdown: string;
+  readonly page: SearchablePage | undefined;
+}
+
+/** A per-project page → parsed search fields memo for dev re-indexing. */
+export interface SearchDocumentsCache {
+  search(
+    projectRoot: string,
+    resolved: ResolvedTranslations | undefined,
+    entries?: readonly DiscoveredPageEntry[],
+  ): SearchDocumentSets;
+}
+
+/**
+ * Search documents with each page's prose parsed once and reused until its
+ * markdown changes; a page edit re-parses only that page.
+ *
+ * @example
+ * const cache = createSearchDocumentsCache();
+ * projectSearchDocuments(root, undefined, cache);
+ * projectSearchDocuments(root, undefined, cache); // no page parsed again
+ */
+export function createSearchDocumentsCache(
+  readProse: (body: string) => PageProse = bodyProse,
+): SearchDocumentsCache {
+  const byProject = new Map<string, Map<string, CachedPage>>();
+  return {
+    search(projectRoot, resolved, entries) {
+      const cache = projectCache(byProject, projectRoot);
+      const seen = new Set<string>();
+      const discovered = entries ?? discoverPages(projectRoot);
+      const pages = discovered.flatMap((entry) => {
+        const path = join(projectRoot, entry.file);
+        seen.add(path);
+        const markdown = readPageSource(path);
+        if (markdown === undefined) return [];
+        const page = cachedSearchablePage(
+          cache,
+          path,
+          entry,
+          markdown,
+          readProse,
+        );
+        return page ? [page] : [];
+      });
+      for (const path of cache.keys()) if (!seen.has(path)) cache.delete(path);
+      return searchDocumentSets(pages, resolved);
+    },
+  };
+}
+
+function projectCache(
+  byProject: Map<string, Map<string, CachedPage>>,
+  projectRoot: string,
+): Map<string, CachedPage> {
+  const existing = byProject.get(projectRoot);
+  if (existing) return existing;
+  const cache = new Map<string, CachedPage>();
+  byProject.set(projectRoot, cache);
+  return cache;
+}
+
+function cachedSearchablePage(
+  cache: Map<string, CachedPage>,
+  path: string,
+  entry: DiscoveredPageEntry,
+  markdown: string,
+  readProse: (body: string) => PageProse,
+): SearchablePage | undefined {
+  const cached = cache.get(path);
+  if (cached?.markdown === markdown) return cached.page;
+  const page = searchablePage(entry, markdown, readProse);
+  cache.set(path, { markdown, page });
+  return page;
 }
 
 /**
@@ -115,12 +188,13 @@ export function searchDocumentSets(
 export function searchablePage(
   entry: DiscoveredPageEntry,
   markdown: string,
+  readProse: (body: string) => PageProse = bodyProse,
 ): SearchablePage | undefined {
   const file = new VFile({ path: entry.file, value: markdown });
   parseFrontmatterBlock(file, { strip: true });
   const { indexed, keywords } = pageSearchFields(pageFrontmatter(file));
   if (!indexed) return;
-  const prose = bodyProse(String(file.value));
+  const prose = readProse(String(file.value));
   return { id: entry.route, title: pageNavName(entry), keywords, prose };
 }
 

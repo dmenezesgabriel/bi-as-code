@@ -25,15 +25,16 @@ export type PageProse = readonly (string | { readonly key: string })[];
  * pageProse("# {$translations.title}\n\nWeekly.\n");
  * // → [{ key: "title" }, "Weekly."]
  */
+const proseProcessor = createProcessor({
+  format: "mdx",
+  remarkPlugins: [remarkGfm],
+});
+
 export function pageProse(body: string): PageProse {
   // Parse only: remark-gfm's syntax (tables) applies while parsing, and
   // running the pipeline would turn the tree into JavaScript.
-  const processor = createProcessor({
-    format: "mdx",
-    remarkPlugins: [remarkGfm],
-  });
   const prose: (string | { key: string })[] = [];
-  visit(processor.parse(body), (node: Nodes) => {
+  visit(proseProcessor.parse(body), (node: Nodes) => {
     if (node.type === "code" || readsData(node)) return SKIP;
     const segment = proseSegment(node);
     if (segment) prose.push(segment);
