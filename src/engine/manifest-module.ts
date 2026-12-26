@@ -3,10 +3,13 @@ import { jsLiteral } from "./js-literal.js";
 import { checkDirectoryTitles } from "./directory-titles.js";
 import { discoverPages } from "./discover-pages.js";
 import { buildNavTree } from "./nav-tree.js";
+import { pageSqlBlocks } from "./page-sql-blocks.js";
+import { tablesForBlocks } from "./tables-for-blocks.js";
 import type {
   ProjectConfig,
   DirectoryTitles,
   DiscoveredPageEntry,
+  SqlBlock,
   SqlTableMap,
 } from "./types.js";
 
@@ -32,11 +35,12 @@ export function manifestModuleSource(
   entries: DiscoveredPageEntry[],
   directories: DirectoryTitles,
   projectTables: SqlTableMap = {},
+  pageBlocks: ReadonlyMap<string, readonly SqlBlock[]> = new Map(),
 ): string {
   return [
     "const hotPageModules = new Map();",
     "const pageUpdateListeners = new Set();",
-    `export const pages = [\n${entries.map((entry) => entryRow(entry, projectTables)).join(",\n")}\n];`,
+    `export const pages = [\n${entries.map((entry) => entryRow(entry, projectTables, pageBlocks)).join(",\n")}\n];`,
     `export const navTree = ${jsLiteral(buildNavTree(entries, directories))};`,
     "export function subscribePageUpdates(listener) {",
     "  pageUpdateListeners.add(listener);",
@@ -47,16 +51,21 @@ export function manifestModuleSource(
 }
 
 /**
- * One manifest row. `sqlTables` is the page's own sources plus the
- * project's — a route loader starts the DuckDB worker for a page that has
- * tables before its module has even loaded.
+ * One manifest row. `sqlTables` is only the project/page tables the page's
+ * own blocks name, so a route loader starts the DuckDB worker only when the
+ * page actually queries data — a prose page carries no tables at all.
  */
 function entryRow(
   entry: DiscoveredPageEntry,
   projectTables: SqlTableMap,
+  pageBlocks: ReadonlyMap<string, readonly SqlBlock[]>,
 ): string {
   const file = jsLiteral(entry.file);
-  const tables = { ...entry.sqlTables, ...projectTables };
+  const blocks = pageBlocks.get(entry.file) ?? [];
+  const tables = tablesForBlocks(blocks, {
+    ...entry.sqlTables,
+    ...projectTables,
+  });
   const fields = [
     `route: ${jsLiteral(entry.route)}`,
     `file: ${file}`,
@@ -118,7 +127,10 @@ export function checkedManifestSource(
       throw locatedError(error, configFile);
     throw error;
   }
-  return manifestModuleSource(entries, directories, projectTables);
+  const pageBlocks = new Map(
+    entries.map((entry) => [entry.file, pageSqlBlocks(root, entry.file)]),
+  );
+  return manifestModuleSource(entries, directories, projectTables, pageBlocks);
 }
 
 /**
@@ -139,8 +151,12 @@ export async function manifestChanged(
 ): Promise<boolean> {
   try {
     const { directories, sqlTables } = await getConfig();
+    const entries = discoverPages(root);
+    const pageBlocks = new Map(
+      entries.map((entry) => [entry.file, pageSqlBlocks(root, entry.file)]),
+    );
     return (
-      manifestModuleSource(discoverPages(root), directories, sqlTables) !==
+      manifestModuleSource(entries, directories, sqlTables, pageBlocks) !==
       servedManifest
     );
   } catch {

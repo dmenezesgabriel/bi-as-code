@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadBiacConfig } from "./biac-config.js";
 import { compilePage } from "./compile-page.js";
+import { tablesForBlocks } from "./tables-for-blocks.js";
 import { diskComponentFiles } from "./disk-component-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
@@ -173,27 +174,7 @@ function blockTokens(sql: string): string[] {
     );
 }
 
-/**
- * The tables the closure's SQL names, word-bounded — `orders` does not match
- * inside `orders_x`. A name appearing in a string literal is a harmless
- * false positive: one extra ranged read against a file the viewer may fetch
- * anyway (ADR-0005).
- */
-export function tablesForBlocks(
-  blocks: readonly SqlBlock[],
-  tables: SqlTableMap,
-): SqlTableMap {
-  const sql = blocks.map((block) => block.sql).join("\n");
-  return Object.fromEntries(
-    Object.entries(tables).filter(([name]) =>
-      new RegExp(`\\b${escapeRegExp(name)}\\b`).test(sql),
-    ),
-  );
-}
-
-function escapeRegExp(name: string): string {
-  return name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+export { tablesForBlocks } from "./tables-for-blocks.js";
 
 /**
  * The baked spec for one swept tag: the closure as `sqlBlocks`, the merged

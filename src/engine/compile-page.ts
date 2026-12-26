@@ -32,6 +32,7 @@ import { remarkRejectReservedFilterIds } from "./reserved-filter-id.js";
 import { remarkRejectUnknownSearchMethod } from "./search-method.js";
 import { assertPageBlockName, parseSqlFenceMeta } from "./sql-fence-meta.js";
 import { assertNoSqlTableCollision, sqlTableMap } from "./sql-frontmatter.js";
+import { tablesForBlocks } from "./tables-for-blocks.js";
 import { NO_TRANSLATIONS } from "./resolve-translations.js";
 import type {
   BrandTheme,
@@ -139,6 +140,12 @@ export async function compilePage(
     title: resolveTitle(frontmatter, metadata.firstHeading),
     sqlBlocks: metadata.sqlBlocks,
     sqlTables,
+    // Only the project/page tables this page's blocks name: an unused
+    // project table must not be read, registered, or warm DuckDB.
+    resolvedSqlTables: tablesForBlocks(metadata.sqlBlocks, {
+      ...configTables,
+      ...sqlTables,
+    }),
     exportedWidgets: metadata.exportedWidgets,
     includedFiles: readIncludes,
     layout: pageLayout(frontmatter, location),
@@ -222,6 +229,7 @@ function metadataExports(
     `export const title = ${jsLiteral(page.title)};`,
     `export const sqlBlocks = ${jsLiteral(page.sqlBlocks)};`,
     `export const sqlTables = ${jsLiteral(page.sqlTables)};`,
+    `export const resolvedSqlTables = ${jsLiteral(page.resolvedSqlTables)};`,
     `export const layout = ${jsLiteral(page.layout)};`,
     `export const brandCss = ${jsLiteral(page.brandCss)};`,
   ].join("\n");

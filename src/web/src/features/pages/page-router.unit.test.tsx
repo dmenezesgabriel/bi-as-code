@@ -270,7 +270,7 @@ describe("buildPageRouter", () => {
     expect(document.querySelectorAll("aside, header")).toHaveLength(0);
   });
 
-  it("registers the config's project-wide sql tables on the page's registry", async () => {
+  it("registers only the resolved tables a compiled page's blocks name", async () => {
     const db = new FakeDuckDb();
     const sqlPage: CompiledPageModule = {
       default: () => <p>sql page</p>,
@@ -278,6 +278,7 @@ describe("buildPageRouter", () => {
       title: "Sql",
       sqlBlocks: [{ name: "q", sql: "select * from shared" }],
       sqlTables: { local: "data/local.csv" },
+      resolvedSqlTables: { shared: "data/shared.parquet" },
       layout: {},
       brandCss: "",
     };
@@ -285,15 +286,39 @@ describe("buildPageRouter", () => {
       [pageEntry("/sql", async () => sqlPage)],
       "/sql",
       navTree,
-      { ...site, sqlTables: { shared: "data/shared.parquet" } },
+      {
+        ...site,
+        sqlTables: {
+          shared: "data/shared.parquet",
+          unused: "data/unused.csv",
+        },
+      },
       db,
     );
 
     await waitFor(() => expect(db.queries.length).toBeGreaterThan(0));
     expect(db.registered).toEqual([
       { name: "shared", source: "data/shared.parquet" },
-      { name: "local", source: "data/local.csv" },
     ]);
+  });
+
+  it("registers no tables for a prose page the compiler resolved to none", async () => {
+    const db = new FakeDuckDb();
+    const prosePage: CompiledPageModule = {
+      ...textPage("prose body", "Prose"),
+      resolvedSqlTables: {},
+    };
+    renderRouter(
+      [pageEntry("/prose", async () => prosePage)],
+      "/prose",
+      navTree,
+      { ...site, sqlTables: { shared: "data/shared.parquet" } },
+      db,
+    );
+
+    await screen.findByText("prose body");
+    expect(db.registered).toEqual([]);
+    expect(db.queries).toEqual([]);
   });
 
   it.each([

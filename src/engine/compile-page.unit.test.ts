@@ -35,6 +35,7 @@ async function importCompiledModule(code: string): Promise<{
   title: unknown;
   sqlBlocks: unknown;
   sqlTables: unknown;
+  resolvedSqlTables: unknown;
   layout: unknown;
   brandCss: unknown;
 }> {
@@ -776,6 +777,38 @@ describe("sql front-matter", () => {
 
     expect(page.sqlTables).toEqual({ orders: "data/orders.csv" });
   });
+
+  it("resolves only the config and page tables the page's blocks name", async () => {
+    const page = await compilePage(
+      "---\nsql:\n  orders: data/orders.csv\n---\n# Body\n\n```sql q\nselect * from orders join flights using (id)\n```\n",
+      "pages/a.md",
+      {
+        flights: "data/flights.csv",
+        penguins: "data/penguins.csv",
+      },
+    );
+
+    expect(page.resolvedSqlTables).toEqual({
+      orders: "data/orders.csv",
+      flights: "data/flights.csv",
+    });
+  });
+
+  it("resolves no tables for a prose page or a block that names none", async () => {
+    const prose = await compilePage(
+      "---\nsql:\n  orders: data/orders.csv\n---\n# Body\n",
+      "pages/prose.md",
+      { flights: "data/flights.csv" },
+    );
+    const literal = await compilePage(
+      "---\nsql:\n  orders: data/orders.csv\n---\n# Body\n\n```sql q\nselect 1\n```\n",
+      "pages/literal.md",
+      { flights: "data/flights.csv" },
+    );
+
+    expect(prose.resolvedSqlTables).toEqual({});
+    expect(literal.resolvedSqlTables).toEqual({});
+  });
 });
 
 describe("layout front-matter", () => {
@@ -938,6 +971,7 @@ describe("module source", () => {
     expect(mod.title).toBe(page.title);
     expect(mod.sqlBlocks).toEqual(page.sqlBlocks);
     expect(mod.sqlTables).toEqual(page.sqlTables);
+    expect(mod.resolvedSqlTables).toEqual(page.resolvedSqlTables);
     expect(mod.layout).toEqual(page.layout);
     expect(mod.brandCss).toBe(page.brandCss);
   });

@@ -21,9 +21,9 @@ export interface ManifestPageEntry {
   /** Front-matter `header`; absent when omitted or not a boolean. */
   header?: boolean;
   /**
-   * The page's own `sql:` front-matter — table name → `data/` path. The
-   * manifest merges it with the project's tables, so a route loader knows
-   * its page has SQL before the page module loads.
+   * The project/page tables the page's own blocks name — table name →
+   * `data/` path, absent on a prose page. A route loader starts DuckDB for
+   * exactly these before the page module loads.
    */
   sqlTables?: SqlTableMap;
 }
