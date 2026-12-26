@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { build as viteBuild } from "vite";
+import { build as viteBuild, type Plugin } from "vite";
 import { loadBiacConfig } from "../../engine/biac-config.js";
 import {
   createPagePipelineJournal,
@@ -98,11 +98,15 @@ export async function build(
   // exists on a static host.
   const config = await loadBiacConfig(projectRoot);
   const journal = createPagePipelineJournal(runOptions.counts);
+  const engineAssets = new Map<string, string>();
   await productionBuild(async () => {
     await viteBuild({
       configFile: WEB_CONFIG,
       base: config.base,
-      plugins: [...pagesPlugin(projectRoot, journal)],
+      plugins: [
+        captureEngineAssetsPlugin(engineAssets),
+        ...pagesPlugin(projectRoot, journal),
+      ],
       build: {
         outDir,
         emptyOutDir: true,
@@ -115,7 +119,9 @@ export async function build(
       journal.compiledPages.values(),
       config,
     );
-    if (modules.length > 0) await buildWidgetModules(modules, outDir);
+    if (modules.length > 0) {
+      await buildWidgetModules(modules, outDir, engineAssets);
+    }
     console.log(`biac build — wrote ${outDir}`);
     for (const module of modules) {
       const file = join(outDir, "widgets", `${module.name}.js`);
@@ -166,6 +172,7 @@ async function productionBuild(run: () => Promise<void>): Promise<void> {
 async function buildWidgetModules(
   modules: readonly ExportedWidgetModule[],
   outDir: string,
+  engineAssets: ReadonlyMap<string, string>,
 ): Promise<void> {
   const webDir = dirname(WEB_CONFIG);
   const entriesDir = mkdtempSync(join(tmpdir(), "biac-widget-entries-"));
@@ -190,6 +197,10 @@ async function buildWidgetModules(
     await viteBuild({
       configFile: WEB_CONFIG,
       base: "",
+      plugins: [
+        slimWidgetChartsPlugin(webDir),
+        reuseEngineAssetsPlugin(engineAssets),
+      ],
       // vite's definePlugin skips the process.env defines in a lib build
       // (a library's consumer is supposed to supply them) — this module
       // ships to browsers where `process` does not exist, so the SPA
@@ -230,4 +241,71 @@ async function buildWidgetModules(
   } finally {
     rmSync(entriesDir, { recursive: true, force: true });
   }
+}
+const ENGINE_ASSET_FILE =
+  /^assets\/(duckdb-(?:mvp|eh)|duckdb-browser-(?:mvp|eh)\.worker)-[^/]+(\.wasm|\.js)$/;
+
+/** Records the SPA's emitted duckdb wasm/worker file names for the widget build to reference. */
+function captureEngineAssetsPlugin(assets: Map<string, string>): Plugin {
+  return {
+    name: "biac:engine-assets",
+    generateBundle(_options, bundle) {
+      for (const fileName of Object.keys(bundle)) {
+        const match = ENGINE_ASSET_FILE.exec(fileName);
+        if (match === null) continue;
+        assets.set(`${match[1]}${match[2]}`, fileName);
+      }
+    },
+  };
+}
+
+const DUCKDB_ASSET_IMPORT =
+  /^@duckdb\/duckdb-wasm\/dist\/(duckdb-(?:mvp|eh)\.wasm|duckdb-browser-(?:mvp|eh)\.worker\.js)(?:\?.*)?$/;
+
+const ENGINE_VIRTUAL_PREFIX = "\0biac:widget-engine/";
+
+/** Resolves the widget build's engine imports to the SPA's already-emitted asset files. */
+function reuseEngineAssetsPlugin(assets: ReadonlyMap<string, string>): Plugin {
+  return {
+    name: "biac:widget-engine-assets",
+    enforce: "pre",
+    resolveId(source) {
+      const match = DUCKDB_ASSET_IMPORT.exec(source);
+      if (match === null || !assets.has(match[1]!)) return;
+      return `${ENGINE_VIRTUAL_PREFIX}${match[1]}`;
+    },
+    load(id) {
+      if (!id.startsWith(ENGINE_VIRTUAL_PREFIX)) return;
+      const base = id.slice(ENGINE_VIRTUAL_PREFIX.length);
+      const fileName = assets.get(base);
+      if (fileName === undefined) return;
+      // Bind the URL to a variable so vite's asset plugin leaves it alone:
+      // the file already exists in build/assets from the SPA build.
+      const relativeAsset = `../${fileName}`;
+      return `const asset = ${JSON.stringify(relativeAsset)};\nexport default new URL(asset, import.meta.url).href;\n`;
+    },
+  };
+}
+
+/** Swaps the full chart registration for the exportable families' slim one in the widget build. */
+function slimWidgetChartsPlugin(webDir: string): Plugin {
+  const slimRegistration = join(
+    webDir,
+    "src/features/widgets/charts/register-exported-charts.ts",
+  );
+  return {
+    name: "biac:widget-chart-registration",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (source !== "./register-charts" || importer === undefined) return;
+      if (
+        !importer
+          .replace(/\\/g, "/")
+          .endsWith("/features/widgets/charts/echart.tsx")
+      ) {
+        return;
+      }
+      return slimRegistration;
+    },
+  };
 }
