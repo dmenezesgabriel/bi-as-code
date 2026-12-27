@@ -12,6 +12,11 @@ import { needsStorybookServer } from "./test/lib/playwright-storybook.ts";
 // another project's stories would pass a sweep against the wrong build.
 const storybookPort = Number(process.env.BIAC_STORYBOOK_PORT ?? 6175);
 const startStorybook = needsStorybookServer(process.argv, process.env);
+// The gate sweeps the stamped static build (`pnpm storybook:build`); the dev
+// server stays for `/mcp` and local story/hot-reload work. A static run never
+// reuses an existing server, so the stamp check cannot be bypassed by a dev
+// server already listening on the port.
+const staticStorybook = process.env.BIAC_STORYBOOK_STATIC === "1";
 // Opt-in hardware Vulkan GPU offload (measured 2026-12-27 on Intel Iris Xe:
 // binds Mesa Vulkan instead of SwiftShader and cuts peak RAM 2.0 -> 1.4 GiB).
 const gpuLaunchArgs =
@@ -32,12 +37,16 @@ export default defineConfig({
     ? [
         {
           // storybook-stories.spec.ts sweeps every story against one shared
-          // instance — stories are read-only, so workers cannot race it. A
-          // developer's already-running Storybook is reused when present.
-          // `--ci` keeps the daemon from opening a browser on this desktop.
-          command: `pnpm storybook --ci --port ${storybookPort}`,
+          // instance — stories are read-only, so workers cannot race it. The
+          // static server verifies the build stamp before serving, so a stale
+          // dist/storybook fails loudly instead of sweeping old stories. A
+          // developer's already-running dev Storybook is reused only for the
+          // dev variant; `--ci` keeps the daemon from opening a browser.
+          command: staticStorybook
+            ? `node scripts/serve-storybook-static.mjs --port ${storybookPort}`
+            : `pnpm storybook --ci --port ${storybookPort}`,
           url: `http://localhost:${storybookPort}`,
-          reuseExistingServer: !process.env.CI,
+          reuseExistingServer: !process.env.CI && !staticStorybook,
           timeout: 120_000,
         },
       ]

@@ -79,6 +79,10 @@ if [[ ${BIAC_GATE_SKIP_BROWSER:-} == 1 ]]; then
   exit 0
 fi
 wait_for_host
+# The storybook sweep serves a stamped static build instead of the dev server
+# (ADR-0006): the build is part of the gate's cost, and a stale bundle fails at
+# serve time rather than sweeping old stories.
+step "storybook:build" pnpm -s storybook:build
 # One retry per failing test, as CI already does (playwright.config.ts retries 2): a gate that fails
 # one test out of 466 after 36-54 minutes otherwise costs a full rerun. Measured 2026-11-09: 6 of 8
 # failed gates lost 1-3 tests, a different test each time, and all 125 specs of those files passed
@@ -86,4 +90,4 @@ wait_for_host
 # --max-failures=1 stops after the first test that fails its retry: over 7 days, 8 failed gates
 # otherwise ran every remaining spec, 65 min median and 26.8 CPU-hours; other failures in the
 # run are no longer listed.
-step e2e-browser pnpm -s test:e2e-browser --retries=1 --max-failures=1
+step e2e-browser env BIAC_STORYBOOK_STATIC=1 pnpm -s test:e2e-browser --retries=1 --max-failures=1

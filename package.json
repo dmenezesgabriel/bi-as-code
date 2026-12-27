@@ -84,7 +84,7 @@
     "fallow:dead-code": "fallow dead-code",
     "fallow:score": "fallow health --css --min-score 70",
     "storybook": "storybook dev --config-dir src/web/.storybook --no-open --port 6175",
-    "storybook:build": "storybook build --config-dir src/web/.storybook --output-dir dist/storybook",
+    "storybook:build": "node scripts/storybook-build.mjs",
     "prepare": "husky",
     "prepack": "pnpm build:cli"
   },
