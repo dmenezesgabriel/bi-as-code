@@ -22,7 +22,9 @@
     // src/cli/commands/build.ts.
     "src/web/src/features/widgets/charts/register-exported-charts.ts",
     // Read by Stryker, never imported.
-    "vitest.stryker.config.ts"
+    "vitest.stryker.config.ts",
+    // Started by Playwright's webServer command string in playwright.config.ts.
+    "scripts/serve-storybook-static.mjs"
   ],
   // Resolved from the project at run time with createRequire when biac
   // serves the DuckDB extensions same-origin; never a static import.
