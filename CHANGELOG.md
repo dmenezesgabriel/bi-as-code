@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.24.2](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.24.1...v0.24.2) (2026-12-27)
+
+
+### Performance Improvements
+
+* **charts:** register chart families and SVG only on demand ([a93ec5e](https://github.com/dmenezesgabriel/bi-as-code/commit/a93ec5e5fb1cb7242926454fb78a2a6a7a7322fb))
+* **dev:** cache the DuckDB worker script in dev ([77054df](https://github.com/dmenezesgabriel/bi-as-code/commit/77054df1af8c51676ac9cdcdafef9cee637124ba))
+* **dev:** reuse page scans across saves ([77054df](https://github.com/dmenezesgabriel/bi-as-code/commit/77054df1af8c51676ac9cdcdafef9cee637124ba))
+* **serve:** compress static responses with brotli or gzip ([a93ec5e](https://github.com/dmenezesgabriel/bi-as-code/commit/a93ec5e5fb1cb7242926454fb78a2a6a7a7322fb))
+* **web:** load Arrow lazily for run-query results ([77054df](https://github.com/dmenezesgabriel/bi-as-code/commit/77054df1af8c51676ac9cdcdafef9cee637124ba))
+
 ## [0.24.1](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.24.0...v0.24.1) (2026-12-27)
 
 

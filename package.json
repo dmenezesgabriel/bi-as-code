@@ -1,6 +1,6 @@
 {
   "name": "@biac/cli",
-  "version": "0.24.1",
+  "version": "0.24.2",
   "description": "Business intelligence as code: turn Markdown pages and data files into a BI site",
   "keywords": [
     "business-intelligence",
