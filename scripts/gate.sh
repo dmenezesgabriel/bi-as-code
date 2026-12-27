@@ -31,27 +31,34 @@ step "tracked files" node scripts/check-tracked-file-sizes.mjs
 # `pnpm jscpd:report` runs the same config without --silent to print where the
 # clones are. jscpd rejects unknown keys in its config, so this note lives here.
 #
-# All 9 static checks are read-only over the tree, so running them in a bounded
-# parallel pool (default 3; measured 2026-12-27: 21.9s -> 10.2s, 2.14x faster,
-# 1.4 GiB peak) keeps every check and fails before vitest/browser if any fails.
+# All 9 static checks are read-only over the source tree, so running them in a
+# bounded parallel pool (default 3; measured 2026-12-27: 21.9s -> 10.2s, 2.14x
+# faster, 1.4 GiB peak) keeps every check and fails before vitest/browser if any
+# fails. `fallow:dead-code` and `fallow:score` share `.fallow/*.bin` caches, so
+# they run sequentially inside one pool slot to avoid concurrent cache writes.
 run_static_checks() {
   local jobs="${BIAC_STATIC_JOBS:-3}"
   local logdir rc=0
   logdir="$(mktemp -d "${TMPDIR:-/tmp}/biac-gate-static.XXXXXX")"
+  trap 'rm -rf "${logdir:-}"' EXIT INT TERM
   printf '%s\n' \
-    typecheck lint lint:style format:check knip dep:cruise jscpd fallow:dead-code fallow:score |
+    typecheck lint lint:style format:check knip dep:cruise jscpd "fallow:dead-code fallow:score" |
     xargs -P "$jobs" -I{} bash -euo pipefail -c '
-      name="$1"; logdir="$2"; log="$logdir/${name//:/_}.log"; start=$SECONDS
-      if pnpm -s "$name" >"$log" 2>&1; then
-        echo "gate: ${name} passed ($((SECONDS - start))s)"
-        exit 0
-      fi
-      rc=$?
-      echo "gate: ${name} FAILED (exit $rc):" >&2
-      cat "$log" >&2
-      exit "$rc"
+      group="$1"; logdir="$2"
+      for name in $group; do
+        log="$logdir/${name//:/_}.log"; start=$SECONDS
+        if pnpm -s "$name" >"$log" 2>&1; then
+          echo "gate: ${name} passed ($((SECONDS - start))s)"
+          continue
+        fi
+        rc=$?
+        echo "gate: ${name} FAILED (exit $rc):" >&2
+        cat "$log" >&2
+        exit "$rc"
+      done
     ' _ {} "$logdir" || rc=$?
   rm -rf "$logdir"
+  trap - EXIT INT TERM
   return "$rc"
 }
 

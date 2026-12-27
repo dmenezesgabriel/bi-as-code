@@ -1,20 +1,32 @@
 const FLAGS_WITH_VALUE = new Set([
+  "--add-reporter",
+  "--browser",
   "-c",
   "--config",
   "-g",
   "--grep",
+  "-G",
   "--grep-invert",
+  "--global-timeout",
   "-j",
   "--workers",
-  "--shard",
-  "--reporter",
-  "--project",
-  "--retries",
-  "--output",
-  "--timeout",
-  "--repeat-each",
+  "--last-failed-file",
   "--max-failures",
-  "--global-timeout",
+  "--output",
+  "--project",
+  "--repeat-each",
+  "--reporter",
+  "--retries",
+  "--run-agents",
+  "--shard",
+  "--test-list",
+  "--test-list-invert",
+  "--timeout",
+  "--trace",
+  "--tsconfig",
+  "--ui-host",
+  "--ui-port",
+  "--update-source-method",
 ]);
 
 function invertsStorybook(args: readonly string[]): boolean {
@@ -22,10 +34,12 @@ function invertsStorybook(args: readonly string[]): boolean {
     const arg = args[i] ?? "";
     if (arg === "--") return false;
     if (arg.startsWith("--grep-invert=")) {
-      return /storybook/i.test(arg.slice("--grep-invert=".length));
+      if (/storybook/i.test(arg.slice("--grep-invert=".length))) return true;
+      continue;
     }
-    if (arg === "--grep-invert") {
-      return /storybook/i.test(args[i + 1] ?? "");
+    if (arg === "--grep-invert" || arg === "-G") {
+      if (/storybook/i.test(args[i + 1] ?? "")) return true;
+      i++;
     }
   }
   return false;
@@ -46,13 +60,19 @@ function positionalSpecs(args: readonly string[]): string[] {
   return specs;
 }
 
+function looksLikeSpecFilter(arg: string): boolean {
+  return arg.includes("/") || /\.(spec|test)\.[cm]?[jt]sx?(:\d+)?$/.test(arg);
+}
+
 /**
  * True when a Playwright invocation can run storybook-stories.spec.ts and
  * therefore needs the Storybook dev server started by `webServer`.
  *
  * Only storybook-stories.spec.ts visits localhost:6175; skipping Storybook on
  * `--grep-invert="storybook stories"` CI shards and targeted non-storybook
- * specs avoids booting a full Vite dev server that no test touches.
+ * specs avoids booting a full Vite dev server that no test touches. Unknown
+ * bare arguments (e.g. a value for an optional/future Playwright flag) fail
+ * safe to `true` so Storybook is never wrongly skipped.
  */
 export function needsStorybookServer(
   argv: readonly string[],
@@ -67,5 +87,6 @@ export function needsStorybookServer(
 
   const specs = positionalSpecs(args);
   if (specs.length === 0) return true;
+  if (!specs.every(looksLikeSpecFilter)) return true;
   return specs.some((item) => /storybook/i.test(item));
 }

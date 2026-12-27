@@ -37,7 +37,7 @@ describe("needsStorybookServer", () => {
         "node",
         "playwright",
         "test",
-        "--grep-invert",
+        "-G",
         "storybook stories",
       ]),
     ).toBe(false);
@@ -51,9 +51,32 @@ describe("needsStorybookServer", () => {
         "test",
         "-c",
         "playwright.config.ts",
+        "--trace",
+        "on",
         "test/e2e-browser/chart-titles.spec.ts",
       ]),
     ).toBe(false);
+  });
+
+  it("fails safe to starting Storybook on bare values of optional or unknown flags", () => {
+    expect(
+      needsStorybookServer([
+        "node",
+        "playwright",
+        "test",
+        "--update-snapshots",
+        "all",
+      ]),
+    ).toBe(true);
+    expect(
+      needsStorybookServer([
+        "node",
+        "playwright",
+        "test",
+        "--future-flag",
+        "bar",
+      ]),
+    ).toBe(true);
   });
 
   it("honors explicit BIAC_NEED_STORYBOOK overrides", () => {
