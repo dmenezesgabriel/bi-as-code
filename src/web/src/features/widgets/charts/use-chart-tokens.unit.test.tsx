@@ -13,7 +13,7 @@ import { ThemeModeProvider } from "../../chrome/theme-mode";
 import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { tailwindFontStacks } from "../../../../tailwind-font-stacks";
 import { BrandCssProvider } from "./brand-css";
-import { useChartTokens } from "./use-chart-tokens";
+import { clearChartTokensCache, useChartTokens } from "./use-chart-tokens";
 
 // Tailwind's `--font-sans`, which `--body-font` resolves to by default. jsdom
 // substitutes a custom property's `var()` into the computed value as a browser
@@ -125,6 +125,40 @@ describe("useChartTokens cache", () => {
     probe.mockRestore();
   });
 });
+
+describe("useChartTokens stylesheet edits", () => {
+  it("re-reads an edited token on the next theme flip", () => {
+    const rule = findLightTokenRule();
+    const originalBorder = rule.style.getPropertyValue("--border");
+    const toggle = new FakeThemeToggle("light");
+    const { result, rerender } = renderInMode(toggle);
+    expect(result.current.border).toBe("#e7e5e4");
+
+    rule.style.setProperty("--border", "#ff00ff");
+    toggle.mode = "dark";
+    rerender();
+    toggle.mode = "light";
+    rerender();
+
+    expect(result.current.border).toBe("#ff00ff");
+    rule.style.setProperty("--border", originalBorder);
+    clearChartTokensCache();
+  });
+});
+
+function findLightTokenRule(): CSSStyleRule {
+  for (const sheet of [...document.styleSheets]) {
+    for (const rule of [...sheet.cssRules]) {
+      if (
+        rule instanceof CSSStyleRule &&
+        rule.selectorText === ":root, .light, html[data-print-paper]"
+      ) {
+        return rule;
+      }
+    }
+  }
+  throw new Error("no :root light token rule in the test stylesheet");
+}
 
 describe("useChartTokens on paper", () => {
   it("reads the light set for the paper copy whatever the reader's mode", async () => {
