@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.24.1](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.24.0...v0.24.1) (2026-12-27)
+
+
+### Performance Improvements
+
+* **build:** compile each page once and share widget metadata ([97f7ca3](https://github.com/dmenezesgabriel/bi-as-code/commit/97f7ca321f8065c1ae73abd75ac3a7cd1c0accf1))
+* **build:** slim widget modules and reuse emitted engine assets ([97f7ca3](https://github.com/dmenezesgabriel/bi-as-code/commit/97f7ca321f8065c1ae73abd75ac3a7cd1c0accf1))
+* **charts:** cache chart tokens per theme and skip same-size refits ([97f7ca3](https://github.com/dmenezesgabriel/bi-as-code/commit/97f7ca321f8065c1ae73abd75ac3a7cd1c0accf1))
+* **crossfilter:** bin histograms in sql on first load, dedupe blocks ([97f7ca3](https://github.com/dmenezesgabriel/bi-as-code/commit/97f7ca321f8065c1ae73abd75ac3a7cd1c0accf1))
+* **dev:** reuse compiled pages and search prose across saves ([97f7ca3](https://github.com/dmenezesgabriel/bi-as-code/commit/97f7ca321f8065c1ae73abd75ac3a7cd1c0accf1))
+* **dev:** serve wasm and prebundled deps with an immutable cache header ([97f7ca3](https://github.com/dmenezesgabriel/bi-as-code/commit/97f7ca321f8065c1ae73abd75ac3a7cd1c0accf1))
+* **web:** load duckdb and chart widgets only on pages that use them ([97f7ca3](https://github.com/dmenezesgabriel/bi-as-code/commit/97f7ca321f8065c1ae73abd75ac3a7cd1c0accf1))
+* **web:** register only the sql tables each page uses ([97f7ca3](https://github.com/dmenezesgabriel/bi-as-code/commit/97f7ca321f8065c1ae73abd75ac3a7cd1c0accf1))
+
 ## [0.24.0](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.23.0...v0.24.0) (2026-12-24)
 
 
