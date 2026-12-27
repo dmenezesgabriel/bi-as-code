@@ -394,10 +394,10 @@ describe("biac build", () => {
     writeProjectFile(root, "pages/two.md", "# Two\n");
     writeProjectFile(
       root,
-      "components/Note.md",
-      "---\ndescription: note\n---\n\nA note.\n",
+      "components/KpiCard.md",
+      "---\ndescription: kpi\n---\n\nA card.\n",
     );
-    writeProjectFile(root, "pages/three.md", "# Three\n\n<Note />\n");
+    writeProjectFile(root, "pages/three.md", "# Three\n\n<KpiCard />\n");
     const extensions = join(root, "node_modules/@biac");
     mkdirSync(extensions, { recursive: true });
     symlinkSync(
