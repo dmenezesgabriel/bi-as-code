@@ -4,6 +4,7 @@ import {
   ReferenceLine,
   ReferencePoint,
 } from "../widgets/charts/reference-tags";
+import { loadChartFamily } from "./chart-family-loader";
 import { lazyChart } from "./lazy-chart";
 import { ButtonGroup } from "../widgets/inputs/button-group";
 import { DateRange } from "../widgets/inputs/date-range";
@@ -110,98 +111,58 @@ export const mdxComponents: MdxComponentMap = {
   Delta,
   Sparkline,
   BarChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/bar-chart").then((mod) => mod.BarChart),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.BarChart)),
   ),
   CandlestickChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/candlestick-chart").then(
-        (mod) => mod.CandlestickChart,
-      ),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.CandlestickChart)),
   ),
   ComboChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/combo-chart").then((mod) => mod.ComboChart),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.ComboChart)),
   ),
   LineChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/line-chart").then((mod) => mod.LineChart),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.LineChart)),
   ),
   ReferenceLine,
   ReferenceArea,
   ReferencePoint,
   AreaChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/area-chart").then((mod) => mod.AreaChart),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.AreaChart)),
   ),
   ScatterChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/scatter-chart").then((mod) => mod.ScatterChart),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.ScatterChart)),
   ),
   Histogram: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/histogram-chart").then((mod) => mod.Histogram),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.Histogram)),
   ),
   Heatmap: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/heatmap-chart").then((mod) => mod.Heatmap),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.Heatmap)),
   ),
   Map: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/map").then((mod) => mod.MapWidget),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.MapWidget)),
   ),
   CalendarHeatmap: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/calendar-heatmap").then(
-        (mod) => mod.CalendarHeatmap,
-      ),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.CalendarHeatmap)),
   ),
   PieChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/pie-chart").then((mod) => mod.PieChart),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.PieChart)),
   ),
   FunnelChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/funnel-chart").then((mod) => mod.FunnelChart),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.FunnelChart)),
   ),
   Treemap: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/treemap").then((mod) => mod.Treemap),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.Treemap)),
   ),
   SankeyChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/sankey-chart").then((mod) => mod.SankeyChart),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.SankeyChart)),
   ),
   RadarChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/radar-chart").then((mod) => mod.RadarChart),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.RadarChart)),
   ),
   PolarChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/polar-chart").then((mod) => mod.PolarChart),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.PolarChart)),
   ),
   WaterfallChart: withCard(
-    lazyChart(() =>
-      import("../widgets/charts/waterfall-chart").then(
-        (mod) => mod.WaterfallChart,
-      ),
-    ),
+    lazyChart(() => loadChartFamily().then((mod) => mod.WaterfallChart)),
   ),
   Dropdown,
   MultiSelect,
