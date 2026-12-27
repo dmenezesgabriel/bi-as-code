@@ -38,6 +38,10 @@ step "tracked files" node scripts/check-tracked-file-sizes.mjs
 # they run sequentially inside one pool slot to avoid concurrent cache writes.
 run_static_checks() {
   local jobs="${BIAC_STATIC_JOBS:-3}"
+  if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "gate: BIAC_STATIC_JOBS must be a positive integer, got: $jobs" >&2
+    return 2
+  fi
   local logdir rc=0
   logdir="$(mktemp -d "${TMPDIR:-/tmp}/biac-gate-static.XXXXXX")"
   trap 'rm -rf "${logdir:-}"' EXIT
@@ -49,14 +53,14 @@ run_static_checks() {
     xargs -P "$jobs" -I{} bash -euo pipefail -c '
       group="$1"; logdir="$2"
       for name in $group; do
-        log="$logdir/${name//:/_}.log"; start=$SECONDS
-        if pnpm -s "$name" >"$log" 2>&1; then
+        log="$logdir/${name//:/_}.log"; start=$SECONDS; check_rc=0
+        pnpm -s "$name" >"$log" 2>&1 || check_rc=$?
+        if [ "$check_rc" -eq 0 ]; then
           echo "gate: ${name} passed ($((SECONDS - start))s)"
           continue
         fi
-        rc=$?
-        printf "gate: %s FAILED (exit %d):\n%s\n" "$name" "$rc" "$(<"$log")" >&2
-        exit "$rc"
+        printf "gate: %s FAILED (exit %d):\n%s\n" "$name" "$check_rc" "$(<"$log")" >&2
+        exit "$check_rc"
       done
     ' _ {} "$logdir" || rc=$?
   rm -rf "$logdir"

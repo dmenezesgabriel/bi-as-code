@@ -58,25 +58,19 @@ describe("needsStorybookServer", () => {
     ).toBe(false);
   });
 
-  it("fails safe to starting Storybook on bare values of optional or unknown flags", () => {
-    expect(
-      needsStorybookServer([
-        "node",
-        "playwright",
-        "test",
-        "--update-snapshots",
-        "all",
-      ]),
-    ).toBe(true);
-    expect(
-      needsStorybookServer([
-        "node",
-        "playwright",
-        "test",
-        "--future-flag",
-        "bar",
-      ]),
-    ).toBe(true);
+  it("fails safe to starting Storybook on directories, regexes, and bare flag values", () => {
+    for (const args of [
+      ["node", "playwright", "test", "test/e2e-browser/"],
+      ["node", "playwright", "test", "test/e2e-browser"],
+      ["node", "playwright", "test", "src/"],
+      ["node", "playwright", "test", ".spec.ts"],
+      ["node", "playwright", "test", "test/e2e-browser/.*"],
+      ["node", "playwright", "test", "--shard", "1/2", "test/e2e-browser/"],
+      ["node", "playwright", "test", "--update-snapshots", "all"],
+      ["node", "playwright", "test", "--future-flag", "bar"],
+    ]) {
+      expect(needsStorybookServer(args), args.join(" ")).toBe(true);
+    }
   });
 
   it("honors explicit BIAC_NEED_STORYBOOK overrides", () => {

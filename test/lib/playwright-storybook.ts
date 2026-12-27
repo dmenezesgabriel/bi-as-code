@@ -62,7 +62,8 @@ function positionalSpecs(args: readonly string[]): string[] {
 }
 
 function looksLikeSpecFilter(arg: string): boolean {
-  return arg.includes("/") || /\.(spec|test)\.[cm]?[jt]sx?(:\d+)?$/.test(arg);
+  if (/[*+?()[\]|{}]/.test(arg)) return false;
+  return /[^/.]\.(spec|test)\.[cm]?[jt]sx?(:\d+)?$/.test(arg);
 }
 
 /**
