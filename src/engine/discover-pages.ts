@@ -55,12 +55,38 @@ export function discoverPages(projectRoot: string): DiscoveredPageEntry[] {
     }
     byRoute.set(entry.route, entry);
   }
-  return [...byRoute.values()].sort(compareRoutes);
+  return [...byRoute.values()].sort((a, b) => comparePageFiles(a.file, b.file));
 }
 
-function compareRoutes(a: DiscoveredPageEntry, b: DiscoveredPageEntry): number {
-  if (a.route === b.route) return 0;
-  return a.route < b.route ? -1 : 1;
+/**
+ * The route a page file serves, keyed by its project-relative path:
+ * `pages/index.md` → "/", `pages/a/index.md` → "/a", `pages/a.md` → "/a".
+ *
+ * @example
+ * pageFileRoute("pages/nested/allocation.md"); // → "/nested/allocation"
+ */
+export function pageFileRoute(file: string): string {
+  const relativeFile = file.startsWith("pages/")
+    ? file.slice("pages/".length)
+    : file;
+  const stem = relativeFile.replace(/\.(md|mdx)$/, "");
+  if (basename(stem) !== "index") return `/${stem}`;
+  const dir = dirname(stem);
+  return dir === "." ? "/" : `/${dir}`;
+}
+
+/**
+ * Orders two page files by the route they serve, the manifest's order.
+ *
+ * @example
+ * ["pages/other.md", "pages/index.md"].sort(comparePageFiles);
+ * // → ["pages/index.md", "pages/other.md"]
+ */
+export function comparePageFiles(a: string, b: string): number {
+  const routeA = pageFileRoute(a);
+  const routeB = pageFileRoute(b);
+  if (routeA === routeB) return 0;
+  return routeA < routeB ? -1 : 1;
 }
 
 function toEntry(
@@ -69,18 +95,17 @@ function toEntry(
 ): DiscoveredPageEntry {
   const stem = relativeFile.replace(/\.(md|mdx)$/, "");
   const file = `pages/${relativeFile}`;
+  const route = pageFileRoute(file);
   const sqlTables = pageSqlTables(relativeFile, frontmatter);
   if (basename(stem) !== "index") {
     return {
-      route: `/${stem}`,
+      route,
       file,
       isIndex: false,
       ...navFields(frontmatter),
       ...sqlTables,
     };
   }
-  const dir = dirname(stem);
-  const route = dir === "." ? "/" : `/${dir}`;
   return {
     route,
     file,

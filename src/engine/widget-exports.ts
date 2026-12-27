@@ -5,7 +5,7 @@ import { compilePage } from "./compile-page.js";
 import { diskComponentFiles } from "./disk-component-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
-import { discoverPages } from "./discover-pages.js";
+import { comparePageFiles, discoverPages } from "./discover-pages.js";
 import type { CompiledWidgetPage } from "./page-pipeline-journal.js";
 import { loadProjectTranslations } from "./resolve-translations.js";
 import { TEMPLATE_TOKEN } from "./query-files.js";
@@ -119,7 +119,11 @@ export function widgetExportsFromPages(
   pages: Iterable<CompiledWidgetPage>,
   config: Pick<ProjectConfig, "sqlTables" | "layout">,
 ): ExportedWidgetModule[] {
-  const modules = [...pages].flatMap((page) =>
+  // The journal records pages in transform order; sort by the route each
+  // page serves so error messages and emitted modules keep the manifest's
+  // deterministic order (as discoverPages did).
+  const ordered = [...pages].sort((a, b) => comparePageFiles(a.file, b.file));
+  const modules = ordered.flatMap((page) =>
     page.exportedWidgets.map((tag) => ({
       name: tag.name,
       file: page.file,

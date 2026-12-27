@@ -211,6 +211,26 @@ describe("widgetExportsFromPages", () => {
       /declared in pages\/a\.md and pages\/b\.md/,
     );
   });
+
+  it("names the duplicate's pages in manifest route order, not transform order", () => {
+    const tag = {
+      name: "chart",
+      widget: "BarChart",
+      props: { data: "q", x: "a", y: "b" },
+    };
+    // Transform order can put any page first; discoverPages serves "/" first.
+    const pages = ["pages/other.md", "pages/index.md"].map((file) => ({
+      file,
+      exportedWidgets: [tag],
+      sqlBlocks: [block("q", "select 1")],
+      sqlTables: {},
+      layout: {},
+    }));
+
+    expect(() => widgetExportsFromPages(pages, config)).toThrow(
+      /declared in pages\/index\.md and pages\/other\.md/,
+    );
+  });
 });
 
 describe("widgetEntrySource", () => {
