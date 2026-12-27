@@ -85,25 +85,31 @@ interacts, without changing what any page shows or can do.
   consumer with a non-empty predicate (`useFilteredQueryClient`,
   `useFilteredQueryColumns`, aggregate-only base queries). Once live, the
   latch stays live; `seedSnapshotRuns` marks still-matching blocks settled so
-  activation for one filter never blanks the others.
+  activation for one filter never blanks the others. Filtered consumers
+  subscribe to their declared selections even before live registration, so a
+  cross-filter publish on a snapshot page re-renders its consumers, exposes
+  the predicate and triggers hydration (covered by
+  `use-filtered-query-rows.unit.test.tsx`).
 - **First interaction is lazy by default.** A reader's first filter or
   crossfilter click boots DuckDB, shows the widget's normal pending face while
   it runs, and keeps other blocks on their snapshot rows. Measured on docs
-  `bar-chart` (Island → Biscoe): master 185.5 ms, snapshot 1,590.4 ms,
-  10 extra requests and 38,748,983 B after the click. The full build adds
+  `bar-chart` (Island → Biscoe): master 193.4 ms, snapshot 1,669.6 ms,
+  10 extra requests and 38,748,983 B after the click; on example
+  `quarterly-review` (combo click → table row): master 60.7 ms, snapshot
+  1,729.1 ms, 21 extra requests and 39,547,449 B. The full build adds
   intent-based warming (pointerenter/focusin on filters and crossfilterable
   charts) as a measured follow-up; idle warming is not the default.
 
 ## Consequences
 
 - On the three measured pages, first-view transfer drops 53.8–55.4× (98.1–98.2%),
-  requests drop 40–65%, all-widgets-ready drops 1.9–2.6×, and JS heap drops
-  0–20%. Transfer savings equal the deferred wasm + extensions + worker +
+  requests drop 40–65%, all-widgets-ready drops 1.98–2.81×, and JS heap drops
+  0–19%. Transfer savings equal the deferred wasm + extensions + worker +
   data; worker/wasm memory is outside the page JS heap, so heap numbers are
   smaller than total browser RAM savings.
 - All 18 A/B screenshots (3 pages × light 1440×900 × 3 runs) are
   byte-identical (0 differing pixels), with zero console errors.
-- A cold first interaction pays a one-time ~1.6 s DuckDB boot (~38.7 MB)
+- A cold first interaction pays a one-time ~1.7 s DuckDB boot (~38.7 MB; 39.5 MB on the example including its declared source attach)
   unless intent warming has started it; subsequent interactions are live and
   fast. Deep-link params on a snapshot page currently boot after mount instead
   of overlapping the loader (the route loader does not inspect search params).
