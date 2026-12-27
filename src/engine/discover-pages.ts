@@ -65,7 +65,7 @@ export function discoverPages(projectRoot: string): DiscoveredPageEntry[] {
  * @example
  * pageFileRoute("pages/nested/allocation.md"); // → "/nested/allocation"
  */
-export function pageFileRoute(file: string): string {
+function pageFileRoute(file: string): string {
   const relativeFile = file.startsWith("pages/")
     ? file.slice("pages/".length)
     : file;

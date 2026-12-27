@@ -10,18 +10,20 @@ import type {
   ResolvedTranslations,
 } from "./types.js";
 
+const baseLayout: ProjectConfig["layout"] = {
+  page_width: "article",
+  cards: false,
+  table_of_contents: true,
+  table_of_contents_label: "On this page",
+};
+
 const baseConfig: ProjectConfig = {
   title: "Test",
   theme: "system",
   nav: { sidebar: true },
   sqlTables: {},
   sources: {},
-  layout: {
-    page_width: "article",
-    cards: false,
-    table_of_contents: true,
-    table_of_contents_label: "On this page",
-  },
+  layout: baseLayout,
   embed: { origins: [], dataOrigins: [] },
   base: "/",
   interpreters: {},

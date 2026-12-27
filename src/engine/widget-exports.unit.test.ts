@@ -193,19 +193,23 @@ describe("widgetExportsFromPages", () => {
     ]);
   });
 
-  it("rejects a name declared by two pages", () => {
+  function pagesDeclaringSameChart(files: readonly string[]) {
     const tag = {
       name: "chart",
       widget: "BarChart",
       props: { data: "q", x: "a", y: "b" },
     };
-    const pages = ["pages/a.md", "pages/b.md"].map((file) => ({
+    return files.map((file) => ({
       file,
       exportedWidgets: [tag],
       sqlBlocks: [block("q", "select 1")],
       sqlTables: {},
       layout: {},
     }));
+  }
+
+  it("rejects a name declared by two pages", () => {
+    const pages = pagesDeclaringSameChart(["pages/a.md", "pages/b.md"]);
 
     expect(() => widgetExportsFromPages(pages, config)).toThrow(
       /declared in pages\/a\.md and pages\/b\.md/,
@@ -213,19 +217,8 @@ describe("widgetExportsFromPages", () => {
   });
 
   it("names the duplicate's pages in manifest route order, not transform order", () => {
-    const tag = {
-      name: "chart",
-      widget: "BarChart",
-      props: { data: "q", x: "a", y: "b" },
-    };
     // Transform order can put any page first; discoverPages serves "/" first.
-    const pages = ["pages/other.md", "pages/index.md"].map((file) => ({
-      file,
-      exportedWidgets: [tag],
-      sqlBlocks: [block("q", "select 1")],
-      sqlTables: {},
-      layout: {},
-    }));
+    const pages = pagesDeclaringSameChart(["pages/other.md", "pages/index.md"]);
 
     expect(() => widgetExportsFromPages(pages, config)).toThrow(
       /declared in pages\/index\.md and pages\/other\.md/,

@@ -33,41 +33,43 @@ describe("devAssetCacheControl", () => {
 });
 
 describe("devCacheHeadersMiddleware", () => {
-  it("sets Cache-Control on a GET wasm request and passes through", () => {
-    // Arrange
+  function afterMiddleware(url: string): {
+    headers: Map<string, string>;
+    nextCalled: () => boolean;
+  } {
     const headers = new Map<string, string>();
     const response = {
       setHeader: (name: string, value: string) => headers.set(name, value),
     } as unknown as ServerResponse;
     const request = {
       method: "GET",
-      url: "/@fs/site/node_modules/pkg/duckdb-eh.wasm",
+      url,
     } as IncomingMessage;
     let nextCalled = false;
-
-    // Act
     devCacheHeadersMiddleware()(request, response, () => {
       nextCalled = true;
     });
+    return { headers, nextCalled: () => nextCalled };
+  }
+
+  it("sets Cache-Control on a GET wasm request and passes through", () => {
+    // Arrange
+    const url = "/@fs/site/node_modules/pkg/duckdb-eh.wasm";
+
+    // Act
+    const { headers, nextCalled } = afterMiddleware(url);
 
     // Assert
     expect(headers.get("Cache-Control")).toBe(DEV_IMMUTABLE_CACHE_CONTROL);
-    expect(nextCalled).toBe(true);
+    expect(nextCalled()).toBe(true);
   });
 
   it("sets no header on a live source request", () => {
     // Arrange
-    const headers = new Map<string, string>();
-    const response = {
-      setHeader: (name: string, value: string) => headers.set(name, value),
-    } as unknown as ServerResponse;
-    const request = {
-      method: "GET",
-      url: "/src/main.tsx",
-    } as IncomingMessage;
+    const url = "/src/main.tsx";
 
     // Act
-    devCacheHeadersMiddleware()(request, response, () => {});
+    const { headers } = afterMiddleware(url);
 
     // Assert
     expect(headers.size).toBe(0);
