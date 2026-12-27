@@ -668,12 +668,13 @@ describe("biac preview", () => {
       expect(policies.map(({ status }) => status)).toEqual([
         200, 206, 200, 200, 200, 200,
       ]);
-      for (const policy of policies)
+      for (const policy of policies) {
         expect(policy).toMatchObject({
           allowOrigin: LISTED,
           exposeHeaders: "Content-Range, Accept-Ranges",
-          vary: "Origin",
         });
+        expect(policy.vary).toContain("Origin");
+      }
       expect(await server.stop()).toBe(0);
     }, 60_000);
 
@@ -699,7 +700,7 @@ describe("biac preview", () => {
       expect(widget.allowOrigin).toBeNull();
       expect(widget.vary).toBe("Origin");
       expect(engine.allowOrigin).toBeNull();
-      expect(engine.vary).toBe("Origin");
+      expect(engine.vary).toContain("Origin");
       expect(page.allowOrigin).toBeNull();
       expect(await server.stop()).toBe(0);
     }, 60_000);

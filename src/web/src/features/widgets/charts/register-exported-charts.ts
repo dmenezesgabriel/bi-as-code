@@ -10,11 +10,12 @@ import {
   TooltipComponent,
 } from "echarts/components";
 import { LabelLayout } from "echarts/features";
-import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
+import { CanvasRenderer } from "echarts/renderers";
 
 // The slim registration for exported widget modules: only the chart family
-// the exportable widget list mounts (BarChart) instead of every family the
-// SPA registers. Keep in sync with the exportable widgets in
+// the exportable widget list mounts (BarChart) instead of the SPA's base
+// cartesian set. The SVG renderer and any other family load on demand through
+// chart-registration.ts. Keep in sync with the exportable widgets in
 // src/web/src/features/widget-module/mount-widget.tsx.
 echarts.use([
   BarChart,
@@ -27,5 +28,4 @@ echarts.use([
   AriaComponent,
   LabelLayout,
   CanvasRenderer,
-  SVGRenderer,
 ]);

@@ -30,12 +30,35 @@ export interface BuildRunOptions {
 }
 
 /**
+ * Specialized ECharts modules that register on demand. They stay out of the
+ * base `echarts` vendor chunk so a cartesian-only page never fetches them; the
+ * dynamic registration chunk that imports one carries it instead.
+ */
+const SPECIALTY_CHART_MODULES: readonly RegExp[] = [
+  /[\\/]echarts[\\/]lib[\\/]chart[\\/](?:pie|funnel|treemap|sankey|candlestick|heatmap|map|radar|custom)[\\/]/,
+  /[\\/]echarts[\\/]lib[\\/]component[\\/](?:calendar|geo|radar|polar|visualMap|timeline)[\\/]/,
+  /[\\/]echarts[\\/]lib[\\/]coord[\\/](?:calendar|geo|radar|polar)[\\/]/,
+  /[\\/]echarts[\\/]lib[\\/]layout[\\/]barPolar/,
+  /[\\/]echarts[\\/]lib[\\/]renderer[\\/]installSVGRenderer/,
+  /[\\/]zrender[\\/]lib[\\/]svg[\\/]/,
+];
+
+const ECHARTS_MODULE = /node_modules[\\/](?:echarts|zrender)[\\/]/;
+
+function isBaseEchartsModule(id: string): boolean {
+  return (
+    ECHARTS_MODULE.test(id) &&
+    !SPECIALTY_CHART_MODULES.some((pattern) => pattern.test(id))
+  );
+}
+
+/**
  * Vendor chunk groups for the SPA build. Each heavy library family ships as
  * its own cacheable chunk instead of sitting in the entry: ECharts and
- * zrender (the chart engine), DuckDB-WASM and Arrow (the query engine), and
- * React with the router. Files are still requested up front — the order they
- * load in belongs to the route work, not here — but a chart-free page
- * transfers no chart engine and the entry stays small enough to parse
+ * zrender's shared base, DuckDB-WASM and Arrow (the query engine), and React
+ * with the router. ECharts' specialty chart families are excluded from the
+ * base group so they stay in their on-demand registration chunks; a chart-free
+ * page transfers no chart engine and the entry stays small enough to parse
  * quickly.
  *
  * These are passed to the SPA build alone, not the shared Vite config: the
@@ -43,7 +66,7 @@ export interface BuildRunOptions {
  * engine's assets (ADR-0039), and a config-level split would apply to it too.
  */
 const SPA_VENDOR_CHUNKS = [
-  { name: "echarts", test: /node_modules[\\/](echarts|zrender)[\\/]/ },
+  { name: "echarts", test: isBaseEchartsModule },
   {
     name: "duckdb",
     test: /node_modules[\\/](@duckdb|apache-arrow|flatbuffers)[\\/]/,
