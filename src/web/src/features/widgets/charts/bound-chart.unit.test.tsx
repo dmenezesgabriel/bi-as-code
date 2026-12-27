@@ -62,6 +62,15 @@ async function readyHosts(): Promise<[EChartHostElement, EChartHostElement]> {
   );
 }
 
+it("marks crossfilter-bound chart frames for intent warming", async () => {
+  renderPublisherAndConsumer();
+  const [histogram, bar] = await readyHosts();
+  for (const host of [histogram, bar]) {
+    expect(host.closest("[data-warm-intent]")).not.toBeNull();
+  }
+  cleanup();
+});
+
 /** A promise the test resolves by hand — the held re-query's result. */
 function deferredRows(): {
   promise: Promise<Row[]>;

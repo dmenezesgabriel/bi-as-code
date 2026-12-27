@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FilterIds } from "../../filters/filter-ids";
@@ -88,6 +88,23 @@ describe("Table", () => {
     renderTable({ db });
 
     await expectOrdersRows();
+  });
+
+  it("marks a filter-bound table for intent warming, not a plain one", async () => {
+    const db = new FakeDuckDb();
+    db.rows = [{ region: "West", orders: 140 }];
+    renderTable({ db, filters: "region" });
+    await expectOrdersRows();
+    expect(
+      document.querySelector("table")?.closest("[data-warm-intent]"),
+    ).not.toBeNull();
+    cleanup();
+
+    renderTable({ db });
+    await expectOrdersRows();
+    expect(
+      document.querySelector("table")?.closest("[data-warm-intent]"),
+    ).toBeNull();
   });
 
   it("downloads the named query's rows as <data>.csv", async () => {
