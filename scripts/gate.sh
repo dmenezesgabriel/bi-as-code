@@ -83,4 +83,7 @@ wait_for_host
 # one test out of 466 after 36-54 minutes otherwise costs a full rerun. Measured 2026-11-09: 6 of 8
 # failed gates lost 1-3 tests, a different test each time, and all 125 specs of those files passed
 # alone. Playwright still lists a test that passed on retry as "flaky" in the run output.
-step e2e-browser pnpm -s test:e2e-browser --retries=1
+# --max-failures=1 stops after the first test that fails its retry: over 7 days, 8 failed gates
+# otherwise ran every remaining spec, 65 min median and 26.8 CPU-hours; other failures in the
+# run are no longer listed.
+step e2e-browser pnpm -s test:e2e-browser --retries=1 --max-failures=1

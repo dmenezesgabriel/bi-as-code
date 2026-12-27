@@ -71,7 +71,9 @@ describe("scripts/gate.sh steps", () => {
     const status = pnpm.runGate({ BIAC_GATE_SKIP_BROWSER: "" });
 
     expect(status).toBe(0);
-    expect(pnpm.calls().at(-1)).toBe("-s test:e2e-browser --retries=1");
+    expect(pnpm.calls().at(-1)).toBe(
+      "-s test:e2e-browser --retries=1 --max-failures=1",
+    );
   });
 
   it("leaves the browser tier out when BIAC_GATE_SKIP_BROWSER is 1", () => {
