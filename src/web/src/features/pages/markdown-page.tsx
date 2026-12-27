@@ -232,6 +232,7 @@ function PageBody({
       params={params}
       translations={translations}
       dataUpdates={dataUpdates}
+      initialSnapshots={page.initialSnapshots}
     >
       {scoped}
     </QueryRegistryProvider>

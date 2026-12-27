@@ -167,6 +167,7 @@ export function useFilteredQueryClient(
 ): FilteredQueryRead {
   const { registryResult, block, registered, pageFilters, db, aggregateOnly } =
     usePageRead(name);
+  const { activate } = useQuerySource();
   const idsKey = toFilterIds(filters).join(IDS_SEPARATOR);
   // A publish that skips this client or clears its last clause never reaches
   // a client callback, so the selections themselves force the re-render that
@@ -221,6 +222,12 @@ export function useFilteredQueryClient(
     ? JSON.stringify([predicate.sql, predicate.params])
     : "";
 
+  // A build-time snapshot answers the unfiltered view; the first narrowing
+  // predicate needs live DuckDB, so request it before the query can run.
+  useEffect(() => {
+    if (predicateKey !== "") activate();
+  }, [predicateKey, activate]);
+
   useEffect(() => {
     const live = queryableFence(pageFilters, block, registered, db);
     if (!live) return;
@@ -249,6 +256,9 @@ export function useFilteredQueryClient(
 
   // An aggregate-only block's unfiltered rows are SQL bin counts, not the
   // fence's raw rows: run its shaped query once when no filter narrows.
+  useEffect(() => {
+    if (aggregateOnly) activate();
+  }, [aggregateOnly, activate]);
   useEffect(() => {
     if (!aggregateOnly || predicateKey !== "") return;
     if (!block) return;
@@ -415,6 +425,10 @@ export function useFilteredQueryColumns<Value>(
 ): ReadonlyMap<string, FilteredColumnRead> {
   const { registryResult, block, registered, pageFilters, db } =
     usePageRead(name);
+  const { activate } = useQuerySource();
+  // Every column runs a shaped query even unfiltered, so a snapshot page
+  // needs the live engine as soon as a grid or column consumer mounts.
+  useEffect(() => activate(), [activate]);
   const idsKey = toFilterIds(filters).join(IDS_SEPARATOR);
   const columnsKey = columns.join(IDS_SEPARATOR);
   const [states, dispatch] = useReducer(nextColumnStates, NO_COLUMNS);

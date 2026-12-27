@@ -37,11 +37,12 @@ export function manifestModuleSource(
   directories: DirectoryTitles,
   projectTables: SqlTableMap = {},
   pageBlocks: ReadonlyMap<string, readonly SqlBlock[]> = new Map(),
+  snapshotPages: ReadonlySet<string> = new Set(),
 ): string {
   return [
     "const hotPageModules = new Map();",
     "const pageUpdateListeners = new Set();",
-    `export const pages = [\n${entries.map((entry) => entryRow(entry, projectTables, pageBlocks)).join(",\n")}\n];`,
+    `export const pages = [\n${entries.map((entry) => entryRow(entry, projectTables, pageBlocks, snapshotPages)).join(",\n")}\n];`,
     `export const navTree = ${jsLiteral(buildNavTree(entries, directories))};`,
     "export function subscribePageUpdates(listener) {",
     "  pageUpdateListeners.add(listener);",
@@ -60,6 +61,7 @@ function entryRow(
   entry: DiscoveredPageEntry,
   projectTables: SqlTableMap,
   pageBlocks: ReadonlyMap<string, readonly SqlBlock[]>,
+  snapshotPages: ReadonlySet<string>,
 ): string {
   const file = jsLiteral(entry.file);
   const blocks = pageBlocks.get(entry.file) ?? [];
@@ -78,6 +80,7 @@ function entryRow(
     entry.sidebar === undefined ? null : `sidebar: ${entry.sidebar}`,
     entry.header === undefined ? null : `header: ${entry.header}`,
     Object.keys(tables).length === 0 ? null : `sqlTables: ${jsLiteral(tables)}`,
+    snapshotPages.has(entry.file) ? "querySnapshots: true" : null,
     `load: async () => hotPageModules.get(${file}) ?? import(${pageId(entry)})`,
   ];
   return `  { ${fields.filter(Boolean).join(", ")} }`;
@@ -121,6 +124,7 @@ export function checkedManifestSource(
   projectTables: SqlTableMap = {},
   entries?: DiscoveredPageEntry[],
   cache?: PageScanCache,
+  snapshotPages: ReadonlySet<string> = new Set(),
 ): string {
   const pages = entries ?? discoverPages(root, cache?.pages);
   try {
@@ -131,7 +135,13 @@ export function checkedManifestSource(
     throw error;
   }
   const pageBlocks = pageBlocksFor(root, pages, cache);
-  return manifestModuleSource(pages, directories, projectTables, pageBlocks);
+  return manifestModuleSource(
+    pages,
+    directories,
+    projectTables,
+    pageBlocks,
+    snapshotPages,
+  );
 }
 
 function pageBlocksFor(

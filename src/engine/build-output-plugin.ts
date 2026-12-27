@@ -17,6 +17,10 @@ import {
   verifyDuckDBExtensionFiles,
 } from "./duckdb-extensions.js";
 import type { ProjectContext } from "./project-context.js";
+import {
+  prepareQuerySnapshots,
+  QuerySnapshotStore,
+} from "./query-snapshots.js";
 import { viteLoaderLog } from "./vite-loader-log.js";
 
 /**
@@ -30,7 +34,10 @@ import { viteLoaderLog } from "./vite-loader-log.js";
  * @example
  * // in pagesPlugin: buildOutputPlugin(context)
  */
-export function buildOutputPlugin(context: ProjectContext): Plugin {
+export function buildOutputPlugin(
+  context: ProjectContext,
+  snapshots: QuerySnapshotStore = new QuerySnapshotStore(),
+): Plugin {
   const { paths, getConfig, journal } = context;
   // Build only: each loader target → its up-to-date output in the cache.
   let loaderOutputs: Map<string, string> = new Map();
@@ -62,6 +69,10 @@ export function buildOutputPlugin(context: ProjectContext): Plugin {
         viteLoaderLog(this.environment.logger),
         interpreters,
       );
+      await prepareQuerySnapshots(context, snapshots);
+    },
+    async closeBundle() {
+      await snapshots.close();
     },
     async writeBundle({ dir }) {
       if (dir === undefined) {

@@ -9,6 +9,7 @@ import {
 import { diskComponentFiles } from "./disk-component-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
+import { jsLiteral } from "./js-literal.js";
 import { createPageCompileCache } from "./page-compile-cache.js";
 import {
   compileErrorModuleSource,
@@ -17,6 +18,10 @@ import {
 import { isPageFile, pageFileOf } from "./project-paths.js";
 import type { ProjectContext } from "./project-context.js";
 import { queryFilesRead } from "./query-files.js";
+import type {
+  PageSnapshotPlan,
+  QuerySnapshotStore,
+} from "./query-snapshots.js";
 import type { CompiledPage, Includes } from "./types.js";
 
 /**
@@ -29,7 +34,10 @@ import type { CompiledPage, Includes } from "./types.js";
  * @example
  * // in pagesPlugin: pageTransformPlugin(context)
  */
-export function pageTransformPlugin(context: ProjectContext): Plugin {
+export function pageTransformPlugin(
+  context: ProjectContext,
+  snapshots?: QuerySnapshotStore,
+): Plugin {
   const { paths, getConfig, getTranslations, journal } = context;
   const queryFiles = diskQueryFiles(paths.root);
   const componentFiles = diskComponentFiles(paths.root);
@@ -97,9 +105,37 @@ export function pageTransformPlugin(context: ProjectContext): Plugin {
       // fail the page; its creation reloads every page instead.
       if (compiled.readsTranslations && existsSync(paths.translationsFile))
         this.addWatchFile(paths.translationsFile);
-      return { code: compiled.code, map: null };
+      const plan = context.isDevServer() ? undefined : snapshots?.get(file);
+      return {
+        code: `${compiled.code}${snapshotExport(compiled, plan)}`,
+        map: null,
+      };
     },
   };
+}
+
+/**
+ * The page module's embedded snapshot export, only when the plan covers the
+ * compiled block set exactly — same names, same SQL, no aggregate-only block
+ * whose shaped query the registry never runs. A mismatch drops the export so
+ * the page falls back to live DuckDB unchanged.
+ */
+function snapshotExport(
+  compiled: Pick<CompiledPage, "sqlBlocks">,
+  plan: PageSnapshotPlan | undefined,
+): string {
+  if (plan === undefined) return "";
+  if (compiled.sqlBlocks.some((block) => block.aggregateOnly === true)) {
+    return "";
+  }
+  if (compiled.sqlBlocks.length !== Object.keys(plan.snapshots).length) {
+    return "";
+  }
+  const matches = compiled.sqlBlocks.every(
+    (block) => plan.snapshots[block.name]?.sql === block.sql,
+  );
+  if (!matches) return "";
+  return `\nexport const initialSnapshots = ${jsLiteral(plan.snapshots)};\n`;
 }
 
 /** Compiles a page in a build and records its widget metadata for the export sweep. */

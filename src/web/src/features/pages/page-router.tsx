@@ -168,7 +168,13 @@ function pageRoute(
     loader: async () => {
       // A page with tables starts the wasm boot and its registrations now
       // instead of after React mounts: both overlap the page module's own.
-      if (warmTables && Object.keys(entry.sqlTables ?? {}).length > 0) {
+      // A snapshot-complete page answers its first view from the module's
+      // embedded rows, so it leaves DuckDB to boot on first interaction.
+      if (
+        warmTables &&
+        entry.querySnapshots !== true &&
+        Object.keys(entry.sqlTables ?? {}).length > 0
+      ) {
         warmTables(entry.sqlTables ?? {});
       }
       try {

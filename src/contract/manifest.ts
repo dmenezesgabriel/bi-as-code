@@ -26,6 +26,12 @@ export interface ManifestPageEntry {
    * exactly these before the page module loads.
    */
   sqlTables?: SqlTableMap;
+  /**
+   * True when the built page module embeds build-time results for every
+   * block, so its route loader leaves DuckDB to boot on first use instead of
+   * warming it up front.
+   */
+  querySnapshots?: boolean;
 }
 
 /**

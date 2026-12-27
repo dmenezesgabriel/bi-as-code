@@ -2,6 +2,7 @@ import type { ComponentType, ElementType } from "react";
 import type { PageLayout, SqlTableMap } from "@contract/config";
 import type { ManifestPageEntry as ManifestPageRow } from "@contract/manifest";
 import type { PageComponentTag } from "@contract/page-tags";
+import type { PageQuerySnapshots } from "@contract/query-snapshots";
 import type { TranslationMap } from "@contract/translations";
 import type { Row } from "../data/types";
 
@@ -76,6 +77,11 @@ export interface CompiledPageModule {
    * `language`, the first declared language's when it is not one of them.
    */
   translationsFor?: (language: string | undefined) => TranslationMap;
+  /**
+   * Build-time query results for every block, when the built page module
+   * carried them; absent in dev and on pages that stay live.
+   */
+  initialSnapshots?: PageQuerySnapshots;
 }
 
 export interface SqlBlock {

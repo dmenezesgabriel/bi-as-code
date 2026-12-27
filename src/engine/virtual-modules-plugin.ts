@@ -11,6 +11,7 @@ import {
 } from "./manifest-module.js";
 import { isInsidePages, type ProjectPaths } from "./project-paths.js";
 import type { ProjectContext } from "./project-context.js";
+import type { QuerySnapshotStore } from "./query-snapshots.js";
 import {
   createSearchDocumentsCache,
   projectSearchDocuments,
@@ -39,7 +40,10 @@ import {
  * @example
  * // in pagesPlugin: virtualModulesPlugin(context)
  */
-export function virtualModulesPlugin(context: ProjectContext): Plugin {
+export function virtualModulesPlugin(
+  context: ProjectContext,
+  snapshots?: QuerySnapshotStore,
+): Plugin {
   const { paths, getConfig, getTranslations } = context;
   const searchCache = createSearchDocumentsCache();
   return {
@@ -91,6 +95,7 @@ export function virtualModulesPlugin(context: ProjectContext): Plugin {
         sqlTables,
         context.pages(),
         context.scanCache,
+        new Set(snapshots?.files() ?? []),
       );
       context.rememberManifest(source);
       return source;

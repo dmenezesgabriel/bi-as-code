@@ -8,6 +8,7 @@ import type { PagePipelineJournal } from "./page-pipeline-journal.js";
 import { pageTransformPlugin } from "./page-transform-plugin.js";
 import { projectContext, type ProjectContext } from "./project-context.js";
 import { projectPaths } from "./project-paths.js";
+import { QuerySnapshotStore } from "./query-snapshots.js";
 import { virtualModulesPlugin } from "./virtual-modules-plugin.js";
 
 /**
@@ -40,14 +41,15 @@ export function pagesPlugin(
   journal?: PagePipelineJournal,
 ): Plugin[] {
   const context = projectContext(projectPaths(projectRoot), journal);
+  const snapshots = new QuerySnapshotStore();
   return [
     pipelineCorePlugin(
       context,
       resolveDuckDBExtensionSourceDir(projectRoot) !== null,
     ),
-    virtualModulesPlugin(context),
-    pageTransformPlugin(context),
-    buildOutputPlugin(context),
+    virtualModulesPlugin(context, snapshots),
+    pageTransformPlugin(context, snapshots),
+    buildOutputPlugin(context, snapshots),
     indexHtmlPlugin(context),
     devServerPlugin(context),
     hotUpdatePlugin(context),

@@ -10,6 +10,7 @@ import {
   useQuerySource,
   type QuerySource,
 } from "./query-registry";
+import type { PageQuerySnapshots } from "@contract/query-snapshots";
 import type {
   QueryResult,
   SqlBlock,
@@ -44,6 +45,7 @@ function renderRegistry({
   db = new FakeDuckDb(),
   strict = false,
   dataUpdates = undefined as FakeDataUpdates | undefined,
+  initialSnapshots = undefined as PageQuerySnapshots | undefined,
 } = {}) {
   const resultsRef: { current: Results } = { current: {} };
   const tree = (p: Record<string, unknown>, t = translations) => (
@@ -54,6 +56,7 @@ function renderRegistry({
         params={p}
         translations={t}
         dataUpdates={dataUpdates?.subscription}
+        initialSnapshots={initialSnapshots}
       >
         <ResultsProbe onChange={(r) => (resultsRef.current = r)} />
       </QueryRegistryProvider>
@@ -135,6 +138,130 @@ describe("QueryRegistryProvider", () => {
       { sql: "select distinct distance from flights", params: [] },
     ]);
     expect(resultsRef.current.delays).toEqual({ status: "loading" });
+  });
+
+  it("shows snapshot rows without registering or querying, and decodes date cells", async () => {
+    const { db, resultsRef } = renderRegistry({
+      blocks: [{ name: "q", sql: "select day from orders" }],
+      tables: { orders: "data/orders.csv" },
+      initialSnapshots: {
+        q: {
+          sql: "select day from orders",
+          params: [],
+          rows: [{ day: ["$d", 0] }],
+        },
+      },
+    });
+
+    await waitFor(() =>
+      expect(resultsRef.current.q).toEqual({
+        status: "success",
+        rows: [{ day: new Date(0) }],
+      }),
+    );
+    const result = resultsRef.current.q;
+    if (result?.status !== "success") throw new Error("expected success");
+    expect(result.rows[0]?.day).toBeInstanceOf(Date);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(db.registered).toEqual([]);
+    expect(db.queries).toEqual([]);
+  });
+
+  it("activates live when a param moves off the snapshot, then keeps snapshot blocks", async () => {
+    const { db, resultsRef, rerenderParams } = renderRegistry({
+      blocks: [
+        { name: "total", sql: "select count(*) as n from orders" },
+        { name: "q", sql: "select * from orders where r = {{params.r}}" },
+      ],
+      tables: { orders: "data/orders.csv" },
+      params: {},
+      initialSnapshots: {
+        total: {
+          sql: "select count(*) as n from orders",
+          params: [],
+          rows: [{ n: 7 }],
+        },
+        q: {
+          sql: "select * from orders where r = ?",
+          params: [null],
+          rows: [{ r: "all" }],
+        },
+      },
+    });
+    await waitFor(() => expect(resultsRef.current.q?.status).toBe("success"));
+
+    rerenderParams({ r: "West" });
+
+    await waitFor(() =>
+      expect(db.queries).toEqual([
+        { sql: "select * from orders where r = ?", params: ["West"] },
+      ]),
+    );
+    expect(db.registered).toEqual([
+      { name: "orders", source: "data/orders.csv" },
+    ]);
+    expect(resultsRef.current.total).toEqual({
+      status: "success",
+      rows: [{ n: 7 }],
+    });
+  });
+
+  it("activates live on request without resetting a snapshot block to loading", async () => {
+    const sources: QuerySource[] = [];
+    const db = new FakeDuckDb();
+    render(
+      <DuckDbProvider db={db}>
+        <QueryRegistryProvider
+          sqlBlocks={[{ name: "q", sql: "select count(*) as n from orders" }]}
+          sqlTables={{ orders: "data/orders.csv" }}
+          params={{}}
+          initialSnapshots={{
+            q: {
+              sql: "select count(*) as n from orders",
+              params: [],
+              rows: [{ n: 7 }],
+            },
+          }}
+        >
+          <SourceProbe sources={sources} />
+        </QueryRegistryProvider>
+      </DuckDbProvider>,
+    );
+    await waitFor(() => expect(sources.length).toBeGreaterThan(0));
+    expect(db.registered).toEqual([]);
+
+    act(() => sources.at(-1)?.activate());
+
+    await waitFor(() =>
+      expect(db.registered).toEqual([
+        { name: "orders", source: "data/orders.csv" },
+      ]),
+    );
+    expect(db.queries).toEqual([]);
+  });
+
+  it("runs live instead of trusting a snapshot whose query does not match", async () => {
+    const { db, resultsRef } = renderRegistry({
+      blocks: [
+        { name: "q", sql: "select * from orders where r = {{params.r}}" },
+      ],
+      params: { r: "West" },
+      initialSnapshots: {
+        q: {
+          sql: "select * from orders where r = ?",
+          params: [null],
+          rows: [{ r: "stale" }],
+        },
+      },
+    });
+
+    await waitFor(() => expect(db.queries).toHaveLength(1));
+    await waitFor(() =>
+      expect(resultsRef.current.q).toEqual({
+        status: "success",
+        rows: [{ n: 1 }],
+      }),
+    );
   });
 
   it("registers the source-set only once across a StrictMode remount", async () => {

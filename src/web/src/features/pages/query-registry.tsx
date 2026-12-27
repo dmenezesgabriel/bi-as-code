@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -9,6 +10,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
+import type { PageQuerySnapshots } from "@contract/query-snapshots";
 import type { DuckDbService } from "../data/data-service";
 import { useDuckDb } from "../data/runtime";
 import {
@@ -17,6 +19,12 @@ import {
   type InterpolationContext,
 } from "./interpolate";
 import { runBlock, type RegistrationOutcome } from "./run-block";
+import {
+  initialResults,
+  queryKey,
+  seedSnapshotRuns,
+  snapshotsMatchBlocks,
+} from "./query-snapshot-state";
 import type {
   DataUpdateSubscription,
   QueryResult,
@@ -54,14 +62,21 @@ export interface QuerySource {
   readonly registered: Promise<RegistrationOutcome> | null;
   /** Blocks the registry skips because only an aggregate chart reads them. */
   readonly aggregateOnly: ReadonlySet<string>;
+  /**
+   * Starts the live DuckDB path now instead of waiting for a block or param
+   * change. A no-op outside a provider and once the engine is live.
+   */
+  readonly activate: () => void;
 }
 
 const NO_AGGREGATE_ONLY: ReadonlySet<string> = new Set();
+const NO_ACTIVATE = () => undefined;
 
 const QuerySourceContext = createContext<QuerySource>({
   interpolated: {},
   registered: null,
   aggregateOnly: NO_AGGREGATE_ONLY,
+  activate: NO_ACTIVATE,
 });
 
 /** The page's interpolated blocks + registration gate; the default outside a provider has neither. */
@@ -101,6 +116,7 @@ export function QueryRegistryProvider({
   params,
   translations,
   dataUpdates,
+  initialSnapshots,
   children,
 }: {
   sqlBlocks: readonly SqlBlock[];
@@ -109,13 +125,11 @@ export function QueryRegistryProvider({
   /** The page's translations in its language, for `{{$translations.*}}`. */
   translations?: TranslationMap;
   dataUpdates?: DataUpdateSubscription;
+  /** Build-time results for every block, when the page carries them. */
+  initialSnapshots?: PageQuerySnapshots;
   children: ReactNode;
 }) {
   const db = useDuckDb();
-  const [results, setResults] = useState<Record<string, QueryResult>>(() =>
-    initialResults(sqlBlocks),
-  );
-  const registered = useTableRegistration(sqlTables, dataUpdates);
   const interpolated = useStableInterpolation(sqlBlocks, {
     params,
     translations,
@@ -129,11 +143,34 @@ export function QueryRegistryProvider({
       ),
     [sqlBlocks],
   );
+  const [results, setResults] = useState<Record<string, QueryResult>>(() =>
+    initialResults(sqlBlocks, interpolated, aggregateOnly, initialSnapshots),
+  );
+  const snapshotsMatch =
+    initialSnapshots !== undefined &&
+    snapshotsMatchBlocks(
+      sqlBlocks,
+      interpolated,
+      aggregateOnly,
+      initialSnapshots,
+    );
+  const [liveRequested, setLiveRequested] = useState(!snapshotsMatch);
+  const activate = useCallback(() => setLiveRequested(true), []);
+  if (!snapshotsMatch && !liveRequested) setLiveRequested(true);
+  const live = liveRequested || !snapshotsMatch;
+  const registered = useTableRegistration(sqlTables, dataUpdates, live);
   const blockRuns = useRef<BlockRuns | null>(null);
 
   useEffect(() => {
-    if (!registered) return;
+    if (!live || !registered) return;
     const runs = runsFor(blockRuns, registered);
+    seedSnapshotRuns(
+      runs,
+      sqlBlocks,
+      interpolated,
+      aggregateOnly,
+      initialSnapshots,
+    );
     const stale = new Set(
       [...staleBlocks(runs, interpolated)].filter(
         (name) => !aggregateOnly.has(name),
@@ -150,12 +187,20 @@ export function QueryRegistryProvider({
       setResults,
       aggregateOnly,
     });
-  }, [db, registered, interpolated, aggregateOnly]);
+  }, [
+    db,
+    registered,
+    interpolated,
+    aggregateOnly,
+    live,
+    sqlBlocks,
+    initialSnapshots,
+  ]);
   useEffect(() => () => abortRuns(blockRuns), []);
 
   const source = useMemo(
-    () => ({ interpolated, registered, aggregateOnly }),
-    [interpolated, registered, aggregateOnly],
+    () => ({ interpolated, registered, aggregateOnly, activate }),
+    [interpolated, registered, aggregateOnly, activate],
   );
   return (
     <QueryResultsContext.Provider value={results}>
@@ -182,12 +227,14 @@ type BlockBindings = Pick<InterpolationContext, "params" | "translations">;
 function useTableRegistration(
   sqlTables: SqlTableMap,
   dataUpdates: DataUpdateSubscription | undefined,
+  enabled: boolean,
 ): Registration | null {
   const db = useDuckDb();
   const registration = useRef<{ sig: string; done: Registration } | null>(null);
   const [registered, setRegistered] = useState<Registration | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     const sig = signatureOf(sqlTables);
     const register = (refresh: boolean) => {
       const done = registerAll(db, sqlTables, refresh);
@@ -200,7 +247,7 @@ function useTableRegistration(
     return dataUpdates((update) => {
       if (sources.has(update.path)) register(true);
     });
-  }, [db, sqlTables, dataUpdates]);
+  }, [db, sqlTables, dataUpdates, enabled]);
   return registered;
 }
 
@@ -328,12 +375,6 @@ function abortRuns(blockRuns: { current: BlockRuns | null }): void {
   blockRuns.current = null;
 }
 
-function queryKey(query: InterpolatedQuery): string {
-  return JSON.stringify([query.sql, query.params], (_key, value: unknown) =>
-    typeof value === "bigint" ? `${value}n` : value,
-  );
-}
-
 interface RunContext {
   readonly runs: BlockRuns;
   readonly interpolated: Readonly<Record<string, InterpolatedQuery>>;
@@ -448,14 +489,6 @@ const LOADING: QueryResult = { status: "loading" };
 
 function signatureOf(tables: SqlTableMap): string {
   return JSON.stringify(Object.entries(tables).sort());
-}
-
-function initialResults(
-  blocks: readonly SqlBlock[],
-): Record<string, QueryResult> {
-  return Object.fromEntries(
-    blocks.map((block) => [block.name, { status: "loading" as const }]),
-  );
 }
 
 /**

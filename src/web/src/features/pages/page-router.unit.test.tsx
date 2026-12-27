@@ -913,6 +913,35 @@ describe("buildPageRouter query console", () => {
     ).toBeInTheDocument();
   });
 
+  it("skips warming DuckDB for a snapshot-complete page", async () => {
+    const events: string[] = [];
+    const snapshotPage: LoadablePageEntry = {
+      ...pageEntry("/orders", async () => {
+        events.push("load");
+        return textPage("o", "O");
+      }),
+      sqlTables: { orders: "data/orders.csv" },
+      querySnapshots: true,
+    };
+
+    renderRouter(
+      [snapshotPage],
+      "/orders",
+      navTree,
+      site,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (tables) => events.push(`warm ${Object.keys(tables).sort().join(",")}`),
+    );
+
+    await screen.findByText("o");
+    expect(events).toEqual(["load"]);
+  });
+
   it("registers those tables before the console's module loads", async () => {
     // Arrange
     const events: string[] = [];
