@@ -1,7 +1,19 @@
 import * as echarts from "echarts/core";
 import type { EChartsType } from "echarts/core";
-import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 import "./register-charts";
+import {
+  chartFeaturesFor,
+  isChartFeatureLoaded,
+  loadChartFeatures,
+} from "./chart-registration";
 import { cn } from "../../../lib/cn";
 import { PRINT_LAYOUT_EVENT } from "../../chrome/print-mode";
 import { useThemeMode } from "../../chrome/theme-mode";
@@ -144,6 +156,27 @@ export function EChart({
   useEffect(() => {
     eventsRef.current = events;
   });
+  const features = useMemo(
+    () => chartFeaturesFor(option, renderer),
+    [option, renderer],
+  );
+  const featureKey = features.join(",");
+  const featuresReady = features.every(isChartFeatureLoaded);
+  const [, setRegistrationVersion] = useState(0);
+  useEffect(() => {
+    if (featuresReady) return;
+    let cancelled = false;
+    void loadChartFeatures(features)
+      .then(() => {
+        if (!cancelled) setRegistrationVersion((version) => version + 1);
+      })
+      .catch((error: unknown) => {
+        console.error("biac: chart registration failed", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [features, featuresReady]);
   const appliedOption = useRef<ChartOption | null>(null);
   // The token set the live instance was created with: the axis, grid and
   // text colours come from the ECharts theme, which only `init` sets, so a
@@ -173,6 +206,7 @@ export function EChart({
     const el = hostRef.current;
     if (!el) return;
     el.removeAttribute("data-echarts-ready");
+    if (!featuresReady) return;
     const init = () => mountHere(el);
     // A host with no box — any `display:none` subtree, a closed accordion
     // body — has nothing to paint into, and echarts warns on a 0×0 init, so
@@ -216,17 +250,18 @@ export function EChart({
       el.removeAttribute("data-echarts-ready");
       chart.dispose();
     };
-  }, [tokens, renderer]);
+  }, [tokens, renderer, featureKey, featuresReady]);
 
   // A changed option lands synchronously so a print's paper option — applied
   // in the commit that `beforeprint` flushes — reaches the canvas before the
   // browser copies the sheet, not one task later.
   useLayoutEffect(() => {
+    if (!featuresReady) return;
     const instance = hostRef.current?.echartsInstance;
     if (!instance || appliedOption.current === option) return;
     appliedOption.current = option;
     applyOption(instance, chartOptionForPaper(option), eventsRef);
-  }, [option]);
+  }, [option, featuresReady]);
 
   // Paper is a different box: the sheet is narrower than the screen and a
   // panel the print reveals was not laid out a moment ago, so the canvas is

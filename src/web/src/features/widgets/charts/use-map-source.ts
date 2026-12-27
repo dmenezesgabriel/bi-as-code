@@ -1,5 +1,6 @@
 import * as echarts from "echarts/core";
 import { useEffect, useState } from "react";
+import { loadChartFeatures } from "./chart-registration";
 import {
   MapSourceError,
   mapDocumentUrl,
@@ -68,16 +69,17 @@ export function useMapSource(
     }
     let live = true;
     setState({ loading: true });
-    void loader(source, feature).then(
-      (map) => {
+    void (async () => {
+      try {
+        const map = await loader(source, feature);
+        await loadChartFeatures(["map"]);
         READ.set(key, map);
         registerShapes(map);
         if (live) setState({ map, loading: false });
-      },
-      (error: unknown) => {
+      } catch (error: unknown) {
         if (live) setState({ loading: false, error: detailOf(error) });
-      },
-    );
+      }
+    })();
     return () => {
       live = false;
     };

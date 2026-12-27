@@ -34,17 +34,11 @@ const ENTRY_RAW_BUDGET = 350_000;
 const ENTRY_GZIP_BUDGET = 120_000;
 // Entry plus every vendor chunk a page loads up front: the whole initial
 // JS graph. A static vendor split moves bytes out of the entry, so this is
-// what keeps the total honest until route-level loading owns it. Measured
-// 2026-12-13 at 1,898,311 with every chart family the widget map registers
-// (1,849,505 before the map: the `MapChart` and `GeoComponent` registration,
-// the two projections, the option builder, the source hook and the region
-// interactor cost +48,806). Measured 2026-12-19 at 1,920,571: the WebMCP
-// table registry, page provider and sort/pagination tool definitions that
-// `DataTable` imports added 22,260. Measured 2026-12-19 again at 1,928,363
-// after the WebMCP search tool, the awaitable page-search index and the
-// search box's registration (+7,792). The ceiling is that graph plus the
-// prior ~21.7 kB of room for the next chart family, not slack for a
-// library, which would add hundreds of kB.
+// what keeps the total honest until route-level loading owns it. The echarts
+// vendor chunk now holds only the shared base; specialty chart families load
+// from their own on-demand registration chunks. Measured 2026-12-19 at
+// 1,928,363; the ceiling stays at 1,950,000 so a library cannot land back in
+// the entry unnoticed.
 const INITIAL_JS_BUDGET = 1_950_000;
 const VENDOR_CHUNKS = ["echarts", "duckdb", "react-vendor", "ui-vendor"];
 const PARQUET_STUB = Buffer.from([0x50, 0x41, 0x52, 0x31, 0xde, 0xad]);
@@ -161,6 +155,9 @@ describe("biac build", () => {
     for (const chunk of VENDOR_CHUNKS) {
       expect(assets.some((name) => name.startsWith(`${chunk}-`))).toBe(true);
     }
+    // ECharts' base and the chart widgets live in the lazy chart-family chunk
+    // (its specialty families register in their own on-demand chunks).
+    expect(assets.some((name) => name.startsWith("chart-family-"))).toBe(true);
 
     // The entry alone proves nothing if the bytes merely moved: the sum of
     // everything the page loads up front is the number a reader waits on.
