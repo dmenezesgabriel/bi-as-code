@@ -173,6 +173,8 @@ Not applicable — this is test and build configuration; no dev MCP or WebMCP to
 - [ ] T8 — `test/e2e-browser/print.spec.ts`: 0 of 20 closes this task with the recorded rate and no edit; a failure names its fix first.
 - [ ] T9 — After-measurement with T1/T2's commands, `failOnFlakyTests: true` in `playwright.config.ts`, the exit-1 flake proof, the Known-debt row, and a full `pnpm gate` on the final tree.
 
+**Note (2026-12-27).** PR #111 moved the gate's story sweep to a stamped static build ([ADR-0006](../adr/0006-component-stories-are-the-ui-validation-surface.md) amended), so T3 (the Storybook prebundle list) must be re-measured on the new master before any of it is reapplied. The unfinished T3/T4 work is saved on branch `backup/sl-121-wip`.
+
 ## Out of scope
 
 - `test/e2e-browser/docs-every-page.spec.ts` and `test/e2e-browser/docs-filters.spec.ts`, whose Known-debt rows name a slice only if they recur on an idle host; T1/T2 record them if they surface.
