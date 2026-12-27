@@ -33,14 +33,15 @@ function invertsStorybook(args: readonly string[]): boolean {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? "";
     if (arg === "--") return false;
-    if (arg.startsWith("--grep-invert=")) {
-      if (/storybook/i.test(arg.slice("--grep-invert=".length))) return true;
-      continue;
+    if (
+      arg.startsWith("--grep-invert=") &&
+      /storybook/i.test(arg.slice("--grep-invert=".length))
+    ) {
+      return true;
     }
-    if (arg === "--grep-invert" || arg === "-G") {
-      if (/storybook/i.test(args[i + 1] ?? "")) return true;
-      i++;
-    }
+    if (arg !== "--grep-invert" && arg !== "-G") continue;
+    if (/storybook/i.test(args[i + 1] ?? "")) return true;
+    i++;
   }
   return false;
 }

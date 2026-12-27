@@ -43,6 +43,7 @@ run_static_checks() {
   trap 'rm -rf "${logdir:-}"' EXIT
   trap 'rm -rf "${logdir:-}"; exit 130' INT
   trap 'rm -rf "${logdir:-}"; exit 143' TERM
+  # shellcheck disable=SC2016 # inner bash -c expands its own variables
   printf '%s\n' \
     typecheck lint lint:style format:check knip dep:cruise jscpd "fallow:dead-code fallow:score" |
     xargs -P "$jobs" -I{} bash -euo pipefail -c '
@@ -54,8 +55,7 @@ run_static_checks() {
           continue
         fi
         rc=$?
-        echo "gate: ${name} FAILED (exit $rc):" >&2
-        cat "$log" >&2
+        printf "gate: %s FAILED (exit %d):\n%s\n" "$name" "$rc" "$(<"$log")" >&2
         exit "$rc"
       done
     ' _ {} "$logdir" || rc=$?
