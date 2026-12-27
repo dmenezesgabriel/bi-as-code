@@ -9,7 +9,6 @@ const ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
-const GATE_SH = path.join(ROOT, "scripts/gate.sh");
 const tempDirs: string[] = [];
 
 function fakePnpmScript(cases: string): string {
@@ -49,11 +48,17 @@ function runStaticChecksWithFakePnpm(
     PATH: `${binDir}:${process.env.PATH ?? ""}`,
     ...extraEnv,
   };
-  const script =
-    "source <(sed -n '/^run_static_checks()/,/^}/p' \"$1\"); run_static_checks";
-  const args = ["-euo", "pipefail", "-c", script, "_", GATE_SH];
+  const script = [
+    "source <(sed -n '/^run_static_checks()/,/^}/p' scripts/gate.sh)",
+    "run_static_checks",
+  ].join("\n");
   // eslint-disable-next-line sonarjs/no-os-command-from-path -- the gate runs under whatever `bash` the caller has, and the stub `pnpm` directory is put on PATH on purpose
-  return spawnSync("bash", args, { encoding: "utf8", env });
+  return spawnSync("bash", ["-euo", "pipefail"], {
+    cwd: ROOT,
+    input: script,
+    encoding: "utf8",
+    env,
+  });
 }
 
 afterEach(() => {
