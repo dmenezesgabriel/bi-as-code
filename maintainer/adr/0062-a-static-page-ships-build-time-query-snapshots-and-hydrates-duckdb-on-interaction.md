@@ -1,6 +1,6 @@
 # ADR-0062 — A static page ships build-time query snapshots and hydrates DuckDB on interaction
 
-Status: accepted
+Status: proposed
 Date: 2026-12-27
 Amends: [ADR-0057](0057-a-page-loads-duckdb-and-charts-only-when-it-uses-them.md)
 Relates to: [ADR-0005](0005-queries-run-client-side-in-duckdb-wasm.md), [ADR-0017](0017-a-data-loader-ships-only-its-output.md), [ADR-0045](0045-a-remote-source-is-attached-read-only-in-the-browser.md), [ADR-0049](0049-bundled-duckdb-extensions-load-from-the-sites-origin.md)
@@ -13,11 +13,12 @@ reader only looks at the default unfiltered state. Measured on the built
 shipped projects in the codespace (2026-12-27, 4 cores, Chromium 1.65,
 logging proxy capturing worker fetches):
 
-| Page (medians of 3 interleaved runs) | Master requests / bytes | With snapshots requests / bytes | All-widgets-ready master → snapshots | JS heap master → snapshots |
-| ------------------------------------ | ----------------------- | ------------------------------- | ------------------------------------ | -------------------------- |
-| docs `components/candlestick-chart`  | 20 / 39,466,040 B       | 12 / 731,776 B                  | 2,356 → 1,201 ms                     | 15.2 → 13.9 MB             |
-| docs `components/bar-chart`          | 21 / 39,481,589 B       | 12 / 733,634 B                  | 2,226 → 865 ms                       | 21.5 → 17.2 MB             |
-| example `quarterly-review`           | 34 / 40,272,640 B       | 12 / 726,396 B                  | 3,291 → 1,704 ms                     | 14.5 → 14.7 MB             |
+| Page (medians of 3 interleaved runs)         | Master requests / bytes / ready | Snapshots requests / bytes / ready | JS heap master → snapshots |
+| -------------------------------------------- | ------------------------------- | ---------------------------------- | -------------------------- |
+| docs `components/candlestick-chart`          | 20 / 39,466,049 B / 2,451.5 ms  | 12 / 732,106 B / 1,205.9 ms        | 15.3 → 13.9 MB             |
+| docs `components/bar-chart`                  | 21 / 39,481,598 B / 2,312.2 ms  | 12 / 733,964 B / 890.2 ms          | 21.5 → 17.3 MB             |
+| docs `crossfilter/how-cross-filtering-works` | 20 / 39,467,684 B / 2,184.7 ms  | 12 / 731,235 B / 621.6 ms          | 14.7 → 12.3 MB             |
+| example `quarterly-review`                   | 34 / 40,272,646 B / 3,391.1 ms  | 12 / 726,715 B / 1,731.8 ms        | 14.5 → 14.7 MB             |
 
 Of the master transfer on each page, 34.24 MB is the wasm module, 4.25 MB the
 bundled extensions, plus the worker and data files. The build already knows
@@ -58,12 +59,14 @@ interacts, without changing what any page shows or can do.
 
 ## Decision
 
-- **Eligibility is conservative and page-wide.** `src/engine/query-snapshots.ts`
-  plans a page only when every `sqlBlocks` entry has no `{{…}}` template
-  tokens, reads only local `data/…csv` files (or `.biac/cache/data/…csv`
-  loader outputs that the build ships), contains no non-deterministic,
-  remote/file-reading or session/DDL SQL, is not `aggregateOnly`, and returns
-  at most 2,000 rows and 256 KB encoded per block (512 KB per page). The plan
+- **Eligibility is conservative and page-wide.** `src/engine/page-sql-blocks.ts`
+  marks blocks consumed only by an aggregate `<Histogram>` as `aggregateOnly`
+  the same way the compiler does, and `src/engine/query-snapshots.ts` plans a
+  page only when every `sqlBlocks` entry has no `{{…}}` template tokens, reads
+  only local `data/…csv` files (or `.biac/cache/data/…csv` loader outputs that
+  the build ships), contains no non-deterministic, remote/file-reading or
+  session/DDL SQL, is not `aggregateOnly`, and returns at most 2,000 rows and
+  256 KB encoded per block (512 KB per page). The plan
   runs in `buildStart` after `runDataLoaders` (`src/engine/build-output-plugin.ts`)
   and opens the node engine only on first qualifying page; dev builds never
   snapshot. A page that fails any check stays on the live DuckDB path
@@ -90,34 +93,55 @@ interacts, without changing what any page shows or can do.
   cross-filter publish on a snapshot page re-renders its consumers, exposes
   the predicate and triggers hydration (covered by
   `use-filtered-query-rows.unit.test.tsx`).
-- **First interaction is lazy by default.** A reader's first filter or
-  crossfilter click boots DuckDB, shows the widget's normal pending face while
-  it runs, and keeps other blocks on their snapshot rows. Measured on docs
-  `bar-chart` (Island → Biscoe): master 193.4 ms, snapshot 1,669.6 ms,
-  10 extra requests and 38,748,983 B after the click; on example
-  `quarterly-review` (combo click → table row): master 60.7 ms, snapshot
-  1,729.1 ms, 21 extra requests and 39,547,449 B. The full build adds
-  intent-based warming (pointerenter/focusin on filters and crossfilterable
-  charts) as a measured follow-up; idle warming is not the default.
+- **First interaction warms on intent.** `src/web/src/features/data/warm-on-intent.ts`
+  starts live hydration on the first `pointerover`, `pointerdown`, `touchstart`
+  or `focusin` over an interactive widget — form controls and ARIA roles, plus
+  chart frames marked `data-warm-intent` when bound to a filter or
+  `select="crossfilter"` and filter-bound tables. It fires once per page via
+  `QueryRegistryProvider`, never on load or idle, so a read-only visit keeps
+  the deferred transfer. A click before boot settles still applies: filtered
+  consumers subscribe to selections before hydration and the registry runs
+  their query once registration resolves (unit-tested).
 
 ## Consequences
 
-- On the three measured pages, first-view transfer drops 53.8–55.4× (98.1–98.2%),
-  requests drop 40–65%, all-widgets-ready drops 1.98–2.81×, and JS heap drops
-  0–19%. Transfer savings equal the deferred wasm + extensions + worker +
+- On the four measured pages, first-view transfer drops 53.8–55.4× (98.1–98.2%),
+  requests drop 40–65%, all-widgets-ready drops 1.96–3.51×, and page JS heap
+  drops 0–19%. Transfer savings equal the deferred wasm + extensions + worker +
   data; worker/wasm memory is outside the page JS heap, so heap numbers are
   smaller than total browser RAM savings.
-- All 18 A/B screenshots (3 pages × light 1440×900 × 3 runs) are
-  byte-identical (0 differing pixels), with zero console errors.
-- A cold first interaction pays a one-time ~1.7 s DuckDB boot (~38.7 MB; 39.5 MB on the example including its declared source attach)
-  unless intent warming has started it; subsequent interactions are live and
-  fast. Deep-link params on a snapshot page currently boot after mount instead
-  of overlapping the loader (the route loader does not inspect search params).
-- Pages with `<Histogram>` (`aggregateOnly` blocks) are dropped at transform
-  time when the manifest planner already marked them snapshotted (correct but
-  loses the warm-up overlap); moving qualification to compiled blocks removes
-  that mismatch. Pages whose filters have `initialValue`/`selectFirst` activate
-  live on mount and keep today's behavior; the full build should detect them.
+- All 24 A/B viewport screenshots (4 pages × A/B × 3 runs) are byte-identical
+  (0 differing pixels), with zero console errors.
+- **Intent warming does not meet a 0.3 s interaction budget at an 800 ms hover
+  dwell in this prototype.** Interleaved codespace A/B (3 runs each, pointer
+  hover then dwell, timer from click):
+  - docs `bar-chart` (Island → Biscoe): zero dwell 293.8 → 1,959.7 ms;
+    300 ms dwell 252.7 → 1,427.5 ms; 800 ms dwell 253.9 → 885.9 ms;
+    keyboard focus + 800 ms dwell 226.1 → 827.1 ms.
+  - example `quarterly-review` (combo click → table row): zero dwell
+    72.0 → 1,831.0 ms; 300 ms dwell 46.3 → 1,307.1 ms; 800 ms dwell
+    60.0 → 797.0 ms.
+  - docs `crossfilter/how-cross-filtering-works` (Adelie bar → table rows,
+    measured in the laptop devjob fallback after the shared codespace was
+    locked for more than 30 minutes; same build and scripts): zero dwell
+    64.8 → 1,582.7 ms; 300 ms dwell 46.2 → 1,841.7 ms (noisy); 800 ms dwell
+    46.9 → 861.7 ms (median of 3).
+    The 800 ms dwell still leaves ~0.6–0.8 s over master, because DuckDB-WASM
+    instantiate + extension load + query costs ~1.4–1.6 s cold. Warming cuts the
+    cold interaction roughly in half and never warms on load/idle, but it fails
+    the stated 0.3 s ship condition. It needs an accepted larger budget, lazy
+    extension loading, or a different warm trigger before shipping.
+- A cold first interaction still pays the one-time DuckDB boot (~38.7 MB;
+  39.5 MB on the example including its declared source attach) unless intent
+  warming finished during the dwell; subsequent interactions are live and
+  fast. Deep-link params on a snapshot page boot after mount instead of
+  overlapping the loader (the route loader does not inspect search params).
+- Pages with `<Histogram>` (`aggregateOnly` blocks) are excluded during
+  planning by the scanner's consumer marking, so their manifest row no longer
+  claims snapshots and the route loader warms them as before. Pages whose
+  filters have `initialValue`/`selectFirst` still activate live on mount and
+  keep today's behavior; the full build should either snapshot that initial
+  state or leave them on the warm path.
 - Snapshots are recomputed every `biac build` after loaders; `biac dev` never
   snapshots and keeps live data-update re-registration. A stale snapshot
   requires redeploying the build, the same as static data files.
