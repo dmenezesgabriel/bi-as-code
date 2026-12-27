@@ -71,4 +71,15 @@ describe("pageSqlBlocks", () => {
 
     expect(pageSqlBlocks(root, "pages/a.md")).toEqual([]);
   });
+
+  it("keeps the existing sql fences when a broken tag fails the MDX parse", () => {
+    const root = project({
+      "pages/a.md":
+        "# A\n\n<Callout\n\n```sql orders\nselect * from orders\n```\n",
+    });
+
+    expect(
+      pageSqlBlocks(root, "pages/a.md").map((block) => block.name),
+    ).toEqual(["orders"]);
+  });
 });

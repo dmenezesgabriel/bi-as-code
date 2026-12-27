@@ -66,13 +66,35 @@ function scanMarkdown(state: ScanState, relative: string): void {
   state.seen.add(relative);
   const source = readProjectFile(state.root, relative);
   if (source === undefined) return;
-  let tree: Root;
+  let body: string;
   try {
-    tree = processor.parse(splitFrontmatter(source, relative).body);
+    body = splitFrontmatter(source, relative).body;
   } catch {
     return;
   }
+  let tree: Root;
+  try {
+    tree = processor.parse(body);
+  } catch {
+    scanBrokenMarkdown(state, body);
+    return;
+  }
   visit(tree, (node: Nodes) => collectNode(state, node));
+}
+
+const RAW_SQL_FENCE = /^```sql[ \t]+([^\s`]+)[^\n]*\n([\s\S]*?)^```[ \t]*$/gm;
+
+/**
+ * A page mid-edit with an unclosed tag still keeps its SQL fences in the
+ * manifest, so a broken save hot-updates the page instead of reloading.
+ */
+function scanBrokenMarkdown(state: ScanState, source: string): void {
+  for (const match of source.matchAll(RAW_SQL_FENCE)) {
+    const name = match[1] ?? "";
+    const sql = (match[2] ?? "").replace(/\n$/, "");
+    state.blocks.push({ name, sql });
+    collectQueryTokens(state, sql);
+  }
 }
 
 function collectNode(state: ScanState, node: Nodes): void {
