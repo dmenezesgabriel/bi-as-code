@@ -40,7 +40,9 @@ run_static_checks() {
   local jobs="${BIAC_STATIC_JOBS:-3}"
   local logdir rc=0
   logdir="$(mktemp -d "${TMPDIR:-/tmp}/biac-gate-static.XXXXXX")"
-  trap 'rm -rf "${logdir:-}"' EXIT INT TERM
+  trap 'rm -rf "${logdir:-}"' EXIT
+  trap 'rm -rf "${logdir:-}"; exit 130' INT
+  trap 'rm -rf "${logdir:-}"; exit 143' TERM
   printf '%s\n' \
     typecheck lint lint:style format:check knip dep:cruise jscpd "fallow:dead-code fallow:score" |
     xargs -P "$jobs" -I{} bash -euo pipefail -c '
