@@ -82,16 +82,24 @@ function scanMarkdown(state: ScanState, relative: string): void {
   visit(tree, (node: Nodes) => collectNode(state, node));
 }
 
-const RAW_SQL_FENCE = /^```sql[ \t]+([^\s`]+)[^\n]*\n([\s\S]*?)^```[ \t]*$/gm;
+const SQL_FENCE_HEADER = /^```sql[ \t]+([^\s`]+)/;
 
 /**
  * A page mid-edit with an unclosed tag still keeps its SQL fences in the
  * manifest, so a broken save hot-updates the page instead of reloading.
  */
 function scanBrokenMarkdown(state: ScanState, source: string): void {
-  for (const match of source.matchAll(RAW_SQL_FENCE)) {
-    const name = match[1] ?? "";
-    const sql = (match[2] ?? "").replace(/\n$/, "");
+  const lines = source.split("\n");
+  for (let index = 0; index < lines.length; index += 1) {
+    const name = SQL_FENCE_HEADER.exec(lines[index] ?? "")?.[1];
+    if (name === undefined) continue;
+    const body: string[] = [];
+    index += 1;
+    while (index < lines.length && (lines[index] ?? "").trimEnd() !== "```") {
+      body.push(lines[index] ?? "");
+      index += 1;
+    }
+    const sql = body.join("\n");
     state.blocks.push({ name, sql });
     collectQueryTokens(state, sql);
   }
