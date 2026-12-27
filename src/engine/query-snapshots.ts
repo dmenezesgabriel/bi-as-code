@@ -16,8 +16,8 @@ import type { SqlBlock, SqlTableMap } from "./types.js";
 
 /** Result caps above which a block — and so its page — stays live. */
 export const SNAPSHOT_MAX_ROWS = 2_000;
-export const SNAPSHOT_MAX_BLOCK_BYTES = 256 * 1024;
-export const SNAPSHOT_MAX_PAGE_BYTES = 512 * 1024;
+const SNAPSHOT_MAX_BLOCK_BYTES = 256 * 1024;
+const SNAPSHOT_MAX_PAGE_BYTES = 512 * 1024;
 
 const STATIC_FORBIDDEN = [
   /\{\{/,
@@ -47,10 +47,6 @@ export class QuerySnapshotStore {
   private readonly plans = new Map<string, PageSnapshotPlan>();
   private readonly registered = new Set<string>();
   private engine: Promise<NodeQueryEngine | null> | null = null;
-
-  has(file: string): boolean {
-    return this.plans.has(file);
-  }
 
   files(): string[] {
     return [...this.plans.keys()];

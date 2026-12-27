@@ -67,7 +67,6 @@ export class Coordinator {
    * @example
    * coordinator.disconnect(client); // in a React effect cleanup
    */
-  // fallow-ignore-next-line unused-class-member -- called from the effect cleanup in `use-filtered-query-rows.ts` through the `Filters.coordinator` getter, which fallow's reference check does not follow
   disconnect(client: QueryClient): void {
     const entry = this.#clients.get(client);
     if (!entry) return;
