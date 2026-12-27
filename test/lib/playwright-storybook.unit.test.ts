@@ -63,26 +63,24 @@ describe("needsStorybookServer", () => {
     ).toBe(true);
   });
 
-  it("skips Storybook only when an invert pattern matches the storybook title", () => {
-    expect(
-      needsStorybookServer([
-        "node",
-        "playwright",
-        "test",
-        "--grep-invert=storybook.*stories",
-      ]),
-    ).toBe(false);
-    expect(
-      needsStorybookServer([
-        "node",
-        "playwright",
-        "test",
-        "--grep-invert=storybook.*wip",
-      ]),
-    ).toBe(true);
-    expect(
-      needsStorybookServer(["node", "playwright", "test", "--grep-invert=["]),
-    ).toBe(true);
+  it("starts Storybook for any other invert value", () => {
+    for (const value of [
+      "storybook.*stories",
+      "storybook.*wip",
+      "storybook",
+      "storybook stories extra",
+      "[",
+    ]) {
+      expect(
+        needsStorybookServer([
+          "node",
+          "playwright",
+          "test",
+          `--grep-invert=${value}`,
+        ]),
+        value,
+      ).toBe(true);
+    }
   });
 
   it("accepts file:line and file:line:col spec filters", () => {

@@ -29,26 +29,22 @@ const FLAGS_WITH_VALUE = new Set([
   "--update-source-method",
 ]);
 
-function excludesStorybook(pattern: string): boolean {
-  try {
-    return new RegExp(pattern, "i").test("storybook stories");
-  } catch {
-    return false;
-  }
-}
+// Must match the `--grep-invert` value on the e2e-browser shards in
+// `.github/workflows/ci.yml`.
+const STORYBOOK_GREP_INVERT = "storybook stories";
 
 function invertsStorybook(args: readonly string[]): boolean {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? "";
     if (arg === "--") return false;
-    if (
-      arg.startsWith("--grep-invert=") &&
-      excludesStorybook(arg.slice("--grep-invert=".length))
-    ) {
-      return true;
+    if (arg.startsWith("--grep-invert=")) {
+      if (arg.slice("--grep-invert=".length) === STORYBOOK_GREP_INVERT) {
+        return true;
+      }
+      continue;
     }
     if (arg !== "--grep-invert" && arg !== "-G") continue;
-    if (excludesStorybook(args[i + 1] ?? "")) return true;
+    if (args[i + 1] === STORYBOOK_GREP_INVERT) return true;
     i++;
   }
   return false;
@@ -82,8 +78,8 @@ function looksLikeSpecFilter(arg: string): boolean {
  * `--grep-invert="storybook stories"` CI shards and targeted non-storybook
  * specs avoids booting a full Vite dev server that no test touches. Unknown
  * bare arguments (e.g. a value for an optional/future Playwright flag) and
- * invalid or non-matching invert patterns fail safe to `true` so Storybook is
- * never wrongly skipped.
+ * any other invert value fail safe to `true` so Storybook is never wrongly
+ * skipped.
  */
 export function needsStorybookServer(
   argv: readonly string[],
