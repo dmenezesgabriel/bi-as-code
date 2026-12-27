@@ -30,7 +30,10 @@
     // Resolved by path from the widget build's chart-registration swap in
     // src/cli/commands/build.ts — never statically imported, so knip can't
     // see it.
-    "src/web/src/features/widgets/charts/register-exported-charts.ts"
+    "src/web/src/features/widgets/charts/register-exported-charts.ts",
+    // Started by Playwright's webServer command string in playwright.config.ts,
+    // so knip cannot see the reference.
+    "scripts/serve-storybook-static.mjs"
   ],
   "ignoreDependencies": [
     "msw",

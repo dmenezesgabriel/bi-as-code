@@ -105,7 +105,8 @@ jobs:
   # in one browser, so sharding cannot split them and one shard would carry
   # them alone: a measured attempt took 13 to 29 minutes. Own job, own cap,
   # sized for the first attempt and both retries, so a failure's message
-  # prints before the cap fires.
+  # prints before the cap fires. The sweep runs against a stamped static build
+  # (ADR-0006), not the dev server: the build is part of the job's wall time.
   storybook:
     name: storybook
     runs-on: ubuntu-24.04
@@ -114,10 +115,13 @@ jobs:
       contents: read
     env:
       BIAC_RUNTIME_MAX: 90m
+      BIAC_STORYBOOK_STATIC: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Build static Storybook
+        run: pnpm storybook:build
       - name: Every story and docs page
         run: pnpm test:e2e-browser storybook-stories.spec.ts --reporter=list
