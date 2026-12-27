@@ -29,18 +29,23 @@ const FLAGS_WITH_VALUE = new Set([
   "--update-source-method",
 ]);
 
+function excludesStorybook(pattern: string): boolean {
+  const storybookOnly = /^storybook(?:\s+stories)?$/i;
+  return storybookOnly.test(pattern);
+}
+
 function invertsStorybook(args: readonly string[]): boolean {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? "";
     if (arg === "--") return false;
     if (
       arg.startsWith("--grep-invert=") &&
-      /storybook/i.test(arg.slice("--grep-invert=".length))
+      excludesStorybook(arg.slice("--grep-invert=".length))
     ) {
       return true;
     }
     if (arg !== "--grep-invert" && arg !== "-G") continue;
-    if (/storybook/i.test(args[i + 1] ?? "")) return true;
+    if (excludesStorybook(args[i + 1] ?? "")) return true;
     i++;
   }
   return false;
@@ -73,8 +78,9 @@ function looksLikeSpecFilter(arg: string): boolean {
  * Only storybook-stories.spec.ts visits localhost:6175; skipping Storybook on
  * `--grep-invert="storybook stories"` CI shards and targeted non-storybook
  * specs avoids booting a full Vite dev server that no test touches. Unknown
- * bare arguments (e.g. a value for an optional/future Playwright flag) fail
- * safe to `true` so Storybook is never wrongly skipped.
+ * bare arguments (e.g. a value for an optional/future Playwright flag) and
+ * broader invert patterns fail safe to `true` so Storybook is never wrongly
+ * skipped.
  */
 export function needsStorybookServer(
   argv: readonly string[],

@@ -43,6 +43,26 @@ describe("needsStorybookServer", () => {
     ).toBe(false);
   });
 
+  it("starts Storybook when a broader grep-invert merely mentions storybook", () => {
+    expect(
+      needsStorybookServer([
+        "node",
+        "playwright",
+        "test",
+        "--grep-invert=not storybook",
+      ]),
+    ).toBe(true);
+    expect(
+      needsStorybookServer([
+        "node",
+        "playwright",
+        "test",
+        "-G",
+        "never storybook",
+      ]),
+    ).toBe(true);
+  });
+
   it("skips Storybook when targeting non-storybook spec files", () => {
     expect(
       needsStorybookServer([
