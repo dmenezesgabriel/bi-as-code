@@ -4,12 +4,31 @@ import { build, parseBuildArgs } from "./build.js";
 import type { ExportedWidgetModule } from "../../engine/widget-exports.js";
 import { expectPagesViteConfig } from "../../../test/lib/pages-vite-config.js";
 
-const { viteBuild, widgetExportsFromPages } = vi.hoisted(() => ({
+const {
+  viteBuild,
+  widgetExportsFromPages,
+  ensureShell,
+  materializeShell,
+  copyShellToRoutes,
+} = vi.hoisted(() => ({
   viteBuild: vi.fn(),
   widgetExportsFromPages: vi.fn<() => ExportedWidgetModule[]>(() => []),
+  ensureShell: vi.fn(async () => ({
+    dir: "/cache/shell/key",
+    engineAssets: new Map<string, string>(),
+  })),
+  materializeShell: vi.fn(async () => undefined),
+  copyShellToRoutes: vi.fn(async () => undefined),
 }));
 
 vi.mock("vite", () => ({ build: viteBuild }));
+vi.mock("../../engine/shell-build.js", () => ({
+  ensureShell,
+  materializeShell,
+}));
+vi.mock("../../engine/build-route-pages.js", () => ({
+  copyShellToRoutes,
+}));
 vi.mock("../../engine/widget-exports.js", () => ({
   widgetExportsFromPages,
   widgetEntrySource: (
@@ -23,6 +42,9 @@ afterEach(() => {
   viteBuild.mockReset();
   widgetExportsFromPages.mockReset();
   widgetExportsFromPages.mockImplementation(() => []);
+  ensureShell.mockClear();
+  materializeShell.mockClear();
+  copyShellToRoutes.mockClear();
 });
 
 describe("parseBuildArgs", () => {
@@ -44,23 +66,35 @@ describe("parseBuildArgs", () => {
 });
 
 describe("build", () => {
-  it("bundles the web config with the pages plugin into <project>/build", async () => {
+  it("ensures the prebuilt shell, then builds only the project module into <project>/build", async () => {
     viteBuild.mockResolvedValue(undefined);
     vi.spyOn(console, "log").mockImplementation(() => undefined);
 
     await build(["site"]);
 
+    expect(ensureShell).toHaveBeenCalledWith({
+      webConfig: expect.stringMatching(/src[/\\]web[/\\]vite\.config\.ts$/),
+      base: "/",
+      bundledExtensions: expect.any(Boolean),
+    });
     const config = viteBuild.mock.calls[0]![0];
     expectPagesViteConfig(config);
     expect(config.build.outDir).toBe(join(process.cwd(), "site", "build"));
     expect(config.build.emptyOutDir).toBe(true);
-    // The vendor split belongs to the SPA build alone: the exported widget
-    // module is a library build that must stay one file plus its assets.
+    expect(config.build.rollupOptions.input).toMatch(
+      /src[/\\]web[/\\]src[/\\]project-entry\.ts$/,
+    );
+    expect(config.build.rollupOptions.preserveEntrySignatures).toBe("strict");
+    expect(config.build.rollupOptions.output.entryFileNames).toBe(
+      "assets/project.js",
+    );
     expect(
       config.build.rollupOptions.output.codeSplitting.groups.map(
         (group: { name: string }) => group.name,
       ),
-    ).toEqual(["echarts", "duckdb", "react-vendor", "effect", "ui-vendor"]);
+    ).toEqual(["jsx-runtime"]);
+    expect(materializeShell).toHaveBeenCalled();
+    expect(copyShellToRoutes).toHaveBeenCalled();
   });
 
   it("prints the output directory once the bundle is written", async () => {
