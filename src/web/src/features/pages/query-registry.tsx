@@ -379,6 +379,15 @@ function runGroup(
     );
     return;
   }
+  startSharedRun(context, key, names, query);
+}
+
+function startSharedRun(
+  context: RunContext,
+  key: string,
+  names: readonly string[],
+  query: InterpolatedQuery,
+): void {
   const control = new AbortController();
   const promise = runBlock(
     context.db,
@@ -387,7 +396,7 @@ function runGroup(
     query,
     control.signal,
   );
-  runs.byKey.set(key, { control, promise });
+  context.runs.byKey.set(key, { control, promise });
   void promise.then((result) => {
     if (!control.signal.aborted) publish(context, key, names, result);
   });
@@ -403,16 +412,22 @@ function publish(
     (name) => context.runs.byName.get(name)?.key === key,
   );
   if (live.length === 0) return;
-  context.setResults((prev) => {
-    const next = { ...prev };
-    let changed = false;
-    for (const name of live) {
-      if (!(name in prev)) continue;
-      next[name] = result;
-      changed = true;
-    }
-    return changed ? next : prev;
-  });
+  context.setResults((prev) => withPublished(prev, live, result));
+}
+
+function withPublished(
+  prev: Readonly<Record<string, QueryResult>>,
+  names: readonly string[],
+  result: QueryResult,
+): Record<string, QueryResult> {
+  const next = { ...prev };
+  let changed = false;
+  for (const name of names) {
+    if (!(name in prev)) continue;
+    next[name] = result;
+    changed = true;
+  }
+  return changed ? next : prev;
 }
 
 /** The page's blocks, `stale` ones reset to loading, the rest kept. */

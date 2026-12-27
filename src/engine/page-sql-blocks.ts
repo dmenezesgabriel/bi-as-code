@@ -110,22 +110,33 @@ function collectAttribute(
   tag: string | null,
   attribute: MdxJsxAttribute,
 ): void {
-  if (attribute.name === "file" && tag === "Partial") {
-    const file = literalStrings(attribute.value)[0] ?? "";
-    const partial = PARTIAL_REF.exec(file)?.[1];
-    if (partial !== undefined) scanMarkdown(state, `partials/${partial}`);
+  if (attribute.name === "file") {
+    if (tag === "Partial") collectPartialFile(state, attribute.value);
     return;
   }
   if (attribute.name !== "data") return;
-  for (const name of literalStrings(attribute.value)) {
-    collectQueryName(state, name);
-  }
-  const identifier = unboundIdentifier(attribute.value, new Set());
-  if (identifier !== undefined) {
-    const relative = `queries/${identifier}.sql`;
-    if (existsSync(join(state.root, relative))) {
-      collectQueryFile(state, relative, `/queries/${identifier}`);
-    }
+  collectDataAttribute(state, attribute.value);
+}
+
+function collectPartialFile(
+  state: ScanState,
+  value: MdxJsxAttribute["value"],
+): void {
+  const file = literalStrings(value)[0] ?? "";
+  const partial = PARTIAL_REF.exec(file)?.[1];
+  if (partial !== undefined) scanMarkdown(state, `partials/${partial}`);
+}
+
+function collectDataAttribute(
+  state: ScanState,
+  value: MdxJsxAttribute["value"],
+): void {
+  for (const name of literalStrings(value)) collectQueryName(state, name);
+  const identifier = unboundIdentifier(value, new Set());
+  if (identifier === undefined) return;
+  const relative = `queries/${identifier}.sql`;
+  if (existsSync(join(state.root, relative))) {
+    collectQueryFile(state, relative, `/queries/${identifier}`);
   }
 }
 

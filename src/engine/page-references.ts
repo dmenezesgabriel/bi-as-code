@@ -68,13 +68,7 @@ export async function pageReferences(
 ): Promise<PageReferences> {
   const collection = emptyCollection();
   try {
-    const file = positionedPageFile(markdown, filePath);
-    const tree = referenceProcessor.parse(file) as Root;
-    // The MDX processor's types declare the run tree as estree's Program,
-    // while runtime passes the mdast Root through the remark phases.
-    type RunTree = Parameters<typeof referenceProcessor.run>[0];
-    await referenceProcessor.run(tree as unknown as RunTree, file);
-    visit(tree, (node: Nodes) => collectNode(node, collection));
+    await parseReferences(markdown, filePath, collection);
   } catch (error) {
     // The MDX compiler throws a page's own errors as `VFileMessage`s, which
     // carry a `ruleId`; the page transform reports those at the page file,
@@ -83,6 +77,20 @@ export async function pageReferences(
     return { links: [], images: [] };
   }
   return resolveDefinitions(collection);
+}
+
+async function parseReferences(
+  markdown: string,
+  filePath: string,
+  collection: Collection,
+): Promise<void> {
+  const file = positionedPageFile(markdown, filePath);
+  const tree = referenceProcessor.parse(file) as Root;
+  // The MDX processor's types declare the run tree as estree's Program,
+  // while runtime passes the mdast Root through the remark phases.
+  type RunTree = Parameters<typeof referenceProcessor.run>[0];
+  await referenceProcessor.run(tree as unknown as RunTree, file);
+  visit(tree, (node: Nodes) => collectNode(node, collection));
 }
 
 function emptyCollection(): Collection {

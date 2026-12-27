@@ -276,15 +276,18 @@ function reuseEngineAssetsPlugin(assets: ReadonlyMap<string, string>): Plugin {
     },
     load(id) {
       if (!id.startsWith(ENGINE_VIRTUAL_PREFIX)) return;
-      const base = id.slice(ENGINE_VIRTUAL_PREFIX.length);
-      const fileName = assets.get(base);
+      const fileName = assets.get(id.slice(ENGINE_VIRTUAL_PREFIX.length));
       if (fileName === undefined) return;
-      // Bind the URL to a variable so vite's asset plugin leaves it alone:
-      // the file already exists in build/assets from the SPA build.
-      const relativeAsset = `../${fileName}`;
-      return `const asset = ${JSON.stringify(relativeAsset)};\nexport default new URL(asset, import.meta.url).href;\n`;
+      return engineAssetModule(fileName);
     },
   };
+}
+
+function engineAssetModule(fileName: string): string {
+  // Bind the URL to a variable so vite's asset plugin leaves it alone:
+  // the file already exists in build/assets from the SPA build.
+  const relativeAsset = `../${fileName}`;
+  return `const asset = ${JSON.stringify(relativeAsset)};\nexport default new URL(asset, import.meta.url).href;\n`;
 }
 
 /** Swaps the full chart registration for the exportable families' slim one in the widget build. */
@@ -297,15 +300,15 @@ function slimWidgetChartsPlugin(webDir: string): Plugin {
     name: "biac:widget-chart-registration",
     enforce: "pre",
     resolveId(source, importer) {
-      if (source !== "./register-charts" || importer === undefined) return;
-      if (
-        !importer
-          .replace(/\\/g, "/")
-          .endsWith("/features/widgets/charts/echart.tsx")
-      ) {
-        return;
-      }
-      return slimRegistration;
+      if (source !== "./register-charts") return;
+      return isChartModuleImporter(importer) ? slimRegistration : undefined;
     },
   };
+}
+
+function isChartModuleImporter(importer: string | undefined): boolean {
+  if (importer === undefined) return false;
+  return importer
+    .replace(/\\/g, "/")
+    .endsWith("/features/widgets/charts/echart.tsx");
 }

@@ -36,16 +36,8 @@ function lazyDuckDbLive(sources: SourceMap): LiveDuckDb {
     (live ??= loadDuckDbLive().then(({ duckDbLive }) =>
       duckDbLive({ sources }),
     ));
-  const service: DuckDbService = {
-    registerTable: async (name, source, options) =>
-      (await instance()).service.registerTable(name, source, options),
-    query: async (sql, params, options) =>
-      (await instance()).service.query(sql, params, options),
-    queryRows: async (sql, params, options) =>
-      (await instance()).service.queryRows(sql, params, options),
-  };
   return {
-    service,
+    service: lazyService(instance),
     warm: () => instance().then((loaded) => loaded.warm()),
     dispose: async () => {
       const pending = live;
@@ -54,6 +46,17 @@ function lazyDuckDbLive(sources: SourceMap): LiveDuckDb {
       const loaded = await pending.catch(() => null);
       await loaded?.dispose();
     },
+  };
+}
+
+function lazyService(instance: () => Promise<LiveDuckDb>): DuckDbService {
+  return {
+    registerTable: async (name, source, options) =>
+      (await instance()).service.registerTable(name, source, options),
+    query: async (sql, params, options) =>
+      (await instance()).service.query(sql, params, options),
+    queryRows: async (sql, params, options) =>
+      (await instance()).service.queryRows(sql, params, options),
   };
 }
 

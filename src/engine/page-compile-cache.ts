@@ -84,24 +84,39 @@ export function createPageCompileCache(): PageCompileCache {
       const hit = await cachedPage(entries.get(input.file), input);
       if (hit) return hit;
       const tracked = trackSources(input);
-      const page = await compilePage(
-        input.markdown,
-        input.file,
-        input.config.sqlTables,
-        input.config.brand,
-        tracked.queryFiles,
-        tracked.loadTranslations,
-        tracked.includes,
-      );
-      entries.set(input.file, {
-        markdown: input.markdown,
-        config: input.config,
-        translations: tracked.translations(),
-        sources: tracked.sources,
-        page,
-      });
+      const page = await runCompile(input, tracked);
+      entries.set(input.file, entryFor(input, tracked, page));
       return page;
     },
+  };
+}
+
+function runCompile(
+  input: PageCompileSources,
+  tracked: TrackedCompile,
+): Promise<CompiledPage> {
+  return compilePage(
+    input.markdown,
+    input.file,
+    input.config.sqlTables,
+    input.config.brand,
+    tracked.queryFiles,
+    tracked.loadTranslations,
+    tracked.includes,
+  );
+}
+
+function entryFor(
+  input: PageCompileSources,
+  tracked: TrackedCompile,
+  page: CompiledPage,
+): CacheEntry {
+  return {
+    markdown: input.markdown,
+    config: input.config,
+    translations: tracked.translations(),
+    sources: tracked.sources,
+    page,
   };
 }
 
@@ -165,12 +180,13 @@ function trackSources(input: PageCompileSources): TrackedCompile {
     components: [],
   };
   let readTranslations: ResolvedTranslations | undefined;
+  const includes: Includes = {
+    partials: trackFiles(input.includes.partials, sources.partials),
+    components: trackFiles(input.includes.components, sources.components),
+  };
   return {
     queryFiles: trackFiles(input.queryFiles, sources.queries),
-    includes: {
-      partials: trackFiles(input.includes.partials, sources.partials),
-      components: trackFiles(input.includes.components, sources.components),
-    },
+    includes,
     async loadTranslations() {
       readTranslations = await input.loadTranslations();
       return readTranslations;

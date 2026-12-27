@@ -102,28 +102,30 @@ export function createSearchDocumentsCache(
 ): SearchDocumentsCache {
   const byProject = new Map<string, Map<string, CachedPage>>();
   return {
-    search(projectRoot, resolved, entries) {
-      const cache = projectCache(byProject, projectRoot);
-      const seen = new Set<string>();
-      const discovered = entries ?? discoverPages(projectRoot);
-      const pages = discovered.flatMap((entry) => {
-        const path = join(projectRoot, entry.file);
-        seen.add(path);
-        const markdown = readPageSource(path);
-        if (markdown === undefined) return [];
-        const page = cachedSearchablePage(
-          cache,
-          path,
-          entry,
-          markdown,
-          readProse,
-        );
-        return page ? [page] : [];
-      });
-      for (const path of cache.keys()) if (!seen.has(path)) cache.delete(path);
-      return searchDocumentSets(pages, resolved);
-    },
+    search: (projectRoot, resolved, entries) =>
+      searchWithCache(byProject, projectRoot, resolved, entries, readProse),
   };
+}
+
+function searchWithCache(
+  byProject: Map<string, Map<string, CachedPage>>,
+  projectRoot: string,
+  resolved: ResolvedTranslations | undefined,
+  entries: readonly DiscoveredPageEntry[] | undefined,
+  readProse: (body: string) => PageProse,
+): SearchDocumentSets {
+  const cache = projectCache(byProject, projectRoot);
+  const seen = new Set<string>();
+  const pages = (entries ?? discoverPages(projectRoot)).flatMap((entry) => {
+    const path = join(projectRoot, entry.file);
+    seen.add(path);
+    const markdown = readPageSource(path);
+    if (markdown === undefined) return [];
+    const page = cachedSearchablePage(cache, path, entry, markdown, readProse);
+    return page ? [page] : [];
+  });
+  for (const path of cache.keys()) if (!seen.has(path)) cache.delete(path);
+  return searchDocumentSets(pages, resolved);
 }
 
 function projectCache(
