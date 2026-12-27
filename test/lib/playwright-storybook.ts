@@ -30,8 +30,11 @@ const FLAGS_WITH_VALUE = new Set([
 ]);
 
 function excludesStorybook(pattern: string): boolean {
-  const storybookOnly = /^storybook(?:\s+stories)?$/i;
-  return storybookOnly.test(pattern);
+  try {
+    return new RegExp(pattern, "i").test("storybook stories");
+  } catch {
+    return false;
+  }
 }
 
 function invertsStorybook(args: readonly string[]): boolean {
@@ -68,7 +71,7 @@ function positionalSpecs(args: readonly string[]): string[] {
 
 function looksLikeSpecFilter(arg: string): boolean {
   if (/[*+?()[\]|{}]/.test(arg)) return false;
-  return /[^/.]\.(spec|test)\.[cm]?[jt]sx?(:\d+)?$/.test(arg);
+  return /[^/.]\.(spec|test)\.[cm]?[jt]sx?(:\d+){0,2}$/.test(arg);
 }
 
 /**
@@ -79,8 +82,8 @@ function looksLikeSpecFilter(arg: string): boolean {
  * `--grep-invert="storybook stories"` CI shards and targeted non-storybook
  * specs avoids booting a full Vite dev server that no test touches. Unknown
  * bare arguments (e.g. a value for an optional/future Playwright flag) and
- * broader invert patterns fail safe to `true` so Storybook is never wrongly
- * skipped.
+ * invalid or non-matching invert patterns fail safe to `true` so Storybook is
+ * never wrongly skipped.
  */
 export function needsStorybookServer(
   argv: readonly string[],
