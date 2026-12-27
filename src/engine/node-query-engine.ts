@@ -17,21 +17,18 @@ interface BlockingConnection {
   close(): void;
 }
 
-interface BlockingEngine {
+interface BlockingHandle {
+  instantiate(): Promise<void>;
+  open(options: { query: unknown }): void;
   connect(): BlockingConnection;
 }
 
-interface BlockingBindings {
-  createDuckDB(
-    bundles: Record<string, { mainModule: string }>,
+interface BlockingModule {
+  createDuckDB: (
+    bundles: { eh: { mainModule: string }; mvp: { mainModule: string } },
     logger: unknown,
     runtime: unknown,
-  ): Promise<
-    BlockingEngine & {
-      instantiate(): Promise<void>;
-      open(config: { query: typeof DUCKDB_QUERY_CASTS }): void;
-    }
-  >;
+  ) => Promise<BlockingHandle>;
   VoidLogger: new () => unknown;
   NODE_RUNTIME: unknown;
 }
@@ -57,23 +54,21 @@ export interface NodeQueryEngine {
  */
 export async function openNodeQueryEngine(): Promise<NodeQueryEngine> {
   const require = createRequire(import.meta.url);
-  const dist = dirname(
-    require.resolve("@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs"),
+  const bindingPath =
+    require.resolve("@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs");
+  const wasmDir = dirname(bindingPath);
+  const bindings = require(bindingPath) as BlockingModule;
+  const bundle = (name: string) => ({
+    mainModule: join(wasmDir, `duckdb-${name}.wasm`),
+  });
+  const handle = await bindings.createDuckDB(
+    { eh: bundle("eh"), mvp: bundle("mvp") },
+    new bindings.VoidLogger(),
+    bindings.NODE_RUNTIME,
   );
-  const duckdb = require(
-    join(dist, "duckdb-node-blocking.cjs"),
-  ) as BlockingBindings;
-  const engine = await duckdb.createDuckDB(
-    {
-      mvp: { mainModule: join(dist, "duckdb-mvp.wasm") },
-      eh: { mainModule: join(dist, "duckdb-eh.wasm") },
-    },
-    new duckdb.VoidLogger(),
-    duckdb.NODE_RUNTIME,
-  );
-  await engine.instantiate();
-  engine.open({ query: DUCKDB_QUERY_CASTS });
-  const connection = engine.connect();
+  await handle.instantiate();
+  handle.open({ query: DUCKDB_QUERY_CASTS });
+  const connection = handle.connect();
   return {
     rows(sql, params = []) {
       if (params.length === 0) return rowsOf(connection.query(sql));

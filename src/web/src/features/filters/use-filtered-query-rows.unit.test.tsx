@@ -2,6 +2,7 @@ import { act, render, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { describe, expect, it } from "vitest";
 import type { PageQuerySnapshots } from "@contract/query-snapshots";
+import { clausePoint } from "../crossfilter/clause";
 import { FakeDuckDb } from "../data/fake-duckdb";
 import { DuckDbProvider } from "../data/runtime";
 import type { Row } from "../data/types";
@@ -217,6 +218,43 @@ describe("useFilteredQueryRows", () => {
     );
     await waitFor(() =>
       expect(latest()).toEqual({ status: "success", rows: [{ n: 1 }] }),
+    );
+  });
+
+  it("subscribes to a cross-filter publish before live DuckDB exists", async () => {
+    const db = new FakeDuckDb();
+    const { filtersRef, latest } = renderFiltered({
+      db,
+      blocks: [ORDERS_BLOCK],
+      tables: { orders: "data/orders.csv" },
+      initialSnapshots: {
+        orders: {
+          sql: "select * from orders",
+          params: [],
+          rows: [{ n: 7 }],
+        },
+      },
+    });
+    await waitFor(() =>
+      expect(latest()).toEqual({ status: "success", rows: [{ n: 7 }] }),
+    );
+    expect(db.registered).toEqual([]);
+
+    act(() =>
+      filtersRef.current
+        ?.selection("region")
+        .update(
+          clausePoint("region", "West", { source: {}, clients: new Set() }),
+        ),
+    );
+
+    await waitFor(() =>
+      expect(db.registered).toEqual([
+        { name: "orders", source: "data/orders.csv" },
+      ]),
+    );
+    await waitFor(() =>
+      expect(db.queries).toContainEqual({ sql: WRAPPED, params: ["West"] }),
     );
   });
 

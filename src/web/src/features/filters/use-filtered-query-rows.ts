@@ -222,6 +222,15 @@ export function useFilteredQueryClient(
     ? JSON.stringify([predicate.sql, predicate.params])
     : "";
 
+  // Subscribe to every declared selection even before live DuckDB exists: a
+  // snapshot page has no registration gate yet, and a cross-filter publish
+  // must re-render this consumer so its predicate appears and activates live.
+  useEffect(() => {
+    if (!pageFilters) return;
+    const watched = idsFromKey(idsKey).map((id) => pageFilters.selection(id));
+    return subscribeAll(watched, forceRender);
+  }, [pageFilters, idsKey]);
+
   // A build-time snapshot answers the unfiltered view; the first narrowing
   // predicate needs live DuckDB, so request it before the query can run.
   useEffect(() => {
@@ -239,7 +248,6 @@ export function useFilteredQueryClient(
     const unregister = owner
       ? live.pageFilters.ensure(owner).registerClient(client)
       : undefined;
-    const unsubscribeAll = subscribeAll(selections, forceRender);
     live.pageFilters.coordinator.connect(client, selections, (query, signal) =>
       runBlock(live.db, live.registered, name, query, signal),
     );
@@ -248,7 +256,6 @@ export function useFilteredQueryClient(
     // fires either way, so re-render here to settle the registry fallback.
     forceRender();
     return () => {
-      unsubscribeAll();
       unregister?.();
       live.pageFilters.coordinator.disconnect(client);
     };
