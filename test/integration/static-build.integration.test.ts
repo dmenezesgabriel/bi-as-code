@@ -524,7 +524,7 @@ describe("biac build — query snapshots", () => {
         "sql:",
         "  orders: data/orders.csv",
         "---",
-        "# Static",
+        "# Static SNAPSTATIC",
         "",
         "```sql totals",
         "select count(*) * 987654321 as magic from orders",
@@ -542,7 +542,7 @@ describe("biac build — query snapshots", () => {
         "sql:",
         "  orders: data/orders.csv",
         "---",
-        "# Dynamic",
+        "# Dynamic SNAPDYNAMIC",
         "",
         "```sql rows",
         "select * from orders where id = {{params.id}}",
@@ -554,10 +554,17 @@ describe("biac build — query snapshots", () => {
 
     const outDir = await buildInto(root);
 
-    const snapshotChunks = assetsContaining(outDir, "initialSnapshots");
-    expect(snapshotChunks).toHaveLength(1);
-    expect(assetsContaining(outDir, "1975308642")).toEqual(snapshotChunks);
-    const manifestChunks = assetsContaining(outDir, "querySnapshots:!0");
-    expect(manifestChunks).toHaveLength(1);
+    const staticChunks = assetsContaining(outDir, "SNAPSTATIC");
+    expect(staticChunks).toHaveLength(1);
+    expect(
+      readFileSync(join(outDir, "assets", staticChunks[0]!), "utf8"),
+    ).toContain("initialSnapshots");
+    expect(assetsContaining(outDir, "1975308642")).toEqual(staticChunks);
+    const dynamicChunks = assetsContaining(outDir, "SNAPDYNAMIC");
+    expect(dynamicChunks).toHaveLength(1);
+    expect(
+      readFileSync(join(outDir, "assets", dynamicChunks[0]!), "utf8"),
+    ).not.toContain("initialSnapshots");
+    expect(assetsContaining(outDir, "querySnapshots:!0")).toHaveLength(1);
   }, 120_000);
 });
