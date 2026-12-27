@@ -510,3 +510,54 @@ describe("biac build — data loaders", () => {
     expect(assetsContaining(outDir, process.execPath)).toEqual([]);
   }, 120_000);
 });
+
+describe("biac build — query snapshots", () => {
+  it("embeds build-time rows for a static CSV page and leaves a templated page live", async () => {
+    const root = markerProject("# Snapshots\n");
+    writeProjectFile(root, "data/orders.csv", "id,amount\n1,10\n2,20\n");
+    writeProjectFile(
+      root,
+      "pages/static.md",
+      [
+        "---",
+        "title: Static",
+        "sql:",
+        "  orders: data/orders.csv",
+        "---",
+        "# Static",
+        "",
+        "```sql totals",
+        "select count(*) * 987654321 as magic from orders",
+        "```",
+        "",
+        '<BigValue data="totals" column="magic" />',
+      ].join("\n"),
+    );
+    writeProjectFile(
+      root,
+      "pages/dynamic.md",
+      [
+        "---",
+        "title: Dynamic",
+        "sql:",
+        "  orders: data/orders.csv",
+        "---",
+        "# Dynamic",
+        "",
+        "```sql rows",
+        "select * from orders where id = {{params.id}}",
+        "```",
+        "",
+        '<Table data="rows" />',
+      ].join("\n"),
+    );
+
+    const outDir = await buildInto(root);
+
+    const snapshotChunks = assetsContaining(outDir, "initialSnapshots");
+    expect(snapshotChunks).toHaveLength(1);
+    expect(assetsContaining(outDir, "1975308642")).toEqual(snapshotChunks);
+    const manifestChunks = assetsContaining(outDir, "querySnapshots:!0");
+    expect(manifestChunks).toHaveLength(1);
+  }, 120_000);
+});

@@ -1,6 +1,7 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { describe, expect, it } from "vitest";
+import type { PageQuerySnapshots } from "@contract/query-snapshots";
 import { FakeDuckDb } from "../data/fake-duckdb";
 import { DuckDbProvider } from "../data/runtime";
 import type { Row } from "../data/types";
@@ -65,6 +66,7 @@ function renderFiltered({
   filters = ["region"],
   owner,
   shape,
+  initialSnapshots,
 }: {
   blocks?: SqlBlock[];
   tables?: SqlTableMap;
@@ -75,6 +77,7 @@ function renderFiltered({
   filters?: FilterIds;
   owner?: string;
   shape?: QueryShape;
+  initialSnapshots?: PageQuerySnapshots;
 } = {}) {
   const emitted: (QueryResult | undefined)[] = [];
   const filteredFlags: boolean[] = [];
@@ -85,6 +88,7 @@ function renderFiltered({
         sqlBlocks={blocks}
         sqlTables={tables}
         params={params}
+        initialSnapshots={initialSnapshots}
       >
         <FiltersProvider port={new FakeFilterUrlPort(url)}>
           <FilteredProbe
@@ -187,6 +191,35 @@ function expectOwnerRowsHold(
 }
 
 describe("useFilteredQueryRows", () => {
+  it("asks the snapshot registry to go live when a filter is active on mount", async () => {
+    const db = new FakeDuckDb();
+    const { latest } = renderFiltered({
+      db,
+      url: "?region=West",
+      blocks: [ORDERS_BLOCK],
+      tables: { orders: "data/orders.csv" },
+      initialSnapshots: {
+        orders: {
+          sql: "select * from orders",
+          params: [],
+          rows: [{ n: 7 }],
+        },
+      },
+    });
+
+    await waitFor(() =>
+      expect(db.registered).toEqual([
+        { name: "orders", source: "data/orders.csv" },
+      ]),
+    );
+    await waitFor(() =>
+      expect(db.queries).toContainEqual({ sql: WRAPPED, params: ["West"] }),
+    );
+    await waitFor(() =>
+      expect(latest()).toEqual({ status: "success", rows: [{ n: 1 }] }),
+    );
+  });
+
   it("reuses the registry result and issues no second query when no filter contributes", async () => {
     const db = new FakeDuckDb();
     const { latest } = renderFiltered({

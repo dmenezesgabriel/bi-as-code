@@ -171,3 +171,22 @@ describe("hot page updates", () => {
     expect(source).not.toContain("import.meta.hot");
   });
 });
+
+describe("snapshot-complete manifest rows", () => {
+  it("marks only the pages whose snapshots cover every block", () => {
+    const source = manifestModuleSource(
+      [report, { ...report, file: "pages/static.md", route: "/static" }],
+      {},
+      {},
+      new Map(),
+      new Set(["pages/static.md"]),
+    );
+
+    expect(source).toContain(
+      '{ route: "/static", file: "pages/static.md", isIndex: false, sidebarPosition: 2, querySnapshots: true, load:',
+    );
+    expect(source).toContain(
+      '{ route: "/report", file: "pages/report.md", isIndex: false, sidebarPosition: 2, load:',
+    );
+  });
+});
