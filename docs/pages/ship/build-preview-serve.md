@@ -53,7 +53,7 @@ It prints `biac build — wrote` and the path of `my-site/build`. The command em
 | `widgets/`           | One module for each exported widget, when a page exports any                                   |
 | `_duckdb/`           | The pinned DuckDB extensions served from the site's own origin                                 |
 
-Every query still runs in the reader's browser, so the site needs no database. You can copy `build/` to any static host.
+Every query still runs in the reader's browser, so the site needs no database. You can copy `build/` to any static host; configure that host to serve `assets/` with `Cache-Control: public, max-age=31536000, immutable`, keep HTML and `data/` revalidating, and enable gzip or brotli compression, since a plain file server does not set those headers itself.
 
 The build exits `1` in three cases:
 
@@ -83,7 +83,8 @@ npx biac serve
 
 - `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` on every response. The second keeps page addresses, which carry filter state, out of the `Referer` that other sites receive.
 - Extra response headers from `BIAC_RESPONSE_HEADERS` on every response, including errors, the health check and cached responses. The value is one `Name: value` header per line; a malformed line stops the server before it listens and names the line and the expected shape. biac's own headers win where both name one, and a `Content-Security-Policy` is sent beside the framing policy as a second policy. `biac preview` reads the same variable so the policy can be checked before deploying; `biac dev` ignores it.
-- A year-long `Cache-Control: immutable` on everything under `assets/`.
+- A year-long `Cache-Control: immutable` on everything under `assets/`, whose names are content-hashed; HTML, the page manifest and `data/` files stay on revalidation (`Cache-Control: no-cache`), so a rebuilt site is picked up on the next visit.
+- Brotli or gzip compression on text, script, JSON and WebAssembly responses when the reader's browser accepts it (`Accept-Encoding`, with `Vary: Accept-Encoding`); byte-range and `HEAD` requests pass through uncompressed. `biac preview` applies the same policy.
 - A `404` with the site's own `404.html` for an address that matches no page, and a redirect from `/route` to `/route/`.
 - An unauthenticated health check at `<base>health` (default `/health`): `GET` or `HEAD` answers `200` with `text/plain` body `ok` and `Cache-Control: no-store`, for a load balancer. With a configured `base`, the path carries it, like every other served path.
 - Optional password protection, below.

@@ -4,6 +4,7 @@ import { DUCKDB_EXTENSION_ROOT } from "../../contract/duckdb-extensions.js";
 import { dataCorsMiddleware } from "../../engine/data-cors.js";
 import { dataMediaTypeMiddleware } from "../../engine/data-media-type.js";
 import { frameAncestorsMiddleware } from "../../engine/frame-ancestors.js";
+import { serveCompressionMiddleware } from "../serve-compression.js";
 
 /** The `embed` slice of `biac.config.ts` the static plugins read. */
 export interface EmbedGrants {
@@ -13,8 +14,9 @@ export interface EmbedGrants {
 
 /**
  * The plugins both `biac preview` and `biac serve` mount ahead of vite's
- * static server: framing policy, data and widget CORS grants, and data media
- * types. Order is part of the contract — the framing policy goes first.
+ * static server: framing policy, data and widget CORS grants, data media
+ * types, response compression, and the absent MCP endpoint. Order is part of
+ * the contract — the framing policy goes first.
  *
  * @example
  * vitePreview({ plugins: staticHostPlugins("/", "/site/build", embed) });
@@ -28,8 +30,26 @@ export function staticHostPlugins(
     previewFramingPolicy(embed.origins),
     ...previewCorsGrants(base, embed.dataOrigins),
     previewDataMediaTypes(base, join(outDir, "data")),
+    previewCompression(),
     previewMcpEndpointAbsent(base),
   ];
+}
+
+/**
+ * Compresses compressible static responses for clients that accept brotli or
+ * gzip. Mounted ahead of vite's static server so every file and fallback HTML
+ * response passes through it.
+ *
+ * @example
+ * // in staticHostPlugins: previewCompression()
+ */
+function previewCompression(): Plugin {
+  return {
+    name: "biac:preview-compression",
+    configurePreviewServer(server) {
+      server.middlewares.use(serveCompressionMiddleware());
+    },
+  };
 }
 
 /**

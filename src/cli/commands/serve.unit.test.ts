@@ -189,6 +189,7 @@ describe("serve", () => {
       "biac:preview-engine-cors",
       "biac:preview-extensions-cors",
       "biac:preview-data-media-types",
+      "biac:preview-compression",
       "biac:preview-mcp-absent",
       "biac:serve-routes",
     ]);

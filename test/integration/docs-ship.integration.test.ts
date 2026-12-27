@@ -74,6 +74,15 @@ describe("the Build, preview and serve guide", () => {
     );
   });
 
+  it("documents asset caching, revalidation and compression for a static host", () => {
+    // Assert — a plain host needs the header and encoding policy told to it.
+    expect(PAGE).toContain(
+      "Cache-Control: public, max-age=31536000, immutable",
+    );
+    expect(PAGE).toContain("no-cache");
+    expect(PAGE).toContain("gzip or brotli");
+  });
+
   it("names every variable the refusal to start beyond localhost names", () => {
     // Act
     const variables = refusalVariables();

@@ -37,7 +37,7 @@ The container binds every interface, so `biac serve` refuses to start unless you
 
 Basic auth sends the password with every request, so serve it only over HTTPS. `biac serve` speaks plain HTTP and expects the load balancer to terminate TLS.
 
-The health check answers `GET` and `HEAD` at `/health` with `200`, `text/plain` body `ok` and `Cache-Control: no-store`, without credentials, whether auth is on or off. When `biac.config.ts` sets a `base`, the path is `<base>health` (for example `/sales/health`), like every other served path.
+`biac serve` compresses text, script, JSON and WebAssembly responses with brotli or gzip when the viewer's browser accepts it, and leaves byte-range and `HEAD` requests uncompressed. The health check answers `GET` and `HEAD` at `/health` with `200`, `text/plain` body `ok` and `Cache-Control: no-store`, without credentials, whether auth is on or off. When `biac.config.ts` sets a `base`, the path is `<base>health` (for example `/sales/health`), like every other served path.
 
 ## Basic auth behind an ALB
 
