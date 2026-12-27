@@ -554,13 +554,17 @@ describe("biac build — query snapshots", () => {
 
     const outDir = await buildInto(root);
 
-    const staticChunks = assetsContaining(outDir, "SNAPSTATIC");
+    const pageChunks = (needle: string) =>
+      assetsContaining(outDir, needle).filter(
+        (file) => !file.startsWith("_virtual_biac-search-"),
+      );
+    const staticChunks = pageChunks("SNAPSTATIC");
     expect(staticChunks).toHaveLength(1);
     expect(
       readFileSync(join(outDir, "assets", staticChunks[0]!), "utf8"),
     ).toContain("initialSnapshots");
     expect(assetsContaining(outDir, "1975308642")).toEqual(staticChunks);
-    const dynamicChunks = assetsContaining(outDir, "SNAPDYNAMIC");
+    const dynamicChunks = pageChunks("SNAPDYNAMIC");
     expect(dynamicChunks).toHaveLength(1);
     expect(
       readFileSync(join(outDir, "assets", dynamicChunks[0]!), "utf8"),
