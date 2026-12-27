@@ -10,6 +10,7 @@ import {
   type PagePipelineJournal,
 } from "./page-pipeline-journal.js";
 import { isPageFile, type ProjectPaths } from "./project-paths.js";
+import { createPageScanCache, type PageScanCache } from "./page-scan-cache.js";
 import { loadProjectTranslations } from "./resolve-translations.js";
 import type {
   DiscoveredPageEntry,
@@ -36,6 +37,8 @@ export interface ProjectContext {
   getTranslations(): Promise<ResolvedTranslations>;
   /** Pages under `pages/`, discovered once per build and fresh on each dev read. */
   pages(): DiscoveredPageEntry[];
+  /** Per-file page scan caches reused across dev reads. */
+  readonly scanCache: PageScanCache;
   isDevServer(): boolean;
   recordCommand(command: ResolvedConfig["command"]): void;
   servedManifest(): string | undefined;
@@ -64,6 +67,7 @@ export function projectContext(
   let configPromise: Promise<ProjectConfig> | undefined;
   let pagesMemo: DiscoveredPageEntry[] | undefined;
   let devServer = false;
+  const scanCache = createPageScanCache();
   // The manifest last handed to vite — a page change that regenerates the
   // same source is content-only and must not invalidate it.
   let servedManifestSource: string | undefined;
@@ -73,7 +77,7 @@ export function projectContext(
     (translationsPromise ??= loadProjectTranslations(paths.root));
   const discoverCounted = () => {
     journal.counts.pageDiscoveries += 1;
-    return discoverPages(paths.root);
+    return discoverPages(paths.root, scanCache.pages);
   };
   // A build discovers once and every plugin shares that list; the dev server
   // never memoizes it so a page created or removed mid-edit appears at once.
@@ -116,6 +120,7 @@ export function projectContext(
     getConfig,
     getTranslations,
     pages,
+    scanCache,
     isDevServer: () => devServer,
     recordCommand: (command) => {
       devServer = command === "serve";

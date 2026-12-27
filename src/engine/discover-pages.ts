@@ -1,11 +1,61 @@
 import { existsSync, globSync } from "node:fs";
 import { join, sep } from "node:path";
 import { basename, dirname } from "node:path/posix";
+import { fileStamp } from "./file-stamp.js";
 import { pageChrome } from "./page-chrome-frontmatter.js";
 import { sqlTableMap } from "./sql-frontmatter.js";
 import { readPageFrontmatter } from "./page-frontmatter.js";
 import { isPageIconName } from "./page-icon-frontmatter.js";
 import type { PageFrontmatter, DiscoveredPageEntry } from "./types.js";
+
+/** A parsed page entry, reused while its file's change stamp is unchanged. */
+interface CachedEntry {
+  readonly stamp: string;
+  readonly entry: DiscoveredPageEntry;
+}
+
+/**
+ * Per-file memo for repeated page discovery: the glob still runs on every
+ * call so added and deleted pages appear at once, while unchanged pages skip
+ * reading and YAML-parsing their front-matter.
+ */
+export interface PageDiscoveryCache {
+  entry(
+    absolutePath: string,
+    relativeFile: string,
+  ): DiscoveredPageEntry | undefined;
+  retain(seen: ReadonlySet<string>): void;
+}
+
+/**
+ * Creates a {@link PageDiscoveryCache} whose first read of each changed file
+ * parses its front-matter through `readEntry`.
+ *
+ * @example
+ * const cache = createPageDiscoveryCache();
+ * discoverPages("/site", cache);
+ */
+export function createPageDiscoveryCache(
+  readEntry: typeof pageEntryFromFile = pageEntryFromFile,
+): PageDiscoveryCache {
+  const entries = new Map<string, CachedEntry>();
+  return {
+    entry(absolutePath, relativeFile) {
+      const stamp = fileStamp(absolutePath);
+      if (stamp === null) return undefined;
+      const cached = entries.get(absolutePath);
+      if (cached?.stamp === stamp) return cached.entry;
+      const entry = readEntry(absolutePath, relativeFile);
+      if (entry !== undefined) entries.set(absolutePath, { stamp, entry });
+      return entry;
+    },
+    retain(seen) {
+      for (const path of entries.keys()) {
+        if (!seen.has(path)) entries.delete(path);
+      }
+    },
+  };
+}
 
 type NavFields = Pick<
   DiscoveredPageEntry,
@@ -22,7 +72,10 @@ type NavFields = Pick<
  * discoverPages("/site");
  * // → [{ route: "/", file: "pages/index.md", isIndex: true }]
  */
-export function discoverPages(projectRoot: string): DiscoveredPageEntry[] {
+export function discoverPages(
+  projectRoot: string,
+  cache?: PageDiscoveryCache,
+): DiscoveredPageEntry[] {
   const pagesDir = join(projectRoot, "pages");
   if (!existsSync(pagesDir)) return [];
 
@@ -32,21 +85,17 @@ export function discoverPages(projectRoot: string): DiscoveredPageEntry[] {
   });
 
   const byRoute = new Map<string, DiscoveredPageEntry>();
+  const seen = new Set<string>();
   for (const file of files) {
     const relativeFile = file.split(sep).join("/");
+    const absolutePath = join(pagesDir, relativeFile);
+    seen.add(absolutePath);
     // A page deleted between the glob and the read (common mid-edit) is
     // skipped — the remove event invalidates the manifest for the next load.
-    let frontmatter: PageFrontmatter;
-    try {
-      frontmatter = readPageFrontmatter(
-        join(pagesDir, relativeFile),
-        `pages/${relativeFile}`,
-      );
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw error;
-    }
-    const entry = toEntry(relativeFile, frontmatter);
+    const entry = cache
+      ? cache.entry(absolutePath, relativeFile)
+      : pageEntryFromFile(absolutePath, relativeFile);
+    if (entry === undefined) continue;
     const existing = byRoute.get(entry.route);
     if (existing) {
       throw new Error(
@@ -55,7 +104,24 @@ export function discoverPages(projectRoot: string): DiscoveredPageEntry[] {
     }
     byRoute.set(entry.route, entry);
   }
+  cache?.retain(seen);
   return [...byRoute.values()].sort((a, b) => comparePageFiles(a.file, b.file));
+}
+
+function pageEntryFromFile(
+  absolutePath: string,
+  relativeFile: string,
+): DiscoveredPageEntry | undefined {
+  try {
+    const frontmatter = readPageFrontmatter(
+      absolutePath,
+      `pages/${relativeFile}`,
+    );
+    return toEntry(relativeFile, frontmatter);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
 }
 
 /**

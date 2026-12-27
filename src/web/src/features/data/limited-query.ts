@@ -1,6 +1,5 @@
 import type { RunQueryResult } from "@contract/agent";
 import type { DuckDbService } from "./data-service";
-import { toRows } from "./to-rows";
 
 /** A statement already validated as one read-only query, with its row limit. */
 export interface ReadOnlyQuery {
@@ -23,6 +22,9 @@ export async function runLimitedQuery(
   { sql, limit }: ReadOnlyQuery,
 ): Promise<RunQueryResult> {
   const table = await db.query(limitedQuery(sql, limit + 1));
+  // Arrow is only needed to decode the rows of a query that actually ran; a
+  // dynamic import keeps its dev prebundle off pages that never call it.
+  const { toRows } = await import("./to-rows");
   const rows = toRows(table);
   return {
     columns: table.schema.fields.map((field) => field.name),

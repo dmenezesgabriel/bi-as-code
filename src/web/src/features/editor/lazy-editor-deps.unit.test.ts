@@ -2,20 +2,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseSync } from "vite";
 import viteConfig from "../../../vite.config";
+import { runtimeSpecifiers } from "../../../../../test/lib/static-imports";
 
 // The module `editable-page.tsx` loads through its lazy `import()` — every
 // editor file it reaches ships in the lazily loaded chunk.
 const LAZY_ENTRY = path.join(import.meta.dirname, "page-editor.tsx");
-
-/** Specifiers a module imports at runtime — `import type` and all-`type` clauses dropped. */
-function runtimeSpecifiers(fileName: string, source: string): string[] {
-  const { staticImports } = parseSync(fileName, source).module;
-  return staticImports
-    .filter(({ entries }) => !entries.length || entries.some((e) => !e.isType))
-    .map(({ moduleRequest }) => moduleRequest.value);
-}
 
 function isBareSpecifier(specifier: string): boolean {
   return !/^(\.|\/|@\/)/.test(specifier);

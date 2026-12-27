@@ -79,7 +79,12 @@ export function hotUpdatePlugin(context: ProjectContext): Plugin {
     const graph = environment.moduleGraph;
     const updated = [...modules, ...invalidatedSearchModule(graph)];
     if (
-      !(await manifestChanged(paths.root, getConfig, context.servedManifest()))
+      !(await manifestChanged(
+        paths.root,
+        getConfig,
+        context.servedManifest(),
+        context.scanCache,
+      ))
     )
       return updated;
     const manifest = graph.getModuleById(RESOLVED_MANIFEST_ID);

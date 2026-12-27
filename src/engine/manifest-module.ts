@@ -4,6 +4,7 @@ import { checkDirectoryTitles } from "./directory-titles.js";
 import { discoverPages } from "./discover-pages.js";
 import { buildNavTree } from "./nav-tree.js";
 import { pageSqlBlocks } from "./page-sql-blocks.js";
+import type { PageScanCache } from "./page-scan-cache.js";
 import { tablesForBlocks } from "./tables-for-blocks.js";
 import type {
   ProjectConfig,
@@ -118,19 +119,32 @@ export function checkedManifestSource(
   directories: DirectoryTitles,
   configFile: string,
   projectTables: SqlTableMap = {},
-  entries: DiscoveredPageEntry[] = discoverPages(root),
+  entries?: DiscoveredPageEntry[],
+  cache?: PageScanCache,
 ): string {
+  const pages = entries ?? discoverPages(root, cache?.pages);
   try {
-    checkDirectoryTitles(directories, entries);
+    checkDirectoryTitles(directories, pages);
   } catch (error) {
     if (error instanceof ConfigFieldError)
       throw locatedError(error, configFile);
     throw error;
   }
-  const pageBlocks = new Map(
-    entries.map((entry) => [entry.file, pageSqlBlocks(root, entry.file)]),
+  const pageBlocks = pageBlocksFor(root, pages, cache);
+  return manifestModuleSource(pages, directories, projectTables, pageBlocks);
+}
+
+function pageBlocksFor(
+  root: string,
+  entries: readonly DiscoveredPageEntry[],
+  cache?: PageScanCache,
+): Map<string, SqlBlock[]> {
+  return new Map(
+    entries.map((entry) => [
+      entry.file,
+      pageSqlBlocks(root, entry.file, cache?.sqlBlocks),
+    ]),
   );
-  return manifestModuleSource(entries, directories, projectTables, pageBlocks);
 }
 
 /**
@@ -148,13 +162,12 @@ export async function manifestChanged(
   root: string,
   getConfig: () => Promise<ProjectConfig>,
   servedManifest: string | undefined,
+  cache?: PageScanCache,
 ): Promise<boolean> {
   try {
     const { directories, sqlTables } = await getConfig();
-    const entries = discoverPages(root);
-    const pageBlocks = new Map(
-      entries.map((entry) => [entry.file, pageSqlBlocks(root, entry.file)]),
-    );
+    const entries = discoverPages(root, cache?.pages);
+    const pageBlocks = pageBlocksFor(root, entries, cache);
     return (
       manifestModuleSource(entries, directories, sqlTables, pageBlocks) !==
       servedManifest
