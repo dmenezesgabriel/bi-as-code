@@ -30,9 +30,32 @@ step "tracked files" node scripts/check-tracked-file-sizes.mjs
 # `reporters` and of --silent, and fails the run with the measured percentage.
 # `pnpm jscpd:report` runs the same config without --silent to print where the
 # clones are. jscpd rejects unknown keys in its config, so this note lives here.
-for script in typecheck lint lint:style format:check knip dep:cruise jscpd fallow:dead-code fallow:score; do
-  step "$script" pnpm -s "$script"
-done
+#
+# All 9 static checks are read-only over the source tree, so running them in a
+# bounded parallel pool (default 3; measured 2026-12-27: 21.9s -> 10.2s, 2.14x
+# faster, 1.4 GiB peak) keeps every check and fails before vitest/browser if any
+# fails. `fallow:dead-code` and `fallow:score` share `.fallow/*.bin` caches, so
+# they run sequentially inside one pool slot to avoid concurrent cache writes.
+run_static_checks() {
+  local jobs="${BIAC_STATIC_JOBS:-3}"
+  if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "gate: BIAC_STATIC_JOBS must be a positive integer, got: $jobs" >&2
+    return 2
+  fi
+  local logdir rc=0
+  logdir="$(mktemp -d "${TMPDIR:-/tmp}/biac-gate-static.XXXXXX")"
+  trap 'rm -rf "${logdir:-}"' EXIT
+  trap 'rm -rf "${logdir:-}"; exit 130' INT
+  trap 'rm -rf "${logdir:-}"; exit 143' TERM
+  printf '%s\n' typecheck lint lint:style format:check knip dep:cruise \
+    jscpd "fallow:dead-code fallow:score" |
+    xargs -P "$jobs" -I{} bash scripts/gate-static-check.sh {} "$logdir" || rc=$?
+  rm -rf "$logdir"
+  trap - EXIT INT TERM
+  return "$rc"
+}
+
+run_static_checks
 
 # The pinned DuckDB extension binaries are not tracked: vitest, cucumber and
 # the browser tier all read them from `packages/duckdb-extensions`, so fetch
@@ -60,4 +83,7 @@ wait_for_host
 # one test out of 466 after 36-54 minutes otherwise costs a full rerun. Measured 2026-11-09: 6 of 8
 # failed gates lost 1-3 tests, a different test each time, and all 125 specs of those files passed
 # alone. Playwright still lists a test that passed on retry as "flaky" in the run output.
-step e2e-browser pnpm -s test:e2e-browser --retries=1
+# --max-failures=1 stops after the first test that fails its retry: over 7 days, 8 failed gates
+# otherwise ran every remaining spec, 65 min median and 26.8 CPU-hours; other failures in the
+# run are no longer listed.
+step e2e-browser pnpm -s test:e2e-browser --retries=1 --max-failures=1

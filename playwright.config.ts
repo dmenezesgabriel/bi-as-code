@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { needsStorybookServer } from "./test/lib/playwright-storybook.ts";
 
 // Browser e2e tier: chromium project, trace on first retry, screenshot on
 // failure. The global setup builds the CLI once; each test then boots its
@@ -10,23 +11,37 @@ import { defineConfig, devices } from "@playwright/test";
 // on this machine run their own instances there, and one storybook serving
 // another project's stories would pass a sweep against the wrong build.
 const storybookPort = Number(process.env.BIAC_STORYBOOK_PORT ?? 6175);
+const startStorybook = needsStorybookServer(process.argv, process.env);
+// Opt-in hardware Vulkan GPU offload (measured 2026-12-27 on Intel Iris Xe:
+// binds Mesa Vulkan instead of SwiftShader and cuts peak RAM 2.0 -> 1.4 GiB).
+const gpuLaunchArgs =
+  process.env.BIAC_PLAYWRIGHT_GPU === "vulkan"
+    ? [
+        "--use-gl=angle",
+        "--use-angle=vulkan",
+        "--enable-features=Vulkan",
+        "--ignore-gpu-blocklist",
+      ]
+    : [];
 
 export default defineConfig({
   testDir: "./test/e2e-browser",
   outputDir: "./test/e2e-browser/test-results",
   globalSetup: "./test/e2e-browser/global-setup.ts",
-  webServer: [
-    {
-      // storybook-stories.spec.ts sweeps every story against one shared
-      // instance — stories are read-only, so workers cannot race it. A
-      // developer's already-running Storybook is reused when present.
-      // `--ci` keeps the daemon from opening a browser on this desktop.
-      command: `pnpm storybook --ci --port ${storybookPort}`,
-      url: `http://localhost:${storybookPort}`,
-      reuseExistingServer: !process.env.CI,
-      timeout: 120_000,
-    },
-  ],
+  webServer: startStorybook
+    ? [
+        {
+          // storybook-stories.spec.ts sweeps every story against one shared
+          // instance — stories are read-only, so workers cannot race it. A
+          // developer's already-running Storybook is reused when present.
+          // `--ci` keeps the daemon from opening a browser on this desktop.
+          command: `pnpm storybook --ci --port ${storybookPort}`,
+          url: `http://localhost:${storybookPort}`,
+          reuseExistingServer: !process.env.CI,
+          timeout: 120_000,
+        },
+      ]
+    : [],
   // Each worker boots its own `biac dev` plus a Chromium (~1 GB together),
   // so playwright's half-the-cores default oversubscribes a host shared
   // with other repos' runs — measured: load average 51 on 8 cores, and
@@ -52,7 +67,12 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        ...(gpuLaunchArgs.length > 0
+          ? { launchOptions: { args: gpuLaunchArgs } }
+          : {}),
+      },
     },
   ],
 });
