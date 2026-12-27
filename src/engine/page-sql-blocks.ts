@@ -5,6 +5,7 @@ import type { Nodes, Root } from "mdast";
 import type { MdxJsxAttribute } from "mdast-util-mdx-jsx";
 import { visit } from "unist-util-visit";
 import { literalStrings, unboundIdentifier } from "./attribute-names.js";
+import { fileStamp } from "./file-stamp.js";
 import { splitFrontmatter } from "./page-frontmatter.js";
 import { blockNameOf } from "./sql-fence-meta.js";
 import type { SqlBlock } from "./types.js";
@@ -18,6 +19,55 @@ interface ScanState {
   readonly components: ReadonlyMap<string, string>;
   readonly seen: Set<string>;
   readonly blocks: SqlBlock[];
+  /** Every project file the scan read or found missing, stamped for reuse. */
+  readonly deps: Map<string, string | null>;
+}
+
+interface CachedScan {
+  readonly blocks: SqlBlock[];
+  readonly deps: Map<string, string | null>;
+  readonly components: string;
+}
+
+/**
+ * Per-page memo for the SQL-block scan: a page whose own file and every file
+ * the scan read (page, partials, components, queries) still carry the same
+ * stamps returns its blocks without re-parsing MDX. A new or removed
+ * component name invalidates it too, since that changes which tags a page
+ * expands.
+ */
+export interface PageSqlBlocksCache {
+  blocks(root: string, file: string): SqlBlock[];
+}
+
+/**
+ * Creates a {@link PageSqlBlocksCache}; pass it to {@link pageSqlBlocks} to
+ * reuse scans across manifest checks.
+ *
+ * @example
+ * const cache = createPageSqlBlocksCache();
+ * pageSqlBlocks("/site", "pages/a.md", cache);
+ */
+export function createPageSqlBlocksCache(): PageSqlBlocksCache {
+  const entries = new Map<string, CachedScan>();
+  return {
+    blocks(root, file) {
+      const path = join(root, file);
+      const cached = entries.get(path);
+      if (cached && scanIsCurrent(root, cached)) return cached.blocks;
+      const scan = scanPageSqlBlocks(root, file);
+      entries.set(path, scan);
+      return scan.blocks;
+    },
+  };
+}
+
+function scanIsCurrent(root: string, scan: CachedScan): boolean {
+  if (componentSignature(root) !== scan.components) return false;
+  for (const [relative, stamp] of scan.deps) {
+    if (fileStamp(join(root, relative)) !== stamp) return false;
+  }
+  return true;
 }
 
 /** Every component tag the project declares, name → project-relative file. */
@@ -31,9 +81,23 @@ function componentFiles(root: string): Map<string, string> {
   );
 }
 
-function readProjectFile(root: string, relative: string): string | undefined {
-  const path = join(root, relative);
-  if (!existsSync(path)) return undefined;
+function componentSignature(root: string): string {
+  return [...componentFiles(root).keys()].sort().join("\0");
+}
+
+function readProjectFile(
+  state: ScanState,
+  relative: string,
+): string | undefined {
+  const path = join(state.root, relative);
+  let stamp: string | null;
+  try {
+    stamp = fileStamp(path);
+  } catch {
+    stamp = null;
+  }
+  state.deps.set(relative, stamp);
+  if (stamp === null) return undefined;
   try {
     return readFileSync(path, "utf8");
   } catch {
@@ -50,21 +114,37 @@ function readProjectFile(root: string, relative: string): string | undefined {
  * @example
  * pageSqlBlocks("/site", "pages/index.md"); // → [{ name: "orders", sql: "select …" }]
  */
-export function pageSqlBlocks(root: string, file: string): SqlBlock[] {
+export function pageSqlBlocks(
+  root: string,
+  file: string,
+  cache?: PageSqlBlocksCache,
+): SqlBlock[] {
+  return cache
+    ? cache.blocks(root, file)
+    : scanPageSqlBlocks(root, file).blocks;
+}
+
+function scanPageSqlBlocks(root: string, file: string): CachedScan {
+  const components = componentFiles(root);
   const state: ScanState = {
     root,
-    components: componentFiles(root),
+    components,
     seen: new Set(),
     blocks: [],
+    deps: new Map(),
   };
   scanMarkdown(state, file);
-  return state.blocks;
+  return {
+    blocks: state.blocks,
+    deps: state.deps,
+    components: [...components.keys()].sort().join("\0"),
+  };
 }
 
 function scanMarkdown(state: ScanState, relative: string): void {
   if (state.seen.has(relative)) return;
   state.seen.add(relative);
-  const source = readProjectFile(state.root, relative);
+  const source = readProjectFile(state, relative);
   if (source === undefined) return;
   let body: string;
   try {
@@ -165,9 +245,7 @@ function collectDataAttribute(
   const identifier = unboundIdentifier(value, new Set());
   if (identifier === undefined) return;
   const relative = `queries/${identifier}.sql`;
-  if (existsSync(join(state.root, relative))) {
-    collectQueryFile(state, relative, `/queries/${identifier}`);
-  }
+  collectQueryFile(state, relative, `/queries/${identifier}`);
 }
 
 function collectQueryName(state: ScanState, name: string): void {
@@ -192,7 +270,7 @@ function collectQueryFile(
 ): void {
   if (state.seen.has(relative)) return;
   state.seen.add(relative);
-  const sql = readProjectFile(state.root, relative);
+  const sql = readProjectFile(state, relative);
   if (sql === undefined) return;
   state.blocks.push({ name, sql });
   collectQueryTokens(state, sql);

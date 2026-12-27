@@ -90,6 +90,7 @@ export function virtualModulesPlugin(context: ProjectContext): Plugin {
         paths.configFile,
         sqlTables,
         context.pages(),
+        context.scanCache,
       );
       context.rememberManifest(source);
       return source;
