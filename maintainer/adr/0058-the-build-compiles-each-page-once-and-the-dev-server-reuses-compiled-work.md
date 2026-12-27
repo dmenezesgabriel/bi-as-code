@@ -3,6 +3,7 @@
 Status: accepted
 Date: 2026-12-27
 Amends: [ADR-0038](0038-biac-build-fails-on-an-image-no-file-serves.md)
+Amended by: [ADR-0059](0059-a-dev-save-rescans-only-the-changed-page-and-reuses-immutable-worker-bytes.md) — page scan caches and the immutable DuckDB worker
 Relates to: [ADR-0009](0009-page-edits-hot-update-without-a-reload.md), [ADR-0039](0039-an-exported-widget-module-references-the-engines-files.md), [ADR-0040](0040-a-fence-is-highlighted-by-the-page-compile.md), [ADR-0049](0049-bundled-duckdb-extensions-load-from-the-sites-origin.md)
 
 ## Context

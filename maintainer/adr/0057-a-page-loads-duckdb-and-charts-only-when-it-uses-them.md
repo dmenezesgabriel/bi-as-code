@@ -3,6 +3,7 @@
 Status: accepted
 Date: 2026-12-27
 Amends: [ADR-0005](0005-queries-run-client-side-in-duckdb-wasm.md)
+Amended by: [ADR-0059](0059-a-dev-save-rescans-only-the-changed-page-and-reuses-immutable-worker-bytes.md) — the dev-only query handler keeps Arrow lazy too
 Relates to: [ADR-0041](0041-the-browser-runs-on-promises-not-an-effect-runtime.md), [ADR-0047](0047-a-failed-route-chunk-reloads-once-before-showing-the-error-face.md)
 
 ## Context
