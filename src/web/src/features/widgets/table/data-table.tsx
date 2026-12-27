@@ -75,11 +75,13 @@ export function DataTable({
   downloadName,
   pageSize = 10,
   columns,
+  warmOnIntent = false,
 }: {
   rows: readonly Row[];
   downloadName: string;
   pageSize?: number;
   columns?: readonly TableColumn[];
+  warmOnIntent?: boolean;
 }) {
   const [sort, setSort] = useState<Sort | null>(null);
   const [page, setPage] = useState(0);
@@ -199,7 +201,7 @@ export function DataTable({
 
   if (shown.length === 0) {
     return (
-      <div className="py-2">
+      <div className="py-2" data-warm-intent={warmOnIntent ? "" : undefined}>
         <div className="flex items-center justify-between border-b border-border py-2 text-sm text-muted-foreground">
           <span>No columns shown.</span>
           {!printing && (
@@ -214,7 +216,7 @@ export function DataTable({
   }
 
   return (
-    <div className="py-2">
+    <div className="py-2" data-warm-intent={warmOnIntent ? "" : undefined}>
       <div className="overflow-x-auto">
         <table
           className={cn(

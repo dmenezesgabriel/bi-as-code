@@ -83,6 +83,7 @@ export function Table({
         }}
         keySpecs={keySpecs}
         pageSize={pageSize}
+        warmOnIntent={filters !== undefined}
       />
     );
   }
@@ -93,6 +94,7 @@ export function Table({
       rows={result.rows}
       specs={columns}
       pageSize={pageSize}
+      warmOnIntent={filters !== undefined}
     />
   );
 }
@@ -129,12 +131,14 @@ function PivotTable({
   spec,
   keySpecs,
   pageSize,
+  warmOnIntent,
 }: {
   name: string;
   rows: readonly Row[];
   spec: PivotSpec;
   keySpecs: readonly ColumnProps[];
   pageSize: number;
+  warmOnIntent: boolean;
 }): ReactElement {
   try {
     const result = pivotRows(rows, spec);
@@ -146,6 +150,7 @@ function PivotTable({
         downloadName={name}
         pageSize={pageSize}
         columns={pivotTableColumns(result, keyColumns)}
+        warmOnIntent={warmOnIntent}
       />
     );
   } catch (error) {
@@ -170,14 +175,23 @@ function ColumnsTable({
   rows,
   specs,
   pageSize,
+  warmOnIntent,
 }: {
   name: string;
   rows: readonly Row[];
   specs: readonly ColumnProps[];
   pageSize: number;
+  warmOnIntent: boolean;
 }): ReactElement {
   if (specs.length === 0) {
-    return <DataTable rows={rows} downloadName={name} pageSize={pageSize} />;
+    return (
+      <DataTable
+        rows={rows}
+        downloadName={name}
+        pageSize={pageSize}
+        warmOnIntent={warmOnIntent}
+      />
+    );
   }
   let columns: TableColumn[];
   try {
@@ -194,6 +208,7 @@ function ColumnsTable({
       downloadName={name}
       pageSize={pageSize}
       columns={columns}
+      warmOnIntent={warmOnIntent}
     />
   );
 }

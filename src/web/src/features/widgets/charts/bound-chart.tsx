@@ -203,6 +203,11 @@ export function BoundChart<M>(props: BoundChartProps<M>): ReactElement {
       <div
         aria-busy={pending || undefined}
         className={cn("transition-opacity", pending && "opacity-60")}
+        data-warm-intent={
+          props.select === "crossfilter" || props.filters !== undefined
+            ? ""
+            : undefined
+        }
       >
         <ChartResult name={props.data} result={result} height={height}>
           {() => {

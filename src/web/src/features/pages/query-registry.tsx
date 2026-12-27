@@ -13,6 +13,7 @@ import {
 import type { PageQuerySnapshots } from "@contract/query-snapshots";
 import type { DuckDbService } from "../data/data-service";
 import { useDuckDb } from "../data/runtime";
+import { useWarmOnIntent } from "../data/warm-on-intent";
 import {
   interpolateQuery,
   type InterpolatedQuery,
@@ -159,6 +160,7 @@ export function QueryRegistryProvider({
   const activate = useCallback(() => setLiveRequested(true), []);
   if (!snapshotsMatch && !liveRequested) setLiveRequested(true);
   const live = liveRequested || !snapshotsMatch;
+  useWarmOnIntent(!live, activate);
   const registered = useTableRegistration(sqlTables, dataUpdates, live);
   const blockRuns = useRef<BlockRuns | null>(null);
 

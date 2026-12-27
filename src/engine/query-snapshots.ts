@@ -102,10 +102,10 @@ export async function prepareQuerySnapshots(
   store: QuerySnapshotStore,
 ): Promise<void> {
   if (context.isDevServer()) return;
-  const { paths, getConfig } = context;
+  const { paths, getConfig, scanCache } = context;
   const config = await getConfig();
   for (const entry of context.pages()) {
-    const blocks = pageSqlBlocks(paths.root, entry.file);
+    const blocks = pageSqlBlocks(paths.root, entry.file, scanCache.sqlBlocks);
     if (blocks.length === 0) continue;
     const tables = tablesForBlocks(blocks, {
       ...entry.sqlTables,
@@ -132,6 +132,7 @@ export async function snapshotStaticBlocks(
   tables: SqlTableMap,
 ): Promise<PageSnapshotPlan | null> {
   if (blocks.length === 0) return null;
+  if (blocks.some((block) => block.aggregateOnly === true)) return null;
   if (!blocks.every(isStaticSql)) return null;
   const sources = resolveLocalCsvSources(root, tables);
   if (sources === null) return null;

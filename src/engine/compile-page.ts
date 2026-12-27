@@ -39,6 +39,7 @@ import { literalStrings } from "./attribute-names.js";
 import {
   assertPageBlockName,
   blockNameOf,
+  fenceDisplays,
   parseSqlFenceMeta,
 } from "./sql-fence-meta.js";
 import { assertNoSqlTableCollision, sqlTableMap } from "./sql-frontmatter.js";
@@ -257,13 +258,6 @@ function collectDataRefs(
     if (tag === "Histogram") histograms.add(name);
     else if (!name.startsWith("/")) raw.add(name);
   }
-}
-
-function fenceDisplays(meta: string | null | undefined): boolean {
-  const tokens = meta?.trim().split(/\s+/).slice(1) ?? [];
-  return tokens.some(
-    (token) => token === "display" || token === "display=true",
-  );
 }
 
 const remarkPageMetadata: Plugin<[PageMetadata], Root> =

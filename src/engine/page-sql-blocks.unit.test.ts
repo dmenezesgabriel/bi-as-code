@@ -83,3 +83,56 @@ describe("pageSqlBlocks", () => {
     ).toEqual(["orders"]);
   });
 });
+
+describe("pageSqlBlocks aggregate-only marking", () => {
+  it("marks a block read only by a Histogram and keeps raw consumers raw", () => {
+    const root = project({
+      "pages/a.md": [
+        "# A",
+        "",
+        "```sql hist",
+        "select * from t",
+        "```",
+        "",
+        '<Histogram data="hist" value="n" />',
+        "",
+        "```sql mixed",
+        "select * from t",
+        "```",
+        "",
+        '<Histogram data="mixed" value="n" />',
+        '<Table data="mixed" />',
+        "",
+        "```sql shown display",
+        "select * from t",
+        "```",
+        "",
+      ].join("\n"),
+    });
+
+    const blocks = pageSqlBlocks(root, "pages/a.md");
+
+    expect(blocks).toEqual([
+      { name: "hist", sql: "select * from t", aggregateOnly: true },
+      { name: "mixed", sql: "select * from t" },
+      { name: "shown", sql: "select * from t" },
+    ]);
+  });
+
+  it("treats a reference mark source as a raw consumer", () => {
+    const root = project({
+      "pages/a.md": [
+        "```sql q",
+        "select * from t",
+        "```",
+        "",
+        '<Histogram data="q" value="n" />',
+        '<ReferenceLine source="q" y={1} />',
+      ].join("\n"),
+    });
+
+    expect(pageSqlBlocks(root, "pages/a.md")).toEqual([
+      { name: "q", sql: "select * from t" },
+    ]);
+  });
+});

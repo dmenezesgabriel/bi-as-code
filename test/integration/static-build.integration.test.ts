@@ -535,6 +535,24 @@ describe("biac build — query snapshots", () => {
     );
     writeProjectFile(
       root,
+      "pages/aggregate.md",
+      [
+        "---",
+        "title: Aggregate",
+        "sql:",
+        "  orders: data/orders.csv",
+        "---",
+        "# Aggregate SNAPAGG",
+        "",
+        "```sql hist",
+        "select amount from orders",
+        "```",
+        "",
+        '<Histogram data="hist" value="amount" />',
+      ].join("\n"),
+    );
+    writeProjectFile(
+      root,
       "pages/dynamic.md",
       [
         "---",
@@ -568,6 +586,11 @@ describe("biac build — query snapshots", () => {
     expect(dynamicChunks).toHaveLength(1);
     expect(
       readFileSync(join(outDir, "assets", dynamicChunks[0]!), "utf8"),
+    ).not.toContain("initialSnapshots");
+    const aggregateChunks = pageChunks("SNAPAGG");
+    expect(aggregateChunks).toHaveLength(1);
+    expect(
+      readFileSync(join(outDir, "assets", aggregateChunks[0]!), "utf8"),
     ).not.toContain("initialSnapshots");
     expect(assetsContaining(outDir, "querySnapshots:!0")).toHaveLength(1);
   }, 120_000);

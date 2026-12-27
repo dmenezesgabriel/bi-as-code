@@ -122,3 +122,16 @@ describe("build-time query snapshots", () => {
     expect(plan).toBeNull();
   });
 });
+
+describe("aggregate-only snapshot exclusion", () => {
+  it("leaves a page with a Histogram-only block on the live path", async () => {
+    const plan = await snapshotStaticBlocks(
+      store,
+      root,
+      [{ name: "q", sql: "select id from orders", aggregateOnly: true }],
+      { orders: "data/orders.csv" },
+    );
+
+    expect(plan).toBeNull();
+  });
+});

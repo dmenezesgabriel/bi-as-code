@@ -1,4 +1,4 @@
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { describe, expect, it } from "vitest";
 import type { PageQuerySnapshots } from "@contract/query-snapshots";
@@ -191,31 +191,41 @@ function expectOwnerRowsHold(
   expect(latestOpts()).toEqual({ status: "success", rows: [{ n: 1 }] });
 }
 
+/** A snapshot-seeded orders page; no filter is active until the test adds one. */
+function renderSnapshotFiltered(db: FakeDuckDb, url?: string) {
+  return renderFiltered({
+    db,
+    url,
+    blocks: [ORDERS_BLOCK],
+    tables: { orders: "data/orders.csv" },
+    initialSnapshots: {
+      orders: {
+        sql: "select * from orders",
+        params: [],
+        rows: [{ n: 7 }],
+      },
+    },
+  });
+}
+
+/** The delayed snapshot page has booted live and issued its West query. */
+async function expectLiveOrders(db: FakeDuckDb): Promise<void> {
+  await waitFor(() =>
+    expect(db.registered).toEqual([
+      { name: "orders", source: "data/orders.csv" },
+    ]),
+  );
+  await waitFor(() =>
+    expect(db.queries).toContainEqual({ sql: WRAPPED, params: ["West"] }),
+  );
+}
+
 describe("useFilteredQueryRows", () => {
   it("asks the snapshot registry to go live when a filter is active on mount", async () => {
     const db = new FakeDuckDb();
-    const { latest } = renderFiltered({
-      db,
-      url: "?region=West",
-      blocks: [ORDERS_BLOCK],
-      tables: { orders: "data/orders.csv" },
-      initialSnapshots: {
-        orders: {
-          sql: "select * from orders",
-          params: [],
-          rows: [{ n: 7 }],
-        },
-      },
-    });
+    const { latest } = renderSnapshotFiltered(db, "?region=West");
 
-    await waitFor(() =>
-      expect(db.registered).toEqual([
-        { name: "orders", source: "data/orders.csv" },
-      ]),
-    );
-    await waitFor(() =>
-      expect(db.queries).toContainEqual({ sql: WRAPPED, params: ["West"] }),
-    );
+    await expectLiveOrders(db);
     await waitFor(() =>
       expect(latest()).toEqual({ status: "success", rows: [{ n: 1 }] }),
     );
@@ -223,18 +233,7 @@ describe("useFilteredQueryRows", () => {
 
   it("subscribes to a cross-filter publish before live DuckDB exists", async () => {
     const db = new FakeDuckDb();
-    const { filtersRef, latest } = renderFiltered({
-      db,
-      blocks: [ORDERS_BLOCK],
-      tables: { orders: "data/orders.csv" },
-      initialSnapshots: {
-        orders: {
-          sql: "select * from orders",
-          params: [],
-          rows: [{ n: 7 }],
-        },
-      },
-    });
+    const { filtersRef, latest } = renderSnapshotFiltered(db);
     await waitFor(() =>
       expect(latest()).toEqual({ status: "success", rows: [{ n: 7 }] }),
     );
@@ -248,14 +247,84 @@ describe("useFilteredQueryRows", () => {
         ),
     );
 
-    await waitFor(() =>
-      expect(db.registered).toEqual([
-        { name: "orders", source: "data/orders.csv" },
-      ]),
+    await expectLiveOrders(db);
+  });
+
+  it("applies a filter click that lands while the intent warm-up is booting", async () => {
+    const db = new FakeDuckDb();
+    db.rows = [{ region: "West" }];
+    const originalRegister = db.registerTable.bind(db);
+    let releaseRegister!: () => void;
+    const registerGate = new Promise<void>((resolve) => {
+      releaseRegister = resolve;
+    });
+    db.registerTable = async (name, source, options) => {
+      await registerGate;
+      await originalRegister(name, source, options);
+    };
+    const emitted: (QueryResult | undefined)[] = [];
+    function Probe() {
+      const pageFilters = usePageFilters();
+      const result = useFilteredQueryRows("orders", ["region"]);
+      useEffect(() => {
+        emitted.push(result);
+      }, [result]);
+      return (
+        <button
+          onClick={() =>
+            pageFilters?.selection("region").update(
+              clausePoint("region", "West", {
+                source: {},
+                clients: new Set(),
+              }),
+            )
+          }
+        >
+          Pick West
+        </button>
+      );
+    }
+    const { getByRole } = render(
+      <DuckDbProvider db={db}>
+        <QueryRegistryProvider
+          sqlBlocks={[ORDERS_BLOCK]}
+          sqlTables={{ orders: "data/orders.csv" }}
+          params={{}}
+          initialSnapshots={{
+            orders: {
+              sql: "select * from orders",
+              params: [],
+              rows: [{ n: 7 }],
+            },
+          }}
+        >
+          <FiltersProvider port={new FakeFilterUrlPort()}>
+            <Probe />
+          </FiltersProvider>
+        </QueryRegistryProvider>
+      </DuckDbProvider>,
     );
     await waitFor(() =>
-      expect(db.queries).toContainEqual({ sql: WRAPPED, params: ["West"] }),
+      expect(emitted.at(-1)).toEqual({ status: "success", rows: [{ n: 7 }] }),
     );
+    expect(db.registered).toEqual([]);
+
+    fireEvent.pointerOver(getByRole("button", { name: "Pick West" }));
+    fireEvent.click(getByRole("button", { name: "Pick West" }));
+    expect(emitted.at(-1)).toEqual({ status: "loading" });
+
+    await act(async () => releaseRegister());
+
+    await waitFor(() =>
+      expect(emitted.at(-1)).toEqual({
+        status: "success",
+        rows: [{ region: "West" }],
+      }),
+    );
+    expect(db.registered).toEqual([
+      { name: "orders", source: "data/orders.csv" },
+    ]);
+    expect(db.queries).toContainEqual({ sql: WRAPPED, params: ["West"] });
   });
 
   it("reuses the registry result and issues no second query when no filter contributes", async () => {

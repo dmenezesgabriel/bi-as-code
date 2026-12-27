@@ -1,5 +1,5 @@
 import { StrictMode, useEffect } from "react";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeDuckDb } from "../data/fake-duckdb";
 import { DuckDbProvider } from "../data/runtime";
@@ -138,6 +138,54 @@ describe("QueryRegistryProvider", () => {
       { sql: "select distinct distance from flights", params: [] },
     ]);
     expect(resultsRef.current.delays).toEqual({ status: "loading" });
+  });
+
+  it("warms nothing before intent and registers once on the first intent", async () => {
+    const db = new FakeDuckDb();
+    const resultsRef: { current: Results } = { current: {} };
+    const { getByRole } = render(
+      <DuckDbProvider db={db}>
+        <main>
+          <QueryRegistryProvider
+            sqlBlocks={[{ name: "q", sql: "select * from orders" }]}
+            sqlTables={{ orders: "data/orders.csv" }}
+            params={{}}
+            initialSnapshots={{
+              q: {
+                sql: "select * from orders",
+                params: [],
+                rows: [{ n: 7 }],
+              },
+            }}
+          >
+            <button>Warm</button>
+            <ResultsProbe
+              onChange={(results) => (resultsRef.current = results)}
+            />
+          </QueryRegistryProvider>
+        </main>
+      </DuckDbProvider>,
+    );
+    await waitFor(() =>
+      expect(resultsRef.current.q).toEqual({
+        status: "success",
+        rows: [{ n: 7 }],
+      }),
+    );
+    expect(db.registered).toEqual([]);
+    expect(db.queries).toEqual([]);
+
+    fireEvent.pointerOver(getByRole("button", { name: "Warm" }));
+    fireEvent.focusIn(getByRole("button", { name: "Warm" }));
+    fireEvent.pointerDown(getByRole("button", { name: "Warm" }));
+
+    await waitFor(() =>
+      expect(db.registered).toEqual([
+        { name: "orders", source: "data/orders.csv" },
+      ]),
+    );
+    expect(db.registered).toHaveLength(1);
+    expect(db.queries).toEqual([]);
   });
 
   it("shows snapshot rows without registering or querying, and decodes date cells", async () => {

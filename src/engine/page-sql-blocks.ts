@@ -7,7 +7,7 @@ import { visit } from "unist-util-visit";
 import { literalStrings, unboundIdentifier } from "./attribute-names.js";
 import { fileStamp } from "./file-stamp.js";
 import { splitFrontmatter } from "./page-frontmatter.js";
-import { blockNameOf } from "./sql-fence-meta.js";
+import { blockNameOf, fenceDisplays } from "./sql-fence-meta.js";
 import type { SqlBlock } from "./types.js";
 
 const QUERY_TOKEN = /\{\{\s*(\/queries\/[^\s{}]+)\s*\}\}/g;
@@ -21,7 +21,16 @@ interface ScanState {
   readonly blocks: SqlBlock[];
   /** Every project file the scan read or found missing, stamped for reuse. */
   readonly deps: Map<string, string | null>;
+  /** Blocks consumed only by an aggregate <Histogram>, and blocks consumed raw. */
+  readonly histograms: Set<string>;
+  readonly raw: Set<string>;
 }
+
+const REFERENCE_TAGS = new Set([
+  "ReferenceLine",
+  "ReferenceArea",
+  "ReferencePoint",
+]);
 
 interface CachedScan {
   readonly blocks: SqlBlock[];
@@ -132,8 +141,15 @@ function scanPageSqlBlocks(root: string, file: string): CachedScan {
     seen: new Set(),
     blocks: [],
     deps: new Map(),
+    histograms: new Set(),
+    raw: new Set(),
   };
   scanMarkdown(state, file);
+  for (const block of state.blocks) {
+    if (state.histograms.has(block.name) && !state.raw.has(block.name)) {
+      block.aggregateOnly = true;
+    }
+  }
   return {
     blocks: state.blocks,
     deps: state.deps,
@@ -195,6 +211,7 @@ function collectNode(state: ScanState, node: Nodes): void {
   for (const attribute of node.attributes) {
     if (attribute.type === "mdxJsxAttribute") {
       collectAttribute(state, node.name, attribute);
+      collectBlockConsumer(state, node.name, attribute);
     }
   }
   if (node.name !== null && state.components.has(node.name)) {
@@ -212,7 +229,25 @@ function collectCode(
   const name = blockNameOf(meta);
   if (name === undefined) return;
   state.blocks.push({ name, sql });
+  if (fenceDisplays(meta)) state.raw.add(name);
   collectQueryTokens(state, sql);
+}
+
+/** Mirrors the compiler's raw-vs-aggregate consumer scan over the MDX tree. */
+function collectBlockConsumer(
+  state: ScanState,
+  tag: string | null,
+  attribute: MdxJsxAttribute,
+): void {
+  if (attribute.name === "data") {
+    for (const name of literalStrings(attribute.value)) {
+      if (tag === "Histogram") state.histograms.add(name);
+      else if (!name.startsWith("/")) state.raw.add(name);
+    }
+    return;
+  }
+  if (attribute.name !== "source" || !REFERENCE_TAGS.has(tag ?? "")) return;
+  for (const name of literalStrings(attribute.value)) state.raw.add(name);
 }
 
 function collectAttribute(

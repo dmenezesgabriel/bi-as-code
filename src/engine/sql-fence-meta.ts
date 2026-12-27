@@ -93,3 +93,16 @@ export function blockNameOf(
   const name = meta?.trim().split(/\s+/)[0];
   return name === undefined || name === "" ? undefined : name;
 }
+
+/**
+ * True when a fence's info string turns on `display` (bare or `=true`).
+ *
+ * @example
+ * fenceDisplays("orders display"); // true
+ */
+export function fenceDisplays(meta: string | null | undefined): boolean {
+  const tokens = meta?.trim().split(/\s+/).slice(1) ?? [];
+  return tokens.some(
+    (token) => token === "display" || token === "display=true",
+  );
+}
