@@ -6,10 +6,7 @@ import {
   runDataLoaders,
 } from "./build-data-dir.js";
 import { assertPageReferencesResolve } from "./build-reference-checks.js";
-import {
-  assertRoutesBuildable,
-  copyShellToRoutes,
-} from "./build-route-pages.js";
+import { assertRoutesBuildable } from "./build-route-pages.js";
 import {
   copyDuckDBExtensions,
   copyVerifiedDuckDBExtensions,
@@ -80,7 +77,6 @@ export function buildOutputPlugin(context: ProjectContext): Plugin {
           await copyDuckDBExtensions(dir, extensionSourceDir);
         }
       }
-      await copyShellToRoutes(dir, paths.root, context.pages());
     },
   };
 }

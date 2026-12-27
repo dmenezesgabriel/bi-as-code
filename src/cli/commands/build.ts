@@ -4,11 +4,14 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { build as viteBuild, type Plugin } from "vite";
 import { loadBiacConfig } from "../../engine/biac-config.js";
+import { copyShellToRoutes } from "../../engine/build-route-pages.js";
+import { resolveDuckDBExtensionSourceDir } from "../../engine/duckdb-extensions.js";
 import {
   createPagePipelineJournal,
   type PagePipelineCounts,
 } from "../../engine/page-pipeline-journal.js";
 import { pagesPlugin } from "../../engine/pages-plugin.js";
+import { ensureShell, materializeShell } from "../../engine/shell-build.js";
 import {
   widgetEntrySource,
   widgetExportsFromPages,
@@ -30,34 +33,16 @@ export interface BuildRunOptions {
 }
 
 /**
- * Vendor chunk groups for the SPA build. Each heavy library family ships as
- * its own cacheable chunk instead of sitting in the entry: ECharts and
- * zrender (the chart engine), DuckDB-WASM and Arrow (the query engine), and
- * React with the router. Files are still requested up front — the order they
- * load in belongs to the route work, not here — but a chart-free page
- * transfers no chart engine and the entry stays small enough to parse
- * quickly.
- *
- * These are passed to the SPA build alone, not the shared Vite config: the
- * exported widget module is a library build that must stay one file plus the
- * engine's assets (ADR-0039), and a config-level split would apply to it too.
+ * Compiled MDX pages import `react/jsx-runtime`. Its production build is a
+ * tiny self-contained element factory (it references no other React module
+ * and uses `Symbol.for`, so its fragments and element symbols match the
+ * shell's copy), so the project build bundles it into one shared chunk
+ * instead of reaching into the shell's hashed vendor chunk.
  */
-const SPA_VENDOR_CHUNKS = [
-  { name: "echarts", test: /node_modules[\\/](echarts|zrender)[\\/]/ },
-  {
-    name: "duckdb",
-    test: /node_modules[\\/](@duckdb|apache-arrow|flatbuffers)[\\/]/,
-  },
-  {
-    name: "react-vendor",
-    test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]/,
-  },
-  { name: "effect", test: /node_modules[\\/]effect[\\/]/ },
-  {
-    name: "ui-vendor",
-    test: /node_modules[\\/](@base-ui|lucide-react|clsx|tailwind-merge)[\\/]/,
-  },
-];
+const JSX_RUNTIME_GROUP = {
+  name: "jsx-runtime",
+  test: /node_modules[\\/]react[\\/]/,
+};
 
 export function parseBuildArgs(args: string[]): BuildOptions {
   const { positionals } = parseArgs({
@@ -98,29 +83,42 @@ export async function build(
   // exists on a static host.
   const config = await loadBiacConfig(projectRoot);
   const journal = createPagePipelineJournal(runOptions.counts);
-  const engineAssets = new Map<string, string>();
+  const webDir = dirname(WEB_CONFIG);
   await productionBuild(async () => {
+    const shell = await ensureShell({
+      webConfig: WEB_CONFIG,
+      base: config.base,
+      bundledExtensions: resolveDuckDBExtensionSourceDir(projectRoot) !== null,
+    });
     await viteBuild({
       configFile: WEB_CONFIG,
       base: config.base,
-      plugins: [
-        captureEngineAssetsPlugin(engineAssets),
-        ...pagesPlugin(projectRoot, journal),
-      ],
+      plugins: [...pagesPlugin(projectRoot, journal)],
       build: {
         outDir,
         emptyOutDir: true,
         rollupOptions: {
-          output: { codeSplitting: { groups: SPA_VENDOR_CHUNKS } },
+          // Keep the entry's `project` export: Vite's app builds normally
+          // drop unreferenced entry exports, leaving the shell nothing to load.
+          preserveEntrySignatures: "strict",
+          input: join(webDir, "src", "project-entry.ts"),
+          output: {
+            entryFileNames: "assets/project.js",
+            chunkFileNames: "assets/[name]-[hash].js",
+            assetFileNames: "assets/[name]-[hash][extname]",
+            codeSplitting: { groups: [JSX_RUNTIME_GROUP] },
+          },
         },
       },
     });
+    await materializeShell(shell, outDir, config);
+    await copyShellToRoutes(outDir, projectRoot);
     const modules = widgetExportsFromPages(
       journal.compiledPages.values(),
       config,
     );
     if (modules.length > 0) {
-      await buildWidgetModules(modules, outDir, engineAssets);
+      await buildWidgetModules(modules, outDir, shell.engineAssets);
     }
     console.log(`biac build — wrote ${outDir}`);
     for (const module of modules) {
@@ -242,23 +240,6 @@ async function buildWidgetModules(
     rmSync(entriesDir, { recursive: true, force: true });
   }
 }
-const ENGINE_ASSET_FILE =
-  /^assets\/(duckdb-(?:mvp|eh)|duckdb-browser-(?:mvp|eh)\.worker)-[^/]+(\.wasm|\.js)$/;
-
-/** Records the SPA's emitted duckdb wasm/worker file names for the widget build to reference. */
-function captureEngineAssetsPlugin(assets: Map<string, string>): Plugin {
-  return {
-    name: "biac:engine-assets",
-    generateBundle(_options, bundle) {
-      for (const fileName of Object.keys(bundle)) {
-        const match = ENGINE_ASSET_FILE.exec(fileName);
-        if (match === null) continue;
-        assets.set(`${match[1]}${match[2]}`, fileName);
-      }
-    },
-  };
-}
-
 const DUCKDB_ASSET_IMPORT =
   /^@duckdb\/duckdb-wasm\/dist\/(duckdb-(?:mvp|eh)\.wasm|duckdb-browser-(?:mvp|eh)\.worker\.js)(?:\?.*)?$/;
 

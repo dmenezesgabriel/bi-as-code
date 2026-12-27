@@ -30,7 +30,13 @@
     // Resolved by path from the widget build's chart-registration swap in
     // src/cli/commands/build.ts — never statically imported, so knip can't
     // see it.
-    "src/web/src/features/widgets/charts/register-exported-charts.ts"
+    "src/web/src/features/widgets/charts/register-exported-charts.ts",
+    // The prebuilt shell's HTML entry and the project build's entry: loaded
+    // by Vite from src/web/shell.html and a build-input path string in
+    // src/cli/commands/build.ts, so no static import lets knip see them.
+    "src/web/src/shell-main.tsx",
+    "src/web/src/project-entry.ts",
+    "src/web/src/project-module.ts"
   ],
   "ignoreDependencies": [
     "msw",
