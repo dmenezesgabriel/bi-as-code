@@ -10,7 +10,7 @@ test.use({ biacVerbose: true });
 // A module in the app's static import graph: while it is unanswered the
 // graph never evaluates, so `#root` stays empty — the blank page the report
 // exists to explain.
-const STALLED_MODULE = "/src/features/data/run-query.ts";
+const STALLED_MODULE = "/src/features/pages/query-registry.tsx";
 
 /**
  * Answers the stalled module from the browser side and loads weekly-review
@@ -45,7 +45,7 @@ test("names a module the server never answers as a server-side hang", async ({
     // flight when the report is taken, and its re-request may outlast the
     // probe timeout too (measured at a 50% CPU quota: effect.js > 10 s).
     expect(report).toMatch(
-      /^Verdict: server side: stuck on \d+ of \d+ — .*run-query\.ts/m,
+      /^Verdict: server side: stuck on \d+ of \d+ — .*query-registry\.tsx/m,
     );
     expect(report).toMatch(/stderr .*vite:time/);
   } finally {
@@ -86,7 +86,7 @@ test("names the page error behind a blank page with nothing pending", async ({
   expect(await rootIsEmpty(page)).toBe(true);
   // The stand-in lacks the module's exports, so the graph fails to link
   // before its body could run — the error a user's console would show too.
-  expect(report).toMatch(/^Page errors \(1\):\n.*run-query\.ts/m);
+  expect(report).toMatch(/^Page errors \(1\):\n.*query-registry\.tsx/m);
 });
 
 test("forgets a request whose document was navigated away", async ({

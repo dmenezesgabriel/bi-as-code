@@ -54,6 +54,11 @@ export interface SqlBlock {
   name: string;
   /** Raw SQL text of the fence body or the query file. */
   sql: string;
+  /**
+   * True when the only consumer is an aggregate <Histogram>: the registry
+   * skips the raw row query and the widget asks DuckDB for SQL bin counts.
+   */
+  aggregateOnly?: boolean;
 }
 
 /**
@@ -255,6 +260,8 @@ export interface CompiledPage {
   sqlBlocks: SqlBlock[];
   /** Validated `sql:` front-matter — table name → `data/` file path. */
   sqlTables: SqlTableMap;
+  /** Project ∪ page tables the page's blocks actually name; empty for prose pages. */
+  resolvedSqlTables: SqlTableMap;
   /** Widget tags marked `export="name"`, the attribute stripped from the tag. */
   exportedWidgets: ExportedWidgetTag[];
   /**

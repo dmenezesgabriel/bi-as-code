@@ -1,16 +1,21 @@
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   statSync,
+  symlinkSync,
   utimesSync,
 } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { build } from "@/cli/commands/build.js";
+import { createPagePipelineCounts } from "@/engine/page-pipeline-journal.js";
 import {
   cleanupProjects,
+  cleanupProjectsExcept,
   makeTempProject,
   writeProjectFile,
 } from "../lib/temp-project.js";
@@ -55,8 +60,15 @@ appendFileSync("runs.log", "run\\n");
 process.stdout.write(rows);
 `;
 
+const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+const sharedRoots = new Set<string>();
+
 afterEach(() => {
   vi.restoreAllMocks();
+  cleanupProjectsExcept(sharedRoots);
+});
+
+afterAll(() => {
   cleanupProjects();
 });
 
@@ -104,6 +116,17 @@ async function buildFailure(root: string): Promise<unknown> {
   throw new Error(`build(${root}) resolved; expected it to reject`);
 }
 
+// Read-only assertions over the default marker project share one build.
+let sharedMarkerRoot: string | undefined;
+async function sharedMarkerBuild(): Promise<string> {
+  if (sharedMarkerRoot === undefined) {
+    const root = markerProject();
+    sharedRoots.add(root);
+    sharedMarkerRoot = await buildInto(root);
+  }
+  return sharedMarkerRoot;
+}
+
 describe("biac build", () => {
   it("writes the SPA shell and compiled page chunks to <project>/build", async () => {
     // Out of site search, whose chunk would carry the marker too: this
@@ -123,8 +146,7 @@ describe("biac build", () => {
   }, 120_000);
 
   it("keeps the entry chunk within its budget and the heavy libraries in their own chunks", async () => {
-    const root = markerProject();
-    const outDir = await buildInto(root);
+    const outDir = await sharedMarkerBuild();
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     const entry = /src="\/assets\/(index-[^"]+\.js)"/.exec(html)?.[1];
     expect(entry).toBeDefined();
@@ -164,8 +186,7 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships no effect runtime — the browser's data port is promises", async () => {
-    const root = markerProject();
-    const outDir = await buildInto(root);
+    const outDir = await sharedMarkerBuild();
     // Effect's dist carries its module ids as strings; one in an emitted
     // chunk means the runtime the SPA dropped is back in the browser.
     expect(assetsContaining(outDir, "effect/Effect")).toEqual([]);
@@ -215,19 +236,18 @@ describe("biac build", () => {
   }, 120_000);
 
   it("ships no page editor and no page-source client", async () => {
-    const root = markerProject();
     // The editor and its write path exist only under `biac dev`: a static
     // host has no endpoint to save to, so neither CodeMirror's bytes nor
     // the endpoint's URL may reach the output. vitest runs with
     // NODE_ENV=test, so this build has `import.meta.env.DEV` true — the
     // exclusion must not depend on it.
-    const outDir = await buildInto(root);
+    const outDir = await sharedMarkerBuild();
     expect(buildFilesContaining(outDir, "codemirror")).toEqual([]);
     expect(buildFilesContaining(outDir, "/__biac/page-source/")).toEqual([]);
   }, 120_000);
 
   it("ships no agent bridge or run_query handler", async () => {
-    const outDir = await buildInto(markerProject());
+    const outDir = await sharedMarkerBuild();
     for (const needle of [
       "Unknown agent bridge method",
       "biac:agent-request",
@@ -366,6 +386,37 @@ describe("biac build", () => {
 
     expect(existsSync(join(outDir, "index.html"))).toBe(true);
     expect(existsSync(join(outDir, "data"))).toBe(false);
+  }, 120_000);
+
+  it("compiles each page once, shares one reference pass and one component read, and verifies extensions once", async () => {
+    const root = makeTempProject("biac-counts-");
+    writeProjectFile(root, "pages/index.md", "# Home\n");
+    writeProjectFile(root, "pages/two.md", "# Two\n");
+    writeProjectFile(
+      root,
+      "components/KpiCard.md",
+      "---\ndescription: kpi\n---\n\nA card.\n",
+    );
+    writeProjectFile(root, "pages/three.md", "# Three\n\n<KpiCard />\n");
+    const extensions = join(root, "node_modules/@biac");
+    mkdirSync(extensions, { recursive: true });
+    symlinkSync(
+      join(repoRoot, "node_modules/@biac/duckdb-extensions"),
+      join(extensions, "duckdb-extensions"),
+      "dir",
+    );
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const counts = createPagePipelineCounts();
+
+    await build([root], { counts });
+
+    expect(counts).toEqual({
+      pageCompiles: 3,
+      referencePasses: 3,
+      pageDiscoveries: 1,
+      componentSourcePasses: 1,
+      extensionVerifications: 1,
+    });
   }, 120_000);
 });
 

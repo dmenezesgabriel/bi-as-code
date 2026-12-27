@@ -4,14 +4,14 @@ import { build, parseBuildArgs } from "./build.js";
 import type { ExportedWidgetModule } from "../../engine/widget-exports.js";
 import { expectPagesViteConfig } from "../../../test/lib/pages-vite-config.js";
 
-const { viteBuild, widgetExports } = vi.hoisted(() => ({
+const { viteBuild, widgetExportsFromPages } = vi.hoisted(() => ({
   viteBuild: vi.fn(),
-  widgetExports: vi.fn<() => Promise<ExportedWidgetModule[]>>(async () => []),
+  widgetExportsFromPages: vi.fn<() => ExportedWidgetModule[]>(() => []),
 }));
 
 vi.mock("vite", () => ({ build: viteBuild }));
 vi.mock("../../engine/widget-exports.js", () => ({
-  widgetExports,
+  widgetExportsFromPages,
   widgetEntrySource: (
     module: { name: string },
     runtime: Record<string, string>,
@@ -21,8 +21,8 @@ vi.mock("../../engine/widget-exports.js", () => ({
 afterEach(() => {
   vi.restoreAllMocks();
   viteBuild.mockReset();
-  widgetExports.mockReset();
-  widgetExports.mockImplementation(async () => []);
+  widgetExportsFromPages.mockReset();
+  widgetExportsFromPages.mockImplementation(() => []);
 });
 
 describe("parseBuildArgs", () => {
@@ -104,13 +104,13 @@ describe("build — widget modules", () => {
     await build(["site"]);
 
     expect(viteBuild.mock.invocationCallOrder[0]!).toBeLessThan(
-      widgetExports.mock.invocationCallOrder[0]!,
+      widgetExportsFromPages.mock.invocationCallOrder[0]!,
     );
   });
 
   it("emits one library-mode build beside the SPA, into build/ without emptying it", async () => {
     viteBuild.mockResolvedValue(undefined);
-    widgetExports.mockResolvedValue([revenueByRegion]);
+    widgetExportsFromPages.mockReturnValue([revenueByRegion]);
     vi.spyOn(console, "log").mockImplementation(() => undefined);
 
     await build(["site"]);
@@ -142,7 +142,7 @@ describe("build — widget modules", () => {
 
   it("logs each emitted widget module's path", async () => {
     viteBuild.mockResolvedValue(undefined);
-    widgetExports.mockResolvedValue([revenueByRegion]);
+    widgetExportsFromPages.mockReturnValue([revenueByRegion]);
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
     await build(["site"]);

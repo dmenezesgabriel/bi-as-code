@@ -5,17 +5,17 @@ import {
   copyLoaderOutputs,
   runDataLoaders,
 } from "./build-data-dir.js";
+import { assertPageReferencesResolve } from "./build-reference-checks.js";
 import {
   assertRoutesBuildable,
   copyShellToRoutes,
 } from "./build-route-pages.js";
 import {
   copyDuckDBExtensions,
+  copyVerifiedDuckDBExtensions,
   resolveDuckDBExtensionSourceDir,
   verifyDuckDBExtensionFiles,
 } from "./duckdb-extensions.js";
-import { assertImagesResolve } from "./image-sources.js";
-import { assertInternalLinksResolve } from "./internal-links.js";
 import type { ProjectContext } from "./project-context.js";
 import { viteLoaderLog } from "./vite-loader-log.js";
 
@@ -31,22 +31,31 @@ import { viteLoaderLog } from "./vite-loader-log.js";
  * // in pagesPlugin: buildOutputPlugin(context)
  */
 export function buildOutputPlugin(context: ProjectContext): Plugin {
-  const { paths, getConfig } = context;
+  const { paths, getConfig, journal } = context;
   // Build only: each loader target → its up-to-date output in the cache.
   let loaderOutputs: Map<string, string> = new Map();
+  // The extension tree verified in buildStart is copied without re-hashing.
+  let verifiedExtensionSourceDir: string | null = null;
   return {
     name: "biac:pages:build",
     async buildStart() {
       if (context.isDevServer()) return;
-      assertRoutesBuildable(paths.root);
-      await assertInternalLinksResolve(paths.root);
+      const pages = context.pages();
+      assertRoutesBuildable(paths.root, pages);
       const { interpreters } = await getConfig();
-      await assertImagesResolve(paths.root, interpreters);
+      await assertPageReferencesResolve(
+        paths.root,
+        interpreters,
+        pages,
+        journal.counts,
+      );
       // The extension package is opt-in: a project without it builds normally
       // and the browser fetches extensions from DuckDB's host.
       const extensionSourceDir = resolveDuckDBExtensionSourceDir(paths.root);
       if (extensionSourceDir !== null) {
+        journal.counts.extensionVerifications += 1;
         verifyDuckDBExtensionFiles(extensionSourceDir);
+        verifiedExtensionSourceDir = extensionSourceDir;
       }
       loaderOutputs = await runDataLoaders(
         paths.root,
@@ -65,9 +74,13 @@ export function buildOutputPlugin(context: ProjectContext): Plugin {
       await copyLoaderOutputs(loaderOutputs, join(dir, "data"));
       const extensionSourceDir = resolveDuckDBExtensionSourceDir(paths.root);
       if (extensionSourceDir !== null) {
-        await copyDuckDBExtensions(dir, extensionSourceDir);
+        if (extensionSourceDir === verifiedExtensionSourceDir) {
+          await copyVerifiedDuckDBExtensions(dir, extensionSourceDir);
+        } else {
+          await copyDuckDBExtensions(dir, extensionSourceDir);
+        }
       }
-      await copyShellToRoutes(dir, paths.root);
+      await copyShellToRoutes(dir, paths.root, context.pages());
     },
   };
 }

@@ -319,13 +319,14 @@ function CompiledPage({
 }: CompiledPageProps) {
   // The loader resolves to the compiled page module, so named exports
   // (title, sqlBlocks) reach the renderer alongside the MDX component.
-  // Config-level tables merge under the page's own — a name collision
-  // between the two is already a compile error, so spread order is safe.
+  // The compiler emits `resolvedSqlTables`: config ∪ page tables filtered to
+  // the ones this page's blocks name (empty for a prose page). A test
+  // fixture without it falls back to the full config merge.
   // Memoized: the registry effect keys on this object, and an unstable
   // identity would re-run every query on any re-render.
   const sqlTables = useMemo(
-    () => ({ ...site.sqlTables, ...mod.sqlTables }),
-    [site.sqlTables, mod.sqlTables],
+    () => mod.resolvedSqlTables ?? { ...site.sqlTables, ...mod.sqlTables },
+    [site.sqlTables, mod.sqlTables, mod.resolvedSqlTables],
   );
   // The config's layout is the project default; each key the page's
   // front-matter sets wins, the rest fall through.

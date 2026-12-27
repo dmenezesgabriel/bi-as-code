@@ -2,12 +2,16 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { build as viteBuild } from "vite";
+import { build as viteBuild, type Plugin } from "vite";
 import { loadBiacConfig } from "../../engine/biac-config.js";
+import {
+  createPagePipelineJournal,
+  type PagePipelineCounts,
+} from "../../engine/page-pipeline-journal.js";
 import { pagesPlugin } from "../../engine/pages-plugin.js";
 import {
   widgetEntrySource,
-  widgetExports,
+  widgetExportsFromPages,
   type ExportedWidgetModule,
 } from "../../engine/widget-exports.js";
 import { resolveProjectRoot, WEB_CONFIG } from "./web-project.js";
@@ -15,6 +19,14 @@ import { resolveProjectRoot, WEB_CONFIG } from "./web-project.js";
 export interface BuildOptions {
   /** Directory containing `pages/`; defaults to the current directory. */
   projectRoot: string;
+}
+
+export interface BuildRunOptions {
+  /**
+   * Counters for one build's page pipeline passes. Tests pass a fresh block
+   * to assert each page compiles once and references are parsed once.
+   */
+  readonly counts?: PagePipelineCounts;
 }
 
 /**
@@ -69,7 +81,10 @@ export function parseBuildArgs(args: string[]): BuildOptions {
  * @example
  * // in main.ts: case "build": await build(["site"]);
  */
-export async function build(args: string[]): Promise<void> {
+export async function build(
+  args: string[],
+  runOptions: BuildRunOptions = {},
+): Promise<void> {
   const { projectRoot } = parseBuildArgs(args);
   const outDir = join(projectRoot, "build");
   // The SPA build compiles every page first: a page that fails — an invalid
@@ -81,12 +96,17 @@ export async function build(args: string[]): Promise<void> {
   // prepends it to every asset URL in index.html and bakes it as
   // import.meta.env.BASE_URL. `biac dev` stays at "/" — the prefix only
   // exists on a static host.
-  const { base } = await loadBiacConfig(projectRoot);
+  const config = await loadBiacConfig(projectRoot);
+  const journal = createPagePipelineJournal(runOptions.counts);
+  const engineAssets = new Map<string, string>();
   await productionBuild(async () => {
     await viteBuild({
       configFile: WEB_CONFIG,
-      base,
-      plugins: [...pagesPlugin(projectRoot)],
+      base: config.base,
+      plugins: [
+        captureEngineAssetsPlugin(engineAssets),
+        ...pagesPlugin(projectRoot, journal),
+      ],
       build: {
         outDir,
         emptyOutDir: true,
@@ -95,8 +115,13 @@ export async function build(args: string[]): Promise<void> {
         },
       },
     });
-    const modules = await widgetExports(projectRoot);
-    if (modules.length > 0) await buildWidgetModules(modules, outDir);
+    const modules = widgetExportsFromPages(
+      journal.compiledPages.values(),
+      config,
+    );
+    if (modules.length > 0) {
+      await buildWidgetModules(modules, outDir, engineAssets);
+    }
     console.log(`biac build — wrote ${outDir}`);
     for (const module of modules) {
       const file = join(outDir, "widgets", `${module.name}.js`);
@@ -131,8 +156,9 @@ async function productionBuild(run: () => Promise<void>): Promise<void> {
 /**
  * The library-mode build emitting one module per export beside the SPA.
  * `emptyOutDir: false` keeps the SPA's output; the duckdb wasm and worker
- * assets re-emit into `build/assets/` under their content hash — the SPA's
- * own copies, byte-identical, not a second 33 MB. `base: ""` is vite's
+ * imports resolve to the SPA's already-emitted files, so the 74 MB is not
+ * read, hashed and written a second time (ADR-0039). The chart registration
+ * is swapped for the exportable families' slim one. `base: ""` is vite's
  * relative-base build: every asset URL in the module becomes
  * `new URL("<relative-to-the-module>", import.meta.url).href`, so it resolves
  * against the publishing origin (wherever the module is served from), never
@@ -146,6 +172,7 @@ async function productionBuild(run: () => Promise<void>): Promise<void> {
 async function buildWidgetModules(
   modules: readonly ExportedWidgetModule[],
   outDir: string,
+  engineAssets: ReadonlyMap<string, string>,
 ): Promise<void> {
   const webDir = dirname(WEB_CONFIG);
   const entriesDir = mkdtempSync(join(tmpdir(), "biac-widget-entries-"));
@@ -170,6 +197,10 @@ async function buildWidgetModules(
     await viteBuild({
       configFile: WEB_CONFIG,
       base: "",
+      plugins: [
+        slimWidgetChartsPlugin(webDir),
+        reuseEngineAssetsPlugin(engineAssets),
+      ],
       // vite's definePlugin skips the process.env defines in a lib build
       // (a library's consumer is supposed to supply them) — this module
       // ships to browsers where `process` does not exist, so the SPA
@@ -210,4 +241,74 @@ async function buildWidgetModules(
   } finally {
     rmSync(entriesDir, { recursive: true, force: true });
   }
+}
+const ENGINE_ASSET_FILE =
+  /^assets\/(duckdb-(?:mvp|eh)|duckdb-browser-(?:mvp|eh)\.worker)-[^/]+(\.wasm|\.js)$/;
+
+/** Records the SPA's emitted duckdb wasm/worker file names for the widget build to reference. */
+function captureEngineAssetsPlugin(assets: Map<string, string>): Plugin {
+  return {
+    name: "biac:engine-assets",
+    generateBundle(_options, bundle) {
+      for (const fileName of Object.keys(bundle)) {
+        const match = ENGINE_ASSET_FILE.exec(fileName);
+        if (match === null) continue;
+        assets.set(`${match[1]}${match[2]}`, fileName);
+      }
+    },
+  };
+}
+
+const DUCKDB_ASSET_IMPORT =
+  /^@duckdb\/duckdb-wasm\/dist\/(duckdb-(?:mvp|eh)\.wasm|duckdb-browser-(?:mvp|eh)\.worker\.js)(?:\?.*)?$/;
+
+const ENGINE_VIRTUAL_PREFIX = "\0biac:widget-engine/";
+
+/** Resolves the widget build's engine imports to the SPA's already-emitted asset files. */
+function reuseEngineAssetsPlugin(assets: ReadonlyMap<string, string>): Plugin {
+  return {
+    name: "biac:widget-engine-assets",
+    enforce: "pre",
+    resolveId(source) {
+      const match = DUCKDB_ASSET_IMPORT.exec(source);
+      if (match === null || !assets.has(match[1]!)) return;
+      return `${ENGINE_VIRTUAL_PREFIX}${match[1]}`;
+    },
+    load(id) {
+      if (!id.startsWith(ENGINE_VIRTUAL_PREFIX)) return;
+      const fileName = assets.get(id.slice(ENGINE_VIRTUAL_PREFIX.length));
+      if (fileName === undefined) return;
+      return engineAssetModule(fileName);
+    },
+  };
+}
+
+function engineAssetModule(fileName: string): string {
+  // Bind the URL to a variable so vite's asset plugin leaves it alone:
+  // the file already exists in build/assets from the SPA build.
+  const relativeAsset = `../${fileName}`;
+  return `const asset = ${JSON.stringify(relativeAsset)};\nexport default new URL(asset, import.meta.url).href;\n`;
+}
+
+/** Swaps the full chart registration for the exportable families' slim one in the widget build. */
+function slimWidgetChartsPlugin(webDir: string): Plugin {
+  const slimRegistration = join(
+    webDir,
+    "src/features/widgets/charts/register-exported-charts.ts",
+  );
+  return {
+    name: "biac:widget-chart-registration",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (source !== "./register-charts") return;
+      return isChartModuleImporter(importer) ? slimRegistration : undefined;
+    },
+  };
+}
+
+function isChartModuleImporter(importer: string | undefined): boolean {
+  if (importer === undefined) return false;
+  return importer
+    .replace(/\\/g, "/")
+    .endsWith("/features/widgets/charts/echart.tsx");
 }

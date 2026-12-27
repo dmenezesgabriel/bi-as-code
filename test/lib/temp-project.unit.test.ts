@@ -1,8 +1,9 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   cleanupProjects,
+  cleanupProjectsExcept,
   makeTempProject,
   writeProjectFiles,
 } from "./temp-project.js";
@@ -25,5 +26,17 @@ describe("writeProjectFiles", () => {
     expect(readFileSync(join(root, "data/nested/orders.csv"), "utf8")).toBe(
       "id\n1\n",
     );
+  });
+});
+
+describe("cleanupProjectsExcept", () => {
+  it("keeps the roots listed in keep for the rest of the suite", () => {
+    const shared = makeTempProject();
+    const perTest = makeTempProject();
+
+    cleanupProjectsExcept(new Set([shared]));
+
+    expect(existsSync(shared)).toBe(true);
+    expect(existsSync(perTest)).toBe(false);
   });
 });

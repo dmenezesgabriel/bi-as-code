@@ -12,6 +12,7 @@ import {
 import { isInsidePages, type ProjectPaths } from "./project-paths.js";
 import type { ProjectContext } from "./project-context.js";
 import {
+  createSearchDocumentsCache,
   projectSearchDocuments,
   searchModuleSource,
   VIRTUAL_SEARCH_ID,
@@ -40,6 +41,7 @@ import {
  */
 export function virtualModulesPlugin(context: ProjectContext): Plugin {
   const { paths, getConfig, getTranslations } = context;
+  const searchCache = createSearchDocumentsCache();
   return {
     name: "biac:pages:virtual-modules",
     resolveId(id) {
@@ -72,7 +74,12 @@ export function virtualModulesPlugin(context: ProjectContext): Plugin {
         // as the language menu then offers nothing.
         const translations = await getTranslations().catch(() => undefined);
         return searchModuleSource(
-          projectSearchDocuments(paths.root, translations),
+          projectSearchDocuments(
+            paths.root,
+            translations,
+            searchCache,
+            context.pages(),
+          ),
         );
       }
       if (id !== RESOLVED_MANIFEST_ID) return;
@@ -82,6 +89,7 @@ export function virtualModulesPlugin(context: ProjectContext): Plugin {
         directories,
         paths.configFile,
         sqlTables,
+        context.pages(),
       );
       context.rememberManifest(source);
       return source;

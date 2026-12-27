@@ -12,7 +12,8 @@ import { PrintModeProvider, usePrintMode } from "../../chrome/print-mode";
 import { ThemeModeProvider } from "../../chrome/theme-mode";
 import { DARK_CHART_TOKENS, LIGHT_CHART_TOKENS } from "./chart-tokens.fixture";
 import { tailwindFontStacks } from "../../../../tailwind-font-stacks";
-import { useChartTokens } from "./use-chart-tokens";
+import { BrandCssProvider } from "./brand-css";
+import { clearChartTokensCache, useChartTokens } from "./use-chart-tokens";
 
 // Tailwind's `--font-sans`, which `--body-font` resolves to by default. jsdom
 // substitutes a custom property's `var()` into the computed value as a browser
@@ -78,6 +79,85 @@ function PaperProbe() {
       </button>
     </>
   );
+}
+
+/** A brand wrapper whose CSS a test can change between renders. */
+function brandWrapper(brand: { css: string }) {
+  return function Wrapper({ children }: { children: ReactNode }): ReactNode {
+    return (
+      <BrandCssProvider css={brand.css}>
+        <ThemeModeProvider mode="light">{children}</ThemeModeProvider>
+      </BrandCssProvider>
+    );
+  };
+}
+
+describe("useChartTokens cache", () => {
+  it("probes the stylesheet once for every chart on the same mode and brand", () => {
+    const brand = { css: ":root { --cache-probe: #000; } /* chart-cache-1 */" };
+    const probe = vi.spyOn(window, "getComputedStyle");
+
+    const first = renderHook(() => useChartTokens(), {
+      wrapper: brandWrapper(brand),
+    });
+    const second = renderHook(() => useChartTokens(), {
+      wrapper: brandWrapper(brand),
+    });
+
+    expect(second.result.current).toBe(first.result.current);
+    expect(probe).toHaveBeenCalledTimes(1);
+    probe.mockRestore();
+  });
+
+  it("probes again when the page brand changes", () => {
+    const brand = { css: ":root { --cache-probe: #111; } /* chart-cache-2 */" };
+    const probe = vi.spyOn(window, "getComputedStyle");
+    const { result, rerender } = renderHook(() => useChartTokens(), {
+      wrapper: brandWrapper(brand),
+    });
+    const first = result.current;
+
+    brand.css = ":root { --cache-probe: #222; } /* chart-cache-3 */";
+    rerender();
+
+    expect(result.current).not.toBe(first);
+    expect(probe).toHaveBeenCalledTimes(2);
+    probe.mockRestore();
+  });
+});
+
+describe("useChartTokens stylesheet edits", () => {
+  it("re-reads an edited token on the next theme flip", () => {
+    const rule = findLightTokenRule();
+    const originalBorder = rule.style.getPropertyValue("--border");
+    const toggle = new FakeThemeToggle("light");
+    const { result, rerender } = renderInMode(toggle);
+    expect(result.current.border).toBe("#e7e5e4");
+
+    rule.style.setProperty("--border", "#ff00ff");
+    toggle.mode = "dark";
+    rerender();
+    toggle.mode = "light";
+    rerender();
+
+    expect(result.current.border).toBe("#ff00ff");
+    rule.style.setProperty("--border", originalBorder);
+    clearChartTokensCache();
+  });
+});
+
+function findLightTokenRule(): CSSStyleRule {
+  for (const sheet of [...document.styleSheets]) {
+    for (const rule of [...sheet.cssRules]) {
+      if (
+        rule instanceof CSSStyleRule &&
+        rule.selectorText === ":root, .light, html[data-print-paper]"
+      ) {
+        return rule;
+      }
+    }
+  }
+  throw new Error("no :root light token rule in the test stylesheet");
 }
 
 describe("useChartTokens on paper", () => {

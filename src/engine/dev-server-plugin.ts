@@ -6,6 +6,7 @@ import {
 import { createAgentBridge } from "./agent-bridge.js";
 import { createDataLoaderCache } from "./data-loader.js";
 import { dataCorsMiddleware } from "./data-cors.js";
+import { devCacheHeadersMiddleware } from "./dev-cache-headers.js";
 import {
   resolveDuckDBExtensionSourceDir,
   verifyDuckDBExtensionFiles,
@@ -38,6 +39,7 @@ export function devServerPlugin(context: ProjectContext): Plugin {
       server.middlewares.use(
         frameAncestorsMiddleware(async () => (await getConfig()).embed.origins),
       );
+      server.middlewares.use(devCacheHeadersMiddleware());
       server.middlewares.use(
         "/data",
         dataCorsMiddleware(async () => (await getConfig()).embed.dataOrigins),

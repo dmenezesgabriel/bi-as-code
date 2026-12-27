@@ -18,6 +18,7 @@ import {
 } from "../contract/duckdb-extensions.js";
 import {
   copyDuckDBExtensions,
+  copyVerifiedDuckDBExtensions,
   duckdbExtensionSourceDir,
   resolveDuckDBExtensionSourceDir,
   verifyDuckDBExtensionBytes,
@@ -97,6 +98,17 @@ describe("copyDuckDBExtensions", () => {
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(
         file.sha256,
       );
+    }
+  });
+
+  it("copies an already-verified tree without re-hashing it", async () => {
+    const out = tempDir();
+
+    await copyVerifiedDuckDBExtensions(out, duckdbExtensionSourceDir());
+
+    for (const file of DUCKDB_EXTENSION_FILES) {
+      const path = join(out, duckdbExtensionRepositoryPath(), file.path);
+      expect(readFileSync(path).byteLength).toBe(file.bytes);
     }
   });
 

@@ -1,5 +1,10 @@
 import { compile } from "@mdx-js/mdx";
-import type { Code, Heading, Root } from "mdast";
+import type { Code, Heading, Nodes, Root } from "mdast";
+import type {
+  MdxJsxAttribute,
+  MdxJsxFlowElement,
+  MdxJsxTextElement,
+} from "mdast-util-mdx-jsx";
 import { toString as toPlainText } from "mdast-util-to-string";
 import remarkGfm from "remark-gfm";
 import type { Plugin } from "unified";
@@ -22,13 +27,22 @@ import {
 } from "./page-translations.js";
 import { remarkSpliceMdxEcho } from "./mdx-echo-fence.js";
 import { NO_INCLUDES } from "./includes.js";
-import { remarkIncludes } from "./remark-includes.js";
+import {
+  remarkIncludes,
+  type ComponentSourceLoader,
+} from "./remark-includes.js";
 import { sourceOf } from "./source-tag.js";
 import { NO_QUERY_FILES, remarkQueryFiles } from "./query-files.js";
 import { remarkRejectReservedFilterIds } from "./reserved-filter-id.js";
 import { remarkRejectUnknownSearchMethod } from "./search-method.js";
-import { assertPageBlockName, parseSqlFenceMeta } from "./sql-fence-meta.js";
+import { literalStrings } from "./attribute-names.js";
+import {
+  assertPageBlockName,
+  blockNameOf,
+  parseSqlFenceMeta,
+} from "./sql-fence-meta.js";
 import { assertNoSqlTableCollision, sqlTableMap } from "./sql-frontmatter.js";
+import { tablesForBlocks } from "./tables-for-blocks.js";
 import { NO_TRANSLATIONS } from "./resolve-translations.js";
 import type {
   BrandTheme,
@@ -89,6 +103,7 @@ export async function compilePage(
   loadTranslations: () => Promise<ResolvedTranslations> = async () =>
     NO_TRANSLATIONS,
   includes: Includes = NO_INCLUDES,
+  loadComponentSources?: ComponentSourceLoader,
 ): Promise<CompiledPage> {
   const file = positionedPageFile(markdown, filePath);
   const frontmatter = pageFrontmatter(file);
@@ -106,9 +121,16 @@ export async function compilePage(
     remarkPlugins: [
       remarkGfm,
       remarkSpliceMdxEcho,
-      [remarkIncludes, includes, readIncludes, queryFiles],
+      [
+        remarkIncludes,
+        includes,
+        readIncludes,
+        queryFiles,
+        loadComponentSources,
+      ],
       [remarkPageMetadata, metadata],
       [remarkQueryFiles, queryFiles, metadata.sqlBlocks],
+      [remarkAggregateOnly, metadata],
       [remarkWidgetExports, metadata],
       remarkRejectReservedFilterIds,
       remarkRejectUnknownSearchMethod,
@@ -129,6 +151,12 @@ export async function compilePage(
     title: resolveTitle(frontmatter, metadata.firstHeading),
     sqlBlocks: metadata.sqlBlocks,
     sqlTables,
+    // Only the project/page tables this page's blocks name: an unused
+    // project table must not be read, registered, or warm DuckDB.
+    resolvedSqlTables: tablesForBlocks(metadata.sqlBlocks, {
+      ...configTables,
+      ...sqlTables,
+    }),
     exportedWidgets: metadata.exportedWidgets,
     includedFiles: readIncludes,
     layout: pageLayout(frontmatter, location),
@@ -144,6 +172,98 @@ export async function compilePage(
     readsTranslations,
     ...page,
   };
+}
+
+const REFERENCE_TAGS = new Set([
+  "ReferenceLine",
+  "ReferenceArea",
+  "ReferencePoint",
+]);
+
+/**
+ * Marks blocks consumed only by an aggregate <Histogram> so the registry
+ * skips their raw-row query. Any other widget `data` consumer, a reference
+ * tag's `source`, or a visible/echoed fence keeps a block raw; a fence with
+ * `display` needs its rows for the table.
+ */
+const remarkAggregateOnly: Plugin<[PageMetadata], Root> =
+  (metadata) => (tree) => {
+    const histograms = new Set<string>();
+    const raw = new Set<string>();
+    visit(tree, (node: Nodes) => {
+      collectRawConsumers(node, histograms, raw);
+    });
+    for (const block of metadata.sqlBlocks) {
+      if (histograms.has(block.name) && !raw.has(block.name)) {
+        block.aggregateOnly = true;
+      }
+    }
+  };
+
+function collectRawConsumers(
+  node: Nodes,
+  histograms: Set<string>,
+  raw: Set<string>,
+): void {
+  if (node.type === "code") {
+    collectCodeConsumer(node, raw);
+    return;
+  }
+  if (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") {
+    collectJsxConsumers(node, histograms, raw);
+  }
+}
+
+function collectCodeConsumer(node: Code, raw: Set<string>): void {
+  if (node.lang !== "sql") return;
+  const name = blockNameOf(node.meta);
+  if (name !== undefined && fenceDisplays(node.meta)) raw.add(name);
+}
+
+function collectJsxConsumers(
+  node: MdxJsxFlowElement | MdxJsxTextElement,
+  histograms: Set<string>,
+  raw: Set<string>,
+): void {
+  for (const attribute of node.attributes) {
+    if (attribute.type === "mdxJsxAttribute") {
+      collectAttributeConsumer(node.name, attribute, histograms, raw);
+    }
+  }
+}
+
+function collectAttributeConsumer(
+  tag: string | null,
+  attribute: MdxJsxAttribute,
+  histograms: Set<string>,
+  raw: Set<string>,
+): void {
+  if (attribute.name === "data") {
+    collectDataRefs(tag, attribute.value, histograms, raw);
+    return;
+  }
+  if (attribute.name === "source" && REFERENCE_TAGS.has(tag ?? "")) {
+    for (const source of literalStrings(attribute.value)) raw.add(source);
+  }
+}
+
+function collectDataRefs(
+  tag: string | null,
+  value: MdxJsxAttribute["value"],
+  histograms: Set<string>,
+  raw: Set<string>,
+): void {
+  for (const name of literalStrings(value)) {
+    if (tag === "Histogram") histograms.add(name);
+    else if (!name.startsWith("/")) raw.add(name);
+  }
+}
+
+function fenceDisplays(meta: string | null | undefined): boolean {
+  const tokens = meta?.trim().split(/\s+/).slice(1) ?? [];
+  return tokens.some(
+    (token) => token === "display" || token === "display=true",
+  );
 }
 
 const remarkPageMetadata: Plugin<[PageMetadata], Root> =
@@ -212,6 +332,7 @@ function metadataExports(
     `export const title = ${jsLiteral(page.title)};`,
     `export const sqlBlocks = ${jsLiteral(page.sqlBlocks)};`,
     `export const sqlTables = ${jsLiteral(page.sqlTables)};`,
+    `export const resolvedSqlTables = ${jsLiteral(page.resolvedSqlTables)};`,
     `export const layout = ${jsLiteral(page.layout)};`,
     `export const brandCss = ${jsLiteral(page.brandCss)};`,
   ].join("\n");

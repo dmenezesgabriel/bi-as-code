@@ -2,17 +2,19 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadBiacConfig } from "./biac-config.js";
 import { compilePage } from "./compile-page.js";
+import { tablesForBlocks } from "./tables-for-blocks.js";
 import { diskComponentFiles } from "./disk-component-files.js";
 import { diskPartialFiles } from "./disk-partial-files.js";
 import { diskQueryFiles } from "./disk-query-files.js";
-import { discoverPages } from "./discover-pages.js";
+import { comparePageFiles, discoverPages } from "./discover-pages.js";
+import type { CompiledWidgetPage } from "./page-pipeline-journal.js";
 import { loadProjectTranslations } from "./resolve-translations.js";
 import { TEMPLATE_TOKEN } from "./query-files.js";
 import type {
-  CompiledPage,
   ExportedWidgetTag,
   Includes,
   PageLayout,
+  ProjectConfig,
   SqlBlock,
   SqlTableMap,
 } from "./types.js";
@@ -101,10 +103,31 @@ export async function widgetExports(
       ),
     })),
   );
-  const modules = compiled.flatMap(({ file, page }) =>
+  return widgetExportsFromPages(
+    compiled.map(({ file, page }) => ({ file, ...page })),
+    config,
+  );
+}
+
+/**
+ * Every exported widget module from page metadata already compiled by the
+ * SPA build, without recompiling a page.
+ *
+ * @example
+ * widgetExportsFromPages(journal.compiledPages.values(), config);
+ */
+export function widgetExportsFromPages(
+  pages: Iterable<CompiledWidgetPage>,
+  config: Pick<ProjectConfig, "sqlTables" | "layout">,
+): ExportedWidgetModule[] {
+  // The journal records pages in transform order; sort by the route each
+  // page serves so error messages and emitted modules keep the manifest's
+  // deterministic order (as discoverPages did).
+  const ordered = [...pages].sort((a, b) => comparePageFiles(a.file, b.file));
+  const modules = ordered.flatMap((page) =>
     page.exportedWidgets.map((tag) => ({
       name: tag.name,
-      file,
+      file: page.file,
       spec: specForWidget(tag, page, config.sqlTables, config.layout),
     })),
   );
@@ -151,27 +174,7 @@ function blockTokens(sql: string): string[] {
     );
 }
 
-/**
- * The tables the closure's SQL names, word-bounded — `orders` does not match
- * inside `orders_x`. A name appearing in a string literal is a harmless
- * false positive: one extra ranged read against a file the viewer may fetch
- * anyway (ADR-0005).
- */
-export function tablesForBlocks(
-  blocks: readonly SqlBlock[],
-  tables: SqlTableMap,
-): SqlTableMap {
-  const sql = blocks.map((block) => block.sql).join("\n");
-  return Object.fromEntries(
-    Object.entries(tables).filter(([name]) =>
-      new RegExp(`\\b${escapeRegExp(name)}\\b`).test(sql),
-    ),
-  );
-}
-
-function escapeRegExp(name: string): string {
-  return name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+export { tablesForBlocks } from "./tables-for-blocks.js";
 
 /**
  * The baked spec for one swept tag: the closure as `sqlBlocks`, the merged
@@ -181,7 +184,11 @@ function escapeRegExp(name: string): string {
  */
 export function specForWidget(
   tag: ExportedWidgetTag,
-  page: Pick<CompiledPage, "sqlBlocks" | "sqlTables" | "layout">,
+  page: {
+    readonly sqlBlocks: readonly SqlBlock[];
+    readonly sqlTables: SqlTableMap;
+    readonly layout: PageLayout;
+  },
   configTables: SqlTableMap,
   configLayout: Required<PageLayout>,
 ): BakedWidgetSpec {

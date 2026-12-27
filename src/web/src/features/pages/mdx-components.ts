@@ -1,26 +1,11 @@
 import { withCard } from "../widgets/card/with-card";
-import { AreaChart } from "../widgets/charts/area-chart";
-import { BarChart } from "../widgets/charts/bar-chart";
-import { CalendarHeatmap } from "../widgets/charts/calendar-heatmap";
-import { CandlestickChart } from "../widgets/charts/candlestick-chart";
-import { ComboChart } from "../widgets/charts/combo-chart";
-import { FunnelChart } from "../widgets/charts/funnel-chart";
-import { Heatmap } from "../widgets/charts/heatmap-chart";
-import { Histogram } from "../widgets/charts/histogram-chart";
-import { LineChart } from "../widgets/charts/line-chart";
-import { MapWidget } from "../widgets/charts/map";
-import { PieChart } from "../widgets/charts/pie-chart";
-import { PolarChart } from "../widgets/charts/polar-chart";
-import { RadarChart } from "../widgets/charts/radar-chart";
 import {
   ReferenceArea,
   ReferenceLine,
   ReferencePoint,
 } from "../widgets/charts/reference-tags";
-import { SankeyChart } from "../widgets/charts/sankey-chart";
-import { ScatterChart } from "../widgets/charts/scatter-chart";
-import { Treemap } from "../widgets/charts/treemap";
-import { WaterfallChart } from "../widgets/charts/waterfall-chart";
+import { loadChartFamily } from "./chart-family-loader";
+import { lazyChart } from "./lazy-chart";
 import { ButtonGroup } from "../widgets/inputs/button-group";
 import { DateRange } from "../widgets/inputs/date-range";
 import { DimensionGrid } from "../widgets/inputs/dimension-grid";
@@ -125,26 +110,60 @@ export const mdxComponents: MdxComponentMap = {
   Value,
   Delta,
   Sparkline,
-  BarChart: withCard(BarChart),
-  CandlestickChart: withCard(CandlestickChart),
-  ComboChart: withCard(ComboChart),
-  LineChart: withCard(LineChart),
+  BarChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.BarChart)),
+  ),
+  CandlestickChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.CandlestickChart)),
+  ),
+  ComboChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.ComboChart)),
+  ),
+  LineChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.LineChart)),
+  ),
   ReferenceLine,
   ReferenceArea,
   ReferencePoint,
-  AreaChart: withCard(AreaChart),
-  ScatterChart: withCard(ScatterChart),
-  Histogram: withCard(Histogram),
-  Heatmap: withCard(Heatmap),
-  Map: withCard(MapWidget),
-  CalendarHeatmap: withCard(CalendarHeatmap),
-  PieChart: withCard(PieChart),
-  FunnelChart: withCard(FunnelChart),
-  Treemap: withCard(Treemap),
-  SankeyChart: withCard(SankeyChart),
-  RadarChart: withCard(RadarChart),
-  PolarChart: withCard(PolarChart),
-  WaterfallChart: withCard(WaterfallChart),
+  AreaChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.AreaChart)),
+  ),
+  ScatterChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.ScatterChart)),
+  ),
+  Histogram: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.Histogram)),
+  ),
+  Heatmap: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.Heatmap)),
+  ),
+  Map: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.MapWidget)),
+  ),
+  CalendarHeatmap: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.CalendarHeatmap)),
+  ),
+  PieChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.PieChart)),
+  ),
+  FunnelChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.FunnelChart)),
+  ),
+  Treemap: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.Treemap)),
+  ),
+  SankeyChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.SankeyChart)),
+  ),
+  RadarChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.RadarChart)),
+  ),
+  PolarChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.PolarChart)),
+  ),
+  WaterfallChart: withCard(
+    lazyChart(() => loadChartFamily().then((mod) => mod.WaterfallChart)),
+  ),
   Dropdown,
   MultiSelect,
   DimensionGrid,

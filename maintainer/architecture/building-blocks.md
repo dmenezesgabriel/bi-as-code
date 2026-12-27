@@ -18,5 +18,5 @@ Grows as slices land. Each block is named for its component in `src/`; a block i
 | `widgets/`     | The widget catalog: `charts/` (echarts wrapper + marks), `inputs/` (filter widgets), `markdown/`, KPI/table |
 | `filters/`     | Filter model: named values, URL persistence, `filters=[...]` wiring                                         |
 | `crossfilter/` | Coordinator, Selection, clauses — the cross-filter substrate every data widget subscribes to                |
-| `data/`        | duckdb-wasm connector (Effect layer), table registration, query service, Arrow handling                     |
+| `data/`        | lazy duckdb-wasm connector (promise service), table registration, query service, Arrow handling             |
 | `editor/`      | CodeMirror editor surface (later milestone)                                                                 |

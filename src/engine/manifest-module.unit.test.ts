@@ -50,20 +50,47 @@ describe("manifest entries", () => {
     expect(source).not.toContain("icon: ");
   });
 
-  it("carries the page's tables merged with the project's, so a loader can boot the worker", () => {
+  it("carries only the page's and project's tables its blocks name", () => {
     const source = manifestModuleSource(
       [{ ...report, sqlTables: { orders: "data/orders.parquet" } }],
       {},
-      { flights: "data/flights.csv" },
+      { flights: "data/flights.csv", penguins: "data/penguins.csv" },
+      new Map([
+        [
+          report.file,
+          [
+            {
+              name: "q",
+              sql: "select * from orders join flights using (id)",
+            },
+          ],
+        ],
+      ]),
     );
 
     expect(source).toContain(
       'sqlTables: {"orders":"data/orders.parquet","flights":"data/flights.csv"},',
     );
+    expect(source).not.toContain("penguins");
   });
 
-  it("omits sqlTables on a route with no SQL at all", () => {
-    const source = manifestModuleSource([report], {}, {});
+  it("omits sqlTables on a route with no SQL at all, even with project tables", () => {
+    const source = manifestModuleSource(
+      [report],
+      {},
+      { flights: "data/flights.csv" },
+    );
+
+    expect(source).not.toContain("sqlTables:");
+  });
+
+  it("omits sqlTables on a prose page the project declares tables for", () => {
+    const source = manifestModuleSource(
+      [{ ...report, sqlTables: { orders: "data/orders.parquet" } }],
+      {},
+      { flights: "data/flights.csv" },
+      new Map([[report.file, []]]),
+    );
 
     expect(source).not.toContain("sqlTables:");
   });

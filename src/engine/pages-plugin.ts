@@ -4,6 +4,7 @@ import { resolveDuckDBExtensionSourceDir } from "./duckdb-extensions.js";
 import { devServerPlugin } from "./dev-server-plugin.js";
 import { hotUpdatePlugin } from "./hot-update-plugin.js";
 import { indexHtmlPlugin } from "./index-html-plugin.js";
+import type { PagePipelineJournal } from "./page-pipeline-journal.js";
 import { pageTransformPlugin } from "./page-transform-plugin.js";
 import { projectContext, type ProjectContext } from "./project-context.js";
 import { projectPaths } from "./project-paths.js";
@@ -34,8 +35,11 @@ import { virtualModulesPlugin } from "./virtual-modules-plugin.js";
  *   plugins: [...pagesPlugin(process.cwd())],
  * });
  */
-export function pagesPlugin(projectRoot: string): Plugin[] {
-  const context = projectContext(projectPaths(projectRoot));
+export function pagesPlugin(
+  projectRoot: string,
+  journal?: PagePipelineJournal,
+): Plugin[] {
+  const context = projectContext(projectPaths(projectRoot), journal);
   return [
     pipelineCorePlugin(
       context,

@@ -510,14 +510,15 @@ describe("MarkdownPage", () => {
       );
     });
 
-    // The ready mark lands after echarts' entry animation — ~1.5s under
-    // jsdom — so this waits well past the 1s default.
+    // The ready mark lands after the lazy chart chunks load plus echarts'
+    // entry animation — ~1.5s under jsdom once mounted — so this waits well
+    // past the 1s default.
     await waitFor(
       () =>
         expect(document.querySelectorAll("[data-echarts-ready]")).toHaveLength(
           3,
         ),
-      { timeout: 4000 },
+      { timeout: 15000 },
     );
   });
 

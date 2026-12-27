@@ -26,7 +26,11 @@
     // Imported only by the widget-module entry the build generates at build
     // time (src/cli/commands/build.ts writes it to a temp dir for the
     // library-mode build) — never statically imported, so knip can't see it.
-    "src/web/src/features/widget-module/module-runtime.ts"
+    "src/web/src/features/widget-module/module-runtime.ts",
+    // Resolved by path from the widget build's chart-registration swap in
+    // src/cli/commands/build.ts — never statically imported, so knip can't
+    // see it.
+    "src/web/src/features/widgets/charts/register-exported-charts.ts"
   ],
   "ignoreDependencies": [
     "msw",

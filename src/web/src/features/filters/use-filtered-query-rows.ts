@@ -21,6 +21,7 @@ import { usePageFilters } from "./page-filters-context";
 /** Id-list key separator — NUL cannot appear in a filter id or a column name. */
 const IDS_SEPARATOR = "\u0000";
 const LOADING: QueryResult = { status: "loading" };
+const KEEP_ALL: FilterPredicate = { sql: "true", params: [] };
 
 /** What a filtered consumer reads: see `useFilteredQueryClient`. */
 interface FilteredQueryRead {
@@ -41,6 +42,8 @@ interface PageRead {
   readonly registered: Promise<RegistrationOutcome> | null;
   readonly pageFilters: Filters | undefined;
   readonly db: DuckDbService | null;
+  /** True when only an aggregate chart reads the block, so the registry skips it. */
+  readonly aggregateOnly: boolean;
 }
 
 /**
@@ -52,13 +55,14 @@ interface PageRead {
  * const { block, pageFilters } = usePageRead("orders");
  */
 function usePageRead(name: string): PageRead {
-  const { interpolated, registered } = useQuerySource();
+  const { interpolated, registered, aggregateOnly } = useQuerySource();
   return {
     registryResult: useQueryResults()[name],
     block: interpolated[name],
     registered,
     pageFilters: usePageFilters(),
     db: useOptionalDuckDb(),
+    aggregateOnly: aggregateOnly.has(name),
   };
 }
 
@@ -161,7 +165,7 @@ export function useFilteredQueryClient(
   owner?: string,
   shape: QueryShape = wrappedQuery,
 ): FilteredQueryRead {
-  const { registryResult, block, registered, pageFilters, db } =
+  const { registryResult, block, registered, pageFilters, db, aggregateOnly } =
     usePageRead(name);
   const idsKey = toFilterIds(filters).join(IDS_SEPARATOR);
   // A publish that skips this client or clears its last clause never reaches
@@ -170,6 +174,10 @@ export function useFilteredQueryClient(
   const [, forceRender] = useReducer((count: number) => count + 1, 0);
   const [filteredResult, setFilteredResult] = useState<QueryResult>(LOADING);
   const [pending, setPending] = useState(false);
+  const [baseResult, setBaseResult] = useState<QueryResult>(LOADING);
+  const baseBlock = useRef<InterpolatedQuery | null>(null);
+  const baseDoneKey = useRef<string | null>(null);
+  const baseInFlightKey = useRef<string | null>(null);
 
   const blockRef = useRef(block);
   const shapeRef = useRef(shape);
@@ -202,6 +210,16 @@ export function useFilteredQueryClient(
   const selections = pageFilters
     ? idsFromKey(idsKey).map((id) => pageFilters.selection(id))
     : [];
+  const predicate = pageFilters
+    ? composeAnd(
+        selections
+          .map((selection) => selection.predicate(client))
+          .filter((p): p is FilterPredicate => p !== undefined),
+      )
+    : undefined;
+  const predicateKey = predicate
+    ? JSON.stringify([predicate.sql, predicate.params])
+    : "";
 
   useEffect(() => {
     const live = queryableFence(pageFilters, block, registered, db);
@@ -229,18 +247,52 @@ export function useFilteredQueryClient(
     };
   }, [pageFilters, idsKey, block, name, registered, db, owner, client]);
 
-  const unfiltered = unfilteredRead(registryResult, client);
+  // An aggregate-only block's unfiltered rows are SQL bin counts, not the
+  // fence's raw rows: run its shaped query once when no filter narrows.
+  useEffect(() => {
+    if (!aggregateOnly || predicateKey !== "") return;
+    if (!block) return;
+    baseBlock.current = block;
+    if (block.errors.length > 0) {
+      setBaseResult({ status: "error", message: block.errors.join("; ") });
+      return;
+    }
+    if (!registered || !db) return;
+    const query = shapeRef.current(block, KEEP_ALL);
+    if (!query) return;
+    const key = JSON.stringify(
+      [query.sql, query.params],
+      (_key, value: unknown) =>
+        typeof value === "bigint" ? `${value}n` : value,
+    );
+    if (baseDoneKey.current === key || baseInFlightKey.current === key) return;
+    baseInFlightKey.current = key;
+    setBaseResult(LOADING);
+    const control = new AbortController();
+    void runBlock(db, registered, name, query, control.signal).then(
+      (result) => {
+        if (control.signal.aborted) return;
+        baseInFlightKey.current = null;
+        baseDoneKey.current = key;
+        setBaseResult(result);
+      },
+    );
+    return () => {
+      control.abort();
+      if (baseInFlightKey.current === key) baseInFlightKey.current = null;
+    };
+  }, [aggregateOnly, predicateKey, block, registered, db, name]);
+
+  const unfiltered = aggregateOnly
+    ? aggregateBaseRead(baseResult, baseBlock.current === block, client)
+    : unfilteredRead(registryResult, client);
   if (!pageFilters || !block || block.errors.length > 0) return unfiltered;
-  const predicate = composeAnd(
-    selections
-      .map((selection) => selection.predicate(client))
-      .filter((p): p is FilterPredicate => p !== undefined),
-  );
   // React's "adjust state while rendering" pattern: once no clause narrows,
   // the filtered result is forgotten, so a later clause never resurfaces
   // rows an earlier one narrowed to while it re-queries.
   if (!predicate && filteredResult !== LOADING) setFilteredResult(LOADING);
-  if (!predicate || registryResult === undefined) return unfiltered;
+  if (!predicate) return unfiltered;
+  if (!aggregateOnly && registryResult === undefined) return unfiltered;
   return {
     result: pending ? LOADING : filteredResult,
     settled: filteredResult,
@@ -256,6 +308,16 @@ function unfilteredRead(
   client: QueryClient,
 ): FilteredQueryRead {
   return { result, settled: result, pending: false, client, filtered: false };
+}
+
+/** SQL-binned rows are the shaped result, so they project through `aggregate.model`. */
+function aggregateBaseRead(
+  result: QueryResult,
+  matchesBlock: boolean,
+  client: QueryClient,
+): FilteredQueryRead {
+  const settled = matchesBlock ? result : LOADING;
+  return { result: settled, settled, pending: false, client, filtered: true };
 }
 
 /** One column's read: its query's last landed result, `loading` until one lands. */

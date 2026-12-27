@@ -3,27 +3,99 @@ import {
   spawn,
   type ChildProcessWithoutNullStreams,
 } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+const CLI_SOURCE_DIRS = ["src/cli", "src/engine", "src/contract"];
+const CLI_STAMP_DIR = join(repoRoot, "node_modules/.cache/biac-cli-build");
+const CLI_STAMP_FILE = join(CLI_STAMP_DIR, "stamp");
+const CLI_LOCK_DIR = join(CLI_STAMP_DIR, "lock");
+
+/** Hashes every compiled CLI source and build config so a stale stamp misses. */
+function cliSourceFingerprint(): string {
+  const hash = createHash("sha256");
+  for (const file of ["tsconfig.json", "tsconfig.build.json", "package.json"]) {
+    const path = join(repoRoot, file);
+    if (existsSync(path)) hash.update(`${file}\0${readFileSync(path)}`);
+  }
+  const sourceFiles = CLI_SOURCE_DIRS.flatMap((dir) =>
+    readdirSync(join(repoRoot, dir), { recursive: true, encoding: "utf8" })
+      .map((name) => `${dir}/${name}`)
+      .filter((path) => statSync(join(repoRoot, path)).isFile()),
+  ).sort();
+  for (const file of sourceFiles) {
+    hash.update(`${file}\0${readFileSync(join(repoRoot, file))}`);
+  }
+  return hash.digest("hex");
+}
+
+function distCliIsBuilt(): boolean {
+  return existsSync(join(repoRoot, "dist/cli/main.js"));
+}
+
+function sleepSync(milliseconds: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
+function withCliBuildLock<T>(run: () => T): T {
+  mkdirSync(CLI_STAMP_DIR, { recursive: true });
+  for (let attempt = 0; attempt < 1200; attempt += 1) {
+    try {
+      const lock = openSync(CLI_LOCK_DIR, "wx");
+      closeSync(lock);
+      try {
+        return run();
+      } finally {
+        unlinkSync(CLI_LOCK_DIR);
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      sleepSync(100);
+    }
+  }
+  throw new Error(`timed out waiting for the CLI build lock ${CLI_LOCK_DIR}`);
+}
 
 /**
  * Compiles `src/cli`+`src/engine` into `dist/` — `bin/biac` runs the built
  * output, never `src`, so every tier that spawns the CLI builds it first.
+ * The emitted tree and a source fingerprint stamp let every test file in one
+ * run skip a rebuild already done by an earlier file or the browser setup.
  * tsc is invoked through `process.execPath` on a fixed path — no PATH
  * resolution for a toolchain binary.
  */
 export function buildCli(): void {
-  execFileSync(
-    process.execPath,
-    [
-      join(repoRoot, "node_modules/typescript/bin/tsc"),
-      "-p",
-      "tsconfig.build.json",
-    ],
-    { cwd: repoRoot, stdio: "pipe" },
-  );
+  withCliBuildLock(() => {
+    const fingerprint = cliSourceFingerprint();
+    const built =
+      existsSync(CLI_STAMP_FILE) &&
+      readFileSync(CLI_STAMP_FILE, "utf8") === fingerprint &&
+      distCliIsBuilt();
+    if (built) return;
+    execFileSync(
+      process.execPath,
+      [
+        join(repoRoot, "node_modules/typescript/bin/tsc"),
+        "-p",
+        "tsconfig.build.json",
+      ],
+      { cwd: repoRoot, stdio: "pipe" },
+    );
+    writeFileSync(CLI_STAMP_FILE, fingerprint);
+  });
 }
 
 /**

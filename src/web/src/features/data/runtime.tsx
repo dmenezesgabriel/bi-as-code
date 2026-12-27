@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import type { SourceMap } from "@contract/config";
-import { duckDbLive, type LiveDuckDb } from "./duckdb-live";
+import type { LiveDuckDb } from "./duckdb-live";
 import type { DuckDbService } from "./data-service";
 import type { SqlTableMap } from "../pages/types";
 
@@ -19,6 +19,47 @@ const DuckDbContext = createContext<DuckDbService | null>(null);
 
 let shared: LiveDuckDb | null = null;
 
+/** The DuckDB-WASM runtime and Arrow live behind this dynamic import so a
+ * prose page's entry graph never reaches them; only the first warm/query
+ * loads the chunk. */
+let duckDbLiveModule: Promise<typeof import("./duckdb-live")> | null = null;
+
+function loadDuckDbLive(): Promise<typeof import("./duckdb-live")> {
+  duckDbLiveModule ??= import("./duckdb-live");
+  return duckDbLiveModule;
+}
+
+/** The live runtime's interface backed by a module that loads on first use. */
+function lazyDuckDbLive(sources: SourceMap): LiveDuckDb {
+  let live: Promise<LiveDuckDb> | null = null;
+  const instance = () =>
+    (live ??= loadDuckDbLive().then(({ duckDbLive }) =>
+      duckDbLive({ sources }),
+    ));
+  return {
+    service: lazyService(instance),
+    warm: () => instance().then((loaded) => loaded.warm()),
+    dispose: async () => {
+      const pending = live;
+      live = null;
+      if (!pending) return;
+      const loaded = await pending.catch(() => null);
+      await loaded?.dispose();
+    },
+  };
+}
+
+function lazyService(instance: () => Promise<LiveDuckDb>): DuckDbService {
+  return {
+    registerTable: async (name, source, options) =>
+      (await instance()).service.registerTable(name, source, options),
+    query: async (sql, params, options) =>
+      (await instance()).service.query(sql, params, options),
+    queryRows: async (sql, params, options) =>
+      (await instance()).service.queryRows(sql, params, options),
+  };
+}
+
 /**
  * The SPA's one live runtime. A shared instance is what lets a route loader
  * start the worker before the provider that consumes it is rendered.
@@ -28,7 +69,7 @@ let shared: LiveDuckDb | null = null;
  * engine opens. A second caller never rebuilds it with a different map.
  */
 function sharedDuckDb(sources: SourceMap = {}): LiveDuckDb {
-  if (!shared) shared = duckDbLive({ sources });
+  if (!shared) shared = lazyDuckDbLive(sources);
   return shared;
 }
 

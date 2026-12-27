@@ -4,6 +4,7 @@ import {
   specForWidget,
   tablesForBlocks,
   widgetEntrySource,
+  widgetExportsFromPages,
 } from "./widget-exports.js";
 import type { ExportedWidgetTag, SqlBlock, SqlTableMap } from "./types.js";
 
@@ -152,6 +153,76 @@ describe("specForWidget", () => {
     expect(
       specForWidget(tag, page, config.sqlTables, config.layout).cards,
     ).toBe(false);
+  });
+});
+
+describe("widgetExportsFromPages", () => {
+  const config = {
+    sqlTables: { orders: "data/orders.csv" },
+    layout: {
+      page_width: "article" as const,
+      cards: false,
+      table_of_contents: true,
+      table_of_contents_label: "On this page",
+    },
+  };
+
+  it("bakes one module per exported tag from already-compiled page metadata", () => {
+    const pages = [
+      {
+        file: "pages/a.md",
+        exportedWidgets: [
+          {
+            name: "chart",
+            widget: "BarChart",
+            props: { data: "q", x: "a", y: "b" },
+          },
+        ],
+        sqlBlocks: [block("q", "select * from orders")],
+        sqlTables: {},
+        layout: { cards: true },
+      },
+    ];
+
+    const modules = widgetExportsFromPages(pages, config);
+
+    expect(modules).toHaveLength(1);
+    expect(modules[0]!.name).toBe("chart");
+    expect(modules[0]!.spec.sqlBlocks).toEqual([
+      block("q", "select * from orders"),
+    ]);
+  });
+
+  function pagesDeclaringSameChart(files: readonly string[]) {
+    const tag = {
+      name: "chart",
+      widget: "BarChart",
+      props: { data: "q", x: "a", y: "b" },
+    };
+    return files.map((file) => ({
+      file,
+      exportedWidgets: [tag],
+      sqlBlocks: [block("q", "select 1")],
+      sqlTables: {},
+      layout: {},
+    }));
+  }
+
+  it("rejects a name declared by two pages", () => {
+    const pages = pagesDeclaringSameChart(["pages/a.md", "pages/b.md"]);
+
+    expect(() => widgetExportsFromPages(pages, config)).toThrow(
+      /declared in pages\/a\.md and pages\/b\.md/,
+    );
+  });
+
+  it("names the duplicate's pages in manifest route order, not transform order", () => {
+    // Transform order can put any page first; discoverPages serves "/" first.
+    const pages = pagesDeclaringSameChart(["pages/other.md", "pages/index.md"]);
+
+    expect(() => widgetExportsFromPages(pages, config)).toThrow(
+      /declared in pages\/index\.md and pages\/other\.md/,
+    );
   });
 });
 

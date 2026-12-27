@@ -66,6 +66,8 @@ export interface CompiledPageModule {
   title: string | null;
   sqlBlocks: SqlBlock[];
   sqlTables: SqlTableMap;
+  /** Project ∪ page tables the page's blocks name; absent on hand-built test fixtures. */
+  resolvedSqlTables?: SqlTableMap;
   layout: PageLayout;
   /** The page's front-matter `brand:` as a stylesheet; empty when it sets none. */
   brandCss: string;
@@ -79,6 +81,11 @@ export interface CompiledPageModule {
 export interface SqlBlock {
   name: string;
   sql: string;
+  /**
+   * True when the only consumer is an aggregate <Histogram>: the registry
+   * skips the raw row query and the widget asks DuckDB for SQL bin counts.
+   */
+  aggregateOnly?: boolean;
 }
 
 /**
