@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FakeScheduler } from "./fake-scheduler.js";
+import { FakeScheduler } from "../../test/lib/fake-scheduler.js";
 import {
   recheckAfterWatcherThrottle,
   recheckSince,

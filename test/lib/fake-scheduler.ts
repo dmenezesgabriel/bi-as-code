@@ -1,4 +1,4 @@
-import type { Schedule } from "./missed-write-recheck.js";
+import type { Schedule } from "../../src/engine/missed-write-recheck.js";
 
 /**
  * Holds a recheck's callback until a test runs it, so a wait for the watcher's

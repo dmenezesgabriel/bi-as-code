@@ -1,5 +1,5 @@
-import type { DataUpdate } from "./data-update.js";
-import type { DataFileRefresh } from "./data-file-refresh.js";
+import type { DataUpdate } from "../../src/engine/data-update.js";
+import type { DataFileRefresh } from "../../src/engine/data-file-refresh.js";
 
 /**
  * A watched `data/` file whose pushes and versions a test scripts: pushes

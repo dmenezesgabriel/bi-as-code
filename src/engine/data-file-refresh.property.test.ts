@@ -2,8 +2,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { refreshDataFile } from "./data-file-refresh.js";
 import type { DataUpdate } from "./data-update.js";
-import { FakeScheduler } from "./fake-scheduler.js";
-import { ScriptedDataFile } from "./fake-data-file.js";
+import { FakeScheduler } from "../../test/lib/fake-scheduler.js";
+import { ScriptedDataFile } from "../../test/lib/fake-data-file.js";
 import { WATCHER_CHANGE_THROTTLE_MS } from "./missed-write-recheck.js";
 
 const update = (version: number): DataUpdate => ({
