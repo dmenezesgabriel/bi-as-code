@@ -29,7 +29,9 @@ Every slice is built **test-first**: the smallest failing test, the minimum code
 
 Rules that make it real: never two units in flight at once; never start the next unit while the current one fails validation; if decomposition uncovers hidden complexity, decompose further.
 
-Before a slice closes, the full gate runs — unit, web-unit, integration, end-to-end, cucumber, browser-e2e, then manual verification, then the static gates (types, lint, style, formatting, knip, dependency boundaries, duplication, coverage). No tier is skipped.
+Before a slice closes, the full gate runs — unit, web-unit, integration, end-to-end, cucumber, browser-e2e, then manual verification, then the static gates (types, lint, style, formatting, knip, dependency boundaries, duplication). No tier is skipped.
+
+Coverage is not a tier of its own: the unit, web-unit, integration and end-to-end projects run as one `vitest run --coverage`, and `vitest.config.ts`'s `coverage.thresholds` fails that step when a total drops below its floor.
 
 The **manual tier is mandatory and is not an assertion tier.** A human drives the real running application in a real browser and confirms the slice's demo. It exists to catch exactly what a green suite cannot, and a slice is not closed until it has been run.
 
