@@ -2,7 +2,7 @@
 
 Status: accepted
 Date: 2026-12-27
-Relates to: [ADR-0025](0025-a-remote-source-is-attached-read-only-in-the-browser.md), [ADR-0049](0049-bundled-duckdb-extensions-load-from-the-sites-origin.md), [ADR-0058](0058-the-build-compiles-each-page-once-and-the-dev-server-reuses-compiled-work.md)
+Relates to: [ADR-0045](0045-a-remote-source-is-attached-read-only-in-the-browser.md), [ADR-0049](0049-bundled-duckdb-extensions-load-from-the-sites-origin.md), [ADR-0058](0058-the-build-compiles-each-page-once-and-the-dev-server-reuses-compiled-work.md)
 
 ## Context
 
