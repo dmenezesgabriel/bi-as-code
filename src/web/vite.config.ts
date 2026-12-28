@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { chartSourceFixes } from "./vite-plugins/chart-source-fixes.ts";
+import { APP_PREBUNDLED_DEPS } from "./app-prebundled-deps.ts";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,33 +24,13 @@ export default defineConfig({
     },
   },
   // The page editor and the site-search index are reached only through a
-  // lazy `import()`, which the startup crawl may never have followed when
-  // the dep cache was written. Vite keys that cache on the lockfile and this
-  // config alone, so a source-only change never invalidates it: their deps
-  // are then discovered on first `?edit` or first search, re-optimized at
-  // runtime, and the page can
-  // full-reload or fail the lazy import ("Failed to fetch dynamically
-  // imported module"). Listing them here puts them in the config hash, so
-  // they are pre-bundled at every start
-  // (https://vite.dev/guide/dep-pre-bundling).
-  // `features/editor/lazy-editor-deps.unit.test.ts` fails when the editor
-  // imports a bare specifier missing from this list.
+  // lazy `import()`, so their deps are named up front — the reason and the
+  // regression test live in `app-prebundled-deps.ts`.
   optimizeDeps: {
     // The dev pre-bundle reads echarts and zrender without going through
     // `plugins`, so the chart-library fixes are registered here as well.
     rolldownOptions: { plugins: [chartSourceFixes()] },
-    include: [
-      "react",
-      "@tanstack/react-router",
-      "codemirror",
-      "@codemirror/state",
-      "@codemirror/view",
-      "@codemirror/theme-one-dark",
-      "@codemirror/lang-html",
-      "@codemirror/lang-markdown",
-      "@codemirror/lang-sql",
-      "minisearch",
-    ],
+    include: [...APP_PREBUNDLED_DEPS],
   },
   server: {
     port: 5175,
