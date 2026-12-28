@@ -10,14 +10,35 @@ import { makeTempProject, writeProjectFile } from "../lib/temp-project.js";
 
 registerDevServerLifecycle();
 
+type PagesServer = Awaited<ReturnType<typeof makePagesServer>>;
+
 /** Boots a dev server over `root` once chokidar lists `data/<fileName>`. */
 async function watchedServer(
   root: string,
   fileName: string,
-): Promise<MockInstance> {
+): Promise<PagesServer> {
   const dev = await makePagesServer(root);
   await waitForWatch(dev, join(root, "data"), fileName);
-  return vi.spyOn(dev.environments.client.hot, "send");
+  return dev;
+}
+
+/**
+ * The client environment's two observation points: what open pages hear, and
+ * the line the dev server logs for it.
+ */
+function clientSpies(dev: PagesServer): {
+  send: MockInstance;
+  info: MockInstance;
+} {
+  return {
+    send: vi.spyOn(dev.environments.client.hot, "send"),
+    info: vi.spyOn(dev.environments.client.logger, "info"),
+  };
+}
+
+/** The messages the dev server logged, its timestamps and options dropped. */
+function loggedLines(info: MockInstance): string[] {
+  return info.mock.calls.map(([line]) => String(line));
 }
 
 /** Moves a file's mtime forward so the watcher reports a real change. */
@@ -54,7 +75,7 @@ describe("data file watching", () => {
     const root = makeTempProject();
     writeProjectFile(root, "data/a.csv", "x\n1\n");
     writeProjectFile(root, "pages/index.md", "# Hi\n");
-    const send = await watchedServer(root, "a.csv");
+    const { send } = clientSpies(await watchedServer(root, "a.csv"));
 
     writeProjectFile(root, "data/a.csv", "x\n2\n");
     touchLater(join(root, "data/a.csv"));
@@ -67,12 +88,29 @@ describe("data file watching", () => {
     const root = makeTempProject();
     writeProjectFile(root, "data/x.csv.js", "process.stdout.write('x\\n1');\n");
     writeProjectFile(root, "pages/index.md", "# Hi\n");
-    const send = await watchedServer(root, "x.csv.js");
+    const { send } = clientSpies(await watchedServer(root, "x.csv.js"));
 
     writeProjectFile(root, "data/x.csv.js", "process.stdout.write('x\\n2');\n");
     touchLater(join(root, "data/x.csv.js"));
 
     await expectDataUpdate(send, "data/x.csv");
     expect(fullReloads(send)).toEqual([]);
+  });
+
+  it("logs the served path, so a writer can wait for the refresh", async () => {
+    // Arrange
+    const root = makeTempProject();
+    writeProjectFile(root, "data/x.csv.js", "process.stdout.write('x\\n1');\n");
+    writeProjectFile(root, "pages/index.md", "# Hi\n");
+    const { send, info } = clientSpies(await watchedServer(root, "x.csv.js"));
+
+    // Act
+    writeProjectFile(root, "data/x.csv.js", "process.stdout.write('x\\n2');\n");
+    touchLater(join(root, "data/x.csv.js"));
+
+    // Assert: the acknowledgment names the target the page fetches, not the
+    // loader source the watcher reported.
+    await expectDataUpdate(send, "data/x.csv");
+    expect(loggedLines(info)).toContain("data update data/x.csv");
   });
 });

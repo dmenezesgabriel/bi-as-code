@@ -4,10 +4,16 @@ import type {
   NormalizedHotChannel,
   Plugin,
 } from "vite";
-import { DATA_UPDATE_EVENT, dataUpdateFor } from "./data-update.js";
+import { refreshDataFile } from "./data-file-refresh.js";
+import {
+  DATA_UPDATE_EVENT,
+  dataUpdateFor,
+  type DataUpdate,
+} from "./data-update.js";
 import { classifyHotUpdate } from "./hot-update-decision.js";
 import { manifestChanged } from "./manifest-module.js";
 import type { ProjectContext } from "./project-context.js";
+import { statFile } from "./stat-file.js";
 import {
   RESOLVED_LANGUAGES_ID,
   RESOLVED_MANIFEST_ID,
@@ -35,18 +41,31 @@ export function hotUpdatePlugin(context: ProjectContext): Plugin {
   const pushDataUpdate = async (
     hot: NormalizedHotChannel,
     file: string,
-  ): Promise<boolean> => {
+  ): Promise<DataUpdate | null> => {
     const update = dataUpdateFor(
       file,
       paths.dataDir,
       sentDataVersions.get(file),
       (await getConfig()).interpreters,
     );
-    if (!update) return false;
+    if (!update) return null;
     sentDataVersions.set(file, update.version);
     hot.send(DATA_UPDATE_EVENT, update);
-    return true;
+    return update;
   };
+  // A data change refreshes open pages in place. The line it logs names the
+  // served path rather than the watched file — the target a loader generates
+  // for its own source — and is the acknowledgment a writer waits on.
+  const refreshWatchedDataFile = (
+    environment: DevEnvironment,
+    file: string,
+  ): Promise<DataUpdate | null> =>
+    refreshDataFile({
+      push: () => pushDataUpdate(environment.hot, file),
+      version: () => statFile(file)?.mtimeMs,
+      announce: ({ path: served }) =>
+        environment.logger.info(`data update ${served}`, { timestamp: true }),
+    });
   // The pages that read the file watch it, so vite re-transforms them; the
   // translations, languages and search modules are not files, so they are
   // invalidated here and go out with them — each page's re-import then
@@ -108,8 +127,8 @@ export function hotUpdatePlugin(context: ProjectContext): Plugin {
       if (outcome === "translations-update")
         return hotUpdateTranslations(this.environment, modules);
       if (outcome === "data-file") {
-        const pushed = await pushDataUpdate(this.environment.hot, file);
-        return pushed ? [] : undefined;
+        const update = await refreshWatchedDataFile(this.environment, file);
+        return update ? [] : undefined;
       }
       if (outcome === "page-file")
         return updatedPageModules(this.environment, modules);

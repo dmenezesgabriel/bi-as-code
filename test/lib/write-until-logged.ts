@@ -8,7 +8,9 @@ export interface RewriteUntilServerLogsOptions {
   /**
    * The tail of the path vite logs for this write: the file itself for a
    * reload ("biac.config.ts", "pages/a.md"), the accepting module for an
-   * in-place swap ("/@id/__x00__virtual:biac-pages" for a page edit).
+   * in-place swap ("/@id/__x00__virtual:biac-pages" for a page edit), and the
+   * served data path for a `data/` refresh ("data/orders.parquet", or the
+   * target a loader generates, "data/x.csv").
    */
   loggedPath: string;
   /** How long one write may go unacknowledged before it is written again. */
@@ -33,9 +35,11 @@ export const PAGE_SWAP_LOGGED_PATH = "\0virtual:biac-pages";
  * root is not the project dir, so only the tail is matched — or, when the
  * change swaps in place, as `hmr update <url>[, <url>…]` naming the modules
  * that accept it, not the file (`updateModules` in vite's
- * `dist/node/chunks/node.js` logs each boundary's url).
+ * `dist/node/chunks/node.js` logs each boundary's url). A watched `data/`
+ * file refreshes open pages without a reload, logged as
+ * `data update <served path>`.
  */
-const ACKNOWLEDGMENT_PREFIX = /page reload|hmr update/;
+const ACKNOWLEDGMENT_PREFIX = /page reload|hmr update|data update/;
 
 /**
  * Writes a file under `biac dev` until the server logs that it saw the
