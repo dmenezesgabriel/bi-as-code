@@ -293,6 +293,17 @@ The two defects that stay are classes, not per-test bugs, and both are named for
 
 **The switch, tried and held back.** With `failOnFlakyTests: true` a scratch spec whose single test asserts `testInfo.retry === 1`, run with `--retries=1 --workers=1 --reporter=list`, exits **1** and reports `1 flaky` — the mechanism does what the slice wants. On CI (run 52503877802) it also surfaced a seventh spec the gate had never shown: `test/e2e-browser/docs-widgets.spec.ts:235` ("every histogram on its page paints distinct x labels apart") failed all three first attempts in shard 4 after a 70 s wait and passed each retry in 5.3 s — the dev-mode cold transform of the docs page, the class above, not a defect in that spec. The gate was red with the switch and green without it, so the switch is recorded here and not enabled until that class is fixed; the proof stays reproducible by re-adding the one line and re-running the scratch spec.
 
+## Measurement — task 9a: where the starved first load spends its time (2026-12-29)
+
+One probe (`.autopilot-run/scratch/first-load-probe.mjs`, deleted with the run's scratch dir): deletes `src/web/node_modules/.vite` for the cold case, spawns `bin/biac dev docs --port 0` with `DEBUG=vite:deps,vite:time`, records when the server prints its URL, reads `deps/_metadata.json`, then loads `/components/histogram` in headless Chromium and polls until `main [role=status]` is gone. Host: 8 cores, load 15.9–22.8 for the whole batch, CPU-stalled 32–68% of each run's wall.
+
+| Case | URL advertised | Optimized deps at that instant | First paint after navigation | Optimizer log                                                              |
+| ---- | -------------- | ------------------------------ | ---------------------------- | -------------------------------------------------------------------------- |
+| warm | 16.5 s         | 111                            | 1.1 s                        | none                                                                       |
+| cold | 18.4 s         | none — `_metadata.json` absent | 65.6 s                       | scan 17.9 s, bundling 33.7 s, `Dependencies bundled in 33210 ms` at 65.9 s |
+
+**What it says.** The server advertises its URL before it has optimized a single dependency, and the browser's first page request pays the whole scan and bundle — 48 s of the 65.6 s first paint, 98 % of it — against 1.1 s once the cache is warm. `src/cli/commands/dev.ts:45-48` calls `server.listen()` and then `printUrls()` with nothing in between; Vite's optimizer holds its first run until a browser's crawl ends (`holdUntilCrawlEnd: true`, `node_modules/vite/dist/node/chunks/node.js:37360`), so the work is triggered by the request it then blocks. That is the class T9's after-measurement named for `docs-widgets`, `sql-queries` and `print.spec.ts`: not a slow page, but a server that has not finished starting.
+
 ## Root-cause ledger
 
 One row per spec, filled by measurement: the symptom from the baseline run, the first place the run goes wrong, and the fix. A raised timeout, an added retry, a skip or an excluded file is not a fix.
@@ -329,7 +340,12 @@ Not applicable — this is test and build configuration; no dev MCP or WebMCP to
 - [x] T6 — `test/e2e-browser/sql-queries.spec.ts`: 20 first-attempt repeats recorded 7 failures of 200, every one a page that never painted; the spec has no busy-state race, and no edit follows.
 - [x] T7 — `test/e2e-browser/mcp-page-control.spec.ts`: the bridge answered 3.0-3.2 s after the send while `router.navigate` loaded the destination (1.9-2.7 s cold), so `open_page` and `reload_page` joined `WORK_WAITING_METHODS` at the 10 s work budget; every other method keeps 2000 ms. open_page timeouts 19 to 1.
 - [x] T8 — `test/e2e-browser/print.spec.ts`: 138 of 140 first attempts passed; the 2 failures are one test's 70 s wait on 8 loading faces, the dev-mode first-load stall named in task 9, so no edit.
-- [ ] T9 — After-measurement recorded for all six specs and the flake proof reproduced (scratch spec: 1 flaky, exit 1), but `failOnFlakyTests: true` on CI (run 52503877802) turned the gate red: it surfaced `test/e2e-browser/docs-widgets.spec.ts:235` failing all three first attempts in shard 4 (70 s wait) and passing each retry in 5.3 s — the dev-mode cold transform class. The switch is held back until that class is fixed.
+- [x] T9 — After-measurement recorded for all six specs and the flake proof reproduced (scratch spec: 1 flaky, exit 1), but `failOnFlakyTests: true` on CI (run 52503877802) turned the gate red: it surfaced `test/e2e-browser/docs-widgets.spec.ts:235` failing all three first attempts in shard 4 (70 s wait) and passing each retry in 5.3 s — the dev-mode cold transform class. Split below by decision of 2026-12-29: SL-121 is the slice that fixes that class.
+- [x] T9a — Reproduce and attribute: cold `biac dev` advertises its URL with no dependency optimized, the browser's first request then pays the scan and bundle (48 s of a 65.6 s first paint, against 1.1 s warm).
+- [ ] T9b — Fix the dev server's readiness: RED first (`test/integration/dev-dependency-warmup.integration.test.ts`), then `src/engine/dev-dependency-warmup.ts` awaited by `src/cli/commands/dev.ts`, with `optimizeDeps.holdUntilCrawlEnd: false` in `src/web/vite.config.ts`; proof is the task-9a probe and 3 cold repeats of `docs-widgets.spec.ts:235`.
+- [ ] T9c — The page-control deadline: every handler's answer leaves the page after its main thread runs it, so the 2000 ms interaction deadline cut off synchronous filter calls on a page rendering twelve charts; one 10 s deadline for every method, ADR-0063 amended, 20 first-attempt repeats before and after.
+- [ ] T9d — Re-measure the protocol on the fixed tree: the six specs at 20 first attempts each, one run per spec alone, plus `docs-widgets.spec.ts`.
+- [ ] T9e — Flip `failOnFlakyTests: true`, prove exit 1 on a flaky scratch spec, run the gate, green CI, and close the slice.
 
 **Note (2026-12-27).** PR #111 moved the gate's story sweep to a stamped static build ([ADR-0006](../adr/0006-component-stories-are-the-ui-validation-surface.md) amended), so T3 (the Storybook prebundle list) must be re-measured on the new master before any of it is reapplied. The unfinished T3/T4 work is saved on branch `backup/sl-121-wip`.
 
