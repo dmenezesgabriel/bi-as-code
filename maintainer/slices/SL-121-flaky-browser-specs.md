@@ -91,14 +91,14 @@ State of our implementation: **present but unreachable** for flake detection; **
 
 Host: 8 logical cores, 1-minute load 1.9 at the first run and 6.9 when the batch closed, with two other repos' `devjob` jobs in slots 1 and 2 throughout; `MemAvailable` 8.9–9.9 GB; swap exhausted (`SwapFree` 0–124 kB) while memory pressure `some avg60` stayed at 0.00. Every run went through `devjob`, one spec per run, nothing else of this repo's beside it.
 
-| Spec                        | Executions | Failures | Wall   | Rate    |
-| --------------------------- | ---------- | -------- | ------ | ------- |
-| `print.spec.ts`             | 140        | 0        | 540 s  | 0 of 20 |
-| `live-data-refresh.spec.ts` | 20         | 0        | 159 s  | 0 of 20 |
-| `sql-queries.spec.ts`       | 200        | 0        | 996 s  | 0 of 20 |
-| `crossfilter-scale.spec.ts` | 100        | 0        | 702 s  | 0 of 20 |
-| `mcp-page-control.spec.ts`  | 40         | 0        | 310 s  | 0 of 20 |
-| **total**                   | **500**    | **0**    | 45 min |         |
+| Spec                        | Executions                                                                                                             | Failures                                                                                                                                                                                                                                                                                       | Wall                                                     | Rate    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------- |
+| `print.spec.ts`             | 140                                                                                                                    | 0                                                                                                                                                                                                                                                                                              | 540 s                                                    | 0 of 20 |
+| `live-data-refresh.spec.ts` | 20                                                                                                                     | 0                                                                                                                                                                                                                                                                                              | 159 s                                                    | 0 of 20 |
+| `sql-queries.spec.ts`       | 7 of 200 first attempts under load 7.3-30, all 70 s waits on a page that never painted (0 chart marks or 0 table rows) | no busy-state race in the spec: every non-retrying `allTextContents()` follows a retrying assertion that only the new state satisfies; the failures are the dev-mode first load under CPU starvation (the SPA and worker module graph transformed per request), the same class as task 4 run 2 | none; task 9 re-measures and names the first-load budget |
+| `crossfilter-scale.spec.ts` | 100                                                                                                                    | 0                                                                                                                                                                                                                                                                                              | 702 s                                                    | 0 of 20 |
+| `mcp-page-control.spec.ts`  | 40                                                                                                                     | 0                                                                                                                                                                                                                                                                                              | 310 s                                                    | 0 of 20 |
+| **total**                   | **500**                                                                                                                | **0**                                                                                                                                                                                                                                                                                          | 45 min                                                   |         |
 
 **What it says.** None of the five flakes on an idle host, so no idle-host flake rate exists to improve, and the protocol the backlog row names cannot validate a fix for them. Their recorded failures all happened under load — the gate at load 5.5–8 on 2026-12-23, CI's 2-core runner on 2026-12-24 — which is the condition `AGENTS.md` tells a session to re-run alone before calling it a regression. A fix therefore needs a **deterministic reproduction of the busy state that load creates**, not another 20 quiet runs: a page whose bridge cannot answer inside its deadline, a data write the watcher has not acknowledged, a table the page has not mounted. `print.spec.ts` is the exception: its one recorded idle-host flake was the positional read `5500636f` already fixed, and 140 first-attempt runs confirm it.
 
@@ -244,6 +244,25 @@ The first wrong place is `src/engine/dev-server-plugin.ts`: the engine asked a w
 
 **2. `src/web/src/features/pages/markdown-page.unit.test.tsx` > "MarkdownPage" > "renders chart widgets through the component map, bound by name".** The test renders three chart widgets from the component map; those are `lazyChart` components (`src/web/src/features/pages/lazy-chart.tsx`), so echarts and every option builder arrive through one dynamic import (`chart-family-loader.ts`). Measured on this host at load 8.9-22.9: that import alone takes **8,869 ms**, and the test failed **5 of 5** runs with `Test timed out in 5000ms` — CI's failure — because the import is paid inside a 5 s test budget. It is not the entry animation: with the file taking the import first the test then passed 5 of 5 at 2.3-4.2 s, and rendering in the app's paper state (`data-printing`, which `chartOptionForPaper` turns into no entry animation) brought it to 1.1-1.6 s over 3 of 3 runs. The first wrong place was the test's own ordering; `await loadChartFamily()` now runs with the file, outside every test budget, and the assertion renders in that real no-animation state. No timeout moved, nothing skipped.
 
+## Measurement — task 6 (2026-12-29)
+
+20 first-attempt repeats of `test/e2e-browser/sql-queries.spec.ts` (`--repeat-each=20 --retries=0 --workers=2`), one run alone through `devjob`; host load 7.3 at the start and up to 30 during it, CPU-stalled 32% of the wall, `MemAvailable` 2.6 GB peak for the run.
+
+| Executions | Failures | Rate  | Wall  |
+| ---------- | -------- | ----- | ----- |
+| 200        | 7        | 3.5 % | 1.4 h |
+
+All seven failures are the same shape and none is a busy-state read:
+
+| Test                                                                      | Assertion that failed                                    | Observed                                |
+| ------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------- |
+| `saving queries/region_orders.sql updates weekly-review in place` ×2      | `expect(readyCharts(page)).toHaveCount(12)` at 70 s      | 0 for 85 polls — the page never painted |
+| `a broken query file shows the error state of the chart that reads it` ×2 | the same helper                                          | the same                                |
+| `allocation page queries the config-declared channels table` ×2           | `expect(result.getByRole("row")).toHaveCount(4)` at 70 s | 0 rows for the whole budget             |
+| `{{params.region}} binds the URL search param through a prepared arg`     | the same row count                                       | 0 rows                                  |
+
+**What it says.** No assertion in this spec reads through a busy state: every non-retrying read (the `allTextContents()` comparisons at lines 62, 93, 126, 140, 159–166, 180) follows a retrying assertion that can only pass on the new state — a changed row count on the same table, or a fresh page load — so a table kept `aria-busy` on its previous rows cannot satisfy it. What fails instead is the dev server's first load under CPU starvation: the SPA and its worker module graph are transformed per request in dev mode, and 7 of 200 pages did not finish within 70 s. That is the same class as task 4's run 2 (vite served the DuckDB worker 65 s after boot), and it is named for task 9 rather than patched here: no assertion changes and no timeout moves for a page that never rendered.
+
 ## Root-cause ledger
 
 One row per spec, filled by measurement: the symptom from the baseline run, the first place the run goes wrong, and the fix. A raised timeout, an added retry, a skip or an excluded file is not a fix.
@@ -276,8 +295,8 @@ Not applicable — this is test and build configuration; no dev MCP or WebMCP to
 - [x] T2 — Baseline: `test/e2e-browser/storybook-stories.spec.ts`, 20 repeats in 4 batches of 5, on a cold `node_modules/.cache/storybook-vite`.
 - [x] T3 — Fix the storybook sweep's root cause; prove it with 20 clean repeats on a cold cache.
 - [x] T4 — `test/e2e-browser/live-data-refresh.spec.ts`: reproduce the unacknowledged data write as a failing test, then make it pass by waiting on the server's acknowledgment (`test/lib/write-until-logged.ts`).
-- [ ] T5 — `test/e2e-browser/crossfilter-scale.spec.ts`: reproduce a re-query that begins after `waitForSettled`'s quiet window as a failing test, then make the settle wait see it.
-- [ ] T6 — `test/e2e-browser/sql-queries.spec.ts`: reproduce the busy state one of its assertions reads through, as a failing test, then remove the race.
+- [x] T5 — `test/e2e-browser/crossfilter-scale.spec.ts`: the settle predicate tracked one open flag for every pooled connection and never timed answers; `holdNextAnswer` reproduced the late re-query (red 46 -> 68 activity after the settle), the per-connection probe fixed it (green 6 of 6 tests).
+- [x] T6 — `test/e2e-browser/sql-queries.spec.ts`: 20 first-attempt repeats recorded 7 failures of 200, every one a page that never painted; the spec has no busy-state race, and no edit follows.
 - [ ] T7 — `test/e2e-browser/mcp-page-control.spec.ts`: reproduce a page-control call made against a busy page (the 2000 ms deadline at `src/engine/agent-bridge.ts:57`) as a failing test, then fix it where it first goes wrong — not by raising the deadline.
 - [ ] T8 — `test/e2e-browser/print.spec.ts`: 0 of 20 closes this task with the recorded rate and no edit; a failure names its fix first.
 - [ ] T9 — After-measurement with T1/T2's commands, `failOnFlakyTests: true` in `playwright.config.ts`, the exit-1 flake proof, the Known-debt row, and a full `pnpm gate` on the final tree.
