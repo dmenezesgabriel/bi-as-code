@@ -30,32 +30,30 @@ const SERIES_CHART_ROUTES = [
 ];
 
 /**
- * The page's chart count once every host it renders has painted.
+ * The page's chart count once every chart it renders has mounted and painted.
  *
- * A chart's host mounts only when that chart's lazy module arrives, so one
- * count is a snapshot of a moving set: measured 2026-12-29 on
- * `/components/histogram`, 18 hosts with 18 painted and no loading face at
- * 0.9 s, then a nineteenth host at 5.3 s. Waiting for "hosts equal painted"
- * once therefore settles early; the set has settled when the same complete
- * reading survives several polls.
+ * A chart mounts only when its lazy module arrives, and while it waits its
+ * Suspense fallback is a `ChartLoading` — a `role="status"` inside `main`. That
+ * loading face is the page's own signal for "a chart is still on its way";
+ * probed 2026-12-29 on `/components/histogram`: 18 hosts and one loading face
+ * at 0.9 s, the nineteenth host and no loading face at 5.3 s, painted at 5.6 s.
+ * A snapshot taken without it read 14 hosts and waited for 14 painted while the
+ * rest painted in one batch — the 70 s failure `failOnFlakyTests` surfaced.
  */
-const CHART_SETTLE_POLLS = 4;
-const CHART_SETTLE_POLL_MS = 400;
-
 async function settledChartCount(page: Page): Promise<number> {
-  let completeReads = 0;
   await expect
     .poll(
       async () => {
-        const hosts = await chartHosts(page).count();
-        const painted = await readyCharts(page).count();
-        completeReads = hosts > 0 && hosts === painted ? completeReads + 1 : 0;
-        return completeReads;
+        const loading = await page.locator("main [role=status]").count();
+        if (loading > 0) return 0;
+        return chartHosts(page).count();
       },
-      { timeout: 70_000, intervals: [CHART_SETTLE_POLL_MS] },
+      { timeout: 70_000 },
     )
-    .toBeGreaterThanOrEqual(CHART_SETTLE_POLLS);
-  return chartHosts(page).count();
+    .toBeGreaterThan(0);
+  const count = await chartHosts(page).count();
+  await expect(readyCharts(page)).toHaveCount(count);
+  return count;
 }
 
 /** Indexes of the ready chart hosts whose applied option passes `keep`. */
