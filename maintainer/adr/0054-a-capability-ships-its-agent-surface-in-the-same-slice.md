@@ -2,6 +2,7 @@
 
 Status: accepted
 Date: 2026-12-21
+Relates to: [ADR-0066](0066-a-stride-threat-model-covers-the-dev-surfaces.md)
 
 ## Context
 
@@ -56,5 +57,5 @@ The first is a deviation under this decision, not an exception to it, and is tra
 
 - A PRD carries an "Agent surface" section: one row per action and readable state, naming the existing tool reused or the new tool, per surface. A capability whose surface does not apply says so and why.
 - Adding a tool is one edit in `src/contract/` plus one registration per surface; a surface that omits it states the reason.
-- Every new tool enlarges the surface a threat model must cover: a tool that reads or writes project state gets a threat row and the test that covers it, in the slice that adds it.
+- Every new tool enlarges the surface a threat model must cover: a tool that reads or writes project state gets a threat row and the test that covers it, in the slice that adds it ([ADR-0066](0066-a-stride-threat-model-covers-the-dev-surfaces.md)).
 - A capability reachable only by agents is now a design smell. `run_query`'s capability is exposed to people through the same function, or it is a capability only agents have.
