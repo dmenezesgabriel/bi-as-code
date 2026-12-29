@@ -19,6 +19,26 @@ const scheduleUnref: Schedule = (callback, delayMs) =>
   setTimeout(callback, delayMs).unref();
 
 /**
+ * Calls `onMissedWrite` when `readNow()` has moved away from `seen` once the
+ * watcher's throttle window has closed — a write whose `change` event chokidar
+ * dropped. `seen` is what the handler that saw the event read, so a write that
+ * lands while that handler runs is caught too.
+ *
+ * @example
+ * recheckSince(1, () => fileVersion(file), () => push(file));
+ */
+export function recheckSince<T>(
+  seen: T,
+  readNow: () => T,
+  onMissedWrite: () => void,
+  schedule: Schedule = scheduleUnref,
+): void {
+  schedule(() => {
+    if (readNow() !== seen) onMissedWrite();
+  }, RECHECK_DELAY_MS);
+}
+
+/**
  * Called as a reported write is handled: reads the file now and again once
  * the watcher's throttle window has closed, and calls `onMissedWrite` if the
  * text moved in between — a write whose `change` event chokidar dropped.
@@ -31,10 +51,7 @@ export function recheckAfterWatcherThrottle(
   onMissedWrite: () => void,
   schedule: Schedule = scheduleUnref,
 ): void {
-  const seen = readSource();
-  schedule(() => {
-    if (readSource() !== seen) onMissedWrite();
-  }, RECHECK_DELAY_MS);
+  recheckSince(readSource(), readSource, onMissedWrite, schedule);
 }
 
 /**
