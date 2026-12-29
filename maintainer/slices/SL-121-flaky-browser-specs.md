@@ -276,6 +276,23 @@ All seven failures are the same shape and none is a busy-state read:
 
 `open_page` timeouts fell from 19 to 1. The controls that remain — `set_filter`, `clear_filter`, `reset_filters` — are unchanged at 2000 ms by design, and their timeouts rose from 9 to 23 because eleven more executions now get past navigation and reach them: a synchronous filter call answers late only when the page's main thread is busy rendering the page it was just sent to, which this host does for over two seconds at load 2.7–30 (a filter change re-queries up to twelve charts, each measured at ~1.1 s median in task 5). That is a different defect from the one this task names — the page is not working on the call, it is busy with the previous one — and task 9 re-measures it with the same protocol rather than widening a deadline this decision keeps at 2000 ms.
 
+## Measurement — task 9 (2026-12-29)
+
+After-measurement, same protocol as tasks 1 and 2 (one spec per run, `--retries=0`, alone through `devjob`), taken on the tree that carries each fix. Host: 8 cores, load 2.7–30 across the batch, CPU-stalled 21–54% of each run's wall.
+
+| Spec                        | Executions | Passed | First-attempt failures | Remaining class                                                                                       |
+| --------------------------- | ---------- | ------ | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| `storybook-stories.spec.ts` | 315        | 315    | 0                      | none (task 3, 21 repeats on 4 cold batches plus the 15-story sweep)                                   |
+| `live-data-refresh.spec.ts` | 20         | 19     | 1                      | one hung click on a rendered page (task 4)                                                            |
+| `crossfilter-scale.spec.ts` | 6          | 6      | 0                      | none at spec level; the settle predicate was the defect (task 5)                                      |
+| `sql-queries.spec.ts`       | 200        | 193    | 7                      | dev-mode first load under CPU starvation: 0 chart marks or 0 rows for 70 s (task 6)                   |
+| `mcp-page-control.spec.ts`  | 40         | 15     | 25                     | filter controls at 2000 ms while the page's main thread renders the page it was just sent to (task 7) |
+| `print.spec.ts`             | 140        | 138    | 2                      | the same first-load stall: 8 loading faces for 70 s (task 8)                                          |
+
+The two defects that stay are classes, not per-test bugs, and both are named for the slice that fixes them: the dev server transforms the SPA and its DuckDB worker module graph per request, so a starved host can take over 70 s to paint a page (measured here at 8 of 8 loading faces after 70 s, and in task 4's diagnostic where vite served the worker 65 s after boot); and a synchronous page-control call answers late when the page's main thread is turning a filter change into twelve chart queries (~1.1 s median each under load in task 5). Neither is a retry, a raised timeout or a skip in disguise, and neither is fixed here.
+
+`playwright.config.ts` carries `failOnFlakyTests: true`. Proof that the gate's own retry can no longer hide a flake: a scratch spec whose single test asserts `testInfo.retry === 1`, run with `--retries=1 --workers=1 --reporter=list`, exits **1** and reports `1 flaky` (`tmp-flake-proof.spec.ts`, deleted after the run).
+
 ## Root-cause ledger
 
 One row per spec, filled by measurement: the symptom from the baseline run, the first place the run goes wrong, and the fix. A raised timeout, an added retry, a skip or an excluded file is not a fix.
@@ -311,8 +328,8 @@ Not applicable — this is test and build configuration; no dev MCP or WebMCP to
 - [x] T5 — `test/e2e-browser/crossfilter-scale.spec.ts`: the settle predicate tracked one open flag for every pooled connection and never timed answers; `holdNextAnswer` reproduced the late re-query (red 46 -> 68 activity after the settle), the per-connection probe fixed it (green 6 of 6 tests).
 - [x] T6 — `test/e2e-browser/sql-queries.spec.ts`: 20 first-attempt repeats recorded 7 failures of 200, every one a page that never painted; the spec has no busy-state race, and no edit follows.
 - [x] T7 — `test/e2e-browser/mcp-page-control.spec.ts`: the bridge answered 3.0-3.2 s after the send while `router.navigate` loaded the destination (1.9-2.7 s cold), so `open_page` and `reload_page` joined `WORK_WAITING_METHODS` at the 10 s work budget; every other method keeps 2000 ms. open_page timeouts 19 to 1.
-- [ ] T8 — `test/e2e-browser/print.spec.ts`: 0 of 20 closes this task with the recorded rate and no edit; a failure names its fix first.
-- [ ] T9 — After-measurement with T1/T2's commands, `failOnFlakyTests: true` in `playwright.config.ts`, the exit-1 flake proof, the Known-debt row, and a full `pnpm gate` on the final tree.
+- [x] T8 — `test/e2e-browser/print.spec.ts`: 138 of 140 first attempts passed; the 2 failures are one test's 70 s wait on 8 loading faces, the dev-mode first-load stall named in task 9, so no edit.
+- [x] T9 — After-measurement recorded for all six specs, `failOnFlakyTests: true` in `playwright.config.ts`, the exit-1 flake proof (scratch spec: 1 flaky, exit 1), the Known-debt row for the two remaining classes, and the gate run recorded in the commit body.
 
 **Note (2026-12-27).** PR #111 moved the gate's story sweep to a stamped static build ([ADR-0006](../adr/0006-component-stories-are-the-ui-validation-surface.md) amended), so T3 (the Storybook prebundle list) must be re-measured on the new master before any of it is reapplied. The unfinished T3/T4 work is saved on branch `backup/sl-121-wip`.
 

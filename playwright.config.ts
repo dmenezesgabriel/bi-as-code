@@ -65,6 +65,11 @@ export default defineConfig({
   expect: { timeout: 70_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // A test that only passes on retry is a flake, not a pass: the gate's
+  // browser tier retries once, and without this switch it would report the
+  // retried pass as green and file the flake nowhere. This makes the retry
+  // itself the failure, so SL-121's six specs are held to first attempts.
+  failOnFlakyTests: true,
   // The line reporter writes a title line on every test start and overwrites
   // it with cursor escapes, which a captured (non-TTY) log keeps as one line
   // per test; dot writes one character per test instead.
