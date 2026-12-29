@@ -58,6 +58,12 @@ describe("parseDevArgs", () => {
   it("rejects unknown flags", () => {
     expect(() => parseDevArgs(["--bogus"])).toThrow();
   });
+
+  it("rejects --host, so the dev server never binds beyond this machine", () => {
+    // vite's own banner advertises `--host to expose`; this command has no
+    // host option, so the flag is refused like any other unknown one.
+    expect(() => parseDevArgs(["--host", "0.0.0.0"])).toThrow("--host");
+  });
 });
 
 describe("dev", () => {
