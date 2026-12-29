@@ -11,12 +11,14 @@ import {
   resolveDuckDBExtensionSourceDir,
   verifyDuckDBExtensionFiles,
 } from "./duckdb-extensions.js";
+import { watchFileAppearance } from "./file-appearance-watch.js";
 import { frameAncestorsMiddleware } from "./frame-ancestors.js";
 import { mcpDevServer } from "./mcp-dev-server.js";
 import { pageSourceEndpoint } from "./page-source-endpoint.js";
 import type { ProjectContext } from "./project-context.js";
 import { duckdbExtensionMiddleware } from "./serve-duckdb-extensions.js";
 import { serveDataDir } from "./serve-data-dir.js";
+import { TRANSLATIONS_FILE } from "./translations-file.js";
 import { viteLoaderLog } from "./vite-loader-log.js";
 
 /**
@@ -31,8 +33,14 @@ import { viteLoaderLog } from "./vite-loader-log.js";
  */
 export function devServerPlugin(context: ProjectContext): Plugin {
   const { paths, getConfig } = context;
+  let stopWatchingTranslations: (() => void) | undefined;
   return {
     name: "biac:pages:dev-server",
+    // closeBundle runs on a production bundle and on `server.close()` alike.
+    closeBundle() {
+      stopWatchingTranslations?.();
+      stopWatchingTranslations = undefined;
+    },
     configureServer(server) {
       // First, so every response — shell, modules, /data, errors — carries
       // the framing policy (ADR-0022), read fresh after a config edit.
@@ -85,11 +93,19 @@ export function devServerPlugin(context: ProjectContext): Plugin {
         devUrl(server),
       );
       server.middlewares.use("/mcp", mcpDevServer(context, bridge));
-      // Watched even with no page reading it: the memo must drop on an edit
-      // so the next page to name a key checks it against the new file. Added
-      // ahead of pages/: measured on vite 8.2.2, once a sibling directory is
-      // watched, a root file that does not exist yet is never reported when
-      // it is created.
+      // Watched even with no page reading it: the memo must drop on an edit.
+      // A path that does not exist yet cannot be watched (chokidar registers
+      // it asynchronously and loses a creation), so the project root's
+      // directory watch reports the appearance, installed synchronously.
+      stopWatchingTranslations = watchFileAppearance({
+        dir: paths.root,
+        file: TRANSLATIONS_FILE,
+        onChange: () =>
+          context.reloadProjectFiles(
+            server.environments.client,
+            paths.translationsFile,
+          ),
+      });
       server.watcher.add(paths.translationsFile);
       server.watcher.add(paths.pagesDir);
       server.watcher.add(paths.configFile);

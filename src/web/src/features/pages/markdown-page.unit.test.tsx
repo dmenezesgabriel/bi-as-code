@@ -14,10 +14,17 @@ import type { Row } from "../data/types";
 import { DuckDbProvider } from "../data/runtime";
 import { usePageFilters } from "../filters/page-filters-context";
 import { usePageFilter } from "../filters/use-page-filter";
+import { loadChartFamily } from "./chart-family-loader";
 import { MarkdownPage } from "./markdown-page";
 import { compiledPage } from "./page-module.fixture";
 import { useQueryResults } from "./query-registry";
 import type { CompiledPageModule } from "./types";
+
+// The chart widgets the component map binds are lazy (`lazyChart`): echarts and
+// every option builder arrive through one dynamic import, measured at 8.9 s on
+// a loaded host. Paying that load with the file keeps it out of a test's 5 s
+// budget, where a slow import (not the binding) would fail the assertion.
+await loadChartFamily();
 
 function renderPage(
   page: CompiledPageModule,
@@ -494,32 +501,39 @@ describe("MarkdownPage", () => {
   });
 
   it("renders chart widgets through the component map, bound by name", async () => {
-    renderWidgetPage(({ components }) => {
-      const BarChartWidget = components?.BarChart;
-      const LineChartWidget = components?.LineChart;
-      const AreaChartWidget = components?.AreaChart;
-      return BarChartWidget && LineChartWidget && AreaChartWidget ? (
-        <>
-          {/* jsdom has no canvas — the tags render through the svg seam. */}
-          <BarChartWidget data="q" x="region" y="orders" renderer="svg" />
-          <LineChartWidget data="q" x="region" y="orders" renderer="svg" />
-          <AreaChartWidget data="q" x="region" y="orders" renderer="svg" />
-        </>
-      ) : (
-        <p>widget missing</p>
-      );
-    });
+    // The ready mark lands on echarts' `finished` — the end of the entry
+    // animation — and this file's budget is vitest's 5 s. The app lays a page
+    // out for paper without that animation (`chartOptionForPaper` reads
+    // `data-printing` on the root), so the binding is asserted in that real
+    // state and the mark lands on the first painted frame.
+    document.documentElement.dataset.printing = "";
+    try {
+      renderWidgetPage(({ components }) => {
+        const BarChartWidget = components?.BarChart;
+        const LineChartWidget = components?.LineChart;
+        const AreaChartWidget = components?.AreaChart;
+        return BarChartWidget && LineChartWidget && AreaChartWidget ? (
+          <>
+            {/* jsdom has no canvas — the tags render through the svg seam. */}
+            <BarChartWidget data="q" x="region" y="orders" renderer="svg" />
+            <LineChartWidget data="q" x="region" y="orders" renderer="svg" />
+            <AreaChartWidget data="q" x="region" y="orders" renderer="svg" />
+          </>
+        ) : (
+          <p>widget missing</p>
+        );
+      });
 
-    // The ready mark lands after the lazy chart chunks load plus echarts'
-    // entry animation — ~1.5s under jsdom once mounted — so this waits well
-    // past the 1s default.
-    await waitFor(
-      () =>
-        expect(document.querySelectorAll("[data-echarts-ready]")).toHaveLength(
-          3,
-        ),
-      { timeout: 15000 },
-    );
+      await waitFor(
+        () =>
+          expect(
+            document.querySelectorAll("[data-echarts-ready]"),
+          ).toHaveLength(3),
+        { timeout: 15000 },
+      );
+    } finally {
+      delete document.documentElement.dataset.printing;
+    }
   });
 
   it("renders the markdown widgets through the component map", async () => {

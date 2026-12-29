@@ -57,20 +57,24 @@ interface PendingRequest {
 const DEFAULT_TIMEOUT_MS = 2000;
 
 /**
- * The deadline for a method that waits on the project's DuckDB. A cold engine
- * boots its worker before the first statement answers, which a browser
- * interaction's deadline would cut short; the row cap still bounds the
- * result. Every other method keeps the interaction deadline.
+ * The deadline for a method whose answer waits on the project's own work — the
+ * DuckDB engine booting its worker, or a navigation loading and committing the
+ * destination page. The interaction deadline would cut that work short, which
+ * is not a hang; every other method keeps it.
  */
-const SQL_METHODS: ReadonlySet<string> = new Set([
+const WORK_WAITING_METHODS: ReadonlySet<string> = new Set([
   "run_query",
   "run_console_query",
+  "open_page",
+  "reload_page",
 ]);
-const SQL_TIMEOUT_MS = 10_000;
+const WORK_TIMEOUT_MS = 10_000;
 
 function deadlineFor(method: string, overrideMs: number | undefined): number {
   if (overrideMs !== undefined) return overrideMs;
-  return SQL_METHODS.has(method) ? SQL_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
+  return WORK_WAITING_METHODS.has(method)
+    ? WORK_TIMEOUT_MS
+    : DEFAULT_TIMEOUT_MS;
 }
 
 function defaultScheduleTimeout(run: () => void, ms: number): () => void {

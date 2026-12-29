@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
+import { rewriteUntilServerLogs } from "../lib/write-until-logged.js";
 import {
   collectConsoleErrors,
   expect,
@@ -22,6 +23,9 @@ const FIRST_100_ORDERS = join(
 );
 const WEST_IN_FIRST_100 = "20.0";
 
+/** The served path `biac dev` names when it refreshes the file. */
+const ORDERS_DATA_PATH = "data/orders.parquet";
+
 /** The "Quarter orders" `<BigValue>` figure on /weekly-review. */
 function quarterOrders(page: Page) {
   return page
@@ -41,11 +45,21 @@ test("rewriting a data file a page reads refreshes its figures in place, keeping
   await expect(quarterOrders(page)).toHaveText("140");
   await page.evaluate(() => ((window as { __mark?: number }).__mark = 1));
 
-  // Act
-  copyFileSync(
-    FIRST_100_ORDERS,
-    join(biacDevMutable.projectDir, "data/orders.parquet"),
-  );
+  // Act: the dev server acknowledges the copy with a `data update` line before
+  // the figures are read. A copy that lands inside the watcher's change throttle
+  // is written again, so a refresh the page could have missed is never waited
+  // for blindly.
+  await rewriteUntilServerLogs({
+    rewrite: () =>
+      copyFileSync(
+        FIRST_100_ORDERS,
+        join(biacDevMutable.projectDir, ORDERS_DATA_PATH),
+      ),
+    log: biacDevMutable.log,
+    loggedPath: ORDERS_DATA_PATH,
+    attemptMs: 3_000,
+    timeoutMs: 20_000,
+  });
 
   // Assert: the figure re-queries against the new rows with no reload.
   await expect(quarterOrders(page)).toHaveText(WEST_IN_FIRST_100, {

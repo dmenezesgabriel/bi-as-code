@@ -1,24 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { FakeScheduler } from "../../test/lib/fake-scheduler.js";
 import {
   recheckAfterWatcherThrottle,
+  recheckSince,
   WATCHER_CHANGE_THROTTLE_MS,
-  type Schedule,
 } from "./missed-write-recheck.js";
-
-/** Holds scheduled callbacks until the test runs them. */
-class FakeScheduler {
-  readonly delays: number[] = [];
-  private readonly callbacks: Array<() => void> = [];
-
-  readonly schedule: Schedule = (callback, delayMs) => {
-    this.callbacks.push(callback);
-    this.delays.push(delayMs);
-  };
-
-  runAll(): void {
-    this.callbacks.splice(0).forEach((callback) => callback());
-  }
-}
 
 /** A file whose text the test rewrites between reads. */
 class FakeSource {
@@ -26,6 +12,47 @@ class FakeSource {
 
   readonly read = (): string | undefined => this.text;
 }
+
+describe("recheckSince", () => {
+  it("reports a version that moved away from the one the handler saw", () => {
+    // Arrange
+    const scheduler = new FakeScheduler();
+    let version: number | undefined = 10;
+    const moved: number[] = [];
+    recheckSince(
+      10,
+      () => version,
+      () => moved.push(version!),
+      scheduler.schedule,
+    );
+
+    // Act
+    version = 20;
+    scheduler.runAll();
+
+    // Assert
+    expect(moved).toEqual([20]);
+  });
+
+  it("stays quiet when the version returned to the one the handler saw", () => {
+    // Arrange
+    const scheduler = new FakeScheduler();
+    let version: number | undefined = 10;
+    let moved = 0;
+    recheckSince(
+      10,
+      () => version,
+      () => moved++,
+      scheduler.schedule,
+    );
+
+    // Act
+    scheduler.runAll();
+
+    // Assert
+    expect(moved).toBe(0);
+  });
+});
 
 describe("recheckAfterWatcherThrottle", () => {
   it("reports a write that landed inside the watcher's throttle window", () => {
