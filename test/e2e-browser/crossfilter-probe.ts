@@ -49,6 +49,12 @@ interface ProbeWindow {
   __xfPublishes: number[];
   /** `messageId`s of the fetches the worker answered with the empty chunk. */
   __xfStreamEnds: number[];
+  /** When each of those answers arrived — an answer is activity too. */
+  __xfAnswers: number[];
+  /** One armed late answer: the next fetch of `label`'s connection posts after `ms`. */
+  __xfHold: { label: string; ms: number } | null;
+  /** How many armed late answers have been posted — a guard against a vacuous spec. */
+  __xfHeld: number;
 }
 
 /**
@@ -81,6 +87,9 @@ export async function installCrossfilterProbe(page: Page): Promise<void> {
     probe.__xfPaints = [];
     probe.__xfPublishes = [];
     probe.__xfStreamEnds = [];
+    probe.__xfAnswers = [];
+    probe.__xfHold = null;
+    probe.__xfHeld = 0;
     const replaceState = history.replaceState.bind(history);
     history.replaceState = (...args) => {
       probe.__xfPublishes.push(performance.now());
@@ -125,8 +134,24 @@ export async function installCrossfilterProbe(page: Page): Promise<void> {
     }
     const recordStreamEnd = (event: MessageEvent<WorkerResponse>) => {
       const { requestId, type, data } = event.data;
-      if (type === "QUERY_RESULT_CHUNK" && (data as Uint8Array)?.length === 0)
+      if (type === "QUERY_RESULT_CHUNK" && (data as Uint8Array)?.length === 0) {
         probe.__xfStreamEnds.push(requestId);
+        probe.__xfAnswers.push(performance.now());
+      }
+    };
+    // A query's label rides its SQL, on the request that opens the
+    // connection; the fetches that follow carry only the connection id, so
+    // the label is remembered per connection and refreshed on the next
+    // opening request that names one (a pooled connection serves many).
+    const labelled = new Map<unknown, string>();
+    const connectionOfData = (data: unknown): unknown =>
+      Array.isArray(data) ? data[0] : data;
+    const labelOf = (data: unknown): string | undefined => {
+      const sql =
+        Array.isArray(data) && typeof data[1] === "string"
+          ? data[1]
+          : undefined;
+      return sql ? /--\s*(\w+)\s+histogram/.exec(sql)?.[1] : undefined;
     };
     const listened = new WeakSet<Worker>();
     const original = Worker.prototype.postMessage;
@@ -137,16 +162,59 @@ export async function installCrossfilterProbe(page: Page): Promise<void> {
       }
       const request = args[0] as
         { type?: string; messageId: number; data?: unknown } | undefined;
-      if (request?.type && kept.has(request.type))
-        probe.__xfRequests.push({
-          type: request.type,
-          messageId: request.messageId,
-          data: request.data,
-          t: performance.now(),
-        });
-      return original.apply(this, args as [unknown]);
+      const post = () => {
+        if (request?.type && kept.has(request.type))
+          probe.__xfRequests.push({
+            type: request.type,
+            messageId: request.messageId,
+            data: request.data,
+            t: performance.now(),
+          });
+        return original.apply(this, args as [unknown]);
+      };
+      const label = labelOf(request?.data);
+      if (label) labelled.set(connectionOfData(request?.data), label);
+      const hold = probe.__xfHold;
+      if (
+        hold &&
+        request?.type === "FETCH_QUERY_RESULTS" &&
+        labelled.get(connectionOfData(request.data)) === hold.label
+      ) {
+        probe.__xfHold = null;
+        probe.__xfHeld += 1;
+        setTimeout(post, hold.ms);
+        return;
+      }
+      return post();
     };
   });
+}
+
+/**
+ * Arms a late answer: the next fetch of `label`'s connection posts `ms`
+ * later, so that query is still open when every other connection has ended —
+ * the busy state a starved worker creates on a loaded host, made
+ * deterministic. A spec arms it once; the arm disarms itself on use.
+ *
+ * @example
+ * await holdNextAnswer(page, "distance", 2500);
+ */
+export async function holdNextAnswer(
+  page: Page,
+  label: string,
+  ms: number,
+): Promise<void> {
+  await page.evaluate(
+    (held) => {
+      (window as unknown as ProbeWindow).__xfHold = held;
+    },
+    { label, ms },
+  );
+}
+
+/** How many armed late answers were posted — a spec asserts one, so it cannot pass vacuously. */
+export function heldAnswers(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as ProbeWindow).__xfHeld);
 }
 
 /** Resolves once the probe has recorded a worker request of `type`. */
@@ -187,43 +255,58 @@ export function readProbe(page: Page): Promise<{
   });
 }
 
-/** In-page: no query open and nothing requested or painted for `quiet` ms. */
+/**
+ * In-page: no query open on any connection and nothing requested, answered
+ * or painted for `quiet` ms.
+ */
 function isQuiet(quiet: number): boolean {
   const probe = window as unknown as ProbeWindow;
   const streamEnds = new Set(probe.__xfStreamEnds);
   const opening = ["CREATE_PREPARED", "START_PENDING_QUERY"];
   // Pooled connections serve several queries in a row without closing, so a
-  // connection is busy from an opening request until the worker answers a
-  // fetch with the stream's end; an abandoned query ends at its discard.
-  let open = false;
+  // connection is busy from an opening request until the worker answers its
+  // last fetch with the stream's end; an abandoned query ends at its discard.
+  // The pool hands each concurrent client its own connection, so open is a
+  // set: the first chart to finish must not read as the page having settled
+  // while another chart's worker is still computing.
+  const open = new Set<unknown>();
   for (const r of probe.__xfRequests) {
-    if (opening.includes(r.type)) open = true;
+    const data = r.data;
+    const connection = Array.isArray(data) ? data[0] : data;
+    if (opening.includes(r.type)) open.add(connection);
     else if (r.type === "DISCONNECT" || streamEnds.has(r.messageId))
-      open = false;
+      open.delete(connection);
   }
+  if (open.size > 0) return false;
   const last = Math.max(
     0,
     ...probe.__xfRequests.map((r) => r.t),
     ...probe.__xfPaints.map((p) => p.t),
+    ...probe.__xfAnswers,
   );
-  return !open && performance.now() - last > quiet;
+  return performance.now() - last > quiet;
 }
 
-/** Requests plus paints recorded so far — any growth is fresh activity. */
-function activityCount(page: Page): Promise<number> {
+/** Requests, answers and paints recorded so far — any growth is fresh activity. */
+export function activityCount(page: Page): Promise<number> {
   return page.evaluate(() => {
     const probe = window as unknown as ProbeWindow;
-    return probe.__xfRequests.length + probe.__xfPaints.length;
+    return (
+      probe.__xfRequests.length +
+      probe.__xfPaints.length +
+      probe.__xfAnswers.length
+    );
   });
 }
 
 /**
- * Resolves once no query is open and no chart has painted for `quietMs`,
- * and that still holds a macrotask later — the point a gesture has
- * settled. The re-check exists because a selection delivers its queued
- * publish only after the in-flight queries settle, and that delivery's
- * first worker request can land a task later: a main-thread stall longer
- * than `quietMs` just before it would otherwise read as settled.
+ * Resolves once no query is open on any connection and nothing has been
+ * requested, answered or painted for `quietMs`, and that still holds a
+ * macrotask later — the point a gesture has settled. The re-check exists
+ * because a selection delivers its queued publish only after the in-flight
+ * queries settle, and that delivery's first worker request can land a task
+ * later: a main-thread stall longer than `quietMs` just before it would
+ * otherwise read as settled.
  *
  * @example
  * await waitForSettled(page);

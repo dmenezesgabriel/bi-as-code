@@ -9,7 +9,10 @@ import {
 } from "./dev-server.fixture.js";
 import { binCounts, binPoint, chartHosts, optionAt } from "./echart-hosts.js";
 import {
+  activityCount,
   countPaints,
+  heldAnswers,
+  holdNextAnswer,
   installCrossfilterProbe,
   pageNow,
   readProbe,
@@ -171,6 +174,47 @@ test("a brush drag over 200k rows re-queries only the other histograms", async (
   expect(delay).toBe(FLIGHTS);
   expect(distance).toBe(time);
   expect(distance).toBeLessThan(FLIGHTS);
+  expect(errors).toEqual([]);
+});
+
+test("the settle wait waits out a query the worker answers late", async ({
+  page,
+  biacDev,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await openScalePage(page, biacDev.url);
+
+  // One chart's worker answers 2.5 s late: its query stays open while the
+  // other connections have already ended, which is the busy state a starved
+  // worker creates on a loaded host. A settle read off "the last lifecycle
+  // event was an end" returns during that gap and the histogram's rows land
+  // afterwards.
+  await holdNextAnswer(page, "distance", 2500);
+  const minimum = await sliderThumbBox(page, "Minimum");
+  const y = minimum.y + minimum.height / 2;
+  await drag(
+    page,
+    { x: minimum.x + minimum.width / 2, y },
+    { x: minimum.x + minimum.width / 2 + 2, y },
+    2,
+    2,
+  );
+  await expect.poll(() => heldAnswers(page), { timeout: 10_000 }).toBe(1);
+
+  await waitForSettled(page);
+  const settled = await activityCount(page);
+  // Longer than the held answer, so a settle that returns during the gap is
+  // caught when the late rows land.
+  await page.evaluate(
+    () => new Promise((resolve) => setTimeout(resolve, 3000)),
+  );
+
+  // Settled means nothing begins after the wait returned: no request, answer
+  // or paint, and every histogram already reads the released range.
+  expect(await activityCount(page)).toBe(settled);
+  const totals = await barTotals(page);
+  expect(new Set(totals).size).toBe(1);
+  expect(totals[0]).toBeLessThan(FLIGHTS);
   expect(errors).toEqual([]);
 });
 
