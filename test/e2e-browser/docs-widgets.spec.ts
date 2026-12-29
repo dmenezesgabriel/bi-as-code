@@ -29,14 +29,42 @@ const SERIES_CHART_ROUTES = [
   "/components/area-chart",
 ];
 
+/**
+ * The page's chart count once every host it renders has painted.
+ *
+ * A chart's host mounts only when that chart's lazy module arrives, so one
+ * count is a snapshot of a moving set: measured 2026-12-29 on
+ * `/components/histogram`, 18 hosts with 18 painted and no loading face at
+ * 0.9 s, then a nineteenth host at 5.3 s. Waiting for "hosts equal painted"
+ * once therefore settles early; the set has settled when the same complete
+ * reading survives several polls.
+ */
+const CHART_SETTLE_POLLS = 4;
+const CHART_SETTLE_POLL_MS = 400;
+
+async function settledChartCount(page: Page): Promise<number> {
+  let completeReads = 0;
+  await expect
+    .poll(
+      async () => {
+        const hosts = await chartHosts(page).count();
+        const painted = await readyCharts(page).count();
+        completeReads = hosts > 0 && hosts === painted ? completeReads + 1 : 0;
+        return completeReads;
+      },
+      { timeout: 70_000, intervals: [CHART_SETTLE_POLL_MS] },
+    )
+    .toBeGreaterThanOrEqual(CHART_SETTLE_POLLS);
+  return chartHosts(page).count();
+}
+
 /** Indexes of the ready chart hosts whose applied option passes `keep`. */
 async function chartHostsWhere(
   page: Page,
   keep: (option: AppliedOption) => boolean,
 ): Promise<number[]> {
   await expect(charts(page).first()).toBeVisible();
-  const count = await chartHosts(page).count();
-  await expect(readyCharts(page)).toHaveCount(count);
+  const count = await settledChartCount(page);
   const indexes = Array.from({ length: count }, (_, i) => i);
   const kept = await Promise.all(
     indexes.map(async (i) => keep(await optionAt(page, i))),
