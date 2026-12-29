@@ -36,9 +36,7 @@ export function devServerPlugin(context: ProjectContext): Plugin {
   let stopWatchingTranslations: (() => void) | undefined;
   return {
     name: "biac:pages:dev-server",
-    // The appearance watch below is a plain directory watch, which vite's own
-    // watcher close does not own; the container's closeBundle runs on
-    // `vite build` and on `server.close()` alike.
+    // closeBundle runs on a production bundle and on `server.close()` alike.
     closeBundle() {
       stopWatchingTranslations?.();
       stopWatchingTranslations = undefined;
@@ -95,12 +93,10 @@ export function devServerPlugin(context: ProjectContext): Plugin {
         devUrl(server),
       );
       server.middlewares.use("/mcp", mcpDevServer(context, bridge));
-      // Watched even with no page reading it: the memo must drop on an edit
-      // so the next page to name a key checks it against the new file. Its
-      // appearance cannot come from this watcher: a path that does not exist
-      // yet is registered asynchronously (chokidar watches its parent), and a
-      // creation that lands before that is never reported — so the project
-      // root's directory watch reports it, installed synchronously.
+      // Watched even with no page reading it: the memo must drop on an edit.
+      // A path that does not exist yet cannot be watched (chokidar registers
+      // it asynchronously and loses a creation), so the project root's
+      // directory watch reports the appearance, installed synchronously.
       stopWatchingTranslations = watchFileAppearance({
         dir: paths.root,
         file: TRANSLATIONS_FILE,
