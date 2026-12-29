@@ -228,6 +228,22 @@ Measured on this host, alone through `devjob`, one spec per run:
 
 Admission: load 7.6 at the red run and 7.6–16.7 across the batch, host stalled on CPU 31–34% of each run's wall, `MemAvailable` above 24 GB. Under that load the spec's own gesture numbers moved with the host, not with the helper: the 60-step slider drag measured `dragMs` 42,580, `releaseToSettledMs` 1,724, median query 1,099–1,102 ms per chart (against 5,657 / 71 / 99–117 ms at idle), and every issued query still completed with nothing abandoned.
 
+## Measurement — the two CI flakes of 2026-12-27
+
+Both were reported by name and reproduced here before any edit; neither is fixed by a raised timeout or a retry.
+
+**1. `test/integration/translations-plugin.integration.test.ts` > "a project without translations.yaml" > "recompiles a page naming a key once the file is created".** The test rewrote `translations.yaml` every second for up to 10 s because the dev server cannot be asked whether it is ready to report the file. Measured on this host at load 7.6–27.7: the file alone failed 2 of 35 runs with the recorded assertion (`expected 0 to be greater than 0`, 10,055 ms), and every _passing_ run needed the second write (`~1001 ms` to invalidate). A probe of the watcher on the failing run shows the project root in `getWatched()` and **no event at all** for ten creations: chokidar registers a path that does not exist yet asynchronously, through its parent, and a creation that lands before that registration is ready is never reported. Re-adding the absent path after boot reproduced the loss 7 of 20 times — the registration is the defect, not the timing.
+
+The first wrong place is `src/engine/dev-server-plugin.ts`: the engine asked a watcher for a path it could not stat. Its own fix is the mechanism this pipeline already uses for a fragment or a component that does not exist yet — watch the directory, not the absent path — and the directory watch must be installed synchronously, which `fs.watch` is and chokidar is not: `src/engine/file-appearance-watch.ts` reports the file appearing or disappearing, ignores content changes (the module watcher hot-updates those), and closes on the plugin's `closeBundle`. `chokidar`'s registration stays for edits, including projects where no page reads the file yet.
+
+| Evidence                                            | Before                                                         | After                                                                           |
+| --------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| one creation, immediately after the server boots    | 2 of 35 runs never reported it; passing runs needed 1–3 writes | 15 of 15 runs report it from the single write                                   |
+| the same file, with chokidar's registration removed | the creation is never reported                                 | 5 of 5 runs report it — the directory watch is the one that does                |
+| `src/engine/file-appearance-watch.unit.test.ts`     | —                                                              | 5 tests: create, edit ignored, delete then recreate, closed, other file ignored |
+
+**2. `src/web/src/features/pages/markdown-page.unit.test.tsx` > "MarkdownPage" > "renders chart widgets through the component map, bound by name".** The test waits for three `data-echarts-ready` marks, which `src/web/src/features/widgets/charts/echart.tsx:54` sets on echarts' `finished` — the end of the entry animation (~1.5 s nominal). Its `waitFor` allows 15 s but vitest's 5 s `testTimeout` fires first, and on the 2-core runner the run reported `Test timed out in 5000ms` after 5,012 ms with the charts still animating. Measured here: five passes alone; the dependency, not the machine, is the defect — a unit test asserting a _binding_ must not wait out a wall-clock animation.
+
 ## Root-cause ledger
 
 One row per spec, filled by measurement: the symptom from the baseline run, the first place the run goes wrong, and the fix. A raised timeout, an added retry, a skip or an excluded file is not a fix.

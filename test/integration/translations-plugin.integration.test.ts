@@ -1,4 +1,3 @@
-import { rmSync } from "node:fs";
 import { join } from "node:path";
 import type { ViteDevServer } from "vite";
 import { describe, expect, it, vi } from "vitest";
@@ -203,16 +202,16 @@ describe("a project without translations.yaml", () => {
     const page = dev.environments.client.moduleGraph.getModuleById(pagePath)!;
     const before = page.lastInvalidationTimestamp;
 
-    // The watcher registers a file that does not exist yet asynchronously,
-    // with nothing to wait on, so each attempt re-creates the file: every
-    // write is then a real creation.
+    // One write: the appearance is reported by the project root's directory
+    // watch, installed before the server serves anything, so the spec never
+    // re-creates the file to outlast a registration that may never happen.
+    writeProjectFile(root, "translations.yaml", TRANSLATIONS);
+
     await vi.waitFor(
       () => {
-        rmSync(join(root, "translations.yaml"), { force: true });
-        writeProjectFile(root, "translations.yaml", TRANSLATIONS);
         expect(page.lastInvalidationTimestamp).toBeGreaterThan(before);
       },
-      { timeout: WATCH_WAIT_MS, interval: 1_000 },
+      { timeout: WATCH_WAIT_MS },
     );
     expect(await transformed(dev, `/@fs${pagePath}`)).not.toContain(
       "compileError",

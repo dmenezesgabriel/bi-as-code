@@ -11,12 +11,14 @@ import {
   resolveDuckDBExtensionSourceDir,
   verifyDuckDBExtensionFiles,
 } from "./duckdb-extensions.js";
+import { watchFileAppearance } from "./file-appearance-watch.js";
 import { frameAncestorsMiddleware } from "./frame-ancestors.js";
 import { mcpDevServer } from "./mcp-dev-server.js";
 import { pageSourceEndpoint } from "./page-source-endpoint.js";
 import type { ProjectContext } from "./project-context.js";
 import { duckdbExtensionMiddleware } from "./serve-duckdb-extensions.js";
 import { serveDataDir } from "./serve-data-dir.js";
+import { TRANSLATIONS_FILE } from "./translations-file.js";
 import { viteLoaderLog } from "./vite-loader-log.js";
 
 /**
@@ -31,8 +33,16 @@ import { viteLoaderLog } from "./vite-loader-log.js";
  */
 export function devServerPlugin(context: ProjectContext): Plugin {
   const { paths, getConfig } = context;
+  let stopWatchingTranslations: (() => void) | undefined;
   return {
     name: "biac:pages:dev-server",
+    // The appearance watch below is a plain directory watch, which vite's own
+    // watcher close does not own; the container's closeBundle runs on
+    // `vite build` and on `server.close()` alike.
+    closeBundle() {
+      stopWatchingTranslations?.();
+      stopWatchingTranslations = undefined;
+    },
     configureServer(server) {
       // First, so every response — shell, modules, /data, errors — carries
       // the framing policy (ADR-0022), read fresh after a config edit.
@@ -86,10 +96,20 @@ export function devServerPlugin(context: ProjectContext): Plugin {
       );
       server.middlewares.use("/mcp", mcpDevServer(context, bridge));
       // Watched even with no page reading it: the memo must drop on an edit
-      // so the next page to name a key checks it against the new file. Added
-      // ahead of pages/: measured on vite 8.2.2, once a sibling directory is
-      // watched, a root file that does not exist yet is never reported when
-      // it is created.
+      // so the next page to name a key checks it against the new file. Its
+      // appearance cannot come from this watcher: a path that does not exist
+      // yet is registered asynchronously (chokidar watches its parent), and a
+      // creation that lands before that is never reported — so the project
+      // root's directory watch reports it, installed synchronously.
+      stopWatchingTranslations = watchFileAppearance({
+        dir: paths.root,
+        file: TRANSLATIONS_FILE,
+        onChange: () =>
+          context.reloadProjectFiles(
+            server.environments.client,
+            paths.translationsFile,
+          ),
+      });
       server.watcher.add(paths.translationsFile);
       server.watcher.add(paths.pagesDir);
       server.watcher.add(paths.configFile);
