@@ -191,13 +191,20 @@ Root cause, read from vite 8's bundled chokidar: `change` is throttled per path 
 
 **The acknowledgment.** `src/engine/hot-update-plugin.ts` logs `data update <served path>` for every push — the target a loader generates, not the loader source — and `test/lib/write-until-logged.ts` matches it, so `test/e2e-browser/live-data-refresh.spec.ts` writes through `rewriteUntilServerLogs` and rewrites a copy the server never acknowledged. `test/integration/data-update.integration.test.ts` proves the line names the served path: with the plugin's data branch reverted, its new assertion fails with `expected [] to include 'data update data/x.csv'` while its two neighbours pass.
 
-20 first-attempt repeats of `test/e2e-browser/live-data-refresh.spec.ts`, `--retries=0`, one run alone through `devjob`:
+**Demo, run by the agent in the real app** (`bin/biac dev . --port 5181`, `playwright-cli` headless at 1440×900, then 375×812): `/weekly-review` read 355 orders; the Region filter set to West re-read 140 and wrote `?region=West`; copying `test/e2e-browser/fixtures/orders-first-100.parquet` over `data/orders.parquet` made the same figure read 20.0 with the filter chip and chart intact and `window.__mark` unchanged (no reload); emptying the file and filling it 20 ms later — the truncate-then-write save that the change throttle swallows — put it back to 140 the same way. The server logged `data update data/orders.parquet` once per push (2 lines for 3 writes), which is the acknowledgment the spec now waits on. The 375×812 layout is unchanged.
 
-| Run | Repeats | Exit | Wall    | Tests | Failures |
-| --- | ------- | ---- | ------- | ----- | -------- |
-| 1   | 20      | 0    | 9.4 min | 20    | 0        |
+20 first-attempt repeats of `test/e2e-browser/live-data-refresh.spec.ts`, `--retries=0 --workers=1`, one run alone through `devjob`:
 
-Host during the run: 8 logical cores, 1-minute load 15–29 with three other repositories' jobs on the host, `MemAvailable` above 12 GiB. The run is the spec's first-attempt rate on the fixed tree; T9 repeats the protocol for all six specs together with `failOnFlakyTests` on.
+| Run | Repeats | Exit | Wall     | Tests | Failures | Admission                                                   |
+| --- | ------- | ---- | -------- | ----- | -------- | ----------------------------------------------------------- |
+| 1   | 20      | 1    | 36.5 min | 20    | 1        | load 7.80 (8 cores), host stalled on CPU 31% of the wall    |
+| 2   | 5       | 1    | killed   | 5     | 4        | load 8.08, host stalled on CPU 51%; devjob's 4200 s cap hit |
+
+Run 1 is the rate: **19 of 20 first attempts passed**. Its one failure is not the write: `pickWeeklyReviewRegion` reached `await expect(region).toBeEnabled()` (so the page had its data) and then `region.click()` never became actionable — `Test timeout of 230000ms exceeded`, with the failure snapshot showing the page fully rendered (Amount `38 – 44`, Region `Select Region`). Nothing was written yet at that point.
+
+Run 2 was killed by the job's runtime cap and is not a rate: its 4 failures are all the _first_ load, before any write — `expect(toBeEnabled)` on the Region combobox at its 70 s timeout, page stuck on `Loading…`, no console error, no failed request. A diagnostic spec on the same host measured why: `biac dev` booted at 00:51:53 and vite served `duckdb-browser-eh.worker.js` at 00:52:58, 65 s later, so the browser had not yet asked for the worker when the 70 s expectation closed; every repeat failed the same way on a host that stalled on CPU 51% of the wall. The first load of the SPA plus the worker's module graph is a per-server dev-mode transform (`src/web/vite.config.ts` pre-bundles no worker), so a host at 8 runnable tasks per core stretches it past every budget in `playwright.config.ts`.
+
+**What this leaves for T9.** The write path fixed here is no longer the failing step in either run; the two shapes that remain are the dev-mode first-load transform under CPU starvation (Run 2, and the `Loading…` step T1 could not reproduce at idle) and one hung click on a rendered page (Run 1). T9 re-measures with the protocol on this tree and names whichever survives; no timeout in `playwright.config.ts` moves for either.
 
 ## Root-cause ledger
 
