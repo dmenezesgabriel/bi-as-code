@@ -121,7 +121,7 @@ describe("createAgentBridge", () => {
     expect(time.timeouts[0]?.cancelled).toBe(true);
   });
 
-  it("gives a method that runs SQL a longer deadline than an interaction", () => {
+  it("gives a method that waits on the page's own work a longer deadline than an interaction", () => {
     // Arrange
     const { hot, time, bridge } = bridgeFixture();
     registerReady(hot, new FakeClient());
@@ -130,11 +130,48 @@ describe("createAgentBridge", () => {
     void bridge.request("set_filter", {});
     void bridge.request("run_query", {});
     void bridge.request("run_console_query", {});
+    void bridge.request("open_page", { route: "/weekly-review" });
+    void bridge.request("reload_page", {});
 
-    // Assert — a cold DuckDB boots its worker before the first rows answer.
+    // Assert — a cold DuckDB boots its worker before the first rows answer,
+    // and a navigation loads and commits the destination page first.
     expect(time.timeouts.map((timeout) => timeout.ms)).toEqual([
-      2000, 10_000, 10_000,
+      2000, 10_000, 10_000, 10_000, 10_000,
     ]);
+  });
+
+  it("still fails a method that asks the page nothing at the interaction deadline", async () => {
+    // Arrange — a page that never answers.
+    const { hot, time, bridge } = bridgeFixture();
+    const client = new FakeClient();
+    registerReady(hot, client);
+
+    // Act
+    const pending = bridge.request("list_filters", {});
+    expect(time.timeouts[0]?.ms).toBe(2000);
+    time.timeouts[0]!.run();
+
+    // Assert
+    await expect(pending).rejects.toMatchObject({ code: "timeout" });
+  });
+
+  it("lets a navigation keep working past the interaction deadline up to the work budget", async () => {
+    // Arrange — a page that never answers.
+    const { hot, time, bridge } = bridgeFixture();
+    const client = new FakeClient();
+    registerReady(hot, client);
+
+    // Act
+    const pending = bridge.request("open_page", { route: "/weekly-review" });
+    expect(time.timeouts[0]?.ms).toBe(10_000);
+    time.timeouts[0]!.run();
+
+    // Assert — the work budget is the whole answer, not a later deadline.
+    await expect(pending).rejects.toMatchObject({
+      code: "timeout",
+      message: expect.stringContaining("within 10000 ms"),
+    });
+    expect(time.timeouts).toHaveLength(1);
   });
 
   it("honours an explicit deadline over every method's own", () => {
