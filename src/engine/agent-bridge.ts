@@ -54,27 +54,23 @@ interface PendingRequest {
   readonly cancelTimeout: () => void;
 }
 
-const DEFAULT_TIMEOUT_MS = 2000;
-
 /**
- * The deadline for a method whose answer waits on the project's own work — the
- * DuckDB engine booting its worker, or a navigation loading and committing the
- * destination page. The interaction deadline would cut that work short, which
- * is not a hang; every other method keeps it.
+ * The deadline for every page-control call.
+ *
+ * A handler's answer leaves the page only after the page's main thread runs
+ * it, so the bridge cannot tell a page that is working from one that is hung
+ * by looking at the method: `set_filter` is synchronous, and it still answers
+ * seconds late while the thread renders the twelve charts the previous filter
+ * change started. Measured 2026-12-29 on 20 first attempts of
+ * `test/e2e-browser/mcp-page-control.spec.ts`, 23 of 40 failed at the 2,000 ms
+ * interaction deadline while answers arrived 3+ s after the send. A page that
+ * is gone fails immediately (`no-open-page`), so this deadline only bounds a
+ * page that is connected but frozen. See ADR-0063.
  */
-const WORK_WAITING_METHODS: ReadonlySet<string> = new Set([
-  "run_query",
-  "run_console_query",
-  "open_page",
-  "reload_page",
-]);
-const WORK_TIMEOUT_MS = 10_000;
+const PAGE_CONTROL_TIMEOUT_MS = 10_000;
 
-function deadlineFor(method: string, overrideMs: number | undefined): number {
-  if (overrideMs !== undefined) return overrideMs;
-  return WORK_WAITING_METHODS.has(method)
-    ? WORK_TIMEOUT_MS
-    : DEFAULT_TIMEOUT_MS;
+function deadlineFor(overrideMs: number | undefined): number {
+  return overrideMs ?? PAGE_CONTROL_TIMEOUT_MS;
 }
 
 function defaultScheduleTimeout(run: () => void, ms: number): () => void {
@@ -156,7 +152,7 @@ export function createAgentBridge(
           return;
         }
         const id = createId();
-        const deadlineMs = deadlineFor(method, timeoutMs);
+        const deadlineMs = deadlineFor(timeoutMs);
         const cancelTimeout = scheduleTimeout(
           () =>
             rejectPending(

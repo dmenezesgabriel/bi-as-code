@@ -121,7 +121,7 @@ describe("createAgentBridge", () => {
     expect(time.timeouts[0]?.cancelled).toBe(true);
   });
 
-  it("gives a method that waits on the page's own work a longer deadline than an interaction", () => {
+  it("gives every page-control method the same deadline", () => {
     // Arrange
     const { hot, time, bridge } = bridgeFixture();
     registerReady(hot, new FakeClient());
@@ -133,14 +133,16 @@ describe("createAgentBridge", () => {
     void bridge.request("open_page", { route: "/weekly-review" });
     void bridge.request("reload_page", {});
 
-    // Assert — a cold DuckDB boots its worker before the first rows answer,
-    // and a navigation loads and commits the destination page first.
+    // Assert — every handler's answer leaves the page only after its main
+    // thread runs it: a cold DuckDB, a route commit, or a filter change that
+    // re-queries a dozen charts all hold that thread, and the bridge cannot
+    // tell them apart from a hung page.
     expect(time.timeouts.map((timeout) => timeout.ms)).toEqual([
-      2000, 10_000, 10_000, 10_000, 10_000,
+      10_000, 10_000, 10_000, 10_000, 10_000,
     ]);
   });
 
-  it("still fails a method that asks the page nothing at the interaction deadline", async () => {
+  it("still fails a page that never answers at the work deadline", async () => {
     // Arrange — a page that never answers.
     const { hot, time, bridge } = bridgeFixture();
     const client = new FakeClient();
@@ -148,7 +150,7 @@ describe("createAgentBridge", () => {
 
     // Act
     const pending = bridge.request("list_filters", {});
-    expect(time.timeouts[0]?.ms).toBe(2000);
+    expect(time.timeouts[0]?.ms).toBe(10_000);
     time.timeouts[0]!.run();
 
     // Assert
@@ -192,7 +194,7 @@ describe("createAgentBridge", () => {
     expect(time.timeouts[0]?.ms).toBe(50);
   });
 
-  it("keeps the interaction floor for any method it does not know", () => {
+  it("keeps the work deadline for any method it does not know", () => {
     fc.assert(
       fc.property(fc.string(), (method) => {
         // Arrange
@@ -203,7 +205,7 @@ describe("createAgentBridge", () => {
         void bridge.request(method, {});
 
         // Assert
-        return time.timeouts[0]?.ms === 2000;
+        return time.timeouts[0]?.ms === 10_000;
       }),
       { numRuns: 30 },
     );
@@ -263,13 +265,13 @@ describe("createAgentBridge", () => {
     expect(time.timeouts[0]?.cancelled).toBe(true);
   });
 
-  it("times out after the interaction deadline with a structured timeout error naming the dev URL", async () => {
+  it("times out after the work deadline with a structured timeout error naming the dev URL", async () => {
     const { hot, time, bridge } = bridgeFixture();
     const client = new FakeClient();
     registerReady(hot, client);
 
     const pending = bridge.request("set_filter", {});
-    expect(time.timeouts[0]?.ms).toBe(2000);
+    expect(time.timeouts[0]?.ms).toBe(10_000);
     time.timeouts[0]!.run();
 
     await expect(pending).rejects.toMatchObject({

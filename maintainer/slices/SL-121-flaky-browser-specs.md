@@ -332,6 +332,26 @@ Three cold runs of `docs-widgets.spec.ts` (`-g "histogram on its page paints dis
 
 **Re-measured cold** (`src/web/node_modules/.vite` deleted before each run): 4 of 4 passed at 1.8 min, 1.4 min and 56.5 s.
 
+## Measurement — task 9c (2026-12-29)
+
+The question this task had to answer before changing a deadline: when the 2000 ms deadline fired, had the page's handler started? A scratch spec busies the page's main thread for 2.5 s from its own task queue — the state a filter change leaves behind while twelve charts re-query — sends `set_filter` over the dev MCP bridge, and the page records the moment it dequeues the request, so both timestamps come from the same clock.
+
+| Deadline in the bridge | Handler reached the page | Result                                                       |
+| ---------------------- | ------------------------ | ------------------------------------------------------------ |
+| 2000 ms                | 2447 ms, 2454 ms         | failed at 2015 ms, 2013 ms — "did not answer within 2000 ms" |
+| 10 000 ms              | 2448 ms, 2453 ms         | answered at 2741 ms, 2678 ms; the filter applied             |
+
+**What it says.** The handler had not started when the deadline fired; it started 447 and 454 ms later, and the same call did its work once the deadline allowed the page to reach it. `setFilter`, `clearFilter`, `resetFilters` and `listFilters` are synchronous (`src/web/src/features/agent/page-control-handlers.ts`), so a late answer can only mean the main thread had not reached them yet. The rule ADR-0063 already states for `run_query` and `open_page` — the answer waits on the page's own work, so the work budget applies — covers every page-control method; the decision and its amendment are in [ADR-0063](../adr/0063-a-page-control-method-that-waits-on-the-pages-work-gets-the-work-deadline.md).
+
+Twenty first attempts of `mcp-page-control.spec.ts` (`--repeat-each=20 --retries=0 --workers=2`), before and after:
+
+| Run                      | Passed | Failed | Filter-control timeouts | Remaining class                                                                                                                        |
+| ------------------------ | ------ | ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| before, task 7 (2000 ms) | 15     | 25     | 23                      | a synchronous filter call cut off behind the page's own rendering                                                                      |
+| after (10 000 ms)        | 28     | 12     | 0                       | every failure is `open_page` at the 10 s deadline: the destination route's module load, the dev-mode transform class named for task 9d |
+
+The after run spanned a load spike — attempts ran from 20 s to 3 min, and its failures cluster in the middle of the batch — so its 28 of 40 is a floor, not a rate; the filter-control column is the one this task changed, and it is zero.
+
 ## Root-cause ledger
 
 One row per spec, filled by measurement: the symptom from the baseline run, the first place the run goes wrong, and the fix. A raised timeout, an added retry, a skip or an excluded file is not a fix.
@@ -372,7 +392,7 @@ Not applicable — this is test and build configuration; no dev MCP or WebMCP to
 - [x] T9 — After-measurement recorded for all six specs and the flake proof reproduced (scratch spec: 1 flaky, exit 1), but `failOnFlakyTests: true` on CI (run 52503877802) turned the gate red: it surfaced `test/e2e-browser/docs-widgets.spec.ts:235` failing all three first attempts in shard 4 (70 s wait) and passing each retry in 5.3 s — the dev-mode cold transform class. Split below by decision of 2026-12-29: SL-121 is the slice that fixes that class.
 - [x] T9a — Reproduce and attribute: cold `biac dev` advertises its URL with no dependency optimized, the browser's first request then pays the scan and bundle (48 s of a 65.6 s first paint, against 1.1 s warm).
 - [x] T9b — Fix the dev server's readiness and the seventh spec's snapshot: the URL now follows the optimizer's first committed batch (`src/engine/dev-dependency-warmup.ts`, `optimizeDeps.holdUntilCrawlEnd: false`), and `docs-widgets.spec.ts` waits for the chart set to settle instead of snapshotting it. Cold probe: 111 dependencies committed before the URL. `docs-widgets.spec.ts:235`: 12 of 12 passed over 3 cold runs and 3 warm ones.
-- [ ] T9c — The page-control deadline: every handler's answer leaves the page after its main thread runs it, so the 2000 ms interaction deadline cut off synchronous filter calls on a page rendering twelve charts; one 10 s deadline for every method, ADR-0063 amended, 20 first-attempt repeats before and after.
+- [x] T9c — The page-control deadline: a 2.5 s busy main thread put the handler's start at 2447/2454 ms — 447 and 454 ms after the old deadline fired — and the same call answered under the 10 s one. One deadline for every method, ADR-0063 amended; 20 first attempts after: 0 filter-control timeouts (23 before), 12 `open_page` failures left in the dev-mode transform class.
 - [ ] T9d — Re-measure the protocol on the fixed tree: the six specs at 20 first attempts each, one run per spec alone, plus `docs-widgets.spec.ts`.
 - [ ] T9e — Flip `failOnFlakyTests: true`, prove exit 1 on a flaky scratch spec, run the gate, green CI, and close the slice.
 
