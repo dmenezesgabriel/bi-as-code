@@ -72,14 +72,20 @@ wait_for_host() {
 }
 
 wait_for_host
-# One vitest process over every project shares a single capped worker pool, and
-# it carries the coverage floor: a second run with --coverage would pay the whole
-# suite again for numbers this one already has. The floor is
-# `vitest.config.ts`'s `coverage.thresholds`, compared by vitest itself, so a
-# drop exits non-zero here and the gate stops before the browser tier.
-# `text-summary` prints the four numbers on a pass; `test:coverage` is the
-# manual full-`text` run that names the file behind one.
-step "vitest (unit, web-unit, integration, e2e)" pnpm -s exec vitest run --coverage
+# The published tarball's budget runs before the full vitest run, not inside
+# it: the file packs the CLI, and inside the full run a budget overrun surfaced
+# only after every other test had finished. It needs no DuckDB extension
+# binaries, so it does not wait for the fetch above. Its project is
+# `package-manifest` in `vitest.config.ts`, which the full run below excludes.
+step "package manifest budget" pnpm -s exec vitest run --project package-manifest
+# One vitest process over every project but package-manifest shares a single
+# capped worker pool, and it carries the coverage floor: a second run with
+# --coverage would pay the whole suite again for numbers this one already has.
+# The floor is `vitest.config.ts`'s `coverage.thresholds`, compared by vitest
+# itself, so a drop exits non-zero here and the gate stops before the browser
+# tier. `text-summary` prints the four numbers on a pass; `test:coverage` is
+# the manual full-`text` run that names the file behind one.
+step "vitest (unit, web-unit, integration, e2e)" pnpm -s exec vitest run --coverage --project '!package-manifest'
 step cucumber pnpm -s test:cucumber
 if [[ ${BIAC_GATE_SKIP_BROWSER:-} == 1 ]]; then
   exit 0

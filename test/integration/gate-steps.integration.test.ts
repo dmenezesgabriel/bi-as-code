@@ -87,4 +87,20 @@ describe("scripts/gate.sh steps", () => {
     ).toEqual([]);
     expect(pnpm.calls()).toContain("-s test:cucumber");
   });
+
+  it("runs the package manifest budget before the full vitest run", () => {
+    pnpm = new RecordingPnpm();
+
+    const status = pnpm.runGate({ BIAC_GATE_SKIP_BROWSER: "1" });
+
+    expect(status).toBe(0);
+    const budget = pnpm
+      .calls()
+      .indexOf("-s exec vitest run --project package-manifest");
+    const fullRun = pnpm
+      .calls()
+      .indexOf("-s exec vitest run --coverage --project !package-manifest");
+    expect(budget).toBeGreaterThanOrEqual(0);
+    expect(fullRun).toBeGreaterThan(budget);
+  });
 });

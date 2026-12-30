@@ -39,6 +39,15 @@ const WEB_UNIT_DOM_TESTS = [
   "src/web/src/features/widgets/table/save-csv.unit.test.ts",
 ];
 
+// The published tarball's file list and size budget. The file packs the CLI,
+// so it runs in a project of its own: scripts/gate.sh runs that project before
+// the full vitest run, and the full run leaves it out with
+// `--project '!package-manifest'`, so a budget overrun stops the gate early and
+// the file still runs once per gate.
+const PACKAGE_MANIFEST_TESTS = [
+  "test/integration/package-manifest.integration.test.ts",
+];
+
 export default defineConfig({
   test: {
     // A passing run prints its summary and nothing else: `minimal` prints a
@@ -132,6 +141,17 @@ export default defineConfig({
             "test/integration/**/*.integration.test.ts",
             "src/web/src/**/*.integration.test.ts",
           ],
+          exclude: [...PACKAGE_MANIFEST_TESTS, "node_modules/**"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          // Packs the CLI and checks the tarball's files and size budget. Its
+          // own project so the gate can run it before the full vitest run.
+          name: "package-manifest",
+          environment: "node",
+          include: PACKAGE_MANIFEST_TESTS,
         },
       },
       {
