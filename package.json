@@ -60,7 +60,7 @@
     "test": "vitest",
     "test:unit": "vitest --project unit",
     "test:web-unit": "vitest --project web-unit --project web-unit-node",
-    "test:integration": "vitest --project integration",
+    "test:integration": "vitest --project integration --project package-manifest",
     "test:e2e": "vitest --project e2e",
     "test:e2e:setup": "npx playwright install --with-deps && npx playwright --version",
     "test:e2e-browser": "bash scripts/run-capped.sh e2e-browser playwright test --pass-with-no-tests",
