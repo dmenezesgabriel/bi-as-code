@@ -73,12 +73,6 @@ jobs:
     env:
       BIAC_RUNTIME_MAX: 18m
       SHARD: ${{ matrix.shard }}
-      # Playwright shards contiguous test-file groups by test count, not
-      # duration: equal weights measured 1189/791/798/306 s of test work per
-      # shard on 2026-12-31. These weights are the 637 tests' split across the
-      # four shards so the file ranges carry about the same measured work;
-      # re-measure when a spec moves. The required check names stay `(n/4)`.
-      PWTEST_SHARD_WEIGHTS: "163:156:120:198"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
