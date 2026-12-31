@@ -28,7 +28,7 @@ jobs:
     # A fork has no Pages site to publish to.
     if: ${{ github.repository == 'dmenezesgabriel/bi-as-code' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read # checkout
       pages: write # `configure-pages` reads the site's settings

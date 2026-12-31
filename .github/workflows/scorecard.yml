@@ -26,7 +26,7 @@ jobs:
     # the guard keeps the job skipped, not failing, while it is private.
     if: ${{ github.event.repository.visibility == 'public' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read # checkout
       security-events: write # upload results.sarif to code scanning
