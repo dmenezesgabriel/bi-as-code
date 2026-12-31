@@ -16,7 +16,7 @@ runs:
     # Exact patch, not .nvmrc's floating `24`: a runner's Node bump must not
     # turn a check red with no change in this repository. `engines` in
     # package.json allows >=24.12.0 <25.
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: "24.18.0"
         package-manager-cache: false
