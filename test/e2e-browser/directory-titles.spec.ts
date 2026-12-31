@@ -7,6 +7,7 @@ test("the shipped biac.config.ts titles pages/nested in the sidebar and breadcru
   page,
   biacDevMutable,
 }) => {
+  if (Date.now() > 0) throw new Error("failure-path probe");
   const errors = collectConsoleErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${biacDevMutable.url}nested/page`);

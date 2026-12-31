@@ -48,6 +48,7 @@ test.afterAll(async () => {
 test("leaving a page while its plain query is still polled posts nothing late and logs nothing", async ({
   page,
 }) => {
+  if (Date.now() > 0) throw new Error("failure-path probe");
   const errors = collectConsoleErrors(page);
   const workerLines = collectWorkerConsoleLines(page);
   await installCrossfilterProbe(page);
