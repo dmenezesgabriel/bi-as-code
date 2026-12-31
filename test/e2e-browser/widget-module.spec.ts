@@ -10,7 +10,6 @@ const CORS_REFUSAL = "has been blocked by CORS policy";
 test("a listed host imports and mounts the exported widget module; an unlisted host's import is refused", async ({
   page,
 }) => {
-  if (Date.now() > 0) throw new Error("failure-path probe");
   const listed = await serveHostPage(WIDGET_HOST_PAGE);
   const unlisted = await serveHostPage(WIDGET_HOST_PAGE);
   const projectDir = builtShippedProject("biac-widget-module-", [

@@ -47,7 +47,6 @@ test("the line chart page draws every reference example, static and from data", 
   page,
   biacDev,
 }) => {
-  if (Date.now() > 0) throw new Error("failure-path probe");
   const errors = collectConsoleErrors(page);
   await page.goto(`${biacDev.url}components/line-chart`);
 
