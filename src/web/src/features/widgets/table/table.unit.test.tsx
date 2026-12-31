@@ -480,7 +480,7 @@ describe("Table with a pivot", () => {
     renderPivot();
 
     fireEvent.click(await screen.findByRole("button", { name: "Columns" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "South" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "South" }));
 
     expect(headers()).toEqual(["Week", "North", "West"]);
     expect(

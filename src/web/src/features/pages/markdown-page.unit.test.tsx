@@ -14,17 +14,19 @@ import type { Row } from "../data/types";
 import { DuckDbProvider } from "../data/runtime";
 import { usePageFilters } from "../filters/page-filters-context";
 import { usePageFilter } from "../filters/use-page-filter";
+import { loadChartFeatures } from "../widgets/charts/chart-registration";
 import { loadChartFamily } from "./chart-family-loader";
 import { MarkdownPage } from "./markdown-page";
 import { compiledPage } from "./page-module.fixture";
 import { useQueryResults } from "./query-registry";
 import type { CompiledPageModule } from "./types";
 
-// The chart widgets the component map binds are lazy (`lazyChart`): echarts and
-// every option builder arrive through one dynamic import, measured at 8.9 s on
-// a loaded host. Paying that load with the file keeps it out of a test's 5 s
-// budget, where a slow import (not the binding) would fail the assertion.
-await loadChartFamily();
+// The chart widgets the component map binds are lazy (`lazyChart`): echarts,
+// every option builder and the SVG renderer arrive through dynamic imports,
+// measured at 8.9 s on a loaded host. Paying those loads with the file keeps
+// them out of a test's 5 s budget, where a slow import (not the binding) would
+// fail the assertion.
+await Promise.all([loadChartFamily(), loadChartFeatures(["svg"])]);
 
 function renderPage(
   page: CompiledPageModule,
@@ -524,12 +526,10 @@ describe("MarkdownPage", () => {
         );
       });
 
-      await waitFor(
-        () =>
-          expect(
-            document.querySelectorAll("[data-echarts-ready]"),
-          ).toHaveLength(3),
-        { timeout: 15000 },
+      await waitFor(() =>
+        expect(document.querySelectorAll("[data-echarts-ready]")).toHaveLength(
+          3,
+        ),
       );
     } finally {
       delete document.documentElement.dataset.printing;

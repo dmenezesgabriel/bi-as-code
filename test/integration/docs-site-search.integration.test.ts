@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadProjectTranslations } from "@/engine/resolve-translations.js";
 import { projectSearchDocuments } from "@/engine/search-module.js";
 import type { PageSearchDocument, SearchDocumentSets } from "@/engine/types.js";
@@ -22,18 +22,15 @@ const PAGE_INDEX_MODULE = fileURLToPath(
   new URL("../../src/web/src/features/search/page-index.ts", import.meta.url),
 );
 
-let sets: SearchDocumentSets;
-let buildPageIndex: (
-  documents: readonly PageSearchDocument[],
-) => BrowserPageIndex;
-
-beforeAll(async () => {
-  ({ buildPageIndex } = await import(PAGE_INDEX_MODULE));
-  sets = projectSearchDocuments(
-    DOCS_ROOT,
-    await loadProjectTranslations(DOCS_ROOT),
-  );
-});
+const { buildPageIndex } = (await import(PAGE_INDEX_MODULE)) as {
+  readonly buildPageIndex: (
+    documents: readonly PageSearchDocument[],
+  ) => BrowserPageIndex;
+};
+const sets: SearchDocumentSets = projectSearchDocuments(
+  DOCS_ROOT,
+  await loadProjectTranslations(DOCS_ROOT),
+);
 
 /** The routes `query` finds in `language`, best match first. */
 function routesFor(query: string, language: string): string[] {
