@@ -6,7 +6,8 @@
 # and anything a step leaves behind — lives in one capped scope. Before
 # each test tier that loads the host, scripts/wait-for-host.sh holds the
 # gate back while the 1 min load exceeds the core count — unless the gate
-# already runs as a devjob, whose admission gate applies the same rule.
+# already runs under devjob (DEVJOB_UNIT is set), whose admission gate
+# applies the same rule.
 # BIAC_GATE_SKIP_BROWSER=1 leaves the browser tier out, for a CI job that
 # runs it separately and sharded.
 set -euo pipefail

@@ -28,6 +28,14 @@ class RecordingPnpm {
     writeFileSync(join(this.directory, "loadavg"), "0.10 0.10 0.10 1/1 1\n");
   }
 
+  /** Makes the fake loadavg read as busier than any core count. */
+  busyLoad(): void {
+    writeFileSync(
+      join(this.directory, "loadavg"),
+      "999.00 999.00 999.00 1/1 1\n",
+    );
+  }
+
   /** Runs scripts/gate.sh with the stub first on PATH and a calm host. */
   runGate(extraEnv: NodeJS.ProcessEnv): number | null {
     return spawnSync(
@@ -86,6 +94,20 @@ describe("scripts/gate.sh steps", () => {
       pnpm.calls().filter((call) => call.startsWith("-s test:e2e-browser")),
     ).toEqual([]);
     expect(pnpm.calls()).toContain("-s test:cucumber");
+  });
+
+  it("skips the host wait when running under devjob", () => {
+    pnpm = new RecordingPnpm();
+    pnpm.busyLoad();
+
+    const status = pnpm.runGate({
+      BIAC_GATE_SKIP_BROWSER: "1",
+      DEVJOB_UNIT: "devjob-probe-1",
+      BIAC_GATE_MAX_WAIT_SECONDS: "0",
+      BIAC_GATE_POLL_SECONDS: "0.1",
+    });
+
+    expect(status).toBe(0);
   });
 
   it("runs the package manifest budget before the full vitest run", () => {
