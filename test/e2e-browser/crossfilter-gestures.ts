@@ -76,9 +76,35 @@ async function abandonSliderDrag(
   const from = { x: maximum.x + maximum.width / 2, y };
   const to = { x: track.start + (track.end - track.start) * fraction, y };
   await drag(page, from, to, 12, 0);
-  await page.locator('nav a[href="/weekly-review/"]').click();
+  await leaveWhenQueryOpen(page);
+  await expect(
+    page.getByRole("heading", { name: "Cross-filter at scale" }),
+  ).toHaveCount(0);
   await page.goBack();
   await expect(chartHosts(page).locator("canvas")).toHaveCount(CHARTS.length);
+  await waitForSettled(page);
+}
+
+/**
+ * Clicks the Weekly review link in the same page task that sees a query
+ * open: a wait in Node can return while the worker finishes that query
+ * before the click lands, leaving nothing in flight to abandon.
+ */
+async function leaveWhenQueryOpen(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const probe = window as unknown as { __xfOpenCount(): number };
+      if (probe.__xfOpenCount() === 0) return false;
+      const link = document.querySelector<HTMLElement>(
+        'nav a[href="/weekly-review/"]',
+      );
+      if (!link) return false;
+      link.click();
+      return true;
+    },
+    undefined,
+    { timeout: 30_000 },
+  );
 }
 
 /**

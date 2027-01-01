@@ -55,6 +55,8 @@ interface ProbeWindow {
   __xfHold: { label: string; ms: number } | null;
   /** How many armed late answers have been posted — a guard against a vacuous spec. */
   __xfHeld: number;
+  /** Connections with a query still open, using the same lifetime as `isQuiet`. */
+  __xfOpenCount(): number;
 }
 
 /**
@@ -90,6 +92,26 @@ export async function installCrossfilterProbe(page: Page): Promise<void> {
     probe.__xfAnswers = [];
     probe.__xfHold = null;
     probe.__xfHeld = 0;
+    probe.__xfOpenCount = () => {
+      const streamEnds = new Set(probe.__xfStreamEnds);
+      const opening = ["CREATE_PREPARED", "START_PENDING_QUERY"];
+      // Pooled connections serve several queries in a row without closing, so
+      // a connection is busy from an opening request until the worker answers
+      // its last fetch with the stream's end; an abandoned query ends at its
+      // discard. The pool hands each concurrent client its own connection, so
+      // open is a set, not one flag for the page.
+      const open = new Set<unknown>();
+      for (const request of probe.__xfRequests) {
+        const connection = connectionOfData(request.data);
+        if (opening.includes(request.type)) open.add(connection);
+        else if (
+          request.type === "DISCONNECT" ||
+          streamEnds.has(request.messageId)
+        )
+          open.delete(connection);
+      }
+      return open.size;
+    };
     const replaceState = history.replaceState.bind(history);
     history.replaceState = (...args) => {
       probe.__xfPublishes.push(performance.now());
@@ -261,23 +283,7 @@ export function readProbe(page: Page): Promise<{
  */
 function isQuiet(quiet: number): boolean {
   const probe = window as unknown as ProbeWindow;
-  const streamEnds = new Set(probe.__xfStreamEnds);
-  const opening = ["CREATE_PREPARED", "START_PENDING_QUERY"];
-  // Pooled connections serve several queries in a row without closing, so a
-  // connection is busy from an opening request until the worker answers its
-  // last fetch with the stream's end; an abandoned query ends at its discard.
-  // The pool hands each concurrent client its own connection, so open is a
-  // set: the first chart to finish must not read as the page having settled
-  // while another chart's worker is still computing.
-  const open = new Set<unknown>();
-  for (const r of probe.__xfRequests) {
-    const data = r.data;
-    const connection = Array.isArray(data) ? data[0] : data;
-    if (opening.includes(r.type)) open.add(connection);
-    else if (r.type === "DISCONNECT" || streamEnds.has(r.messageId))
-      open.delete(connection);
-  }
-  if (open.size > 0) return false;
+  if (probe.__xfOpenCount() > 0) return false;
   const last = Math.max(
     0,
     ...probe.__xfRequests.map((r) => r.t),
