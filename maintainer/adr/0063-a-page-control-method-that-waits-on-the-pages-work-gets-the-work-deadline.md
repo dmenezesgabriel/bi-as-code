@@ -68,7 +68,7 @@ The handler had not started when the interaction deadline fired — it started 4
 - `src/engine/agent-bridge.ts` has one deadline: `PAGE_CONTROL_TIMEOUT_MS` (10 s) for every page-control method; `WORK_WAITING_METHODS` and `DEFAULT_TIMEOUT_MS` are deleted. The `timeoutMs` option still overrides it.
 - The option this ADR rejected — "raise `DEFAULT_TIMEOUT_MS` to 10 s for every method" — is the accepted one now, because its stated cost did not apply: the shorter deadline never distinguished a class of method, it only cut off a page that had not dequeued the call yet. A page that is gone fails immediately with `no-open-page` (`rejectClient` in `src/engine/agent-bridge.ts`), so the only state 10 s bounds is a connected page whose main thread is frozen.
 - `src/engine/agent-bridge.unit.test.ts` asserts one 10,000 ms deadline for `set_filter`, `run_query`, `run_console_query`, `open_page`, `reload_page` and any unknown method, that a page that never answers still fails at 10,000 ms with the budget in the message, and that an explicit `timeoutMs` still wins.
-- The e2e proof is `test/e2e-browser/mcp-page-control.spec.ts` at 20 first attempts before and after; the numbers are recorded in `maintainer/slices/SL-121-flaky-browser-specs.md`.
+- The e2e proof is `test/e2e-browser/mcp-page-control.spec.ts`, run at 20 first attempts before and after the deadline change.
 
 ### Consequences
 
