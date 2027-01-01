@@ -310,8 +310,7 @@ test("the calendar's dark ramp keeps a data cell off the surface", async ({
 }) => {
   const errors = collectConsoleErrors(page);
   await page.goto(`${biacDevMutable.url}regional-orders`);
-  await page.getByRole("button", { name: "Switch to dark mode" }).click();
-  await expect(page.locator('[data-echarts-theme="dark"]')).toHaveCount(3);
+  await toggleTheme(page, "dark", 3);
 
   const option = await optionAt(page, 2);
   const [low, high] = option.visualMap?.[0]?.inRange?.color ?? [];
@@ -328,13 +327,17 @@ test("the calendar's dark ramp keeps a data cell off the surface", async ({
   expect(errors).toEqual([]);
 });
 
-/** Click the chrome toggle and wait for every host to re-theme. */
-async function toggleTheme(page: Page, target: "dark" | "light") {
+/** Click the chrome toggle and wait for every host to re-theme and repaint. */
+async function toggleTheme(
+  page: Page,
+  target: "dark" | "light",
+  chartCount = WEEKLY_REVIEW_CHART_COUNT,
+) {
   await page.getByRole("button", { name: `Switch to ${target} mode` }).click();
   await expect(page.locator(`[data-echarts-theme="${target}"]`)).toHaveCount(
-    WEEKLY_REVIEW_CHART_COUNT,
+    chartCount,
   );
-  await expect(readyCharts(page)).toHaveCount(WEEKLY_REVIEW_CHART_COUNT);
+  await expect(readyCharts(page)).toHaveCount(chartCount);
 }
 
 test("a tooltip shown at 1280 px never widens the page at 375 px", async ({

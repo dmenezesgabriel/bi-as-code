@@ -6,7 +6,8 @@
 # and anything a step leaves behind — lives in one capped scope. Before
 # each test tier that loads the host, scripts/wait-for-host.sh holds the
 # gate back while the 1 min load exceeds the core count — unless the gate
-# already runs as a devjob, whose admission gate applies the same rule.
+# already runs under devjob (DEVJOB_UNIT is set), whose admission gate
+# applies the same rule.
 # BIAC_GATE_SKIP_BROWSER=1 leaves the browser tier out, for a CI job that
 # runs it separately and sharded.
 set -euo pipefail
@@ -72,14 +73,20 @@ wait_for_host() {
 }
 
 wait_for_host
-# One vitest process over every project shares a single capped worker pool, and
-# it carries the coverage floor: a second run with --coverage would pay the whole
-# suite again for numbers this one already has. The floor is
-# `vitest.config.ts`'s `coverage.thresholds`, compared by vitest itself, so a
-# drop exits non-zero here and the gate stops before the browser tier.
-# `text-summary` prints the four numbers on a pass; `test:coverage` is the
-# manual full-`text` run that names the file behind one.
-step "vitest (unit, web-unit, integration, e2e)" pnpm -s exec vitest run --coverage
+# The published tarball's budget runs before the full vitest run, not inside
+# it: the file packs the CLI, and inside the full run a budget overrun surfaced
+# only after every other test had finished. It needs no DuckDB extension
+# binaries, so it does not wait for the fetch above. Its project is
+# `package-manifest` in `vitest.config.ts`, which the full run below excludes.
+step "package manifest budget" pnpm -s exec vitest run --project package-manifest
+# One vitest process over every project but package-manifest shares a single
+# capped worker pool, and it carries the coverage floor: a second run with
+# --coverage would pay the whole suite again for numbers this one already has.
+# The floor is `vitest.config.ts`'s `coverage.thresholds`, compared by vitest
+# itself, so a drop exits non-zero here and the gate stops before the browser
+# tier. `text-summary` prints the four numbers on a pass; `test:coverage` is
+# the manual full-`text` run that names the file behind one.
+step "vitest (unit, web-unit, integration, e2e)" pnpm -s exec vitest run --coverage --project '!package-manifest'
 step cucumber pnpm -s test:cucumber
 if [[ ${BIAC_GATE_SKIP_BROWSER:-} == 1 ]]; then
   exit 0

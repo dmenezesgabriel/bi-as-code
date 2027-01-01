@@ -44,7 +44,7 @@ jobs:
   security:
     permissions:
       contents: read
-    uses: dmenezesgabriel/reusable-actions/.github/workflows/security-repo.yml@e7848639730b48aae6d1cd2eb0b642aa8a2eee95 # v0.1.2
+    uses: dmenezesgabriel/reusable-actions/.github/workflows/security-repo.yml@118ddf90db1f678a17760a272999e3d93cadea61 # v0.3.0
     with:
       # The one lockfile that decides what is installed, named outright so the
       # scan never walks `node_modules/` or a stray fixture.
@@ -68,7 +68,7 @@ jobs:
   pnpm-signatures:
     name: pnpm-signatures
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: read
     env:
@@ -135,7 +135,7 @@ jobs:
     # workflows for github/codeql-action.
     if: ${{ github.event.repository.visibility == 'public' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
       security-events: write # upload the analysis to code scanning
@@ -151,11 +151,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: none
 
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}

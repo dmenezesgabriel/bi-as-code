@@ -36,12 +36,13 @@ jobs:
     name: gate
     runs-on: ubuntu-24.04
     # Above BIAC_RUNTIME_MAX, so the gate's own cap fires first and prints which
-    # step it was in. The static checks, vitest and cucumber took 11 minutes.
-    timeout-minutes: 30
+    # step it was in. Measured 20 runs: max 524 s; the static checks, vitest and
+    # cucumber once took 11 minutes.
+    timeout-minutes: 15
     permissions:
       contents: read
     env:
-      BIAC_RUNTIME_MAX: 25m
+      BIAC_RUNTIME_MAX: 13m
       BIAC_GATE_SKIP_BROWSER: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,7 +63,7 @@ jobs:
   e2e-browser:
     name: e2e-browser (${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 20
     permissions:
       contents: read
     strategy:
@@ -70,7 +71,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     env:
-      BIAC_RUNTIME_MAX: 55m
+      BIAC_RUNTIME_MAX: 18m
       SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,11 +87,11 @@ jobs:
   install:
     name: install
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
       contents: read
     env:
-      BIAC_RUNTIME_MAX: 25m
+      BIAC_RUNTIME_MAX: 8m
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,18 +104,18 @@ jobs:
 
   # The storybook sweep is two tests that each visit every story or docs page
   # in one browser, so sharding cannot split them and one shard would carry
-  # them alone: a measured attempt took 13 to 29 minutes. Own job, own cap,
-  # sized for the first attempt and both retries, so a failure's message
+  # them alone: a measured attempt took 13 to 29 minutes. Measured 20 runs:
+  # max 572 s. Own job, own cap, below the job timeout so a failure's message
   # prints before the cap fires. The sweep runs against a stamped static build
   # (ADR-0006), not the dev server: the build is part of the job's wall time.
   storybook:
     name: storybook
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 45
     permissions:
       contents: read
     env:
-      BIAC_RUNTIME_MAX: 90m
+      BIAC_RUNTIME_MAX: 40m
       BIAC_STORYBOOK_STATIC: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

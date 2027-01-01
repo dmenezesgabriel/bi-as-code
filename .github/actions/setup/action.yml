@@ -16,7 +16,7 @@ runs:
     # Exact patch, not .nvmrc's floating `24`: a runner's Node bump must not
     # turn a check red with no change in this repository. `engines` in
     # package.json allows >=24.12.0 <25.
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: "24.18.0"
         package-manager-cache: false
@@ -26,6 +26,21 @@ runs:
     - name: Enable the pinned pnpm
       shell: bash
       run: corepack enable
+
+    # The runner image has no pnpm, so setup-node's built-in cache lookup
+    # cannot run before Corepack enables it. Cache the store path pnpm reports
+    # instead; the lockfile hash changes the key on any dependency change.
+    - name: Locate the pnpm store
+      id: pnpm-store
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache the pnpm store
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-store-${{ runner.os }}-
 
     - name: Install the locked dependencies
       shell: bash
@@ -38,6 +53,22 @@ runs:
     - name: Fetch the pinned DuckDB extensions
       shell: bash
       run: node scripts/fetch-duckdb-extensions.mjs
+
+    # The browser download is keyed on the resolved @playwright/test version,
+    # so a version bump misses the cache and installs the matching chromium.
+    - name: Resolve the Playwright version
+      id: playwright-version
+      shell: bash
+      run: |
+        version="$(node -p "require('./node_modules/@playwright/test/package.json').version")"
+        echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+    - name: Cache the Playwright browser
+      if: ${{ inputs.browser == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
     # Only chromium: playwright.config.ts has a single chromium project.
     # `--with-deps` installs the system libraries it needs through apt.

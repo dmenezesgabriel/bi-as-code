@@ -1,11 +1,11 @@
 name: Scorecard
 
-# A file of its own: it runs on the default branch and weekly, never on a pull
+# A file of its own: it runs weekly and on manual dispatch, never on a pull
 # request (the action's README calls its `pull_request` trigger experimental),
-# and it holds scopes no job in security.yml needs.
+# and it holds scopes no job in security.yml needs. A push to `master` does not
+# re-score; run a dispatch when a change needs a fresh score before the weekly
+# run.
 on:
-  push:
-    branches: [master]
   schedule:
     # Mondays 05:47 UTC, off the hour and an hour after security.yml's run.
     - cron: "47 5 * * 1"
@@ -13,8 +13,8 @@ on:
 
 permissions: {}
 
-# Keyed on the commit, so consecutive pushes to `master` never cancel a run that
-# is publishing its results.
+# Keyed on the commit so a dispatch never cancels a scheduled run that is
+# publishing its results.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
@@ -26,7 +26,7 @@ jobs:
     # the guard keeps the job skipped, not failing, while it is private.
     if: ${{ github.event.repository.visibility == 'public' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read # checkout
       security-events: write # upload results.sarif to code scanning
@@ -36,12 +36,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ossf/scorecard-action@fa7117db83c52d787ae5a89f350999701505d78e # v2.5.0
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
         with:
           results_file: results.sarif
           results_format: sarif
           publish_results: true
 
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: results.sarif
