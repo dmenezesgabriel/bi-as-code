@@ -372,6 +372,18 @@ Host: 8 logical cores, load 3.4–16.2 across the batch, CPU pressure `some avg6
 
 **Gate finding for T9e.** The full gate's browser tier exited 0 with `1 flaky`: `test/e2e-browser/table-widget.spec.ts:268` ("the widget pager walks the 39 rows in pages of 10") failed its first attempt waiting 70 s for 11 rows after the 39-row table was visible, then passed on the single retry. It is outside T9d-a's six specs and would fail the gate once `failOnFlakyTests` is on; resolve it before T9e flips the switch.
 
+## Measurement — task 9d-b (2027-01-01)
+
+Static Storybook build: `dist/storybook` stamped with source hash `e98e51e26118ad6e0187298035ff99f43c3f29feaec9bff98333d735f51c196e` (635 inputs), one build (70.2 s) serving all four batches. Each batch ran alone through `devjob` with `BIAC_STORYBOOK_STATIC=1`, 2 workers and `--retries=0`; 15 shard tests (10 story + 5 MDX) × 5 repeats = 75 executions per batch.
+
+| Batch | Executions | Passed  | Failures | Exit | Wall   |
+| ----- | ---------- | ------- | -------- | ---- | ------ |
+| 1     | 75         | 75      | 0        | 0    | 1042 s |
+| 2     | 75         | 75      | 0        | 0    | 891 s  |
+| 3     | 75         | 75      | 0        | 0    | 1037 s |
+| 4     | 75         | 75      | 0        | 0    | 1030 s |
+| total | **300**    | **300** | **0**    |      | 4000 s |
+
 ## Root-cause ledger
 
 One row per spec, filled by measurement: the symptom from the baseline run, the first place the run goes wrong, and the fix. A raised timeout, an added retry, a skip or an excluded file is not a fix.
@@ -414,7 +426,7 @@ Not applicable — this is test and build configuration; no dev MCP or WebMCP to
 - [x] T9b — Fix the dev server's readiness and the seventh spec's snapshot: the URL now follows the optimizer's first committed batch (`src/engine/dev-dependency-warmup.ts`, `optimizeDeps.holdUntilCrawlEnd: false`), and `docs-widgets.spec.ts` waits for the chart set to settle instead of snapshotting it. Cold probe: 111 dependencies committed before the URL. `docs-widgets.spec.ts:235`: 12 of 12 passed over 3 cold runs and 3 warm ones.
 - [x] T9c — The page-control deadline: a 2.5 s busy main thread put the handler's start at 2447/2454 ms — 447 and 454 ms after the old deadline fired — and the same call answered under the 10 s one. One deadline for every method, ADR-0063 amended; 20 first attempts after: 0 filter-control timeouts (23 before), 12 `open_page` failures left in the dev-mode transform class.
 - [x] T9d-a — Re-measure the fixed tree at 20 first attempts each, one run per spec alone: `print`, `live-data-refresh`, `sql-queries`, `crossfilter-scale`, `mcp-page-control`, plus `docs-widgets.spec.ts` — 2,620 of 2,620 final executions passed; `crossfilter-scale`'s abandonment gesture was fixed for a 1-in-120 no-query-open race and `docs-widgets` was batched at 525 tests per run.
-- [ ] T9d-b — Re-measure `test/e2e-browser/storybook-stories.spec.ts` at 20 first attempts in four batches of 5, against the stamped static Storybook the gate and CI serve.
+- [x] T9d-b — Re-measure `test/e2e-browser/storybook-stories.spec.ts` at 20 first attempts in four batches of 5, against the stamped static Storybook the gate and CI serve — 300 of 300 executions passed, 0 failures, every batch exited 0 (walls 1042 + 891 + 1037 + 1030 s).
 - [ ] T9e — Flip `failOnFlakyTests: true`, prove exit 1 on a flaky scratch spec, run the gate, green CI, and close the slice.
 
 **Note (2026-12-27).** PR #111 moved the gate's story sweep to a stamped static build ([ADR-0006](../adr/0006-component-stories-are-the-ui-validation-surface.md) amended), so T3 (the Storybook prebundle list) must be re-measured on the new master before any of it is reapplied. The unfinished T3/T4 work is saved on branch `backup/sl-121-wip`.
