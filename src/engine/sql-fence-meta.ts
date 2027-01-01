@@ -63,6 +63,8 @@ function assertNameIsNotAttribute(name: string, location: string): void {
 export function assertPageBlockName(name: string, location: string): void {
   if (!name.includes("@") && !name.includes(":")) return;
   throw new Error(
+    // Error text only, not HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     `sql block name "${name}" at ${location} uses a reserved character ("@" or ":") — a component's blocks are named <Tag>@<ordinal>:<name>, so expected a page's own name with neither, e.g. \`sql orders\``,
   );
 }

@@ -188,6 +188,8 @@ Then(
     const code = await getOk(`${worldServer().url}${SEARCH_URL}`);
     assert.match(
       code,
+      // Cucumber assertion interpolates a fixed step word from the feature file.
+      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
       new RegExp(
         `\\{"id":"/nested/allocation","title":"Allocation","text":"[^"]*${word}`,
       ),
@@ -210,6 +212,8 @@ Then(
     const review = sets.byLanguage[language]?.find(
       (document) => document.title === "Weekly review",
     );
+    // Cucumber assertion interpolates a fixed step word from the feature file.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
     assert.match(review?.text ?? "", new RegExp(word));
   },
 );

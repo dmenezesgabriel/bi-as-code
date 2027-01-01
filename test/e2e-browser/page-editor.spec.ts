@@ -26,6 +26,8 @@ async function appendToLine(page: Page, line: string, text: string) {
   // `# {$translations.weekly_review}` holds regex metacharacters.
   const literal = line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   await page
+    // Test locator escapes regex metacharacters into literal before interpolation.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
     .locator(".cm-line", { hasText: new RegExp(`^${literal}$`) })
     .click();
   await page.keyboard.press("End");
@@ -379,6 +381,8 @@ test("an input id computed to the editor's own URL key fails the page instead of
   // An expression the compiler cannot read, so the check runs in the page.
   writeFileSync(
     file,
+    // Test fixture page markdown appended in a spec, not browser HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     `${readFileSync(file, "utf8")}\n<TextInput id={"ed" + "it"} title="Computed" />\n`,
   );
 

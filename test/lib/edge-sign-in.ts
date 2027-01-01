@@ -65,6 +65,8 @@ function loginFormAction(page: string): string {
   )?.[1];
   if (!action) {
     throw new Error(
+      // Test failure message text only, never inserted into the DOM.
+      // nosemgrep: javascript.lang.security.html-in-template-string
       `expected Keycloak's login page with <form id="kc-form-login" action="…">, got: ${page.slice(0, 300)}`,
     );
   }

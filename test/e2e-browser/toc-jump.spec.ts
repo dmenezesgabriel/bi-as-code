@@ -62,6 +62,8 @@ for (const [route, tocLabel] of [
     for (const link of await toc.getByRole("link").all()) {
       const id = (await link.getAttribute("href"))!.slice(1);
       await link.click();
+      // Test assertion interpolates a heading id from the fixture page.
+      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
       await expect(page).toHaveURL(new RegExp(`#${id}$`));
       await expectHeadingClearsBar(page, id);
       await expect(toc.locator('[aria-current="location"]')).toHaveText(

@@ -52,6 +52,8 @@ describe("createTableControlRegistry — properties", () => {
             registry.register(new FakeTableControl(name)),
           );
 
+          // Array lookup of a test-owned disposer function, not a dynamic object method.
+          // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
           for (const index of order) disposers[index % disposers.length]?.();
 
           expect(registry.list().length).toBeGreaterThanOrEqual(0);

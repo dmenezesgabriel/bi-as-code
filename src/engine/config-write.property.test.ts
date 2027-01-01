@@ -195,6 +195,8 @@ describe("config source rewrite invariants", () => {
           const names = refusedNames(requested);
 
           expect(() => rewriteConfigSource(source, write)).toThrow(
+            // Test assertion joins fixed property names selected by the test into an alternation.
+            // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
             new RegExp(names.join(".*")),
           );
         },

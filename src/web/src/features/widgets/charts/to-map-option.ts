@@ -240,6 +240,8 @@ function areaTooltip(
 ): string {
   const name = escapeHtml(param.name ?? "");
   const value = escapeHtml(safeFormat(param.value, props.valueFmt, span));
+  // Every value is escaped by escapeHtml before entering the HTML.
+  // nosemgrep: javascript.lang.security.html-in-template-string
   return `<b>${name}</b><br/>${escapeHtml(props.value ?? "")}: ${value}`;
 }
 
@@ -256,6 +258,10 @@ function pointsTooltip(
     ? (param.value as readonly unknown[])
     : [undefined, undefined, undefined];
   const header = `${escapeHtml(lat)}, ${escapeHtml(lon)}`;
+  // header is escaped with escapeHtml; only static tags are added.
+  // nosemgrep: javascript.lang.security.html-in-template-string
   if (props.value === undefined) return `<b>${header}</b>`;
+  // header and values are escaped with escapeHtml.
+  // nosemgrep: javascript.lang.security.html-in-template-string
   return `<b>${header}</b><br/>${escapeHtml(props.value)}: ${escapeHtml(safeFormat(value, props.valueFmt, span))}`;
 }

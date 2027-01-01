@@ -73,6 +73,8 @@ function isFramingOrigin(origin: string): boolean {
   return (
     url.origin === origin &&
     WEB_PROTOCOLS.has(url.protocol) &&
+    // Dot is outside the char class, so matching is linear.
+    // nosemgrep: javascript.lang.security.audit.detect-redos
     CSP_HOST.test(url.hostname)
   );
 }

@@ -35,6 +35,8 @@ const REFUSED = ["TypeError", "TypeError", "TypeError"];
 const CORS_REFUSAL = "has been blocked by CORS policy";
 
 /** The host page's markup: fetch the biac server's `/data/` files, print each result. */
+// Playwright test page markup with a static test script, never user input.
+// nosemgrep: javascript.lang.security.html-in-template-string
 const FETCH_PAGE = `<pre id="results"></pre><script type="module">${READS_SCRIPT}</script>`;
 
 /** Opens the host page at `hostOrigin` against `biacUrl` and waits for its three results. */

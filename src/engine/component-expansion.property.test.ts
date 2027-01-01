@@ -71,6 +71,8 @@ function bodyOf(name: string, block: string): Root {
     [
       `## {{$${name}}}`,
       "",
+      // Test fixture markdown for the component expander, not browser HTML.
+      // nosemgrep: javascript.lang.security.html-in-template-string
       `<BigValue value="{{$${name}}}" />`,
       "",
       "```sql " + block,

@@ -15,32 +15,33 @@ export type ChartFeature =
   | "waterfall"
   | "svg";
 
-const SERIES_FEATURES: Readonly<Record<string, ChartFeature>> = {
-  pie: "pie",
-  funnel: "funnel",
-  treemap: "treemap",
-  sankey: "sankey",
-  candlestick: "candlestick",
-  heatmap: "heatmap",
-  map: "map",
-  radar: "radar",
-  custom: "waterfall",
-};
+// Maps, not plain objects: data keys would otherwise reach the prototype.
+const SERIES_FEATURES: ReadonlyMap<string, ChartFeature> = new Map([
+  ["pie", "pie"],
+  ["funnel", "funnel"],
+  ["treemap", "treemap"],
+  ["sankey", "sankey"],
+  ["candlestick", "candlestick"],
+  ["heatmap", "heatmap"],
+  ["map", "map"],
+  ["radar", "radar"],
+  ["custom", "waterfall"],
+]);
 
-const LOADERS: Readonly<Record<ChartFeature, () => Promise<unknown>>> = {
-  pie: () => import("./registrations/register-pie"),
-  funnel: () => import("./registrations/register-funnel"),
-  treemap: () => import("./registrations/register-treemap"),
-  sankey: () => import("./registrations/register-sankey"),
-  candlestick: () => import("./registrations/register-candlestick"),
-  heatmap: () => import("./registrations/register-heatmap"),
-  calendar: () => import("./registrations/register-calendar"),
-  map: () => import("./registrations/register-map"),
-  radar: () => import("./registrations/register-radar"),
-  polar: () => import("./registrations/register-polar"),
-  waterfall: () => import("./registrations/register-waterfall"),
-  svg: () => import("./registrations/register-svg"),
-};
+const LOADERS: ReadonlyMap<ChartFeature, () => Promise<unknown>> = new Map([
+  ["pie", () => import("./registrations/register-pie")],
+  ["funnel", () => import("./registrations/register-funnel")],
+  ["treemap", () => import("./registrations/register-treemap")],
+  ["sankey", () => import("./registrations/register-sankey")],
+  ["candlestick", () => import("./registrations/register-candlestick")],
+  ["heatmap", () => import("./registrations/register-heatmap")],
+  ["calendar", () => import("./registrations/register-calendar")],
+  ["map", () => import("./registrations/register-map")],
+  ["radar", () => import("./registrations/register-radar")],
+  ["polar", () => import("./registrations/register-polar")],
+  ["waterfall", () => import("./registrations/register-waterfall")],
+  ["svg", () => import("./registrations/register-svg")],
+]);
 
 const loaded = new Set<ChartFeature>();
 const pending = new Map<ChartFeature, Promise<void>>();
@@ -93,7 +94,7 @@ function addRecordFeatures(
   features: Set<ChartFeature>,
 ): void {
   for (const type of seriesTypes(record)) {
-    const feature = SERIES_FEATURES[type];
+    const feature = SERIES_FEATURES.get(type);
     if (feature === undefined) continue;
     if (feature === "heatmap" && calendar) continue;
     features.add(feature);
@@ -132,7 +133,15 @@ export function loadChartFeatures(
 function loadFeature(feature: ChartFeature): Promise<void> {
   const existing = pending.get(feature);
   if (existing !== undefined) return existing;
-  const promise = LOADERS[feature]().then(
+  const loader = LOADERS.get(feature);
+  if (loader === undefined) {
+    return Promise.reject(
+      new Error(
+        `unknown chart feature ${JSON.stringify(feature)}; expected one of: ${[...LOADERS.keys()].join(", ")}`,
+      ),
+    );
+  }
+  const promise = loader().then(
     () => {
       loaded.add(feature);
       pending.delete(feature);

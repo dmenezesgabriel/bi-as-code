@@ -213,5 +213,7 @@ function tooltipHtml(
   const pair = Array.isArray(param.value) ? param.value : [];
   const day = escapeHtml(pair[0]);
   const value = escapeHtml(safeFormat(pair[1], props.valueFmt, span));
+  // Every value is escaped by escapeHtml before entering the HTML.
+  // nosemgrep: javascript.lang.security.html-in-template-string
   return `<b>${day}</b><br/>${escapeHtml(props.value)}: ${value}`;
 }

@@ -70,6 +70,8 @@ function hasPlainSegments(name: string): boolean {
 }
 
 function rejectShape(written: string): string {
+  // Error text only, not HTML.
+  // nosemgrep: javascript.lang.security.html-in-template-string
   return `file="${written}" names no partial — expected file="/partials/<name>.md" from the project root`;
 }
 
@@ -81,7 +83,11 @@ function rejectSegments(written: string): string {
   const segments = written.slice(PARTIALS_PREFIX.length).split("/");
   if (segments.includes("..")) return rejectClimb(written);
   if (segments.includes("."))
+    // Error text only, not HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     return `file="${written}" resolves through a . segment — expected file="/partials/<name>.md"`;
+  // Error text only, not HTML.
+  // nosemgrep: javascript.lang.security.html-in-template-string
   return `file="${written}" has an empty path segment — expected file="/partials/<name>.md"`;
 }
 

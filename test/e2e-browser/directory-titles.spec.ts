@@ -67,6 +67,8 @@ test("the shipped biac.config.ts titles pages/nested in the sidebar and breadcru
     { timeout: 20_000 },
   );
   await expect(overlay.locator(".file")).toHaveText(
+    // Test assertion interpolates line and column numbers computed by the test.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
     new RegExp(`biac\\.config\\.ts:${directoryLine}:${directoryColumn}$`),
   );
   // The stale key's failed module request is the capability under test;

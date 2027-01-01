@@ -40,6 +40,8 @@ export function pageSourceClient(
 function endpointUrl(file: string): string {
   if (!file.startsWith(PAGES_PREFIX)) {
     throw new Error(
+      // Error text only, not HTML.
+      // nosemgrep: javascript.lang.security.html-in-template-string
       `Page source file "${file}" is outside pages/ (expected "pages/<path>.md")`,
     );
   }

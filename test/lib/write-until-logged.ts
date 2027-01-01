@@ -93,6 +93,8 @@ async function awaitAcknowledgment(
 
 function acknowledgmentPattern(loggedPath: string): RegExp {
   const escaped = loggedPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // loggedPath is regex-escaped before interpolation; the pattern matches a fixed log literal.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
   return new RegExp(
     `(?:${ACKNOWLEDGMENT_PREFIX.source})(?:\\s|.*[\\s/])${escaped}(?:$|[\\s,])`,
   );

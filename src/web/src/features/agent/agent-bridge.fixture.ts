@@ -12,6 +12,8 @@ export async function invokeBridge<T>(
   method: string,
   params: unknown = {},
 ): Promise<T> {
+  // Test-only fixture; method names come from test code and the handler set is its own map.
+  // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
   const handler = handlers[method];
   if (handler === undefined) throw new Error(`missing handler ${method}`);
   return (await handler(params)) as T;

@@ -34,6 +34,8 @@ try {
 export async function serveHostPage(html: string): Promise<Server> {
   const server = createServer((_request, response) => {
     response.setHeader("Content-Type", "text/html");
+    // Test host-page wrapper for fixture markup, never user input.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     response.end(`<!doctype html><title>host</title>${html}`);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

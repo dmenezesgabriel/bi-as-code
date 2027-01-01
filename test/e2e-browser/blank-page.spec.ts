@@ -63,6 +63,8 @@ test("names a module the browser never received as a browser-side hang", async (
 
   const stalledUrl = new URL(STALLED_MODULE, biacDev.url).href;
   expect(await rootIsEmpty(page)).toBe(true);
+  // Test assertion on a fixed test module URL; not user input and no nested quantifier.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
   expect(report).toMatch(new RegExp(`${stalledUrl} → 200 in \\d+ ms`));
   expect(report).toMatch(/^Verdict: browser side/m);
 });

@@ -33,6 +33,8 @@ const LONG_PAGE = [
       "",
       "Revenue followed the same shape as order volume this week.",
       "",
+      // Story fixture markdown for the editor, not browser HTML.
+      // nosemgrep: javascript.lang.security.html-in-template-string
       `<BarChart data="orders" x="region" y="revenue" title="Split ${i + 1}" />`,
     ].join("\n"),
   ),

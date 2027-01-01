@@ -126,6 +126,8 @@ describe("sourceMap invariants", () => {
           const attempt = (): unknown =>
             sourceMap({ [sourceName]: { url } }, LOCATION);
 
+          // Test assertion interpolates one of three fixed source names.
+          // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
           expect(attempt).toThrow(new RegExp(`sources\\.${sourceName}\\.url`));
           expect(attempt).toThrow(/expected /);
         },

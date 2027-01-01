@@ -227,6 +227,8 @@ function shapeMessage(reference: QueryReference): string {
     reference.kind === "token"
       ? "{{/queries/<path>}}"
       : 'data="/queries/<path>"';
+  // Error text only, not HTML.
+  // nosemgrep: javascript.lang.security.html-in-template-string
   return `${reference.writtenAs} names no query file — expected ${expected} for queries/<path>.sql`;
 }
 

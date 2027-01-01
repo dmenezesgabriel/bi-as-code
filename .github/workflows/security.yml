@@ -49,21 +49,15 @@ jobs:
       # The one lockfile that decides what is installed, named outright so the
       # scan never walks `node_modules/` or a stray fixture.
       osv_lockfiles: "pnpm-lock.yaml"
-      # The same rule directories the local opengrep job used to scan, in the
-      # same order. The security rule directories alone flag 28 places on this
-      # tree and none is a defect: a `value = value[part]` read that the
-      # prototype-pollution rule takes for a write, regexes built from test
-      # fixtures or from an escaped name, an `innerHTML` in a unit test, the
-      # five-character HTML escape the replaceAll rule cannot see whole, a
-      # linear hostname pattern flagged as ReDoS, and local `./.github/actions`
-      # uses that the unpinned-action rule reads as third-party (zizmor owns
-      # that check). The best-practice and i18n directories add 400 more and
-      # are left out. A scanner that always fails teaches readers to ignore
-      # it, so there is no `--error`: findings exit 0. Re-read them when a rule
-      # is added that has a real one to catch.
+      # The rule directories scanned, in this order. Findings block the job:
+      # every false positive is suppressed inline at its finding line with a
+      # one-line reason, so a new suppression is reviewable beside the code
+      # and a new unsuppressed finding fails this check. The best-practice
+      # and i18n directories are left out; they add hundreds of style
+      # findings and no defect this tree accepts.
       opengrep_configs: "javascript/lang/security javascript/browser javascript/audit typescript/lang/security typescript/react/security bash yaml/github-actions/security yaml/docker-compose dockerfile/security"
       opengrep_paths: "src scripts test .github Dockerfile"
-      opengrep_error: false
+      opengrep_error: true
 
   pnpm-signatures:
     name: pnpm-signatures

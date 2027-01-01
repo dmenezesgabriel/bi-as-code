@@ -53,6 +53,8 @@ describe("directories", () => {
     );
 
     await expect(loadBiacConfig(root)).rejects.toThrow(
+      // Error-message assertion fixture, never inserted into the DOM.
+      // nosemgrep: javascript.lang.security.html-in-template-string
       `Invalid biac.config.ts:3:5 — directories key: expected "pages/<folder>", a first-level folder of pages/, got "${key}"`,
     );
   });

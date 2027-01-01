@@ -35,6 +35,8 @@ describe("assertPageSearchFields — rejected", () => {
       const check = () => assertPageSearchFields({ index }, LOCATION);
 
       expect(check).toThrow(
+        // Test assertion with fixed literal values from its own table.
+        // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
         new RegExp(
           `^Invalid front-matter in pages/page\\.md — index: expected true \\| false, got ${shown}$`,
         ),
@@ -50,6 +52,8 @@ describe("assertPageSearchFields — rejected", () => {
     const check = () => assertPageSearchFields({ keywords }, LOCATION);
 
     expect(check).toThrow(
+      // Test assertion with fixed literal values from its own table.
+      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
       new RegExp(
         `— keywords: expected a string or a list of strings, got ${shown}$`,
       ),

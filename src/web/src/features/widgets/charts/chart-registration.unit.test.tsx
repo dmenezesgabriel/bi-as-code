@@ -5,6 +5,7 @@ import {
   chartFeaturesFor,
   isChartFeatureLoaded,
   loadChartFeatures,
+  type ChartFeature,
 } from "./chart-registration";
 import type { ChartOption } from "./types";
 
@@ -46,6 +47,19 @@ describe("chartFeaturesFor", () => {
       );
     },
   );
+
+  it("ignores series types named after Object.prototype members", () => {
+    // Arrange
+    const option = {
+      series: [{ type: "constructor" }, { type: "toString" }, { type: "pie" }],
+    } as unknown as ChartOption;
+
+    // Act
+    const features = chartFeaturesFor(option, "canvas");
+
+    // Assert
+    expect(features).toEqual(["pie"]);
+  });
 });
 
 describe("on-demand chart registration", () => {
@@ -107,5 +121,15 @@ describe("on-demand chart registration", () => {
     expect(first).toBeUndefined();
     expect(second).toBeUndefined();
     expect(isChartFeatureLoaded("treemap")).toBe(true);
+  });
+
+  it("rejects an unknown feature instead of reading a loader from the prototype", async () => {
+    // Arrange
+    const unknown = "constructor" as unknown as ChartFeature;
+
+    // Act / Assert
+    await expect(loadChartFeatures([unknown])).rejects.toThrow(
+      /unknown chart feature "constructor"/,
+    );
   });
 });

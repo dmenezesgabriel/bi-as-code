@@ -7,6 +7,8 @@ const PAGE = readDocsFile("pages/sql/params-in-queries.md");
 
 /** The SQL of the page's ` ```sql <name> ` fence; throws when the page has none. */
 function fenceSql(name: string): string {
+  // Test helper builds a fence matcher from fixed fence names in its own test.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
   const match = new RegExp(
     "```sql " + name + "(?: [a-z]+)*\\n([\\s\\S]*?)\\n```",
   ).exec(PAGE);
