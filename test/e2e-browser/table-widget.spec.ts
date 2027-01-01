@@ -23,11 +23,14 @@ function tableRegions(page: Page) {
 }
 
 /**
- * weekly-review's weekly_trend `<Table>` widget in Quarter detail: the last
- * region paging its 39 rows (a fence result follows it on the page).
+ * weekly-review's weekly_trend `<Table>` widget in Quarter detail: its
+ * unique "Share of week" header names it while the hidden Order-mix tab's
+ * region_week table also pages 39 rows.
  */
 function weeklyTrendRegion(page: Page) {
-  return tableRegions(page).filter({ hasText: "39 rows" }).last();
+  return tableRegions(page).filter({
+    has: page.locator("th", { hasText: "Share of week" }),
+  });
 }
 
 /** Opens weekly-review and returns the weekly_trend table once its first page paints. */
