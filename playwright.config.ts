@@ -64,6 +64,10 @@ export default defineConfig({
   timeout: 230_000,
   expect: { timeout: 70_000 },
   forbidOnly: !!process.env.CI,
+  // A test that needs a retry to pass is flaky: fail the run instead of
+  // letting the retry hide it. Retries stay for diagnostics in CI and the
+  // gate, and the run exits non-zero either way.
+  failOnFlakyTests: true,
   retries: process.env.CI ? 2 : 0,
   // The line reporter writes a title line on every test start and overwrites
   // it with cursor escapes, which a captured (non-TTY) log keeps as one line
