@@ -95,6 +95,8 @@ function installFontFaces(added: InstalledFace[]): void {
     configurable: true,
     value: {
       add: (face: InstalledFace) => added.push(face),
+      // Standard Symbol.iterator delegation on the test's own array.
+      // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
       [Symbol.iterator]: () => added[Symbol.iterator](),
     },
   });

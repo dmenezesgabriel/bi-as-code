@@ -18,6 +18,8 @@ function framedPage(src: string): string {
     if (event.origin !== "${new URL(src).origin}" || event.data?.type !== "biac:height") return;
     document.getElementById("f").height = event.data.height;
   });`;
+  // Test host page markup with a static listener, never user input.
+  // nosemgrep: javascript.lang.security.html-in-template-string
   return `<style>body{margin:0}iframe{display:block;width:100%;border:0}</style><iframe id="f" src="${src}" height="600" scrolling="no"></iframe><script>${listener}</script>`;
 }
 

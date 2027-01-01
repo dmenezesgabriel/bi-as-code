@@ -37,6 +37,8 @@ describe("parsePageControlParams — properties", () => {
           const params = { [extra]: "x" };
 
           expect(() => parsePageControlParams(definition, params)).toThrow(
+            // Test assertion builds a regex from a fast-check string restricted to letters and underscores.
+            // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
             new RegExp(JSON.stringify(extra)),
           );
         },

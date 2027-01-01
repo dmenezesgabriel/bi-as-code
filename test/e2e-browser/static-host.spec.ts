@@ -108,6 +108,8 @@ test.describe("the build under a configured base", () => {
     // The host shape the demo deploys: the build's contents land under the
     // prefix; host.html is a consumer page on the same origin.
     staticHost = await servePrefixed(join(projectDir, "build"), "bi-as-code", {
+      // Test host page wrapping the static widget fixture, never user input.
+      // nosemgrep: javascript.lang.security.html-in-template-string
       "host.html": `<!doctype html><title>host</title>${WIDGET_HOST_PAGE}`,
     });
   });

@@ -43,6 +43,8 @@ async function renderNav(initialPath: string, onNavigate = vi.fn()) {
 
 function dirElement(name: string): HTMLElement {
   const details = screen.getByText(name).closest("details");
+  // Error-message assertion text only, never inserted into the DOM.
+  // nosemgrep: javascript.lang.security.html-in-template-string
   if (!details) throw new Error(`expected a <details> wrapping "${name}"`);
   return details;
 }

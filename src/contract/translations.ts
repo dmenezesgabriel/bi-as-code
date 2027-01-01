@@ -27,6 +27,8 @@ export function translationText(
     // function and be read as text.
     if (typeof value !== "object" || !Object.hasOwn(value, part))
       return undefined;
+    // Read-only Object.hasOwn lookup; no write.
+    // nosemgrep: javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop
     value = value[part];
   }
   return typeof value === "string" ? value : undefined;

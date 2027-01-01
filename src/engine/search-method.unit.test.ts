@@ -13,6 +13,8 @@ const failureOf = (markdown: string) =>
 
 describe("a <Search method>", () => {
   it.each(["contains", "prefix", "suffix"])("accepts %s", async (method) => {
+    // Test fixture markdown for the search parser, not browser HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     const markdown = `<Search id="q" column="region" method="${method}" />\n`;
 
     await expect(compileBody(markdown)).resolves.toBeDefined();

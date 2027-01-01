@@ -305,6 +305,8 @@ describe("biac serve static contract", () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toMatch(
+        // Test assertion interpolates one of two fixed media types.
+        // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
         new RegExp(`^${mediaType}`),
       );
     },

@@ -109,6 +109,8 @@ describe("consoleControlHandlers — properties", () => {
         const handlers = handlersOver(controls);
 
         const runs = Array.from({ length: count }, () =>
+          // Test calls a fixed contract tool name from its own handler set.
+          // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
           handlers[RUN_CONSOLE_QUERY_TOOL.name]?.({}),
         );
 

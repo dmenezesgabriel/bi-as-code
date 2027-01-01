@@ -113,9 +113,13 @@ test("a Slider on its reference page pages by whole steps, so the query that rea
 
 /** The result table rendered under the `name:` caption that echoes a query's name. */
 function tableUnder(page: Page, name: string) {
-  return page
-    .locator("p", { hasText: new RegExp(`^${name}:$`) })
-    .locator("xpath=following::table[1]");
+  return (
+    page
+      // Test locator interpolates fixed query names from the test fixture.
+      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
+      .locator("p", { hasText: new RegExp(`^${name}:$`) })
+      .locator("xpath=following::table[1]")
+  );
 }
 
 /** The grid an example renders below its heading on the reference page. */

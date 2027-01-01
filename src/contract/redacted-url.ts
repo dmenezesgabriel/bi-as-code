@@ -14,7 +14,9 @@ export function redactedUrl(url: string): string {
   const { origin, pathname, search } = parsed;
   return search === ""
     ? `${origin}${pathname}`
-    : `${origin}${pathname}?<redacted>`;
+    : // URL marker and log text, not HTML.
+      // nosemgrep: javascript.lang.security.html-in-template-string
+      `${origin}${pathname}?<redacted>`;
 }
 
 function parseUrl(url: string): URL | null {

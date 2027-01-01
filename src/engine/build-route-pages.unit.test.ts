@@ -60,6 +60,8 @@ describe("assertRoutesBuildable", () => {
       writeProjectFile(root, `pages/${segment}.md`, "# P\n");
 
       expect(() => assertRoutesBuildable(root)).toThrow(
+        // Test assertion interpolates one of five fixed emitted filenames.
+        // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
         new RegExp(`first segment "${segment}"`),
       );
     },

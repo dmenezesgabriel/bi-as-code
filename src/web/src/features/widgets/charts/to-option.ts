@@ -691,6 +691,8 @@ function describeCategoryChart(
 // they must not arrive with markup intact.
 export function escapeHtml(input: unknown): string {
   if (input === null || input === undefined) return "";
+  // Escapes all five HTML-significant characters, in order.
+  // nosemgrep: javascript.audit.detect-replaceall-sanitization
   return String(input)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

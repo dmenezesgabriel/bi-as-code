@@ -75,6 +75,8 @@ describe("unboundIdentifier over arbitrary names", () => {
   it("yields exactly the name the page does not bind", () => {
     fc.assert(
       fc.property(writableName, (name) => {
+        // Test fixture markdown for the attribute parser, not browser HTML.
+        // nosemgrep: javascript.lang.security.html-in-template-string
         expect(read(`<Table data={${name}} />`, [])).toBe(name);
       }),
       { numRuns: 200 },
@@ -84,6 +86,8 @@ describe("unboundIdentifier over arbitrary names", () => {
   it("yields nothing for the name the page binds", () => {
     fc.assert(
       fc.property(writableName, (name) => {
+        // Test fixture markdown for the attribute parser, not browser HTML.
+        // nosemgrep: javascript.lang.security.html-in-template-string
         expect(read(`<Table data={${name}} />`, [name])).toBeUndefined();
       }),
       { numRuns: 200 },
@@ -97,6 +101,8 @@ describe("unboundIdentifier over arbitrary names", () => {
         fc.uniqueArray(writableName, { maxLength: 4 }),
         (name, others) => {
           fc.pre(!others.includes(name));
+          // Test fixture markdown for the attribute parser, not browser HTML.
+          // nosemgrep: javascript.lang.security.html-in-template-string
           expect(read(`<Table data={${name}} />`, others)).toBe(name);
         },
       ),
@@ -107,7 +113,11 @@ describe("unboundIdentifier over arbitrary names", () => {
   it("yields nothing for a string value, however it is written", () => {
     fc.assert(
       fc.property(quotedText, (text) => {
+        // Test fixture markdown for the attribute parser, not browser HTML.
+        // nosemgrep: javascript.lang.security.html-in-template-string
         expect(read(`<Table data="${text}" />`, [])).toBeUndefined();
+        // Test fixture markdown for the attribute parser, not browser HTML.
+        // nosemgrep: javascript.lang.security.html-in-template-string
         expect(read(`<Table data={"${text}"} />`, [])).toBeUndefined();
       }),
       { numRuns: 100 },

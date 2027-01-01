@@ -44,6 +44,8 @@ function column(grid: Locator, name: string): Locator {
 /** One value's button in a column, its measure trailing the name. */
 function value(columnLocator: Locator, pick: string): Locator {
   return columnLocator.getByRole("button", {
+    // Test locator interpolates a fixed test fixture column value.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
     name: new RegExp(`^${pick}\\b`),
   });
 }

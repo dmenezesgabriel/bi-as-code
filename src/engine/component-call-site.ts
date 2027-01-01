@@ -279,6 +279,8 @@ function bareMessage(
   type: ComponentAttributeDeclaration["type"],
 ): string {
   if (type === "query")
+    // Error text only, not HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     return `${name} on <${tag}> — expected a query reference, write ${name}="<fence name>" or ${name}="/queries/<path>"`;
   return `${name} on <${tag}> — expected a ${type} value, write ${name}="…"`;
 }

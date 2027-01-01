@@ -162,6 +162,8 @@ describe("theme bridge application", () => {
     render(<AgentThemeStyle />);
     const handlers = themeHandlers();
 
+    // Unit test dispatches through a constant method name defined in the contract.
+    // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
     const result = handlers[AGENT_THEME_APPLY_METHOD]?.({
       brand: BRAND,
       css: ".light { --primary: #154886; }",

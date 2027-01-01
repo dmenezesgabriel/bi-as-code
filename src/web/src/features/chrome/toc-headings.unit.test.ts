@@ -3,6 +3,8 @@ import { collectTocHeadings, pickActiveHeadingId } from "./toc-headings";
 
 function article(html: string): HTMLElement {
   const el = document.createElement("article");
+  // Unit-test helper turns fixed fixture markup into a DOM tree, never page input.
+  // nosemgrep: javascript.browser.security.insecure-document-method, javascript.browser.security.insecure-innerhtml
   el.innerHTML = html;
   return el;
 }

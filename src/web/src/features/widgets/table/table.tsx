@@ -109,12 +109,18 @@ function pivotSpecError({
 }): string | undefined {
   if (pivot === undefined && value === undefined) {
     if (agg === undefined) return undefined;
+    // Inline validation text, not HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     return `agg="${agg}" needs pivot="<column>" and value="<measure>"`;
   }
   if (pivot === undefined) {
+    // Inline validation text, not HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     return `value="${value}" needs pivot="<column>" — the result column whose values become columns`;
   }
   if (value === undefined) {
+    // Inline validation text, not HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     return `pivot="${pivot}" needs value="<measure>" — the result column each cell aggregates`;
   }
   return undefined;

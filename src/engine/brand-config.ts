@@ -51,7 +51,11 @@ const MODE_COLOUR_SHAPE = `an object { ${MODE_KEYS.join(", ")} } of "#rrggbb" co
 const MODE_LISTS_SHAPE = `an object with optional fields { ${MODE_KEYS.join(", ")} }`;
 const FONTS_SHAPE = `an object with optional fields { ${FONT_KEYS.join(", ")} }`;
 const FONT_STACK_SHAPE = `one of ${FONT_STACKS.map((stack) => JSON.stringify(stack)).join(", ")}`;
+// Shape text only, not HTML.
+// nosemgrep: javascript.lang.security.html-in-template-string
 const FONT_SIZE_SHAPE = `a "<n>px" size, n a whole number from ${FONT_SIZE_PX.min} to ${FONT_SIZE_PX.max}`;
+// Shape text only, not HTML.
+// nosemgrep: javascript.lang.security.html-in-template-string
 const RADIUS_SHAPE = `"0" or a "<n>px" or "<n>rem" length from 0 to ${RADIUS_CAP.px}px / ${RADIUS_CAP.rem}rem`;
 // Past eight series ECharts repeats the list, and every extra colour lowers
 // the separation floor the palette is chosen against (ADR-0016).

@@ -993,6 +993,8 @@ describe("virtual:biac-config", () => {
       "<html><head></head><body></body></html>",
     );
 
+    // Test assertion on generated CSS, not browser HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     expect(html).toContain(`<style>${css}</style>`);
   });
 

@@ -291,6 +291,8 @@ function unreadablePage(route: string, file: string): Error {
 
 function unknownQuery(name: string): Error {
   return new Error(
+    // Error text only, not HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     `Unknown query ${JSON.stringify(name)}. Expected an inline block name or "/queries/<path>" from list_queries.`,
   );
 }

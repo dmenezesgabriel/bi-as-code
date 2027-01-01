@@ -81,6 +81,8 @@ export function interpolateQuery(
       : undefined;
     if (inner === undefined) {
       errors.push(
+        // Error text only, not HTML.
+        // nosemgrep: javascript.lang.security.html-in-template-string
         `Unknown token {{${token}}} — expected {{params.<name>}}, {{$translations.<key>}}, {{/queries/<path>}} or the name of another sql block on this page`,
       );
       return "";

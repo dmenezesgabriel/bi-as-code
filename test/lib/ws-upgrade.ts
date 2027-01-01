@@ -27,6 +27,8 @@ export function readWebSocketToken(clientSource: string): string {
   const match = /const wsToken = "([^"]+)"/.exec(clientSource);
   if (match === null) {
     throw new Error(
+      // Test failure message text only, never inserted into the DOM.
+      // nosemgrep: javascript.lang.security.html-in-template-string
       `@vite/client carries no wsToken; expected \`const wsToken = "<base64url>"\`, got ${JSON.stringify(clientSource.slice(0, 120))}`,
     );
   }

@@ -17,6 +17,8 @@ export function tablesForBlocks(
   const sql = blocks.map((block) => block.sql).join("\n");
   return Object.fromEntries(
     Object.entries(tables).filter(([name]) =>
+      // Escaped by escapeRegExp before interpolation.
+      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
       new RegExp(`\\b${escapeRegExp(name)}\\b`).test(sql),
     ),
   );

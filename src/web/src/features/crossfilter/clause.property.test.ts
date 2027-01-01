@@ -33,6 +33,8 @@ const withoutIdentifiers = (sql: string): string =>
 
 /** Whether the bare SQL still mentions `name` as a word of its own. */
 const mentions = (sql: string, name: string): boolean =>
+  // name is regex-escaped inline before interpolation; this is a test assertion helper.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
   new RegExp(
     `(^|[^A-Za-z0-9_])${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9_])`,
   ).test(sql);

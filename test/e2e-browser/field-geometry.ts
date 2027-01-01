@@ -57,6 +57,8 @@ function labelTop(named: Locator): Promise<number> {
       : (el as HTMLInputElement).labels?.[0];
     if (!label) {
       throw new Error(
+        // Playwright failure message text only, never inserted into the DOM.
+        // nosemgrep: javascript.lang.security.html-in-template-string
         `${el.outerHTML.slice(0, 120)} has no label; expected aria-labelledby or a <label for>`,
       );
     }

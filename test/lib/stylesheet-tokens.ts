@@ -26,6 +26,8 @@ export function ruleBody(selector: string): string {
  * tokenIn(ruleBody(".dark"), "--background"); // → "#0a0a0a"
  */
 export function tokenIn(body: string, name: string): string {
+  // Test helper interpolates a fixed CSS custom property name from its own tests.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
   const match = new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, "i").exec(body);
   if (!match?.[1]) {
     throw new Error(`Expected "${name}: #rrggbb" in the rule, got none`);

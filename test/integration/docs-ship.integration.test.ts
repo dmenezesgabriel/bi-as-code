@@ -145,6 +145,8 @@ describe("the Deploy on AWS response-header guide", () => {
 
 /** The bodies of a page's fenced blocks tagged `lang`, in order. */
 function fencesOf(page: string, lang: string): string[] {
+  // Test helper interpolates a fixed fence language name from its own tests.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
   const fence = new RegExp("```" + lang + "\\n([\\s\\S]*?)```", "g");
   return [...page.matchAll(fence)].map((match) => match[1] ?? "");
 }

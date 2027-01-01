@@ -47,6 +47,8 @@ describe("themeHandlers", () => {
     );
     const handlers = themeHandlers();
 
+    // Unit test dispatches through a constant method name defined in the contract.
+    // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
     const result = handlers[AGENT_THEME_APPLY_METHOD]?.({
       mode: "dark",
       brand: BRAND,
@@ -67,12 +69,16 @@ describe("themeHandlers", () => {
 
   it("reads the current runtime and requested computed tokens", () => {
     const handlers = themeHandlers();
+    // Unit test dispatches through a constant method name defined in the contract.
+    // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
     handlers[AGENT_THEME_APPLY_METHOD]?.({ mode: "dark", tokenNames: [] });
     vi.stubGlobal(
       "getComputedStyle",
       () => new FakeComputedStyle({ "--primary": "#e7e5e4" }),
     );
 
+    // Unit test dispatches through a constant method name defined in the contract.
+    // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
     const result = handlers[AGENT_THEME_RUNTIME_METHOD]?.({
       tokenNames: ["--primary"],
     });
@@ -88,6 +94,8 @@ describe("themeHandlers", () => {
     const handlers = themeHandlers();
 
     expect(() =>
+      // Unit test dispatches through a constant method name defined in the contract.
+      // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
       handlers[AGENT_THEME_APPLY_METHOD]?.({
         mode: "system",
         tokenNames: [],
@@ -100,12 +108,16 @@ describe("themeHandlers", () => {
     const handlers = themeHandlers();
 
     expect(() =>
+      // Unit test dispatches through a constant method name defined in the contract.
+      // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
       handlers[AGENT_THEME_APPLY_METHOD]?.({
         css: ".dark {}",
         tokenNames: [],
       }),
     ).toThrow(/brand and css/);
     expect(() =>
+      // Unit test dispatches through a constant method name defined in the contract.
+      // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
       handlers[AGENT_THEME_APPLY_METHOD]?.({
         brand: BRAND,
         tokenNames: [],

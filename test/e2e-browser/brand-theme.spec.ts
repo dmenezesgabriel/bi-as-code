@@ -383,6 +383,8 @@ async function expectLocatedThenRecovered(
   const brandLine = branded
     .slice(0, branded.indexOf(brandBlock))
     .split("\n").length;
+  // Test assertion interpolates line and column numbers computed by the test.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp
   const location = new RegExp(
     `biac\\.config\\.ts:${brandLine}:${failure.column}$`,
   );

@@ -87,6 +87,8 @@ function assertNoChildren(tag: IncludeTag, context: SpliceContext): void {
   failAt(
     tag,
     context,
+    // Error text only, not HTML.
+    // nosemgrep: javascript.lang.security.html-in-template-string
     `<Partial file="${fileValue(tag)}"> takes no children — it includes the whole fragment`,
   );
 }

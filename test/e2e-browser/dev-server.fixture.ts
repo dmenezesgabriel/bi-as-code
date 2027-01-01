@@ -187,6 +187,8 @@ async function startTempDevServer(
   environment: NodeJS.ProcessEnv,
 ): Promise<TempDevServer> {
   const projectDir = mkdtempSync(join(tmpdir(), "biac-browser-"));
+  // Test fixture maps a typed project name from test code to its copy function.
+  // nosemgrep: javascript.lang.security.audit.unsafe-dynamic-method
   PROJECT_COPIES[project](projectDir);
   const server = await startDevServer(projectDir, environment);
   return {

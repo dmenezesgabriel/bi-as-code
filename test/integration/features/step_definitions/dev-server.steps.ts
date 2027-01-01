@@ -83,6 +83,8 @@ Given(
     writeFileSync(join(projectRoot, `queries/${name}.sql`), `${sql}\n`);
     writeFileSync(
       join(projectRoot, "pages/index.md"),
+      // Cucumber fixture markdown, not browser HTML.
+      // nosemgrep: javascript.lang.security.html-in-template-string
       `# Hi\n\n<Table data="/queries/${name}" />\n`,
     );
   },
