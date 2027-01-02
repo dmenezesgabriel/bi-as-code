@@ -188,6 +188,7 @@ async function readQueryFile(
   name: string,
 ): Promise<string> {
   const relative = `${name.slice(QUERY_FILE_PREFIX.length)}.sql`;
+  if (/(^|\/)(\.{1,2})?(\/|$)/.test(relative)) throw unknownQuery(name);
   const sql = await queryFiles.read(relative);
   if (sql === undefined) throw unknownQuery(name);
   return sql;
