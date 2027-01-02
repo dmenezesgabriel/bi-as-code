@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.24.3](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.24.2...v0.24.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **charts:** ignore series types named after Object prototype members ([fdd07a1](https://github.com/dmenezesgabriel/bi-as-code/commit/fdd07a1cace908efbce62f612022536c5a933c1c))
+* **dev:** advertise the dev server only once its dependencies are optimized ([bc05378](https://github.com/dmenezesgabriel/bi-as-code/commit/bc053785258d6102cd6b9a286c9ecfc845dc833e))
+* **dev:** notice a translations.yaml created after the dev server starts ([f297b01](https://github.com/dmenezesgabriel/bi-as-code/commit/f297b01dcf5a94d74b2d4e2e499a811eaaeb0931))
+* **dev:** refresh the page after a data write the watcher's throttle drops ([f297b01](https://github.com/dmenezesgabriel/bi-as-code/commit/f297b01dcf5a94d74b2d4e2e499a811eaaeb0931))
+* **engine:** resolve catalog queries only by canonical name ([#129](https://github.com/dmenezesgabriel/bi-as-code/issues/129)) ([5467a29](https://github.com/dmenezesgabriel/bi-as-code/commit/5467a29963d9b575d5a074f274ee258ded97bec6))
+* **mcp:** give open_page and reload_page the page's work deadline ([f297b01](https://github.com/dmenezesgabriel/bi-as-code/commit/f297b01dcf5a94d74b2d4e2e499a811eaaeb0931))
+* **mcp:** one work deadline for every page-control call ([bc05378](https://github.com/dmenezesgabriel/bi-as-code/commit/bc053785258d6102cd6b9a286c9ecfc845dc833e))
+* **storybook:** pre-bundle every package the stories reach ([d169ad6](https://github.com/dmenezesgabriel/bi-as-code/commit/d169ad6bc57779ffc88ecd20473764bbf8d4419e))
+
 ## [0.24.2](https://github.com/dmenezesgabriel/bi-as-code/compare/v0.24.1...v0.24.2) (2026-12-27)
 
 
