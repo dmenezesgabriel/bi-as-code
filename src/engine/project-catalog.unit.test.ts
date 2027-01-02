@@ -105,6 +105,27 @@ describe("project catalog queries", () => {
     );
   });
 
+  it.each([
+    "/queries//known",
+    "/queries/./known",
+    "/queries/sub/../known",
+    "/queries/known/",
+  ])("rejects non-canonical query file name %j", async (candidate) => {
+    const catalog = makeCatalog({
+      "pages/index.md": "# Home\n",
+      "queries/known.sql": "select 1\n",
+    });
+
+    const outcome = await settle(() => catalog.readQuery(candidate));
+
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.message).toContain(
+      `Unknown query ${JSON.stringify(candidate)}`,
+    );
+    expect(outcome.message).toContain("list_queries");
+  });
+
   it("asks for page when an inline name is declared on several pages", async () => {
     const catalog = makeCatalog(queryProject());
 
