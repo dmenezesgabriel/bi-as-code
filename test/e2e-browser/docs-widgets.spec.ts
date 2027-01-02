@@ -29,14 +29,40 @@ const SERIES_CHART_ROUTES = [
   "/components/area-chart",
 ];
 
+/**
+ * The page's chart count once every chart it renders has mounted and painted.
+ *
+ * A chart mounts only when its lazy module arrives, and while it waits its
+ * Suspense fallback is a `ChartLoading` — a `role="status"` inside `main`. That
+ * loading face is the page's own signal for "a chart is still on its way";
+ * probed 2026-12-29 on `/components/histogram`: 18 hosts and one loading face
+ * at 0.9 s, the nineteenth host and no loading face at 5.3 s, painted at 5.6 s.
+ * A snapshot taken without it read 14 hosts and waited for 14 painted while the
+ * rest painted in one batch — the 70 s failure `failOnFlakyTests` surfaced.
+ */
+async function settledChartCount(page: Page): Promise<number> {
+  await expect
+    .poll(
+      async () => {
+        const loading = await page.locator("main [role=status]").count();
+        if (loading > 0) return 0;
+        return chartHosts(page).count();
+      },
+      { timeout: 70_000 },
+    )
+    .toBeGreaterThan(0);
+  const count = await chartHosts(page).count();
+  await expect(readyCharts(page)).toHaveCount(count);
+  return count;
+}
+
 /** Indexes of the ready chart hosts whose applied option passes `keep`. */
 async function chartHostsWhere(
   page: Page,
   keep: (option: AppliedOption) => boolean,
 ): Promise<number[]> {
   await expect(charts(page).first()).toBeVisible();
-  const count = await chartHosts(page).count();
-  await expect(readyCharts(page)).toHaveCount(count);
+  const count = await settledChartCount(page);
   const indexes = Array.from({ length: count }, (_, i) => i);
   const kept = await Promise.all(
     indexes.map(async (i) => keep(await optionAt(page, i))),

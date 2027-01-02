@@ -27,6 +27,12 @@ export default defineConfig({
   // lazy `import()`, so their deps are named up front — the reason and the
   // regression test live in `app-prebundled-deps.ts`.
   optimizeDeps: {
+    // The dev server advertises its URL only once this first batch is
+    // committed (`src/engine/dev-dependency-warmup.ts`). Vite waits for a
+    // browser's crawl before optimizing by default, which puts the whole
+    // bundle inside the first page load; the scanner reads the same graph
+    // from the entry without one.
+    holdUntilCrawlEnd: false,
     // The dev pre-bundle reads echarts and zrender without going through
     // `plugins`, so the chart-library fixes are registered here as well.
     rolldownOptions: { plugins: [chartSourceFixes()] },

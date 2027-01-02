@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { createServer } from "vite";
 import { pagesPlugin } from "../../engine/pages-plugin.js";
+import { awaitFirstDependencyOptimization } from "../../engine/dev-dependency-warmup.js";
 import {
   closeOnExitSignals,
   parsePort,
@@ -29,8 +30,9 @@ export function parseDevArgs(args: string[]): DevOptions {
 
 /**
  * Starts the vite dev server for `projectRoot`'s pages and returns once it is
- * listening — the open sockets keep the process alive, and SIGINT/SIGTERM
- * close the server before exiting 0 so Ctrl-C looks clean.
+ * listening and can serve a page without booting its dependency optimizer —
+ * the open sockets keep the process alive, and SIGINT/SIGTERM close the server
+ * before exiting 0 so Ctrl-C looks clean.
  *
  * @example
  * // in main.ts: case "dev": await dev(["site", "--port", "0"]);
@@ -44,6 +46,11 @@ export async function dev(args: string[]): Promise<void> {
   });
   await server.listen();
   closeOnExitSignals(server);
+  // A cold cache pays the scan and the optimize bundle here, before the URL
+  // advertises readiness, so the first page load never waits on them.
+  if (await awaitFirstDependencyOptimization(server)) {
+    console.log("biac dev — dependencies optimized");
+  }
   console.log(`biac dev — serving ${projectRoot}`);
   server.printUrls();
 }

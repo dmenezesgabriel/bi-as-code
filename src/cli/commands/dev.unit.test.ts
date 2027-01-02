@@ -6,14 +6,23 @@ import { expectPagesViteConfig } from "../../../test/lib/pages-vite-config.js";
 const { createServer } = vi.hoisted(() => ({ createServer: vi.fn() }));
 vi.mock("vite", () => ({ createServer }));
 
-type FakeDevServer = Pick<ViteDevServer, "listen" | "close" | "printUrls">;
+type FakeDevServer = Pick<
+  ViteDevServer,
+  "listen" | "close" | "printUrls" | "environments"
+>;
 
-function fakeServer(): FakeDevServer {
+interface FakeOptimizer {
+  scanProcessing?: Promise<void>;
+  metadata: { discovered: Record<string, { processing?: Promise<void> }> };
+}
+
+function fakeServer(optimizer?: FakeOptimizer): FakeDevServer {
   return {
     listen: vi.fn().mockResolvedValue(undefined),
     close: vi.fn().mockResolvedValue(undefined),
     printUrls: vi.fn(),
-  };
+    environments: { client: { depsOptimizer: optimizer } },
+  } as unknown as FakeDevServer;
 }
 
 afterEach(() => {
@@ -90,6 +99,32 @@ describe("dev", () => {
     await dev([]);
 
     expect(createServer.mock.calls[0]![0].server).toEqual({});
+  });
+
+  it("announces the URL only after the first optimize batch commits", async () => {
+    // Arrange — an optimizer whose only batch is still running.
+    let finishBatch = () => undefined as void;
+    const batch = new Promise<void>((resolve) => (finishBatch = resolve));
+    const server = fakeServer({
+      scanProcessing: Promise.resolve(),
+      metadata: { discovered: { react: { processing: batch } } },
+    });
+    createServer.mockResolvedValue(server);
+    const logged = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(process, "once").mockImplementation(() => process);
+
+    // Act — start the command, then let the batch finish.
+    const running = dev(["--port", "0"]);
+    await vi.waitFor(() => expect(server.listen).toHaveBeenCalledOnce());
+    expect(server.printUrls).not.toHaveBeenCalled();
+    finishBatch();
+    await running;
+
+    // Assert — readiness came after the batch, and said so.
+    expect(server.printUrls).toHaveBeenCalledOnce();
+    expect(logged.mock.calls.map(([line]) => line)).toContain(
+      "biac dev — dependencies optimized",
+    );
   });
 
   it("closes the server and exits on SIGINT", async () => {
